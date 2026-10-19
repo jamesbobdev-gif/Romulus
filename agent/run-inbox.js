@@ -19,7 +19,7 @@ process.stdin.on('end', () => {
     try { got.push(JSON.parse(fs.readFileSync(to, 'utf8'))); } catch (e) {}
   }
   if (!got.length) process.exit(0);
-  const text = 'the user just wrote on his task while you were working (his own words, same as a reply in the app):\n' +
+  const text = 'The user just wrote on his task while you were working (his own words, same as a reply in the app):\n' +
     got.map((m) => '- task ' + m.id + (m.title ? ' ("' + m.title + '")' : '') + ': ' + m.text +
       (m.photos ? ' [+' + m.photos + ' photo(s): you get them next round]' : '')).join('\n') +
     '\nTake it into account now: change course, drop or add steps, and update your plan (TaskUpdate/TaskCreate) to match. ' +
