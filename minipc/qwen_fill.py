@@ -56,7 +56,7 @@ def locked_tools(approved: bool) -> Tools:
             node = await browser_session.get_element_by_index(params.index)
             label = element_label(node) if node else ''
             if FINAL.search(label) or (node and str((node.attributes or {}).get('type', '')).lower() == 'submit'):
-                return ActionResult(error=f'Locked: "{label.strip()[:80]}" looks like a final step. Stop here: the user has to say yes first.')
+                return ActionResult(error=f'Locked: "{label.strip()[:80]}" looks like a final step. Stop here: The user has to say yes first.')
         return await orig_click.function(params=params, browser_session=browser_session)
 
     @tools.action('Send keyboard keys (like Tab, Escape, arrows).', param_model=SendKeysAction)
@@ -72,7 +72,7 @@ async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--task', required=True)
     ap.add_argument('--allow', action='append', default=[], help='an allowed site; repeat for more')
-    ap.add_argument('--approved', action='store_true', help='the user said yes: final buttons are unlocked')
+    ap.add_argument('--approved', action='store_true', help='The user said yes: final buttons are unlocked')
     ap.add_argument('--cdp', default='http://127.0.0.1:9334')
     ap.add_argument('--ollama', default='http://127.0.0.1:11434')
     ap.add_argument('--model', default='qwen3.5:9b')
