@@ -636,7 +636,7 @@ $('syncOffBtn').addEventListener('click',function(){
    sync code sent somewhere it shouldn't have gone, a phone lost). Order: copy every row and read each copy
    back, only then switch this device, only then blank the old rows, so a failure half-way changes nothing.
    Lists with a key of their own (not made from the sync key) are not touched. */
-const SYNC_SIDE_ROWS={personal:[':ideas',':hours',':updates',':finance',':kitchen'],agent:[':prefs',':locked',':routing',':standing',':worker',':files',':files-gone',':macros'],work:[],school:[]};
+const SYNC_SIDE_ROWS={personal:[':ideas',':hours',':updates',':finance',':kitchen',':settings',':review'],agent:[':prefs',':locked',':routing',':standing',':worker',':files',':files-gone',':macros',':learned',':forms'],work:[],school:[]};
 const SYNC_TOMBSTONE={v:1,tasks:[],tombstones:[],rotated:true}; // what an old device finds under the old key
 function syncRotateMoves(c,newKey){ // every row that follows the personal key: old profile → new profile
   const out=[];
@@ -647,6 +647,12 @@ function syncRotateMoves(c,newKey){ // every row that follows the personal key: 
       const v2=!!prof.v2; // an encrypted list stays encrypted, under the new key's lookup id and content key
       out.push({ws:ws,sfx:sfx,oldBase:prof.syncKey,newBase:nk,from:{url:prof.url,key:prof.key,syncKey:prof.syncKey+sfx,v2:v2},to:{url:prof.url,key:prof.key,syncKey:nk+sfx,v2:v2}});
     });
+    // the health totals (health.js) sit sealed under the personal key whatever the lists are, so they are not in
+    // the list above: they move too, and the old copy is blanked like the rest, so a device taken off sync
+    // can't go on reading it
+    if(ws==='personal'&&typeof healthProfileOf==='function'&&typeof syncCryptoOk==='function'&&syncCryptoOk()){
+      out.push({ws:ws,sfx:':health',oldBase:prof.syncKey,newBase:nk,from:healthProfileOf(prof,true),to:healthProfileOf({url:prof.url,key:prof.key,syncKey:nk},true)});
+    }
   });
   return out;
 }
@@ -775,8 +781,9 @@ async function syncUseOneKey(){
    never seen by the server, and the other devices are paired again with the new sync code. A device still on
    the old key finds the marker, follows it under the old key's (now empty) sealed rows, and keeps its local copy
    until it is paired again; it can't write a plain list back.
-   Not offered in Settings yet: the Android widget, the claude.ai connector and the server-side writers
-   (buy emails, school feeds, the work calendar) can't read sealed rows yet (docs/phone-only-plan.md). */
+   The Android widgets open sealed rows themselves (SyncStore.java). The functions that hold a list's sync key on
+   the project (the claude.ai connector, the School feed, the Work calendar) open and seal them too
+   (supabase/functions/_shared/sync-crypto.mjs), once the project runs this version of them. After this switch they need the NEW keys (app_secrets). */
 const SYNC_MOVED={moved:'v2',rotated:true};
 /* The rows to copy: c the config as it is, newKey the new personal key, ownKeys {ws: newKey} for the lists
    with a key of their own (made by the caller, so this can be tested). Derived lists follow the new personal key. */
@@ -840,7 +847,7 @@ async function syncMoveToV2(){
   b.title='Re-upload every list encrypted on this device, so the sync project holds only ciphertext';
   $('syncGenBtn').insertAdjacentElement('afterend',b);
   b.addEventListener('click',async function(){
-    if(!confirm('Encrypt your lists end to end?\n\nEvery list, with what goes next to it (Notes, Hours, what the Agent knows about you, the Locked profile, routing rules, standing permissions, update answers, the Finance share box, the worker’s files), is uploaded again encrypted on this device under a NEW sync key and ids that give nothing away, and the old rows are replaced by a marker. The project already holds your current key (the plain rows were filed under it), so a new one is made that it has never seen. From then on the project, its backups and whoever runs it hold only ciphertext.\n\nEvery other device (phone, mini PC, widgets) stops syncing until you pair it again: press Copy sync code here afterwards and paste it there. The claude.ai connector, the Work calendar feed and the School feed on the project can no longer read the lists and stop working. There is no way back from Settings.'))return;
+    if(!confirm('Encrypt your lists end to end?\n\nEvery list, with what goes next to it (Notes, Hours, what the Agent knows about you, the Locked profile, routing rules, standing permissions, update answers, the Finance share box, the worker’s files), is uploaded again encrypted on this device under a NEW sync key and ids that give nothing away, and the old rows are replaced by a marker. The project already holds your current key (the plain rows were filed under it), so a new one is made that it has never seen. From then on the project, its backups and whoever runs it hold only ciphertext.\n\nEvery other device (phone, mini PC, widgets) stops syncing until you pair it again: press Copy sync code here afterwards and paste it there. If your project runs the claude.ai connector, the Work calendar feed or the School feed, update those functions to this version and give them the new sync keys: they open the lists with the keys you gave them, so those lists stay only as private as the place those keys are kept. There is no way back from Settings.'))return;
     b.disabled=true;
     try{ await syncMoveToV2(); }finally{ b.disabled=false; syncFillForm(); }
   });

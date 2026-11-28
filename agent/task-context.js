@@ -76,14 +76,16 @@ const siteNoteDirs = () => [path.join(__dirname, 'sites'), path.join(ctx.userDat
 // the task's own links: what he wrote (title, notes, replies) and the options shown to him; not links in an AI's note,
 // which a page could have put there (they decide where a shopping run may go, agent/runner.js)
 const taskLinks = (t) => (JSON.stringify([t.title, t.notes, t.reply, (Array.isArray(t.history) ? t.history : []).filter((h) => h && h.who === 'you'), t.options]).match(/https?:\/\/[^\s"'<>)\\]+/g) || []).slice(0, 40);
-// how-tos: what worked on earlier, similar tasks (agent/howtos.js), kept on this computer
+// how-tos: what worked on earlier, similar tasks (agent/howtos.js), shared between his computers (agent/learned-sync.js).
+// One learned on a private task is marked, and a cloud lane (lane 'claude') is never shown it.
 const howtos = require('./howtos');
 const howtoFile = () => path.join(ctx.userData(), 'task-howtos.json');
-function howtosFor(t) { try { return howtos.forTask(howtos.load(howtoFile()), skillText(t), taskLinks(t)); } catch (e) { return []; } }
+function howtosFor(t, lane) { try { const all = howtos.load(howtoFile()); return howtos.forTask(lane === 'claude' ? howtos.open(all) : all, skillText(t), taskLinks(t)); } catch (e) { return []; } }
+const isPrivate = (t) => { try { return !!require('./routing').privateMatch(t); } catch (e) { return true; } };
 function learnHowto(t, text, urls, lane) {
   if (!text) return;
   try {
-    const r = howtos.learn(howtos.load(howtoFile()), { task: t.title, text, urls, lane, today: new Date().toISOString().slice(0, 10) });
+    const r = howtos.learn(howtos.load(howtoFile()), { task: t.title, text, urls, lane, today: new Date().toISOString().slice(0, 10), priv: isPrivate(t) });
     if (!r) return;
     howtos.save(howtoFile(), r.list);
     agentLog((lane === 'local' ? 'local: ' : '') + 'learned a how-to for "' + String(t.title).slice(0, 50) + '"' + (r.replaced ? ' (replaced ' + r.replaced + ' older)' : ''));
@@ -243,8 +245,11 @@ async function claimSealed(a, id, worker, lane) {
 }
 /* the lane a claim names: the server only lets a lane claim a task saved with that lane (or none). A task saved
    on Claude that the app moves to the local model itself (a #legion title, his Finance, a private word:
-   routing.js laneOf) is claimed under the lane it's saved with, or nobody could ever take it. Still atomic */
-const claimLane = (t, lane) => (lane === 'local' && t && t.lane === 'claude' ? 'claude' : lane);
+   routing.js laneOf) is claimed under the lane it's saved with, or nobody could ever take it. Still atomic.
+   The other way only for a study plan the cloud AIs take while Lupa is off (agent/study-plan.js): no other
+   task on the local model's lane is ever claimed by Claude */
+const claimLane = (t, lane) => (lane === 'local' && t && t.lane === 'claude' ? 'claude'
+  : lane === 'claude' && t && t.lane === 'local' && !t.financeSeen && require('./study-plan').isStudy(t) ? 'local' : lane);
 // claim on the server first (atomic: only one worker can win a queued task) → the tasks we may run
 async function claimAgentTasks(tasks, lane = 'claude') {
   const a = supabase.channel(readConfig());
