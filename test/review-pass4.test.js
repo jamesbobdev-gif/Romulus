@@ -14,10 +14,14 @@ test('a Claude run cannot Read the local model\'s Research and Coach reports in 
   assert.ok(denied, 'the denied list is there');
   assert.match(denied[1], /'Read\(\.\/Research\/\*\*\)'/);
   assert.match(denied[1], /'Read\(\.\/Coach\/\*\*\)'/);
-  // and those are the folders the local lane writes to (agent/local-lane.js)
+  assert.match(denied[1], /'Read\(\.\/Study plans\/\*\*\)'/);
+  // and those are the folders the local lane writes to (agent/local-lane.js): Research outright, the coach brief
+  // and the study plan by each guide's FOLDER
   const lane = read('agent', 'local-lane.js');
   assert.match(lane, /'Claude Agent', 'Research'/);
-  assert.match(lane, /'Claude Agent', 'Coach'/);
+  assert.match(lane, /'Claude Agent', guide\.FOLDER/);
+  assert.match(read('agent', 'coach.js'), /const FOLDER = 'Coach'/);
+  assert.match(read('agent', 'study-plan.js'), /const FOLDER = 'Study plans'/);
 });
 
 test('every in-app sender of a page hook carries the install\'s nonce (MainActivity drops the rest)', () => {

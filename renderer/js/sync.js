@@ -575,9 +575,13 @@ async function syncOnce(){
   }
   // the Kitchen tab's pantry and recipes: their own row, merged by kitchen.js (never throws)
   if(typeof kitchenSync==='function'&&await kitchenSync())anyLocal=true;
+  // the settings every device shares (look, tabs, Kitchen week...): their own row, shared-settings.js (never throws)
+  if(typeof sharedSync==='function'&&await sharedSync())anyLocal=true;
+  // the cleared tasks the Year in review still counts: their own row, joined from every device (year-review-view.js; never throws)
+  if(typeof reviewLogSync==='function')await reviewLogSync();
+  // encrypted lists: the plain keys of side rows added since they were encrypted get their marker (hosted-sync.js; at most once a day)
+  if(typeof hostedTopUpMarkers==='function'){ try{ await hostedTopUpMarkers(); }catch(e){} }
   // the family's shared lists and sent to-dos: their own row, merged and drawn by family.js
-  // the Kitchen tab's pantry and recipes: their own row, merged by kitchen.js (never throws)
-  if(typeof kitchenSync==='function'&&await kitchenSync())anyLocal=true;
   if(typeof familySync==='function'){
     try{ await familySync(); }catch(e){ if(!firstErr)firstErr=e; }
   }

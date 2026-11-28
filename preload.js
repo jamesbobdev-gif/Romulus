@@ -73,6 +73,7 @@ contextBridge.exposeInMainWorld('desktop', {
   aiCompatCheck: (id) => ipcRenderer.invoke('ai:compat-check', id),
   aiModels: (id) => ipcRenderer.invoke('ai:models', id),
   aiUsage: (refresh) => ipcRenderer.invoke('ai:usage', !!refresh),
+  aiUsagePeek: () => ipcRenderer.invoke('ai:usage-peek'),
   agentRetry: (ids) => ipcRenderer.invoke('agent:retry', ids),
   // documents from the Agent tab: an answer as a Word file, and files the mini PC's browser downloaded
   saveDoc: (title, text) => ipcRenderer.invoke('doc:save', title, text),
@@ -157,6 +158,8 @@ contextBridge.exposeInMainWorld('desktop', {
   financeSetupFromPair: (text, passphrase) => ipcRenderer.invoke('finance:setupFromPair', text, passphrase),
   financeShareBox: () => ipcRenderer.invoke('finance:shareBox'),
   financeSetupShared: (box, passphrase) => ipcRenderer.invoke('finance:setupShared', box, passphrase),
+  financeSync: (rowBox, remote) => ipcRenderer.invoke('finance:sync', rowBox, remote),
+  financeAdoptShare: (box, passphrase) => ipcRenderer.invoke('finance:adoptShare', box, passphrase),
   financeBills: () => ipcRenderer.invoke('finance:bills'),
   onFinanceLocked: (cb) => ipcRenderer.on('finance:locked', (_event, why) => cb(why)),
   onFinanceUpdated: (cb) => ipcRenderer.on('finance:updated', (_event, what) => cb(what)),

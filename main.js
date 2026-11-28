@@ -211,6 +211,51 @@ if (!gotLock) {
     const cleanAttachments = () => sb.cleanupAttachments(sb.channel(readConfig())).then((n) => { if (n) agentLog('attachments cleanup: removed ' + n + ' old file(s)'); });
     setTimeout(cleanAttachments, 10 * 60 * 1000);
     setInterval(cleanAttachments, 24 * 60 * 60 * 1000);
+    // what the Agent learned (how-tos, site tips, the class log, which lane does what well) is shared between his
+    // computers (agent/learned-sync.js): shortly after start, then every ten minutes. The log says what came in,
+    // and why it didn't work, once per reason
+    const learnedSync = require('./agent/learned-sync');
+    let learnedErr = '';
+    const shareLearned = async () => {
+      const ud = app.getPath('userData');
+      const r = await learnedSync.sync({ a: sb.channel(readConfig()), supabase: sb, howtos: taskContext.howtos, routeLearn: require('./agent/route-learn'),
+        files: { howtos: taskContext.howtoFile(), tipsDir: taskContext.siteNoteDirs()[1], classLog: path.join(ud, 'class-log.json'), state: path.join(ud, 'learned-sync.json') } });
+      if (r.ok && r.got.length) agentLog('learned on another computer, now here too: ' + r.got.join(', '));
+      if (!r.ok && r.error !== learnedErr && !/isn’t set up/.test(r.error)) agentLog('sharing what the Agent learned: ' + r.error);
+      learnedErr = r.ok ? '' : r.error;
+    };
+    setTimeout(() => shareLearned().catch(() => {}), 90 * 1000);
+    setInterval(() => shareLearned().catch(() => {}), 10 * 60 * 1000);
+    // his files for forms (the resume a job site asks for) on every one of his computers, sealed on the way
+    // (agent/form-files-sync.js): shortly after start, every ten minutes, and right after he adds or removes one
+    const formFilesSync = require('./agent/form-files-sync');
+    let formsErr = '';
+    const shareForms = async () => {
+      const ud = app.getPath('userData');
+      const r = await formFilesSync.sync({ a: sb.channel(readConfig()), supabase: sb, dir: require('./agent/agent-files').dirFor(ud),
+        state: path.join(ud, 'form-files-sync.json'), log: agentLog });
+      if (r.ok && r.got.length) agentLog('files for forms: ' + r.got.join(', ') + ' arrived from another computer');
+      if (r.ok && r.sent.length) agentLog('files for forms: ' + r.sent.join(', ') + ' is on sync for his other computers');
+      if (r.ok && r.removed.length) agentLog('files for forms: ' + r.removed.join(', ') + ' was removed on another computer, and here now');
+      if (!r.ok && r.error !== formsErr && !/isn’t set up/.test(r.error)) agentLog('files for forms: ' + r.error);
+      formsErr = r.ok ? '' : r.error;
+    };
+    ctx.formFilesChanged = () => setTimeout(() => shareForms().catch(() => {}), 2000);
+    setTimeout(() => shareForms().catch(() => {}), 2 * 60 * 1000);
+    setInterval(() => shareForms().catch(() => {}), 10 * 60 * 1000);
+    // his choices under AI connections (the order, the models, the switches; never a key or a sign-in) are the same on
+    // every one of his computers (agent/ai-choices-sync.js): after start, every ten minutes, and right after he changes one
+    const aiChoicesSync = require('./agent/ai-choices-sync');
+    let aiChoicesErr = '';
+    const shareAiChoices = async () => {
+      const r = await aiChoicesSync.sync({ supabase: sb, readConfig, writeConfig, stamps: path.join(app.getPath('userData'), 'ai-choices-sync.json') });
+      if (r.ok && r.got.length) { agentLog('AI connections: the ' + r.got.map((k) => (k === 'ai.order' ? 'order' : 'models and switches')).join(' and ') + ' set on another computer are in use here now'); scheduleAgentRun(); }
+      if (!r.ok && r.error !== aiChoicesErr && !/isn’t set up/.test(r.error)) agentLog('AI connections, sharing the choices: ' + r.error);
+      aiChoicesErr = r.ok ? '' : r.error;
+    };
+    ctx.aiChoicesChanged = () => setTimeout(() => shareAiChoices().catch(() => {}), 3000);
+    setTimeout(() => shareAiChoices().catch(() => {}), 100 * 1000);
+    setInterval(() => shareAiChoices().catch(() => {}), 10 * 60 * 1000);
     // still signed in to his school sites on the mini PC? Looked at every 30 min; it runs once a day, when the local model is idle
     setInterval(() => localLane.checkSignins().catch((e) => agentLog('sign-in check crashed: ' + (e && e.message || e))), 30 * 60 * 1000);
 
