@@ -116,6 +116,8 @@ contextBridge.exposeInMainWorld('desktop', {
   // an email the Agent wrote, sent only when he presses Send (agent/mail-send.js)
   mailSendAccounts: () => ipcRenderer.invoke('mail:send-accounts'),
   mailSend: (req) => ipcRenderer.invoke('mail:send', req),
+  // has Gemini written back about a call he asked it to make (agent/call-reply.js)
+  mailCallReply: (req) => ipcRenderer.invoke('mail:call-reply', req),
   // morning look-ahead: what's coming up that needs doing → Agent tasks waiting on him
   lookAheadStatus: () => ipcRenderer.invoke('lookahead:status'),
   lookAheadSetEnabled: (on) => ipcRenderer.invoke('lookahead:set-enabled', on),
