@@ -12,6 +12,7 @@ test('the ask carries his pantry, aim, preferences, liked recipes and usual groc
   assert.match(t, /What he usually buys\nEggs, Kiwis/);
   assert.match(t, /foods you avoid: Gluten/);
   assert.match(prompt(), /never use a food he avoids/);
+  assert.match(prompt(), /appliance .* he doesn't use or have \(a microwave/); // how he cooks counts too
 });
 
 test('his Food plan goes in with one meal\'s share of it', () => {
@@ -90,6 +91,7 @@ test('a follow-up carries the meal, what he asked before, his pantry and what he
   assert.match(t, /- Spinach/);
   assert.match(t, /## What he says now\nadd spinach$/);
   assert.match(followPrompt(), /"meal" is null/);
+  assert.match(followPrompt(), /appliance .* he doesn't use or have/);
 });
 
 test('a follow-up answer: a reply alone, a reply with the meal rewritten, or plain words', () => {
