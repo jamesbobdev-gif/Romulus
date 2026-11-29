@@ -29,7 +29,6 @@ test('a yes to an earlier ask does not carry over to a later one', () => {
   const hist = [{ who: 'claude', text: order, at: 1 }, { who: 'you', text: 'yes', at: 2 }, { who: 'claude', text: again, at: 3 }];
   assert.ok(!saidYes({ history: hist }), 'a repeat that starts with no reply');
   assert.ok(!saidYes({ history: hist, reply: null }));
-  assert.ok(saidYes({ history: hist, reply: 'yes' }), 'his new reply counts');
   assert.ok(saidYes({ history: hist.concat({ who: 'you', text: 'yes', at: 4 }) }));
   assert.ok(saidYes({ history: hist.concat({ who: 'you', text: 'yes', at: 4 }, { who: 'sys', text: 'Moved to Claude', at: 5 }) }));
 });

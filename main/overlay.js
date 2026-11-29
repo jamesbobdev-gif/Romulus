@@ -15,6 +15,7 @@ const ai = require('../agent/ai-connections');
 const overlayAsk = require('../agent/overlay-ask');
 const providers = require('../agent/providers');
 const pcControl = require('../agent/pc-control');
+const { isYes } = require('../agent/helpers');
 const pcInput = require('./pc-input');
 const { claudeExe, claudeEnv } = require('../agent/platform');
 
@@ -257,7 +258,7 @@ async function runDo(goal) {
   catch (e) { emit('bad', e.message); return; }
   ctx.agentLog('do it: started (' + lane + ')');
   const steps = [];
-  let stick = null, misses = 0, ended = false;
+  let stick = null, misses = 0, ended = false, yesNext = false; // yesNext: he just said yes to one final step
   try {
     await stepAside();
     for (let i = 0; i < pcControl.MAX_STEPS && !doing.stop; i++) {
@@ -283,6 +284,19 @@ async function runDo(goal) {
         await stepAside();
         continue;
       }
+      // a step that sends, buys or deletes waits for his yes here, in code (pc-control.js finalStep). After a yes
+      // the AI takes the step again from a fresh screenshot: answering moved the focus, so the old one is stale.
+      const final = pcControl.finalStep(a);
+      if (final && !yesNext) {
+        const ans = await waitAnswer(final);
+        if (ans == null || doing.stop) break;
+        yesNext = isYes(ans);
+        steps.push('Before a final step he was asked: ' + final + ' He answered: ' + (ans.trim() || '(nothing)') + (yesNext ? ' Do that one step now.' : ' So leave that step out.'));
+        ctx.agentLog('do it: final step ' + (yesNext ? 'allowed' : 'held back'));
+        await stepAside();
+        continue;
+      }
+      if (final) yesNext = false; // his yes covered this one step
       try {
         await act(hands, a, d, shot);
         misses = 0;
@@ -312,21 +326,16 @@ function stop() { try { globalShortcut.unregisterAll(); } catch (e) {} if (overl
 /* a picture he picked (an EBT receipt for main/finance.js finance:ebtReceipt) and one question about it: Lupa first
    when it's set up, so the picture stays home, then his cloud AIs in his order. → {text, via} or {why}
    maxTokens: room for a longer answer (the Kitchen tab's week plan). usable(text): false when Lupa's answer
-   can't be used (meal ideas with no meal in it), so his cloud AIs are asked too */
-async function readPicture(question, image, maxTokens, usable) {
+   can't be used (meal ideas with no meal in it), so his cloud AIs are asked too.
+   opts.cloudFirst (Kitchen): his cloud AIs in his order instead, and Lupa only when none of them answers */
+async function readPicture(question, image, maxTokens, usable, opts) {
   const cfg = ctx.readConfig(), local = localModel();
   const deps = {
     fetch, order: ai.cloudOrder(), local,
     notReady: providers.settings(cfg).order.filter((o) => o.on && !ai.cloudReady(o.id)).map((o) => o.id),
     claudeCli: overlayAsk.claudeCliRunner({ spawn, exe: claudeExe(cfg), env: claudeEnv(cfg), dir: path.join(ctx.userData(), 'screen-helper'), model: (cfg.ai || {}).claudeModel }),
   };
-  let r = local ? await overlayAsk.ask(cfg, { question, image, lane: 'local', maxTokens }, deps) : null;
-  if (r && r.text && usable && !usable(r.text)) {
-    const cloud = await overlayAsk.ask(cfg, { question, image, lane: 'cloud', maxTokens }, deps);
-    return cloud && cloud.text ? cloud : r; // nothing from the cloud either: Lupa's answer, for the page to explain
-  }
-  if (!r || !r.text) r = await overlayAsk.ask(cfg, { question, image, lane: 'cloud', maxTokens }, deps);
-  return r;
+  return overlayAsk.askBoth(cfg, { question, image, maxTokens }, deps, { cloudFirst: !!(opts && opts.cloudFirst), usable });
 }
 
 module.exports = { init, start, stop, toggle, shortcutLabel, readPicture };

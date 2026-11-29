@@ -30,7 +30,7 @@ if(window.desktop&&window.desktop.onAgentResults){
         // a study plan or coach task a cloud AI had goes to the local model, signed in to his classes (agent/local-lane.js);
         // a study plan on the local model's lane goes to the cloud AIs while it's off (agent/runner.js)
         else if(t.lane!==lane&&p&&Array.isArray(p.moved)&&p.moved.indexOf(id)>=0){ t.lane=lane; delete t.cloud; delete t.lanePick;
-          agentSay(t,'sys',lane==='local'?'Moved → The local model (it is signed in to your classes and reads the course itself)':'Moved → the cloud AIs (the local model is off; they read your class site in the browser)'); }
+          agentSay(t,'sys',lane==='local'?'Moved → The local model (it is signed in to your classes)':'Moved → the cloud AIs (the local model is off)'); }
         changed=true;
       }
       // the AI the runner is asking now: the pill shows it, and the task stays with it from here on
@@ -83,7 +83,7 @@ if(window.desktop&&window.desktop.onAgentResults){
       if(t.status!=='queued'||t.waitUntil!==info.until){ t.status='queued'; t.waitUntil=info.until; changed=true; }
       // the computer slept mid-run: it starts over now (no failure, same AI)
       if(info.slept){ delete t.runFrom; delete liveText[t.id]; if(typeof livePlan!=='undefined')delete livePlan[t.id];
-        agentSay(t,'sys','Your computer went to sleep while it worked: starting again now it’s awake'); changed=true; }
+        agentSay(t,'sys','Your computer went to sleep: starting again'); changed=true; }
     });
     if(changed)touch();
   });
@@ -205,7 +205,7 @@ function agentApplyResult(u){
       // sites the local model needed and couldn't open: the to-do on his Human list allows one (local-sites.js finds this task by siteWant)
       (Array.isArray(u.wanted)?u.wanted:[]).slice(0,3).forEach(function(h){ agentSay(t,'sys','It wanted to open '+h+', which isn’t on the sites it may open. A to-do on your To do list allows it; check that off and this runs again.',{siteWant:String(h)}); });
       // a step he said it needn't ask about again (its `allow`): Allow / Keep asking (standing.js), never saved by itself
-      if(typeof u.allow==='string'&&u.allow.trim())agentSay(t,'sys','It would like to stop asking before this step. Allow it from now on? (Buying, sending, submitting and booking still wait for your yes.)',{allow:u.allow.trim().slice(0,160)});
+      if(typeof u.allow==='string'&&u.allow.trim())agentSay(t,'sys','Stop asking before this step? Buying, sending, submitting and booking still wait for your yes.',{allow:u.allow.trim().slice(0,160)});
     }
 }
 /* "chapter 8" turned out to be ECN 201's Chapter 8 Homework (agent/find-out.js pin_down_task): his task says so

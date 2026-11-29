@@ -76,7 +76,7 @@ if(typeof document!=='undefined'&&document.getElementById('linkEmailBox')){
   function idle(){
     const email=linkEmailRemembered();
     if(email)show('done','Links you choose on Agent tasks are emailed to '+email+'.');
-    else show('ask','Get the links you choose on Agent tasks (Choose this, Send me link) by email. We send a code to check the address is yours.');
+    else show('ask','Get the links you choose on Agent tasks by email.');
   }
   const draw=window.linkEmailDraw=async function(){
     if(!linkEmailProfile()){ box.hidden=true; return; }

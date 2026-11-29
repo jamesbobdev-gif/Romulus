@@ -111,7 +111,10 @@ test('the worker publishes what it downloaded, and another computer gets it and 
   assert.equal(listed.length, 1);
   assert.equal(listed[0].name, 'Worksheet.docx');
   assert.equal(listed[0].size, 5);
-  assert.ok(Object.keys(s.bucket)[0].startsWith(wf.folderFor(a.syncKey) + '/dl-'));
+  // encrypted before it went up: a name that says nothing, and no readable bytes in the bucket
+  const put = Object.keys(s.bucket)[0];
+  assert.ok(put.startsWith(wf.folderFor(a.syncKey) + '/dls-') && put.endsWith('.bin') && wf.isSealedPath(put));
+  assert.ok(!Buffer.from(s.bucket[put]).includes('hello'));
   // the same list again: no second write
   const writes = () => s.calls.filter((c) => c.includes('sync_put')).length;
   const before = writes();
@@ -119,7 +122,9 @@ test('the worker publishes what it downloaded, and another computer gets it and 
   assert.equal(writes(), before);
   // the laptop copies it
   const to = path.join(dir, 'copy.docx');
-  await wf.download(listed[0], to, { fetch: s.fetch });
+  await assert.rejects(wf.download(listed[0], to, { fetch: s.fetch }), /no sync key/);
+  await assert.rejects(wf.download(listed[0], to, { fetch: s.fetch, syncKey: a.syncKey + 'x' }), /couldn’t be opened/);
+  await wf.download(listed[0], to, { fetch: s.fetch, syncKey: a.syncKey });
   assert.equal(fs.readFileSync(to, 'utf8'), 'hello');
   fs.unlinkSync(to);
   // and removes it: out of the bucket and the list, named gone
@@ -152,4 +157,23 @@ test('a copy of the wrong size is not kept', async () => {
   const to = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wf-dl-')), 'x.pdf');
   await assert.rejects(wf.download({ url: 'https://x.supabase.co/storage/v1/object/public/agent-files/p/x.pdf', size: 99 }, to, { fetch: s.fetch }), /wrong size/);
   assert.ok(!fs.existsSync(to));
+});
+
+test('a file an older version put up readable goes up again encrypted, and the readable copy is dropped', async () => {
+  const s = fakeServer();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wf-old-'));
+  fs.writeFileSync(path.join(dir, 'Statement.pdf'), 'private');
+  const st = fs.statSync(path.join(dir, 'Statement.pdf'));
+  const old = { name: 'Statement.pdf', size: st.size, at: Math.round(st.mtimeMs) };
+  old.path = wf.objectPath(a.syncKey, old);
+  s.bucket[old.path] = Buffer.from('private');
+  s.rows[a.syncKey + wf.FILES] = { doc: { v: 1, files: [old] }, updated_at: 't0' };
+  await wf.sync(a, { dir, fetch: s.fetch, trash: async () => true, log: () => {} });
+  const names = Object.keys(s.bucket);
+  assert.equal(names.length, 1);
+  assert.ok(wf.isSealedPath(names[0]));
+  assert.ok(!Buffer.from(s.bucket[names[0]]).includes('private'));
+  const listed = await wf.list(a, { fetch: s.fetch });
+  assert.equal(listed.length, 1);
+  assert.ok(wf.isSealedPath(listed[0].path));
 });

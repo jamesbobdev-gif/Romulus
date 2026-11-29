@@ -488,7 +488,7 @@ function syncShowFirstSteps(){
   if(window.desktop&&window.desktop.syncQr)$('syncQrBtn').hidden=first;
   let note=$('syncNoServerNote');
   if(!note){
-    note=el('p','settings-hint','This build has no Romulus server, so your first device needs a Supabase project of its own. Already syncing on another device? Press Copy sync code there and paste it into the first box below.');
+    note=el('p','settings-hint','This build has no Romulus server, so your first device needs its own Supabase project. Already syncing elsewhere? Press Copy sync code there and paste it into the first box below.');
     note.id='syncNoServerNote'; note.style.margin='0 0 8px';
     $('syncFirstSteps').prepend(note);
   }
@@ -636,7 +636,7 @@ $('syncOffBtn').addEventListener('click',function(){
    sync code sent somewhere it shouldn't have gone, a phone lost). Order: copy every row and read each copy
    back, only then switch this device, only then blank the old rows, so a failure half-way changes nothing.
    Lists with a key of their own (not made from the sync key) are not touched. */
-const SYNC_SIDE_ROWS={personal:[':ideas',':hours',':updates',':finance',':kitchen'],agent:[':prefs',':locked',':routing',':standing',':worker',':files',':files-gone',':macros'],work:[],school:[]};
+const SYNC_SIDE_ROWS={personal:[':ideas',':hours',':updates',':finance',':kitchen',':settings',':review'],agent:[':prefs',':locked',':routing',':standing',':worker',':files',':files-gone',':macros',':learned',':forms'],work:[],school:[]};
 const SYNC_TOMBSTONE={v:1,tasks:[],tombstones:[],rotated:true}; // what an old device finds under the old key
 function syncRotateMoves(c,newKey){ // every row that follows the personal key: old profile → new profile
   const out=[];
@@ -647,6 +647,12 @@ function syncRotateMoves(c,newKey){ // every row that follows the personal key: 
       const v2=!!prof.v2; // an encrypted list stays encrypted, under the new key's lookup id and content key
       out.push({ws:ws,sfx:sfx,oldBase:prof.syncKey,newBase:nk,from:{url:prof.url,key:prof.key,syncKey:prof.syncKey+sfx,v2:v2},to:{url:prof.url,key:prof.key,syncKey:nk+sfx,v2:v2}});
     });
+    // the health totals (health.js) sit sealed under the personal key whatever the lists are, so they are not in
+    // the list above: they move too, and the old copy is blanked like the rest, so a device taken off sync
+    // can't go on reading it
+    if(ws==='personal'&&typeof healthProfileOf==='function'&&typeof syncCryptoOk==='function'&&syncCryptoOk()){
+      out.push({ws:ws,sfx:':health',oldBase:prof.syncKey,newBase:nk,from:healthProfileOf(prof,true),to:healthProfileOf({url:prof.url,key:prof.key,syncKey:nk},true)});
+    }
   });
   return out;
 }
@@ -768,8 +774,9 @@ async function syncUseOneKey(){
    ids, each read back; then this device switches; then the old rows get {moved:'v2'}, which tells a newer
    device to follow (syncAdoptV2 in sync.js). The database refuses plain writes onto a moved row
    (supabase/migrations/20261031_sync_moved_v2.sql), so an older build can't put the lists back in the clear.
-   Not offered in Settings yet: the Android widget, the claude.ai connector and the server-side writers
-   (school feeds, the work calendar) can't read sealed rows yet. */
+   The Android widgets open sealed rows themselves (SyncStore.java). The functions that hold a list's sync key on
+   the project (the claude.ai connector, the School feed, the Work calendar) open and seal them too
+   (supabase/functions/_shared/sync-crypto.mjs), once the project runs this version of them. */
 const SYNC_MOVED={moved:'v2'};
 function syncV2Moves(c){
   const out=[];
@@ -792,6 +799,8 @@ async function syncMoveToV2(){
   try{
     for(let i=0;i<40&&syncState.busy;i++)await new Promise(function(r){ setTimeout(r,250); });
     await syncNow(); // this device's latest edits reach the old rows first
+    // another device encrypted them meanwhile and that sync followed it (syncAdoptV2): nothing left to move
+    if(syncState.cfg&&syncState.cfg.personal&&syncState.cfg.personal.v2&&!syncV2Moves(syncState.cfg).length){ setSyncStatus('your lists are end-to-end encrypted'); startSyncLoop(); return true; }
     clearTimeout(syncState.pushTimer); liveStop();
     const moves=syncV2Moves(c);
     await syncCopyRows(moves);
@@ -827,7 +836,7 @@ async function syncMoveToV2(){
   b.title='Re-upload every list encrypted on this device, so the sync project holds only ciphertext';
   $('syncGenBtn').insertAdjacentElement('afterend',b);
   b.addEventListener('click',async function(){
-    if(!confirm('Encrypt your lists end to end?\n\nEvery list, with what goes next to it (Notes, Hours, what the Agent knows about you, the Locked profile, routing rules, standing permissions, update answers, the Finance share box, the worker’s files), is uploaded again encrypted on this device under ids that give nothing away, and the old rows are replaced by a marker. From then on the project, its backups and whoever runs it hold only ciphertext.\n\nYour other devices follow on their next sync if they run Romulus 1.0.10 or newer; older ones show a sync error until they update. The claude.ai connector, the Work calendar feed and the School feed on the project can no longer read the lists and stop working. There is no way back from Settings.'))return;
+    if(!confirm('Encrypt your lists end to end?\n\nEvery list, with what goes next to it (Notes, Hours, what the Agent knows about you, the Locked profile, routing rules, standing permissions, update answers, the Finance share box, the worker’s files), is uploaded again encrypted on this device under ids that give nothing away, and the old rows are replaced by a marker. From then on the project, its backups and whoever runs it hold only ciphertext.\n\nYour other devices follow on their next sync if they run Romulus 1.0.10 or newer; older ones show a sync error until they update. If your project runs the claude.ai connector, the Work calendar feed or the School feed, update those functions to this version first: older copies can no longer read the lists and stop working. They open the lists with the sync keys you gave them, so those lists stay only as private as the place those keys are kept. There is no way back from Settings.'))return;
     b.disabled=true;
     try{ await syncMoveToV2(); }finally{ b.disabled=false; syncFillForm(); }
   });

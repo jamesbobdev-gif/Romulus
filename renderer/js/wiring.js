@@ -146,7 +146,7 @@ if(window.desktop&&window.desktop.aiStatus){
         const busy=function(b,t){ b.disabled=true; b.textContent=t; };
         if(!c.installed){
           // step 1: Claude Code itself (the official installer; no Node needed)
-          const how=el('p','settings-hint','Claude runs through Claude Code, a small program from Anthropic. Install it, then sign in with your Claude account (Pro or Max) or paste an Anthropic API key.'); how.style.margin='8px 0 0'; box.appendChild(how);
+          const how=el('p','settings-hint','Install Claude Code, then sign in or paste an API key.'); how.style.margin='8px 0 0'; box.appendChild(how);
           const r=el('div','settings-row'); r.style.marginTop='8px';
           const b=el('button','btn-accent','Install Claude Code');
           b.addEventListener('click',async function(){ busy(b,'installing… (a minute or two)');
@@ -175,7 +175,7 @@ if(window.desktop&&window.desktop.aiStatus){
           if(c.hasKey){ const rm=el('button','ghost mono','Remove key (use the sign-in)'); rm.addEventListener('click',function(){ save({anthropicKey:''},'key removed'); }); kr.appendChild(rm); }
           else { const g=el('button','ghost mono','Get an API key ↗'); g.addEventListener('click',function(){ openExternal('https://console.anthropic.com/settings/keys'); }); kr.appendChild(g); }
           box.appendChild(kr);
-          box.appendChild(el('p','settings-hint',c.hasKey?'Runs are billed to this API key, pay as you go. Remove it to use your Claude plan instead.':'Signed in, runs count against your Claude plan’s usage. An API key is billed separately, pay as you go.'));
+          box.appendChild(el('p','settings-hint',c.hasKey?'Billed to this API key. Remove it to use your Claude plan.':'Signed in: runs count against your Claude plan.'));
           box.lastChild.style.margin='8px 0 0';
         }
       }
@@ -184,12 +184,12 @@ if(window.desktop&&window.desktop.aiStatus){
         // unlike Claude, Gemini can't use a Google sign-in any more (Google ended that for personal accounts), so walk him through the key
         if(!g.hasKey){
           const how=el('div','settings-hint'); how.style.margin='8px 0 0';
-          how.appendChild(el('p','','Gemini needs a free API key. Google no longer lets personal accounts sign in like Claude does.')); how.lastChild.style.margin='0';
+          how.appendChild(el('p','','Gemini needs a free API key.')); how.lastChild.style.margin='0';
           const ol=document.createElement('ol'); ol.style.cssText='margin:6px 0 0;padding-left:20px';
-          ['Open Google AI Studio (button below) and sign in with your Google account.',
-           'Click “Create API key”, then copy it. No card is needed.',
-           'Paste it in the box below and press Save key.',
-           'Optional: turn on billing for the key so Google doesn’t use your tasks. You only pay for what you use, usually pennies.'
+          ['Open Google AI Studio and sign in.',
+           'Click “Create API key” and copy it. No card needed.',
+           'Paste it below and press Save key.',
+           'Optional: turn on billing so Google doesn’t use your tasks.'
           ].forEach(function(t){ ol.appendChild(el('li','',t)); });
           how.appendChild(ol);
           const ob=el('button','ghost mono','Open Google AI Studio ↗'); ob.style.marginTop='6px';
@@ -209,7 +209,7 @@ if(window.desktop&&window.desktop.aiStatus){
           r.appendChild(b); box.appendChild(r);
         }
         // Google's terms: free-tier prompts may be used to improve its models and read by people; paid ones aren't
-        const gw=el('p','settings-hint','Use a key with billing turned on. On a free key, Google may use your tasks to improve its models and people may read them. On a paid key it doesn’t.');
+        const gw=el('p','settings-hint','On a free key, Google may train on your tasks. On a paid key it doesn’t.');
         gw.style.margin='8px 0 0'; box.appendChild(gw);
       }
       if(p.id==='openai'){
@@ -235,13 +235,13 @@ if(window.desktop&&window.desktop.aiStatus){
           box.appendChild(r);
           if(cx.signedIn)box.appendChild(modelRow('codex','codexModel',g.codexModel));
           const r2=el('div','settings-row'); r2.style.marginTop='4px'; r2.appendChild(swap('Use an API key instead','key')); box.appendChild(r2);
-          box.appendChild(el('p','settings-hint','Runs on your ChatGPT plan through OpenAI’s Codex app, so it counts against your plan’s Codex limits, not a paid API key. It gets web search and the agent browser (mail closed): no files, Gmail or shell.'));
+          box.appendChild(el('p','settings-hint','Runs on your ChatGPT plan. Web search and the agent browser; no files, Gmail or shell.'));
           box.lastChild.style.margin='8px 0 0';
         } else {
           box.appendChild(keyRow(g.hasKey?'replace OpenAI API key':'OpenAI API key (platform.openai.com/api-keys)','openaiKey'));
           if(g.hasKey)box.appendChild(modelRow('openai','openaiModel',g.model));
           const r2=el('div','settings-row'); r2.style.marginTop='4px'; r2.appendChild(swap('Use my ChatGPT plan instead','chatgpt')); box.appendChild(r2);
-          box.appendChild(el('p','settings-hint','ChatGPT answers with web search and the agent browser (mail closed), but no files or Gmail. The API key is billed separately from a ChatGPT Plus subscription. OpenAI doesn’t train on API data.'));
+          box.appendChild(el('p','settings-hint','Web search and the agent browser; no files or Gmail. Billed separately from ChatGPT Plus.'));
           box.lastChild.style.margin='8px 0 0';
         }
       }
@@ -263,7 +263,7 @@ if(window.desktop&&window.desktop.aiStatus){
         bs.appendChild(el('span','','Let '+name+' use the agent browser (slow, uses up its free tier)'));
         bc.addEventListener('change',function(){ const ch={}; ch[p.id+'Browser']=bc.checked; save(ch); });
         box.appendChild(bs);
-        box.appendChild(el('p','settings-hint',name+' has a free tier. It answers without web search, files or Gmail'+(o.browser?'':' (or a browser, unless you turn it on above)')+', so it’s a backup for questions and writing. '+info.note));
+        box.appendChild(el('p','settings-hint',name+' has a free tier. No web search, files or Gmail'+(o.browser?'':' (or a browser, unless you turn it on above)')+': a backup for questions and writing. '+info.note));
         box.lastChild.style.margin='8px 0 0';
       }
       if(p.id==='openrouter'){
@@ -276,7 +276,7 @@ if(window.desktop&&window.desktop.aiStatus){
             try{ const res=await window.desktop.aiOpenRouterConnect(); ai=res.status; aiDraw(); say(res.ok?'OpenRouter connected':'didn’t connect: '+res.error); }
             catch(e){ say('didn’t connect'); cb2.disabled=false; cb2.textContent='Connect with OpenRouter ↗'; } });
           cr.appendChild(cb2); box.appendChild(cr);
-          box.appendChild(el('p','settings-hint','Sign in (or make a free account) and OpenRouter hands Romulus a key. One account, hundreds of models, some free. Or paste a key from openrouter.ai/keys below.'));
+          box.appendChild(el('p','settings-hint','Sign in and OpenRouter hands Romulus a key. Or paste one from openrouter.ai/keys below.'));
           box.lastChild.style.margin='8px 0 0';
         }
         box.appendChild(keyRow(o.hasKey?'replace OpenRouter key':'OpenRouter API key (openrouter.ai/keys)','openrouterKey'));
@@ -303,7 +303,7 @@ if(window.desktop&&window.desktop.aiStatus){
         fs.appendChild(el('span','','Try free models first (on Auto; 50 free a day, 1,000 once you’ve ever bought $10)'));
         fc.addEventListener('change',function(){ save({openrouterFree:fc.checked}); });
         box.appendChild(fs);
-        box.appendChild(el('p','settings-hint','OpenRouter gets the agent browser (mail closed) when the model can use tools, but no files or Gmail. It only uses providers that don’t collect or train on what’s sent.'));
+        box.appendChild(el('p','settings-hint','Gets the agent browser when the model can use tools; no files or Gmail. Only providers that don’t train on what’s sent.'));
         box.lastChild.style.margin='8px 0 0';
       }
       // once this AI works: room for a second account of it, which takes over when this one runs out
@@ -316,7 +316,7 @@ if(window.desktop&&window.desktop.aiStatus){
     cs.appendChild(el('span','','Save Claude for last: the other AIs go first'));
     cc.addEventListener('change',function(){ save({claudeLast:cc.checked}); });
     list.appendChild(cs);
-    list.appendChild(el('p','settings-hint','Claude only gets a task when the others can’t do it (it needs the browser, your inbox or a photo) or they’re out of usage. Inbox tasks always need Claude. Pick Claude on a task’s pill to send it straight there.'));
+    list.appendChild(el('p','settings-hint','Claude only gets a task when the others can’t do it or are out of usage.'));
     list.lastChild.style.margin='6px 0 0';
     // the mini PC may hand research to these AIs as helpers (never private tasks or his details)
     const hs=el('label','switch'); hs.style.marginTop='6px'; const hc=document.createElement('input'); hc.type='checkbox'; hc.checked=ai.helpers;
@@ -324,7 +324,7 @@ if(window.desktop&&window.desktop.aiStatus){
     hs.appendChild(el('span','','The local model can send research to these as helpers'));
     hc.addEventListener('change',function(){ save({helpers:hc.checked}); });
     list.appendChild(hs);
-    list.appendChild(el('p','settings-hint','Up to 4 questions at once, spread across the AIs above. Private tasks and your details never go out.'));
+    list.appendChild(el('p','settings-hint','Up to 4 questions at once across the AIs above. Private tasks never go out.'));
     list.lastChild.style.margin='6px 0 0';
   }
   /* the usage pool: one bar per AI that's on. Claude's are its real 5-hour and weekly limits; Gemini counts
@@ -333,6 +333,70 @@ if(window.desktop&&window.desktop.aiStatus){
   let use=null, useBusy=false;
   const pctTxt=function(x){ return Math.round((x||0)*100)+'%'; };
   const atTime=function(ms){ return new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}); };
+  const usageOn=function(){ return ai.order.filter(function(p){ return p.on; }).map(function(p){ return p.id; }); };
+  /* what this computer can say by itself: {id, name, pct, text, out, share}. share marks a real reading (true,
+     or the time it resets): those are the rows his other devices get to show (usage-share.js) */
+  function usageRows(){
+    const rows=[]; let cur=null;
+    const row=function(name,pct,text,out,share){ rows.push({id:cur,name:name,pct:pct,text:text,out:!!out,share:share||false}); };
+    const u=use||{};
+    usageOn().forEach(function(id){
+      cur=id;
+      const acct=acctOf(id);
+      if(acct){ // its own limits aren't read: only whether it's sitting out
+        if(acct.held)row(ai.names[id],1,'out until '+fmtWhen(acct.held),true);
+        else row(ai.names[id],null,acct.ready?'ready · its own usage isn’t shown here':'not set up');
+        return; }
+      if(id==='claude'){
+        const c=u.claude;
+        // sign-ins and keys stay on each computer, so one that was never signed in has nothing to read
+        if(ai.claude&&!ai.claude.installed){ row('Claude',null,'Claude Code isn’t installed on this computer'); return; }
+        if(ai.claude&&!ai.claude.signedIn){ row('Claude',null,'not signed in on this computer · sign in under AI connections below'); return; }
+        if(!c){ row('Claude · 5h',null,use?'no reading yet':'checking…'); return; }
+        if(c.out){ row('Claude',1,'out until '+(c.out===true?'it resets':fmtWhen(c.out)),true,c.out); return; }
+        row('Claude · 5h',c.pct,pctTxt(c.pct)+' used'+(c.fiveReset?' · resets '+atTime(c.fiveReset):''),false,c.fiveReset||true);
+        row('Claude · week',c.week,pctTxt(c.week)+' used'+(c.weekReset?' · resets '+fmtWhen(c.weekReset):''),false,c.weekReset||true);
+      } else if(id==='gemini'){
+        const g=u.gemini;
+        if(!ai.gemini.hasKey){ row('Gemini',null,'no key yet'); return; }
+        if(!g){ row('Gemini',null,'…'); return; }
+        if(g.out){ row('Gemini',1,'out until '+fmtWhen(g.out),true,g.out); return; }
+        row('Gemini',g.pct,g.perDay?g.calls+' of '+g.perDay+' today':g.calls+' today · daily limit not hit yet',false,true);
+      } else if(id==='openai'){
+        const o=u.openai;
+        if(ai.openai.via==='chatgpt'){
+          if(!ai.openai.codex.signedIn){ row('ChatGPT',null,'not signed in'); return; }
+          if(!o){ row('ChatGPT',null,'…'); return; }
+          const pl=o.plan, runs=o.calls+' run'+(o.calls===1?'':'s')+' · '+o.tokensText+' tokens this month';
+          if(!pl||!pl.windows.length){ row('ChatGPT',null,runs+(pl?'':' · limit not read yet'),false,true); return; }
+          if(pl.out){ row('ChatGPT',1,'out until '+(pl.out===true?'it resets':fmtWhen(pl.out)),true,pl.out); return; }
+          // Codex names each window by its length: 5 hours, a week, 30 days on the free plan
+          const span=function(m){ return !m?'':m<=1440?' · '+Math.round(m/60)+'h':m<=10080?' · week':' · month'; };
+          pl.windows.forEach(function(w,i){
+            row('ChatGPT'+span(w.mins),w.used,pctTxt(w.used)+' used'+(w.resetsAt?' · resets '+fmtWhen(w.resetsAt):'')+(i===pl.windows.length-1?' · '+runs:''),false,w.resetsAt||true);
+          });
+          return; }
+        if(!ai.openai.hasKey){ row('ChatGPT',null,'no key yet'); return; }
+        row('ChatGPT',null,o?o.calls+' calls · '+o.tokensText+' tokens this month (pay as you go)':'…',false,!!o);
+      } else if(ai[id]&&ai[id].compat){
+        const o=u[id];
+        if(!ai[id].hasKey){ row(ai.names[id],null,'no key yet'); return; }
+        const rt=o&&o.rate; // Groq's own count of requests left today
+        if(rt){
+          if(o.out){ row(ai.names[id],1,'out until '+(o.out===true?'it resets':fmtWhen(o.out)),true,o.out); return; }
+          row(ai.names[id],o.pct,rt.left+' of '+rt.limit+' requests left today'+(rt.resetsAt&&rt.left<rt.limit?' · full again '+fmtWhen(rt.resetsAt):''),false,rt.resetsAt||true);
+          return; }
+        row(ai.names[id],null,o?o.calls+' calls · '+o.tokensText+' tokens this month (free tier)':'0 calls this month (free tier)',false,!!o);
+      } else if(id==='openrouter'){
+        const o=u.openrouter;
+        if(!ai.openrouter.hasKey){ row('OpenRouter',null,'no key yet'); return; }
+        if(!o){ row('OpenRouter',null,'…'); return; }
+        const cr=o.credit;
+        row('OpenRouter',o.pct,cr?'$'+Number(cr.usage||0).toFixed(2)+(cr.limit?' of $'+cr.limit:' used · no limit set'):o.calls+' calls this month',false,true);
+      }
+    });
+    return rows;
+  }
   function usageDraw(){
     const box=$('aiUsage'); box.innerHTML='';
     if(!ai)return;
@@ -343,7 +407,8 @@ if(window.desktop&&window.desktop.aiStatus){
     const rf=el('button','ghost mono',useBusy?'checking…':'↻'); rf.title='Check again now'; rf.disabled=useBusy;
     rf.addEventListener('click',function(){ usageLoad(true); });
     head.appendChild(rf); wrap.appendChild(head);
-    const row=function(name,pct,text,out){
+    const draw=function(x){
+      const name=x.name, pct=x.pct, text=x.text, out=x.out;
       const r=el('div',''); r.style.cssText='display:flex;align-items:center;gap:10px;margin-top:8px';
       const n=el('span','',name); n.style.cssText='width:96px;flex:none;font-size:13px';
       const track=el('div',''); track.style.cssText='flex:1;height:8px;border-radius:4px;background:var(--chip);overflow:hidden;min-width:60px';
@@ -353,67 +418,27 @@ if(window.desktop&&window.desktop.aiStatus){
       const t=el('span','mono',text); t.style.cssText='flex:1.3;font-size:11px;color:'+(out?'var(--late)':'var(--muted)')+';text-transform:none;letter-spacing:0';
       r.appendChild(n); r.appendChild(track); r.appendChild(t); wrap.appendChild(r);
     };
-    const on=ai.order.filter(function(p){ return p.on; }).map(function(p){ return p.id; });
-    if(!on.length){ wrap.appendChild(el('p','settings-hint','No AI is switched on.')); box.appendChild(wrap); return; }
-    const u=use||{};
-    on.forEach(function(id){
-      const acct=acctOf(id);
-      if(acct){ // its own limits aren't read: only whether it's sitting out
-        if(acct.held)row(ai.names[id],1,'out until '+fmtWhen(acct.held),true);
-        else row(ai.names[id],null,acct.ready?'ready · its own usage isn’t shown here':'not set up');
-        return; }
-      if(id==='claude'){
-        const c=u.claude;
-        if(!c){ row('Claude · 5h',null,use?'no reading yet':'checking…'); return; }
-        if(c.out){ row('Claude',1,'out until '+(c.out===true?'it resets':fmtWhen(c.out)),true); return; }
-        row('Claude · 5h',c.pct,pctTxt(c.pct)+' used'+(c.fiveReset?' · resets '+atTime(c.fiveReset):''));
-        row('Claude · week',c.week,pctTxt(c.week)+' used'+(c.weekReset?' · resets '+fmtWhen(c.weekReset):''));
-      } else if(id==='gemini'){
-        const g=u.gemini;
-        if(!ai.gemini.hasKey){ row('Gemini',null,'no key yet'); return; }
-        if(!g){ row('Gemini',null,'…'); return; }
-        if(g.out){ row('Gemini',1,'out until '+fmtWhen(g.out),true); return; }
-        row('Gemini',g.pct,g.perDay?g.calls+' of '+g.perDay+' today':g.calls+' today · daily limit not hit yet');
-      } else if(id==='openai'){
-        const o=u.openai;
-        if(ai.openai.via==='chatgpt'){
-          if(!ai.openai.codex.signedIn){ row('ChatGPT',null,'not signed in'); return; }
-          if(!o){ row('ChatGPT',null,'…'); return; }
-          const pl=o.plan, runs=o.calls+' run'+(o.calls===1?'':'s')+' · '+o.tokensText+' tokens this month';
-          if(!pl||!pl.windows.length){ row('ChatGPT',null,runs+(pl?'':' · limit not read yet')); return; }
-          if(pl.out){ row('ChatGPT',1,'out until '+(pl.out===true?'it resets':fmtWhen(pl.out)),true); return; }
-          // Codex names each window by its length: 5 hours, a week, 30 days on the free plan
-          const span=function(m){ return !m?'':m<=1440?' · '+Math.round(m/60)+'h':m<=10080?' · week':' · month'; };
-          pl.windows.forEach(function(w,i){
-            row('ChatGPT'+span(w.mins),w.used,pctTxt(w.used)+' used'+(w.resetsAt?' · resets '+fmtWhen(w.resetsAt):'')+(i===pl.windows.length-1?' · '+runs:''));
-          });
-          return; }
-        if(!ai.openai.hasKey){ row('ChatGPT',null,'no key yet'); return; }
-        row('ChatGPT',null,o?o.calls+' calls · '+o.tokensText+' tokens this month (pay as you go)':'…');
-      } else if(ai[id]&&ai[id].compat){
-        const o=u[id];
-        if(!ai[id].hasKey){ row(ai.names[id],null,'no key yet'); return; }
-        const rt=o&&o.rate; // Groq's own count of requests left today
-        if(rt){
-          if(o.out){ row(ai.names[id],1,'out until '+(o.out===true?'it resets':fmtWhen(o.out)),true); return; }
-          row(ai.names[id],o.pct,rt.left+' of '+rt.limit+' requests left today'+(rt.resetsAt&&rt.left<rt.limit?' · full again '+fmtWhen(rt.resetsAt):''));
-          return; }
-        row(ai.names[id],null,o?o.calls+' calls · '+o.tokensText+' tokens this month (free tier)':'0 calls this month (free tier)');
-      } else if(id==='openrouter'){
-        const o=u.openrouter;
-        if(!ai.openrouter.hasKey){ row('OpenRouter',null,'no key yet'); return; }
-        if(!o){ row('OpenRouter',null,'…'); return; }
-        const cr=o.credit;
-        row('OpenRouter',o.pct,cr?'$'+Number(cr.usage||0).toFixed(2)+(cr.limit?' of $'+cr.limit:' used · no limit set'):o.calls+' calls this month');
-      }
-    });
+    // an AI this computer has no reading of (not signed in here, no key here) shows what another device read
+    const now=Date.now(), others=usageShareOthers(window.devState&&window.devState.doc,window.deviceId?window.deviceId():null,now);
+    const rows=usageShareMerge(usageRows(),others,usageOn(),now);
+    if(!rows.length)wrap.appendChild(el('p','settings-hint','No AI is switched on.'));
+    rows.forEach(draw);
     box.appendChild(wrap);
   }
+  // what this computer reads goes up with its entry in the devices list (devices.js deviceMe), for the ones that can't
+  function usageShare(){ if(ai)window.usageShared=usageShareMine(usageRows(),Date.now()); }
   function usageLoad(refresh){
     if(!window.desktop.aiUsage||useBusy)return;
     useBusy=true; usageDraw();
-    window.desktop.aiUsage(refresh).then(function(u){ use=u; }).catch(function(){}).then(function(){ useBusy=false; usageDraw(); });
+    window.desktop.aiUsage(refresh).then(function(u){ use=u; return window.desktop.aiStatus(); })
+      .then(function(s){ if(ai&&s&&s.claude)ai.claude=s.claude; }) // the sign-in check finishes a few seconds after start
+      .catch(function(){}).then(function(){ useBusy=false; usageShare(); usageDraw(); });
   }
+  // a look at the readings as they stand (no AI is asked anything) keeps what's shared with his other devices current
+  setInterval(function(){
+    if(!ai||useBusy||!window.desktop.aiUsagePeek)return;
+    window.desktop.aiUsagePeek().then(function(u){ if(u){ use=u; usageShare(); } }).catch(function(){});
+  },5*60*1000);
   window.desktop.aiStatus().then(function(s){ ai=s; aiDraw(); usageLoad(false); }).catch(function(){ $('aiSection').hidden=true; $('aiUsage').hidden=true; });
 }
 /* Course calendars: Blackboard / D2L iCal links → School list (desktop only; the links stay in its
@@ -644,7 +669,7 @@ function drawHowtos(){
   const box=$('howtosList'); if(!box||!window.desktop||!window.desktop.howtosList)return;
   window.desktop.howtosList().then(function(list){
     box.innerHTML='';
-    if(!list.length){ box.appendChild(el('p','settings-hint','Nothing yet. Notes appear here as Agent tasks finish.')); return; }
+    if(!list.length){ box.appendChild(el('p','settings-hint','Nothing yet.')); return; }
     list.forEach(function(h){
       // one line each; tap to see the note
       const row=el('div','howto'), head=el('div','howto-head'), body=el('div','howto-body');
@@ -707,7 +732,7 @@ function drawActions(){
     return !q||(r.text+' '+r.task).toLowerCase().indexOf(q)!==-1;
   }).slice(0,LOG_MAX);
   box.innerHTML='';
-  if(!rows.length){ box.appendChild(el('p','settings-hint',q?'Nothing in the log matches that.':'Nothing yet. Lines appear here as the Agent works: what it did, what it answered, what you told it.')); return; }
+  if(!rows.length){ box.appendChild(el('p','settings-hint',q?'Nothing in the log matches that.':'Nothing yet.')); return; }
   rows.forEach(function(r){
     const row=el('div','howto log-row'), head=el('div','howto-head');
     head.appendChild(el('span','log-kind '+r.kind,LOG_KINDS[r.kind]));
@@ -912,3 +937,5 @@ document.addEventListener('keydown',function(e){
   else if(e.key==='Enter'){ e.preventDefault(); toggleExpand(t); }
   else if(e.key==='Escape'){ state.selectedId=null; render(); }
 });
+// a phone: the round button beside the floating tab bar opens Settings (styles.css .nav-round)
+$('navSettings').addEventListener('click',function(){ $('settingsBtn').click(); });

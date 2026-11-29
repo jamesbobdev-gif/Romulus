@@ -394,7 +394,7 @@ function healthTraining(title,days,today,setYmd){
   if(mw){
     const goal=Number(mw[2])*(/^k/.test(mw[3])?KG_LB:1), losing=/lose|drop/.test(mw[1]);
     const ks=Object.keys(days).filter(function(d){ return days[d].weightKg&&d<=today; }).sort();
-    if(!ks.length)return {text:'No weight readings yet (a scale or app that writes to your phone’s health store)'};
+    if(!ks.length)return {text:'No weight readings yet'};
     const start=ks.find(function(d){ return d>=(setYmd||ks[0]); })||ks[0], first=hLb(days[start].weightKg), now=hLb(days[ks[ks.length-1]].weightKg);
     const moved=Math.round((losing?first-now:now-first)*10)/10;
     return {text:(losing?'Down ':'Up ')+Math.max(0,moved)+' of '+goal+' lb (now '+now+' lb)',pct:Math.max(0,Math.min(100,Math.round(100*moved/goal)))};
@@ -545,13 +545,13 @@ if(typeof document!=='undefined')(function(){
     manage.hidden=!(s&&s.available==='yes'&&(s.steps||s.exercise||s.sleep));
     if(!s)return say('');
     if(s.available==='no')return say(STORE+' isn’t available on this phone.');
-    if(s.available==='install')return say('Health Connect needs installing or updating from Google Play.');
+    if(s.available==='install')return say('Install or update Health Connect from Google Play.');
     if(!healthOn())return say('');
     if(!s.granted){
       const some=['steps','exercise','sleep'].filter(function(k){ return s[k]; });
       return say(some.length?'Reading '+some.join(' and ')+' only. Allow the rest in '+STORE+'.':'Romulus isn’t allowed to read '+STORE+'.');
     }
-    say((healthProfile()?'Reading steps, exercise and sleep. Your computer sees the daily totals, encrypted.':'Reading steps, exercise and sleep. They stay on this phone until sync is on.')+
+    say((healthProfile()?'Reading steps, exercise and sleep.':'Reading steps, exercise and sleep. On this phone only until sync is on.')+
       (healthIos()?' A number that stays blank wasn’t allowed: the Health app, Sharing, Apps, Romulus.':''));
   }
   function refresh(){ cap.nativePromise('Health','status',{}).then(function(s){
@@ -698,10 +698,10 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
       }
       wrap.appendChild(head);
       if(msg)wrap.appendChild(el('p','settings-hint',msg));
-      else if(!healthOn())wrap.appendChild(el('p','settings-hint','Not connected. Once connected, the daily totals of steps, exercise and sleep reach your computer too, encrypted.'));
+      else if(!healthOn())wrap.appendChild(el('p','settings-hint','Not connected.'));
     }
     if(t||live){
-      if(!live&&sd!==today())wrap.appendChild(el('p','settings-hint','Today’s numbers come once Romulus opens on your phone. These are from '+hDay(sd)+'.'));
+      if(!live&&sd!==today())wrap.appendChild(el('p','settings-hint','Open Romulus on your phone for today’s numbers. These are from '+hDay(sd)+'.'));
       wrap.appendChild(drawTop(t,sd));
       // the rest of the day, and the latest weight: only the ones the phone has something for
       const days=state.health.days, tk=today(), extra=el('div','health-tiles health-tiles-more');
@@ -727,7 +727,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
       }
       // Apple Health never says which reads were allowed: a kind said no to simply comes back empty
       if(cap&&healthIos()&&(!t||typeof t.steps!=='number'||typeof t.exerciseMin!=='number'||typeof t.sleepMin!=='number'))
-        wrap.appendChild(el('p','settings-hint','A blank number means nothing logged yet, or not allowed: the Health app, Sharing, Apps, Romulus.'));
+        wrap.appendChild(el('p','settings-hint','Blank means nothing logged, or not allowed: Health app, Sharing, Apps, Romulus.'));
     }
     return wrap;
   };
@@ -781,7 +781,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
     winp.value=w?String(w.lb):''; winp.addEventListener('input',function(){ planEdit=true; });
     wf.appendChild(winp); wf.appendChild(el('span','health-plan-unit','lb'));
     wrow.appendChild(wf);
-    const wsay=el('span','settings-hint health-weight-say',w?weightSay(w)+'. The Agent uses it for targets like 1 g of protein per pound.':'Type it, or let your phone fill it in. The Agent uses it for targets like 1 g of protein per pound.');
+    const wsay=el('span','settings-hint health-weight-say',w?weightSay(w)+'.':'Type it, or let your phone fill it in.');
     wrow.appendChild(wsay);
     // a phone that's connected but wasn't allowed to read weight (connected before weight was asked for)
     const hcap=healthCap();
@@ -792,10 +792,10 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
     }
     card.appendChild(wrow);
     const say=el('p','settings-hint health-plan-say');
-    say.textContent=plan?macroPlanSay(plan,today())+'. The Agent buys your groceries to add up to this, for you alone.'
-      :'Set what you want to eat a day and the Agent buys groceries that add up to it (the 2-week order, or when you ask).';
+    say.textContent=plan?macroPlanSay(plan,today())+'. The Agent buys groceries to match.'
+      :'Set what you eat a day and the Agent buys groceries to match.';
     card.appendChild(say);
-    if(plan&&plan.source)card.appendChild(el('p','settings-hint health-plan-src','Set by the Agent from “'+plan.source+'”. Change the numbers here, or ask it for changes on that task.'));
+    if(plan&&plan.source)card.appendChild(el('p','settings-hint health-plan-src','Set by the Agent from “'+plan.source+'”.'));
     // what a food app logged today, against the plan
     const ate=healthFoodSay(state.health.days[today()],plan);
     if(ate)card.appendChild(el('p','health-plan-ate','Logged today: '+ate));
@@ -835,7 +835,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
     const list=state.tasks.filter(function(t){ return !t.done&&taskWs(t)!=='agent'&&t.tag==='health'&&!healthGoal(t.title); })
       .sort(function(a,b){ return String(a.due||'9999').localeCompare(String(b.due||'9999'))||(a.created||0)-(b.created||0); });
     wrap.appendChild(el('h3','settings-subhead','Training'));
-    if(!list.length){ wrap.appendChild(el('p','settings-hint','Say or type a goal like “I want to bench 225 by March” or “I want to run a half marathon” and it lands here.')); return wrap; }
+    if(!list.length){ wrap.appendChild(el('p','settings-hint','Say a goal, like “I want to bench 225 by March”.')); return wrap; }
     const ul=el('div','health-goals'), tk=today();
     list.forEach(function(t){
       const row=el('button','health-goal health-train');
@@ -869,7 +869,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
     const list=healthWorkouts(state.health.days,today(),14);
     const wrap=el('div','health-goals-sec');
     wrap.appendChild(el('h3','settings-subhead','Workouts'));
-    if(!list.length){ wrap.appendChild(el('p','settings-hint','Workouts your watch or apps (Strava, Samsung Health, Hevy, Apple Watch...) record show up here on their own.')); return wrap; }
+    if(!list.length){ wrap.appendChild(el('p','settings-hint','Workouts from your watch or apps show up here.')); return wrap; }
     const ul=el('div','health-workouts');
     list.slice(0,20).forEach(function(w){
       const row=el('div','health-workout');

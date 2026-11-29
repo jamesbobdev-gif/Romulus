@@ -1,6 +1,6 @@
 /* kitchen:ideas — the Kitchen tab's "Suggest meals" (renderer/js/kitchen.js): his pantry and recipes come from the
    page, his preferences from the synced ':prefs' row and his usual groceries from his grocery orders. One ask,
-   Lupa first so it stays home when it can, then his cloud AIs in his order (main/overlay.js readPicture with no
+   his cloud AIs in his order, and Lupa only when none of them answers (main/overlay.js readPicture with no
    picture). The prompt and the answer's clean-up are in agent/meal-ideas.js.
    With follow set it's a question or change on one idea instead (follow below).
    kitchen:photo — the Kitchen tab's pantry photos: groceries to add, or a meal that used some of the pantry.
@@ -14,6 +14,7 @@ const mealPrep = require('../agent/meal-prep');
 const { agentRow } = require('../agent/task-context');
 const { newestGroceryList, macroBrief } = require('../agent/grocery');
 
+const CLOUD_FIRST = { cloudFirst: true }; // every Kitchen ask: his own AI order, Lupa last
 let ctx = null; // { dataFile, readPicture, agentLog }
 let asking = false, reading = false, planning = false;
 const IDEAS_TOKENS = 6000;
@@ -47,7 +48,7 @@ async function ideas(_e, req) {
     // room for six whole recipes (2000 tokens cut them off), and the cloud when Lupa's answer has no meals in it
     let r = null, meals = [];
     for (let tries = 0; tries < 2 && !meals.length; tries++) { // an answer that isn't meals gets one quiet second ask
-      r = await ctx.readPicture(question, null, IDEAS_TOKENS, (text) => mealIdeas.parse(text).length > 0);
+      r = await ctx.readPicture(question, null, IDEAS_TOKENS, (text) => mealIdeas.parse(text).length > 0, CLOUD_FIRST);
       if (!r || !r.text) { ctx.agentLog('meal ideas: ' + ((r && r.why) || 'no answer')); return { why: (r && r.why) || 'No answer.' }; }
       meals = mealIdeas.parse(r.text);
       ctx.agentLog('meal ideas: ' + meals.length + ' from ' + r.via);
@@ -68,7 +69,7 @@ async function follow(f, pantry) {
   try {
     const prefs = await agentRow(':prefs').catch(() => '');
     const question = mealIdeas.followPrompt() + '\n' + mealIdeas.followInput({ meal: f.meal, talk: f.talk, said, pantry, prefs });
-    const r = await ctx.readPicture(question, null);
+    const r = await ctx.readPicture(question, null, undefined, undefined, CLOUD_FIRST);
     if (!r || !r.text) { ctx.agentLog('meal follow-up: ' + ((r && (r.detail || r.why)) || 'no answer')); return { why: (r && r.why) || 'No answer.' }; }
     const out = mealIdeas.parseFollow(r.text);
     ctx.agentLog('meal follow-up: ' + (out ? (out.meal ? 'changed' : 'answered') : 'unusable') + ' from ' + r.via);
@@ -92,7 +93,7 @@ async function photo(_e, req) {
   if (mode === 'meal' && !pantry.length) return { why: 'The pantry is empty, so there is nothing to take out.' };
   reading = true;
   try {
-    const r = await ctx.readPicture(pantryPhoto.prompt(mode, pantry, said), said ? null : { mime, b64 });
+    const r = await ctx.readPicture(pantryPhoto.prompt(mode, pantry, said), said ? null : { mime, b64 }, undefined, undefined, CLOUD_FIRST);
     if (!r || !r.text) { ctx.agentLog('pantry photo: ' + ((r && (r.detail || r.why)) || 'no answer')); return { why: (r && r.why) || 'No answer.' }; }
     const out = pantryPhoto.parse(mode, r.text);
     const n = mode === 'meal' ? out.used.length : out.items.length;
@@ -114,7 +115,7 @@ async function week(_e, req) {
   try {
     const slots = mealPrep.slotsOf(Array.isArray(req.slots) ? req.slots : []);
     const question = mealPrep.prompt(slots) + '\n' + await askData(req, pantry);
-    const r = await ctx.readPicture(question, null, 8000);
+    const r = await ctx.readPicture(question, null, 8000, undefined, CLOUD_FIRST);
     if (!r || !r.text) { ctx.agentLog('week plan: ' + ((r && r.why) || 'no answer')); return { why: (r && r.why) || 'No answer.' }; }
     const w = mealPrep.parse(r.text, slots);
     ctx.agentLog('week plan: ' + (w ? w.prep.length + ' dishes, ' + w.days.length + ' days' : 'unusable') + ' from ' + r.via);

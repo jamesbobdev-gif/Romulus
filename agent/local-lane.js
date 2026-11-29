@@ -211,13 +211,11 @@ async function localStatus({ direct = false } = {}) {
 }
 // his latest reply is a yes to submitting what the mini PC last asked about
 function localApproved(t) {
-  const hist = Array.isArray(t.history) ? t.history : [];
-  // with no reply waiting, only what he wrote after that ask counts (agent-browser.js saidYes)
-  const askAt = hist.map((h) => h.who === 'claude' && h.lane === 'local').lastIndexOf(true);
-  const lastYou = String(t.reply || (hist.slice(askAt + 1).filter((h) => h.who === 'you').slice(-1)[0] || {}).text || '');
-  const asked = (hist[askAt] || {}).text || '';
+  // the newest note must be the mini PC's own ask, and only what he wrote after it counts (helpers.answerTo)
+  const { ask, said } = helpers.answerTo(t);
+  const asked = ask && ask.lane === 'local' ? String(ask.text || '') : '';
   // Holo4 writes the ask its own ways: Reply **yes**, Reply "yes", **Reply “yes” to submit it.**
-  return helpers.isYesTo(lastYou, asked) && /reply\s*[*"“”'‘’]*\s*yes\b/i.test(asked);
+  return helpers.isYesTo(said, asked) && /reply\s*[*"“”'‘’]*\s*yes\b/i.test(asked);
 }
 const LOCAL_BROWSER_RULES = `
 
@@ -646,6 +644,7 @@ async function runLocalTask(c, t) {
     cal.events.slice(0, 60).map((e) => '- ' + String(e.start).replace('T', ' ').slice(0, 16) + ' ' + e.title + (e.where ? ' @ ' + e.where : '') + (e.invitedBy ? ' (invited by ' + e.invitedBy + ')' : '')).join('\n') : '';
   // Qwen's browser, when the mini PC's is reachable: locked to the task's links + his allowed sites
   let browser = null, sites = [], mySites = [];
+  let lockAllow = []; // what the browser lock let this run open (set where the browser starts, just below)
   const money = isMoneyTask(t);
   if (money) t.financeSeen = true; // from here on, this task stays on the mini PC (routing.privateMatch)
   // a coach task (agent/coach.js) or a study plan (agent/study-plan.js) goes through his courses, noting what it
@@ -700,7 +699,6 @@ async function runLocalTask(c, t) {
   const schools = courseSites.schoolHosts(classes, prefs); // his real Blackboard / D2L, for when it strays onto the companies' sites
   if (earlier.length) agentLog('local: ' + earlier.length + ' how-to(s) from earlier tasks');
   const noted = new Set(taskNotes.map((n) => n.name)), visited = new Set(), wanted = new Set(); // wanted: sites its browser refused (agent/local-sites.js)
-  let lockAllow = []; // what the browser lock let this run open
   // 40 browser steps; once it's filling forms, up to 120 (a 30-page questionnaire takes ~2 a page:
   // fill_form, then Next). A shopping task with 120 went round in circles for too long
   // a coach task goes through the assignment, its files and rubric, the week's material and announcements: more room than shopping
@@ -752,7 +750,9 @@ async function runLocalTask(c, t) {
   let lookedFirst = false; // sent once to the class site before asking him for what's there (agent/course-sites.js lookFirst)
   let askedMissing = false; // a coach task sent back once to look for the instructions, rubric, format or due date it hasn't noted
   let askedPin = false; // a "chapter 8" task sent back once to find out what it is before finishing (agent/find-out.js)
+  let askedWhat = false; // sent back once to say what it ended up doing, after a bare "Done."
   let textCalls = 0; // tool calls it wrote as text (the run log counts them)
+  let turnedInSeen = 0; // pages of this task's own item that said every attempt is used (agent/course-sites.js turnedIn)
   let stepsUsed = 0; // steps the loop ran (the run log records it after the try below, so it is declared out here)
   const started = Date.now();
   agentLog('local: working "' + String(t.title).slice(0, 60) + '" on ' + c.model + (skills.length ? ' (skills: ' + skills.map((s) => s.name).join(', ') + ')' : ''));
@@ -829,6 +829,13 @@ async function runLocalTask(c, t) {
         askedPin = true; final = null;
         messages.push({ role: 'user', content: findOut.NOT_PINNED });
         show('\nIt hasn\'t found which class this is yet: looking once more…\n', true);
+        continue;
+      }
+      // a bare "Done." tells him nothing: sent back once to say what it ended up doing (agent/local-answer.js)
+      if (!askedWhat && !coaching && !sweeping && step < maxSteps - 2 && localAnswer.bareNote(final.note)) {
+        askedWhat = true; final = null; wantJson = true;
+        messages.push({ role: 'user', content: localAnswer.ASK_WHAT_DONE });
+        show('\nSaying what it ended up doing…\n', true);
         continue;
       }
       break;
@@ -949,6 +956,15 @@ async function runLocalTask(c, t) {
           const warn = (r.text.match(/^Heads up: (a popup is open|the page says)[^\n]*/m) || [])[0];
           if (warn) show(warn.slice(0, 200) + '\n', true);
           if (!result) result = r.text;
+          // every attempt used: he already turned it in. Said on the page's result; a second sighting on the
+          // task's own page ends the run (the class sweep and coach mode read such pages on purpose)
+          const gone = !sweeping && !coaching && !r.failed && courseSites.turnedIn(r.text);
+          if (gone) {
+            result += '\n\n(' + gone + ')'; checkedClaim = true; // the page shows it was submitted
+            show('Already turned in: no attempts left\n', true);
+            const about = String(t.title || '').toLowerCase().replace(/^\s*(homework|quiz|assignment|exam|test)\s*:\s*/, '').trim();
+            if (about && String(page.title || '').toLowerCase().includes(about) && ++turnedInSeen >= 2) { forceAnswer = true; show('Nothing left to do here: wrapping up\n', true); }
+          }
           if (r.blocked && ++blocked >= 2) { forceAnswer = true; show('Stuck repeating itself: wrapping up\n', true); }
           // a page with a form it hasn't run form mode on yet: point it there
           else if (!r.failed && !formsFilled[(page.url || '') + '|' + formMode.formFields(page).map((f) => f.label).join('|')] && formMode.formFields(page).filter((f) => !f.now).length >= 2) result += '\n\n(This page has a form: call fill_form to fill it in one go.)';
@@ -1031,6 +1047,12 @@ async function runLocalTask(c, t) {
   if (real.length < offered.length) {
     agentLog('local: dropped ' + (offered.length - real.length) + ' option(s) with links it never saw');
     final.note = String(final.note || '') + '\n\n(' + (offered.length - real.length) + ' suggestion(s) removed: their links weren’t on any page I read.)';
+  }
+  // still nothing about what happened: the run's own facts instead of a bare "Done." A "done" it can't back
+  // up (nothing submitted) comes back to him as a question, not as finished
+  if (!coaching && !sweeping && localAnswer.bareNote(final.note)) {
+    final.note = localAnswer.whatItDid({ sites: [...visited], submitted: submittedNow, typed });
+    if (!submittedNow) final.status = 'needs-you';
   }
   const opts = real.length ? (await Promise.all(real.slice(0, 6).map((o) => enrichOption(o, 'local')))).filter(Boolean) : [];
   // words waiting on his yes, shown in full so he can read and edit them: what it really typed into the

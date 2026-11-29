@@ -17,9 +17,10 @@ const studyPlan = require('./study-plan');
 const courseSites = require('./course-sites');
 const { cloudOrder, cloudReady, runOrder, homeCloud, claudeLast, couldntDo, PINNED_CLOUDS, acctCfg, nameOf } = require('./ai-connections');
 const accounts = require('./ai-accounts');
-const { BROWSER_DENIED, findNode, prepareAgentBrowser, mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, saidYes, approvedHostsFor, STORE_HOSTS, stepsFile, spentFile, closeStoreTabs, SHOPS, SHOPS_DENIED, shopAgents, formFiles } = require('./agent-browser');
+const { BROWSER_DENIED, findNode, prepareAgentBrowser, mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, saidYes, approvedHostsFor, approvedAddressesFor, STORE_HOSTS, stepsFile, spentFile, closeStoreTabs, SHOPS, SHOPS_DENIED, shopAgents, formFiles } = require('./agent-browser');
 const { trimRunLog, offline } = require('./helpers');
 const agentFiles = require('./agent-files');
+const fileSeal = require('./file-seal');
 const supabase = require('./supabase');
 const runLive = require('./run-live');
 const taskTabs = require('./task-tabs');
@@ -73,7 +74,7 @@ let live = null; // the current run's plan, steps and his mid-run messages (agen
    emptied when the run ends, so they never sit in an AI's settings → the MCP config's path. No mailbox: the tools
    say so, and the run tells him. */
 const mailDir = () => path.join(ctx.userData(), 'agent-mail');
-async function prepareMailTools(final) {
+async function prepareMailTools(final, to) {
   const dir = mailDir();
   fs.mkdirSync(dir, { recursive: true });
   const script = path.join(dir, 'mail-mcp.js'), acctFile = path.join(dir, 'accounts.json'), cfgFile = path.join(dir, 'mcp.json');
@@ -87,6 +88,7 @@ async function prepareMailTools(final) {
     : 'mail: no mailbox connected (Settings → Calendars): the run will say so');
   fs.writeFileSync(acctFile, JSON.stringify(list), { mode: 0o600 });
   const node = findNode(), env = { MAIL_ACCOUNTS_FILE: acctFile, MAIL_FINAL: final ? '1' : '0' };
+  if (final) env.MAIL_FINAL_TO = JSON.stringify(Array.isArray(to) ? to : []); // who his yes covered (mail-mcp.js needNamed)
   if (!node) env.ELECTRON_RUN_AS_NODE = '1'; // no node on this computer: the app's own, run as node
   fs.writeFileSync(cfgFile, JSON.stringify({ mcpServers: { mail: { command: node || process.execPath, args: [script], env } } }));
   return cfgFile;
@@ -235,8 +237,10 @@ async function startAgentRun() {
       try {
         const r = await fetch(keep[i], { signal: AbortSignal.timeout(15000) });
         if (!r.ok) continue;
-        const buf = Buffer.from(await r.arrayBuffer());
+        let buf = Buffer.from(await r.arrayBuffer());
         if (buf.length > 6 * 1024 * 1024) continue;
+        // encrypted on the device that attached it (agent/file-seal.js): opened here, on his own computer, for Claude to look at
+        if (fileSeal.attSealed(keep[i])) buf = fileSeal.open(a.syncKey, buf, fileSeal.ATT_INFO);
         const dir = path.join(attDir, t.id); fs.mkdirSync(dir, { recursive: true });
         const name = (i + 1) + '.jpg'; fs.writeFileSync(path.join(dir, name), buf);
         files.push({ file: 'attachments/' + t.id + '/' + name, latestReply: (t.replyImages || []).includes(keep[i]) });
@@ -307,7 +311,7 @@ async function startAgentRun() {
     whereHeIsNow: here && nearMe.includes(t.id) ? here : undefined, // from this computer's location, for "near me"
     // a study plan: which site each of his classes is on, so it opens the right one (agent/skills/study-plan.md)
     classSites: studyPlan.isStudy(t) ? (() => { const c = courseSites.courseSites(allTasks); return c.length ? c.map((x) => x.course + ': ' + x.kind + ' https://' + x.host) : undefined; })() : undefined,
-    howTo: (() => { const h = howtosFor(t); return h.length ? h.map(howtos.show) : undefined; })() }));
+    howTo: (() => { const h = howtosFor(t, 'claude'); return h.length ? h.map(howtos.show) : undefined; })() }));
   // skills: the ones matching these tasks go in full; the rest are listed so Claude can open them itself
   const skills = loadSkills();
   // tasks a `browser: yes` skill matches (seat maps, carts, forms): Gemini won't hand those to Flash-Lite
@@ -352,7 +356,7 @@ async function startAgentRun() {
   if (link) agentLog('link wallet: on' + (link.test ? ' (test mode)' : ''));
   // ...they get his mail tools instead, whichever AI answers. Send and trash only when his yes started this run:
   // one task, and his latest reply is the yes to its ask (a yes never unlocks them for another task)
-  const mailCfg = mailRun ? await prepareMailTools(tasks.length === 1 && saidYes(tasks[0])).catch((e) => { agentLog('mail tools: ' + e.message); return null; }) : null;
+  const mailCfg = mailRun ? await prepareMailTools(tasks.length === 1 && saidYes(tasks[0]), approvedAddressesFor(tasks[0])).catch((e) => { agentLog('mail tools: ' + e.message); return null; }) : null;
   const grocer = loadSkills().find((s) => s.name === 'groceries');
   runTimeoutMs = grocer && grocer.match && tasks.some((t) => grocer.match.test(skillText(t))) ? GROCERY_TIMEOUT_MS : AGENT_TIMEOUT_MS;
   // A shopping run (groceries, or a task whose links are store pages) is kept to the stores and the task's own
