@@ -137,7 +137,7 @@ function drawFinSetup(v,st){
   const p1=finInput('password','passphrase (at least '+st.minPassphrase+' characters)');
   const p2=finInput('password','passphrase again');
   [tok,p1,p2].forEach(function(i){ box.appendChild(i); });
-  box.appendChild(el('p','fin-note','The passphrase isn’t saved anywhere and nobody can reset it. If you forget it, choose “forgot your passphrase?” on the lock screen and connect again with a new token. SimpleFIN can only read your accounts. It can’t move money.'));
+  box.appendChild(el('p','fin-note','Nobody can reset the passphrase. Forget it and you connect again with a new token. SimpleFIN can only read your accounts.'));
   const go=el('button','btn-accent',fin.busy?'Connecting…':'Connect'); go.disabled=fin.busy;
   go.addEventListener('click',async function(){
     if(p1.value.length<st.minPassphrase){ finSay('Use at least '+st.minPassphrase+' characters for the passphrase.',true); return drawFinSetup(v,st); }
@@ -167,13 +167,13 @@ function drawFinJoin(v,st){
   const phone=!!finApi.phone;
   box.appendChild(el('h3',null,phone?'Your bank accounts are connected on another device':'Your bank accounts are connected on another computer'));
   box.appendChild(el('p','fin-note',phone
-    ?'Type your Finance passphrase from your computer to use the same SimpleFIN connection on this phone. It then shows the same accounts, history and marks as your computer and opens Finance with your fingerprint. Checking the passphrase can take up to half a minute.'
-    :'Type your Finance passphrase from that computer to use the same SimpleFIN connection here. This computer then shows the same accounts, history and marks, encrypted here under the same passphrase.'));
+    ?'Type your Finance passphrase from your computer. This phone then shows the same accounts and opens Finance with your fingerprint. Checking can take half a minute.'
+    :'Type your Finance passphrase from that computer to see the same accounts here.'));
   const pass=finInput('password','Finance passphrase');
   const go=el('button','btn-accent',fin.busy?'Connecting…':'Connect'); go.disabled=fin.busy;
   const join=async function(){
     if(!pass.value||fin.busy)return;
-    fin.busy=true; finSay(phone?'Checking the passphrase. This can take up to half a minute.':''); go.disabled=true; go.textContent='Connecting…';
+    fin.busy=true; finSay(phone?'Checking. This can take half a minute.':''); go.disabled=true; go.textContent='Connecting…';
     const r=await finNative.financeSetupShared(fin.shared,pass.value).catch(function(e){ return {ok:false,error:e.message}; });
     pass.value=''; fin.busy=false;
     if(!r.ok){ finSay(r.cancelled?'':r.error,!r.cancelled); return drawFinJoin(v,st); }
@@ -211,12 +211,12 @@ function drawFinCsvSetup(v,st){
     back.addEventListener('click',function(){ finSwitchSource(false); });
     auto.appendChild(back);
   }else{
-    auto.appendChild(el('p','fin-note','For accounts that update on their own, install Romulus on your computer or Android phone and connect your banks through SimpleFIN (bridge.simplefin.org, about $15 a year). SimpleFIN can’t be used from a web browser.'));
+    auto.appendChild(el('p','fin-note','For accounts that update on their own, use Romulus on your computer or Android phone with SimpleFIN (about $15 a year).'));
   }
   box.appendChild(auto);
   box.appendChild(el('b',null,'Or from a CSV file'));
   const steps=el('ol','fin-steps');
-  ['On your bank’s website, download your transactions as a CSV file (often under Download, Export or Statements).',
+  ['Download your transactions as a CSV file from your bank’s website.',
    'Choose the file below and name the account.',
    'Pick a passphrase. Your bank data is encrypted with it and kept only on this '+(finNative?'device':'browser')+'.'].forEach(function(t){ steps.appendChild(el('li',null,t)); });
   box.appendChild(steps);
@@ -225,7 +225,7 @@ function drawFinCsvSetup(v,st){
   const p1=finInput('password','passphrase (at least '+st.minPassphrase+' characters)');
   const p2=finInput('password','passphrase again');
   box.appendChild(p1); box.appendChild(p2);
-  box.appendChild(el('p','fin-note','The passphrase isn’t saved anywhere and nobody can reset it. If you forget it, you start again with your CSV files. Nothing here is synced to your other devices.'));
+  box.appendChild(el('p','fin-note','Nobody can reset the passphrase. Forget it and you start again with your CSV files. Nothing here is synced.'));
   const go=el('button','btn-accent',fin.busy?'Adding…':'Add'); go.disabled=fin.busy;
   go.addEventListener('click',async function(){
     if(p1.value.length<st.minPassphrase){ finSay('Use at least '+st.minPassphrase+' characters for the passphrase.',true); return drawFinCsvSetup(v,st); }
@@ -274,7 +274,7 @@ function finCsvFold(d){
   fold.appendChild(el('summary','mono','csv files'));
   fold.open=!!fin.csvOpen;
   fold.addEventListener('toggle',function(){ fin.csvOpen=fold.open; });
-  fold.appendChild(el('p','fin-note','Download newer transactions from your bank now and then and add them here. Rows you’ve already added are skipped.'));
+  fold.appendChild(el('p','fin-note','Add newer transactions from your bank now and then. Rows already added are skipped.'));
   const form=finCsvForm(d.accounts);
   fold.appendChild(form.el);
   const add=el('button','btn-accent',fin.busy?'Adding…':'Add file'); add.disabled=fin.busy;
@@ -309,9 +309,9 @@ function drawFinPair(v){
   const steps=el('ol','fin-steps');
   ['On your computer or other phone, open Finance and unlock it.',
    'At the bottom, open “add another device” and choose Show a code.',
-   'Tap Scan below and point this phone at the code, or type the code. Then use your fingerprint.'].forEach(function(t){ steps.appendChild(el('li',null,t)); });
+   'Tap Scan below or type the code, then use your fingerprint.'].forEach(function(t){ steps.appendChild(el('li',null,t)); });
   box.appendChild(steps);
-  box.appendChild(el('p','fin-note','This phone then gets your accounts from SimpleFIN and prices from Yahoo Finance itself, and opens Finance only with your fingerprint. To match your other devices’ history and marks, it asks for your Finance passphrase once.'));
+  box.appendChild(el('p','fin-note','This phone opens Finance only with your fingerprint. It asks for your Finance passphrase once, to match your other devices.'));
   const done=function(r){
     fin.busy=false;
     if(!r.ok){ finSay(r.cancelled?'':r.error,!r.cancelled); return drawFinPair(v); }
@@ -370,7 +370,7 @@ function drawFinPhoneLocked(v){
   go.addEventListener('click',unlock);
   box.appendChild(go);
   box.appendChild(finMsgEl());
-  box.appendChild(finForgetFold(fin.invalidated?'pair again':'remove Finance from this phone','This deletes Finance’s data and fingerprint key on this phone only. Your computer and SimpleFIN keep working, and you can pair again from the computer.'));
+  box.appendChild(finForgetFold(fin.invalidated?'pair again':'remove Finance from this phone','This deletes Finance from this phone only. You can pair again from the computer.'));
   v.appendChild(box);
   // asked by itself once, only while the app is on screen (Android can't show it in the background)
   if(!fin.autoAsked&&!fin.invalidated&&!document.hidden){ fin.autoAsked=true; setTimeout(function(){ if(!document.hidden)unlock(); else fin.autoAsked=false; },250); }
@@ -417,8 +417,8 @@ function drawFinLocked(v,st){
   if(passBox!==box){ box.appendChild(finMsgEl()); box.appendChild(passBox); }
   if(st.waitSeconds&&!fin.msg)finSay('Too many wrong tries. Wait '+st.waitSeconds+' seconds.',true);
   if(passBox===box)box.appendChild(finMsgEl());
-  box.appendChild(finForgetFold('forgot your passphrase?',finApi.csv?'It can’t be reset. Forgetting deletes the bank data saved here, then you start again with your CSV files.'
-    :'It can’t be reset. Forgetting deletes the bank data on this computer, then you connect again with a new SimpleFIN token.'));
+  box.appendChild(finForgetFold('forgot your passphrase?',finApi.csv?'It can’t be reset. Forgetting deletes the bank data saved here.'
+    :'It can’t be reset. Forgetting deletes the bank data on this computer; you connect again with a new SimpleFIN token.'));
   v.appendChild(box);
   if(passBox===box)pass.focus();
 }
@@ -629,7 +629,7 @@ function finDrawStocks(box,s,cur,load){
   box.appendChild(finStocksTitle(box,s,cur));
   const body=el('div','fin-stocks-body'); body.hidden=!finStocksOpen(); box.appendChild(body);
   if(!s.held){
-    body.appendChild(el('p','fin-note','No stocks came from SimpleFIN. To see them here, connect your brokerage (Fidelity, Schwab, Robinhood…) on bridge.simplefin.org, then press refresh.'));
+    body.appendChild(el('p','fin-note','No stocks came from SimpleFIN. Connect your brokerage on bridge.simplefin.org, then press refresh.'));
     return;
   }
   const when=s.at?new Date(s.at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'';
@@ -683,7 +683,7 @@ function finDrawStocks(box,s,cur,load){
   let sort='value'; try{ sort=localStorage.getItem('finStockSort')||'value'; }catch(e){}
   sel.value=sort; if(!sel.value)sel.value='value';
   const dl=el('button','ghost mono fin-sheet-dl','Spreadsheet');
-  dl.title='Download your holdings as a spreadsheet (opens in Excel or Google Sheets)';
+  dl.title='Download your holdings as a spreadsheet';
   dl.addEventListener('click',function(){ finSaveStocksSheet(rows,short,cur,s.at); });
   filt.appendChild(q); filt.appendChild(sel); filt.appendChild(dl);
   holdBox.appendChild(filt);
@@ -737,7 +737,7 @@ function finDrawStocks(box,s,cur,load){
   body.appendChild(finFoldable(holdBox,'holdings','Holdings',s.rows.length+(s.rows.length===1?' holding':' holdings'),true));
   const mix=portfolioMix(s.rows);
   if(mix.total>0)body.appendChild(finMixFold(mix,cur));
-  body.appendChild(el('p','fin-note','Prices from Yahoo Finance. Only the ticker symbols (like AAPL) are sent to it, never your shares or amounts.'));
+  body.appendChild(el('p','fin-note','Prices from Yahoo Finance. Only ticker symbols are sent, never your shares or amounts.'));
 }
 /* every holding as a spreadsheet (stocksCsv, finance-insights.js). The computer asks where to save it
    (main/downloads.js); the phone hands it to the Share menu */
@@ -774,8 +774,8 @@ function finMixFold(mix,cur){
     // bars against the longest row shown, "42 more" included, so none runs past the card
     const most=Math.max.apply(null,rows.map(function(x){ return x.value; }).concat([1e-9]));
     note.textContent=pick==='holdings'?'Your biggest holding, '+top.name+', is '+top.pct.toFixed(1)+'% of your stocks.'
-      :pick==='types'?'Funds (ETFs, mutual funds) hold many companies each, so they spread out more than a single stock.'
-      :'Funds don’t say which sectors they hold, so they show as their own bar. “Unknown” is a ticker Yahoo had nothing for.';
+      :pick==='types'?'Funds hold many companies each, so they spread out more than one stock.'
+      :'Funds show as their own bar. “Unknown” is a ticker Yahoo had nothing for.';
     bars.textContent='';
     rows.forEach(function(x){
       const r=el('div','fin-hbar');
@@ -928,7 +928,7 @@ function finIncomeTable(host,s,cur,d,onMark){
   rows.push(['sub','Total fixed costs',s.fixedTotal],['gap'],
     ['total','Net income',s.net],['pct','Savings rate',s.savingsRate]);
   finStmtTable(host,s.cols,rows,cur,'Income statement',
-    'Tap a line to see the transactions behind it. Transfers between your accounts, card payments, and buying or selling in an investment account aren’t income or spending. Refunds count against spending.',
+    'Tap a line to see its transactions. Transfers, card payments and investment trades aren’t income or spending. Refunds count against spending.',
     // money in: a "not income" button on each, so a transfer counted as income can be taken out
     function(r){ return s.income.indexOf(s.income.find(function(x){ return x.items===r[3]; }))===-1?null:function(x){ return finIncomeTag(x.t,'income',onMark); }; });
 }
@@ -942,7 +942,7 @@ function finBalanceTable(host,b,cur){
   rows.push(['sub','Total liabilities',b.liabilityTotal],['gap'],
     ['margin','Working capital',b.workingCapital],['gap'],['total','Net worth',b.netWorth]);
   finStmtTable(host,b.cols,rows,cur,'Balance sheet',
-    'Working capital is your cash minus what you owe soon (cards and other short-term debt; mortgages and loans paid over years aren’t counted, and neither are investments). Earlier balances are worked back from today’s using the transactions in between. Investment accounts also move with the market, so their earlier values are rougher.');
+    'Working capital is your cash minus what you owe soon: cards and short-term debt, not mortgages, long loans or investments. Earlier balances are worked back from today’s.');
 }
 
 /* ── the cost charts ── */
@@ -995,7 +995,7 @@ function finInOutChart(d,cur){
   const s=incomeStatement(d.accounts,d.kinds,Date.now(),5);
   const box=el('div','fin-card fin-chart');
   box.appendChild(el('h3',null,'In and out by month'));
-  box.appendChild(el('p','fin-note','Moving money between your own accounts and paying off cards don’t count. Refunds come off what went out.'));
+  box.appendChild(el('p','fin-note','Transfers between your accounts and card payments don’t count. Refunds come off what went out.'));
   const legend=el('div','fin-legend');
   [['In',FIN_ASSET],['Out',FIN_DEBT]].forEach(function(p){
     const k=el('span','fin-key'); const sw=el('span','fin-swatch'); sw.style.background=p[1];
@@ -1077,7 +1077,7 @@ function finEbtForm(e,w,onSaved){
   const field=function(label,input){ const l=el('label','fin-ebt-field'); l.appendChild(el('span','mono fin-label',label)); l.appendChild(input); return l; };
   const bal=finInput('text','$0.00'); bal.inputMode='decimal'; bal.title='On your last grocery receipt, your state’s EBT site or the Propel app';
   // the date his benefits next load: only its day of the month is kept, and it repeats monthly
-  const dd=finInput('date',''); if(w.nextDeposit!=null)dd.value=ebtYmd(w.nextDeposit); dd.title='When your benefits load next. It repeats on that day each month';
+  const dd=finInput('date',''); if(w.nextDeposit!=null)dd.value=ebtYmd(w.nextDeposit); dd.title='When your benefits load. Repeats monthly';
   const mo=finInput('text','$0.00'); mo.inputMode='decimal'; if(e.monthly)mo.value=String(e.monthly); mo.title='How much loads each month';
   const row=el('div','fin-row fin-ebt-form');
   row.appendChild(field('Balance',bal)); row.appendChild(field('Next deposit',dd)); row.appendChild(field('Deposit amount',mo));
@@ -1105,7 +1105,7 @@ function finEbtForm(e,w,onSaved){
 function finEbtCard(d){
   if(!ebtOn()){
     const off=el('div','fin-card fin-ebt');
-    off.appendChild(el('p','fin-note','For SNAP benefits on an EBT card. Turned on, grocery runs know your balance and you get deposit and low balance alerts on this device.'));
+    off.appendChild(el('p','fin-note','For SNAP on an EBT card. Grocery runs know your balance, and you get deposit and low balance alerts.'));
     const on=el('button','ghost mono','I use EBT');
     on.addEventListener('click',function(){ setEbtOn(true); renderFinance(); });
     off.appendChild(on);
@@ -1148,7 +1148,7 @@ function finEbtCard(d){
     // a receipt photo: the SNAP balance printed on it becomes the balance (main/finance.js finance:ebtReceipt)
     if(finApi.financeEbtReceipt){
       const pick=document.createElement('input'); pick.type='file'; pick.accept='image/*'; pick.hidden=true;
-      const rb=el('button','ghost mono','read a receipt'); rb.title='A photo of a store receipt. Lupa reads it if it’s set up, otherwise your AI connections';
+      const rb=el('button','ghost mono','read a receipt'); rb.title='A photo of a store receipt';
       rb.addEventListener('click',function(){ pick.click(); });
       pick.addEventListener('change',async function(){
         const f=pick.files&&pick.files[0]; pick.value=''; if(!f)return;
@@ -1174,7 +1174,7 @@ function finEbtCard(d){
   const low=finInput('text',''); low.inputMode='decimal'; low.value=String(ebtLow()); low.style.width='80px'; low.setAttribute('aria-label','Low balance alert, in dollars');
   low.addEventListener('change',function(){ if(!setEbtLow(low.value))low.value=String(ebtLow()); });
   alertRow.appendChild(low);
-  const offBtn=el('button','ghost mono','I don’t use EBT'); offBtn.title='Hides EBT here and on the grocery list, and stops its alerts on this device';
+  const offBtn=el('button','ghost mono','I don’t use EBT'); offBtn.title='Hides EBT here and on the grocery list, and stops its alerts';
   offBtn.addEventListener('click',function(){ setEbtOn(false); renderFinance(); });
   alertRow.appendChild(offBtn);
   box.appendChild(alertRow);
@@ -1338,8 +1338,8 @@ function finCaptureFold(){
   const fold=el('details','fin-fold');
   fold.appendChild(el('summary','mono',fin.allowCapture?'screenshots: on for now':'let me take screenshots'));
   fold.appendChild(el('p','fin-note',fin.allowCapture
-    ?'You can take screenshots of Finance now (so can anything else that reads the screen, like Windows Recall or Copilot). It goes back to hidden when Finance locks or you leave this tab.'
-    :'Finance is hidden from screenshots, screen sharing and screen-reading AI. Turn screenshots on when you want to take one, for example to show Claude something. It goes back to hidden when Finance locks or you leave this tab.'));
+    ?'Screenshots of Finance are on, so screen readers like Windows Recall can see it too. Hidden again when Finance locks or you leave this tab.'
+    :'Finance is hidden from screenshots, screen sharing and screen-reading AI. Turning screenshots on lasts until Finance locks or you leave this tab.'));
   const b=el('button',fin.allowCapture?'ghost mono':'btn-accent',fin.allowCapture?'hide it again':'Let me take screenshots');
   b.addEventListener('click',async function(){
     fin.allowCapture=!fin.allowCapture;
@@ -1355,8 +1355,8 @@ function finCaptureFold(){
 function finHelloFold(on){
   const fold=el('details','fin-fold');
   fold.appendChild(el('summary','mono','windows hello: '+(on?'on':'off')));
-  fold.appendChild(el('p','fin-note',on?'Finance opens with your Windows PIN, fingerprint or face, and your passphrase still works. Turning this off means only the passphrase opens it.'
-    :'Turn this on to open Finance with your Windows PIN, fingerprint or face instead of typing your passphrase.'));
+  fold.appendChild(el('p','fin-note',on?'Finance opens with your Windows PIN, fingerprint or face. Your passphrase still works.'
+    :'Open Finance with your Windows PIN, fingerprint or face instead of your passphrase.'));
   const b=el('button',on?'ghost mono':'btn-accent',on?'turn off':'Turn on Windows Hello');
   b.addEventListener('click',async function(){
     b.disabled=true;
@@ -1387,7 +1387,7 @@ async function finTakeCode(code){
     const r=(await pairRpc(srv,'sync_pair_take',{p_id:d.id}))[0];
     if(r&&r.refused==='rate')return {ok:false,error:'Too many tries from this network. Wait an hour, then try again.'};
     const text=r&&r.sealed?await pairOpen(d.key,r.sealed):null;
-    if(!text||text.indexOf('tasks-finance:1:')!==0)return {ok:false,error:'That code didn’t work. It may be mistyped, used or run out. Make a new one on your other device.'};
+    if(!text||text.indexOf('tasks-finance:1:')!==0)return {ok:false,error:'That code didn’t work. Make a new one on your other device.'};
     return {ok:true,text:text};
   }catch(e){ return {ok:false,error:'Couldn’t reach the pairing server: '+e.message}; }
 }
@@ -1402,7 +1402,7 @@ function finShareFold(){
   fold.appendChild(el('summary','mono','add another device'));
   const srv=finPairServer();
   if(!srv)return finApi.financePairCode?finPairFold(fold):fold; // no pairing server: the computer's direct QR for a phone
-  fold.appendChild(el('p','fin-note','Show a code, then open Finance on your phone or other computer and type the code or scan it. That device gets your accounts from SimpleFIN itself and keeps them encrypted there. Anyone who has this code in the next 10 minutes can read your bank accounts, so only use it on your own devices. It works once.'));
+  fold.appendChild(el('p','fin-note','Show a code, then type or scan it in Finance on your other device. Anyone with this code in the next 10 minutes can read your bank accounts, so only use it on your own devices. It works once.'));
   const go=el('button','btn-accent','Show a code');
   const box=el('div','fin-qr');
   const codeEl=el('div','mono fin-code'), info=el('p','fin-note'), qr=el('div');
@@ -1457,7 +1457,7 @@ function finShareFold(){
 function finPhoneShareFold(){
   const fold=el('details','fin-fold');
   fold.appendChild(el('summary','mono','let your computers connect by themselves'));
-  fold.appendChild(el('p','fin-note','Pick a Finance passphrase. Your computers on this sync can then connect to SimpleFIN by typing it, without a new setup token or a code. The connection and a copy of your Finance data are shared between your own devices, locked with this passphrase so nobody else can read them. Nobody can reset the passphrase, so keep it somewhere safe.'));
+  fold.appendChild(el('p','fin-note','Pick a Finance passphrase. Your computers on this sync can then connect to SimpleFIN by typing it. Your Finance data is shared only between your devices, locked with it. Nobody can reset it, so keep it somewhere safe.'));
   const p1=finInput('password','passphrase (at least 10 characters)');
   const p2=finInput('password','passphrase again');
   fold.appendChild(p1); fold.appendChild(p2);
@@ -1491,7 +1491,7 @@ function finCodeJoinFold(v,st,redraw){
   fold.appendChild(el('summary','mono','have Finance on your phone or another computer? use a code'));
   fold.open=!!fin.codeOpen;
   fold.addEventListener('toggle',function(){ fin.codeOpen=fold.open; });
-  fold.appendChild(el('p','fin-note','On that device, open Finance, unlock it, and choose add another device → Show a code. Type the code here and pick a passphrase for this computer.'));
+  fold.appendChild(el('p','fin-note','On that device, unlock Finance and choose add another device → Show a code. Type the code here and pick a passphrase for this computer.'));
   const code=finInput('text','code, like K7QM-4XR9-PB2T'); code.autocapitalize='characters'; code.spellcheck=false;
   const p1=finInput('password','passphrase (at least '+st.minPassphrase+' characters)');
   const p2=finInput('password','passphrase again');
@@ -1516,7 +1516,7 @@ function finCodeJoinFold(v,st,redraw){
 // no pairing server: the phone gets its own copy of Finance from a QR code shown here (mobile/finance-phone.js)
 function finPairFold(fold){
   if(!fold){ fold=el('details','fin-fold'); fold.appendChild(el('summary','mono','pair your phone')); }
-  fold.appendChild(el('p','fin-note','Open Finance in the Romulus app on your phone, tap Scan, and point it at the code. The phone then gets your accounts from SimpleFIN itself and opens them with your fingerprint. Anyone who scans this code can read your bank accounts, so only show it to your own phone. It hides after 2 minutes.'));
+  fold.appendChild(el('p','fin-note','In Romulus on your phone, open Finance, tap Scan and point it at the code. Anyone who scans this code can read your bank accounts, so only show it to your own phone. It hides after 2 minutes.'));
   const go=el('button','btn-accent','Show the code');
   const box=el('div','fin-qr'); box.hidden=true;
   let timer=null;
@@ -1678,6 +1678,6 @@ function drawFinMain(v){
   if(finApi.financeSetHello)v.appendChild(finHelloFold(d.hello));
   if(finApi.financeSharePayload)v.appendChild(finShareFold());
   if(fin.phoneShareNeed&&finApi.financeMakeShareBox)v.appendChild(finPhoneShareFold());
-  v.appendChild(d.csv?finForgetFold('remove Finance from here','This deletes all the bank data from your CSV files saved here. Your bank still has it, so you can add the files again.'):finApi.phone?finForgetFold('remove Finance from this phone','This deletes Finance’s data and fingerprint key on this phone only. Your computer and SimpleFIN keep working, and you can pair again from the computer.')
-    :finForgetFold('connection settings','Forgetting deletes the saved bank data and up to a year of history from this computer. To see your accounts again you’d connect with a new SimpleFIN token, starting over at 90 days.'));
+  v.appendChild(d.csv?finForgetFold('remove Finance from here','This deletes the bank data from your CSV files saved here. You can add the files again.'):finApi.phone?finForgetFold('remove Finance from this phone','This deletes Finance from this phone only. You can pair again from the computer.')
+    :finForgetFold('connection settings','Forgetting deletes the saved bank data and up to a year of history from this computer. You’d connect again with a new SimpleFIN token, starting over at 90 days.'));
 }

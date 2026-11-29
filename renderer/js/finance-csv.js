@@ -110,7 +110,7 @@
       const c = findColumns(rows[i]);
       if (c.date != null && (c.amount != null || c.debit != null || c.credit != null)) { hi = i; at = c; break; }
     }
-    if (hi < 0) return { ok: false, error: 'Couldn’t find the Date and Amount columns in that file. Is it the CSV download from your bank (not a PDF statement)?' };
+    if (hi < 0) return { ok: false, error: 'Couldn’t find the Date and Amount columns. Is it the CSV download from your bank, not a PDF?' };
     const out = [], seen = {}, balances = [];
     let pos = 0, cnt = 0;
     for (const r of rows.slice(hi + 1)) {
