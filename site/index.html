@@ -48,6 +48,7 @@
    },
    "featureList": [
     "AI agent that does tasks from plain-language requests",
+    "Home: message Romulus as a conversation, by typing or by voice",
     "Asks before buying, sending, submitting, booking or deleting",
     "Works with Claude, ChatGPT, Gemini, OpenRouter, Grok, Groq or a local model through Ollama",
     "Learns which AI does each kind of task best",
@@ -55,13 +56,17 @@
     "Research split so no single cloud AI sees the whole question",
     "Screen helper: ask about anything on your screen, and let it click for you",
     "Tasks that start on their own when an email arrives or a page changes",
+    "Phone notifications when the Agent needs you, answered inside the notification",
+    "Phone calls to a business, handed to Gemini after your yes",
+    "Romulus cloud: a task when no computer is on, and repeating ones on a paid plan",
+    "Study plans written from what the class site says is on the exam",
     "Grocery orders and shopping on Amazon, Walmart, Target, Best Buy and Shopify stores",
     "Finance tab: accounts, bills, subscriptions, net worth, stock prices",
     "Kitchen tab: a pantry filled by grocery orders, receipts and photos, meal ideas and a shopping list",
     "Health tab: goals ticked off from Health Connect or Apple Health, and a food plan the Agent shops to",
     "Offline wake word on Android",
     "School assignments from Blackboard and D2L",
-    "End-to-end encrypted sync, no telemetry",
+    "End-to-end encrypted sync, photos and files included, no telemetry",
     "One backup file that saves and restores every list"
    ],
    "sameAs": [
@@ -294,7 +299,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 <section class="hero wide">
   <div class="eyebrow">
     <span class="mono">Open source · MIT</span>
-    <span class="mono" id="ver">v1.3.34</span>
+    <span class="mono" id="ver">v1.3.78</span>
     <span class="mono">Windows · macOS · Linux · Android</span>
   </div>
   <h1>A to-do list with an agent in it.</h1>
@@ -337,18 +342,24 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
   <h2>What other to-do apps don't do</h2>
   <p class="sub">Every one of these is in the app today.</p>
   <div class="novel">
+    <div><h3>Message it like a person</h3><p>Home is a conversation. Type or talk, and each message becomes a task.</p></div>
     <div><h3>Any AI, picked per task</h3><p>Claude, ChatGPT, Gemini, free tiers or your own model. It learns which does each kind of task best.</p></div>
     <div><h3>Your own AI at home</h3><p>A model on a spare computer serves every device. Banking, medical and passwords never leave it.</p></div>
     <div><h3>Research no AI sees whole</h3><p><code>#legion</code> splits a question so no single cloud AI gets all of it.</p></div>
     <div><h3>Ask about your screen</h3><p><kbd>Ctrl+Shift+Space</kbd> over any window. Press Do it and it clicks and types for you.</p></div>
     <div><h3>Watch it work</h3><p>See the Agent's browser live, and take over whenever you like.</p></div>
     <div><h3>Tasks that start themselves</h3><p>When an email arrives, a class posts work, or a page changes.</p></div>
+    <div><h3>Answer from the notification</h3><p>Your Android phone says when the Agent needs you. Reply right there.</p></div>
+    <div><h3>Works with everything off</h3><p>Romulus cloud takes a task when no computer is on. Repeating ones on a paid plan.</p></div>
+    <div><h3>It gets the call made</h3><p>For a call to a US business it writes the job for Gemini, which phones and waits on hold.</p></div>
+    <div><h3>Study plans</h3><p>It reads the class site for what is on the exam, then writes the plan.</p></div>
     <div><h3>Coach me</h3><p>For things only you can do, it writes what to do and what to say.</p></div>
     <div><h3>Shopping, card never shown</h3><p>Groceries (EBT too) and stores. The AI never sees a card number.</p></div>
     <div><h3>Finance, no subscription</h3><p>Accounts, bills, net worth. Encrypted on your device, never shown to a cloud AI.</p></div>
     <div><h3>Kitchen</h3><p>Pantry, recipes and meal ideas that turn into the next grocery order.</p></div>
     <div><h3>Hey Romulus</h3><p>A wake word on Android that runs offline.</p></div>
     <div><h3>Group lists</h3><p>Plans and lists shared with the people you live with.</p></div>
+    <div><h3>Sealed before it syncs</h3><p>Lists, photos and files are encrypted on your device. The server holds only ciphertext.</p></div>
   </div>
 </section>
 
@@ -358,23 +369,23 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
   <div class="dl" id="dl">
     <a data-os="windows" href="https://github.com/jamesbobdev-gif/romulus-releases/releases/latest">
       <span class="os"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 11 4.4v7.1H3zm0 13 8 1.1V12.5H3zM12 4.2 21 3v8.5h-9zm0 8.3h9V21l-9-1.2z"/></svg>Windows<span class="you" hidden>Your device</span></span>
-      <span class="file"><b data-file>Romulus-Setup-1.3.34.exe</b> <span data-size></span></span>
+      <span class="file"><b data-file>Romulus-Setup-1.3.78.exe</b> <span data-size></span></span>
       <span class="note">Windows 10 or 11. Not code-signed yet, so SmartScreen warns: <b>More info → Run anyway</b>.</span>
     </a>
     <a data-os="mac" href="https://github.com/jamesbobdev-gif/romulus-releases/releases/latest">
       <span class="os"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.5-.2-2.8.8-3.6.8-.7 0-1.9-.8-3.1-.8-1.6 0-3.1.9-3.9 2.4-1.7 2.9-.4 7.2 1.2 9.5.8 1.2 1.8 2.4 3 2.4 1.2-.1 1.7-.8 3.1-.8s1.9.8 3.1.8c1.3 0 2.1-1.2 2.9-2.3.9-1.3 1.3-2.6 1.3-2.7 0 0-2.6-1-2.6-3.9zM14.1 5.6c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3z"/></svg>macOS<span class="you" hidden>Your device</span></span>
-      <span class="file"><b data-file>Romulus-1.3.34-arm64.dmg</b> <span data-size></span></span>
-      <span class="note">Apple silicon; an Intel Mac takes <b data-intel>Romulus-1.3.34.dmg</b> from the release page. Unsigned for now: on first open, <b>System Settings → Privacy &amp; Security → Open Anyway</b>.</span>
+      <span class="file"><b data-file>Romulus-1.3.78-arm64.dmg</b> <span data-size></span></span>
+      <span class="note">Apple silicon; an Intel Mac takes <b data-intel>Romulus-1.3.78.dmg</b> from the release page. Unsigned for now: on first open, <b>System Settings → Privacy &amp; Security → Open Anyway</b>.</span>
     </a>
     <a data-os="linux" href="https://github.com/jamesbobdev-gif/romulus-releases/releases/latest">
       <span class="os"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Linux<span class="you" hidden>Your device</span></span>
-      <span class="file"><b data-file>Romulus-1.3.34-amd64.deb</b> <span data-size></span></span>
+      <span class="file"><b data-file>Romulus-1.3.78-amd64.deb</b> <span data-size></span></span>
       <span class="note" data-linux-note hidden>Make it executable (<code>chmod +x</code>) and run it. On Ubuntu 22.04 or newer, install <code>libfuse2t64</code> first.</span>
       <span class="note" data-deb-note>Ubuntu, Debian, Mint: open it to install (or <code>sudo apt install ./</code> the file). Other distributions: the <b>.AppImage</b> on the release page, made executable (<code>chmod +x</code>).</span>
     </a>
     <a data-os="android" href="https://github.com/jamesbobdev-gif/romulus-releases/releases/latest">
       <span class="os"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>Android<span class="you" hidden>Your device</span></span>
-      <span class="file"><b data-file>Romulus-1.3.34.apk</b> <span data-size></span></span>
+      <span class="file"><b data-file>Romulus-1.3.78.apk</b> <span data-size></span></span>
       <span class="note">Open the APK and <b>allow installs from this source</b>. Then pair it from the desktop app in <b>Settings → Device sync</b>.</span>
     </a>
   </div>
@@ -408,6 +419,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
         <li>600 MB for photos and files</li>
         <li>30 days of history: restore any day</li>
         <li>New versions early</li>
+        <li>Repeating Agent tasks run with every device off</li>
       </ul>
       <a class="btn btn-ghost" href="#download" data-count="plan:personal">Turn on in the app</a>
     </div>
@@ -418,6 +430,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
       <ul>
         <li><b>Up to 5 people</b>, each with 600 MB, 30 days of history and new versions early</li>
         <li>Shared lists, and to-dos you send each other</li>
+        <li>Repeating Agent tasks run with every device off</li>
         <li class="personal-only" hidden>$2 more a month than going alone</li>
       </ul>
       <a class="btn btn-ghost" href="#download" data-count="plan:group">Turn on in the app</a>
