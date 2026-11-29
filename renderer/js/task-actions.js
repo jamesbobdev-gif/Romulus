@@ -28,7 +28,7 @@ function bookFromLegion(t,o,label){
 function sendAsLegion(t){
   t.title='#legion '+t.title; t.lane='local'; delete t.cloud; delete t.claimedBy; delete t.claimedAt; delete t.runFrom;
   t.status='queued'; t.waitUntil=null; t.stuck=null; t.reply=null;
-  agentSay(t,'sys','Sent out as a legion of agents: your local model splits it into pieces for the other AIs, then writes the report');
+  agentSay(t,'sys','Sent out as a legion: your local model splits it up, then writes the report');
   touch();
 }
 /* Coach me, on a task only he can do (record the video, give the presentation): an Agent task of its own goes to
