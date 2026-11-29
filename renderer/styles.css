@@ -556,6 +556,13 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
     Settings is the round button beside it. More tabs than fit: the bar scrolls sideways. Both step aside while he types. */
   .tabs{position:fixed;left:12px;right:74px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:6;margin:0;gap:2px;padding:5px;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);box-shadow:0 6px 22px rgba(0,0,0,.16)}
   .tab{flex:1 0 68px;min-width:68px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 6px 6px;margin:0;border:1px solid transparent;border-radius:999px;font-family:var(--display);font-size:11px;font-weight:600;text-transform:none;letter-spacing:0}
+  /* the bar floats over the page here, so fading the bar itself would let the page show through its ends;
+     the ends are covered in the bar's own colour instead */
+  .tabs.more-left,.tabs.more-right,.tabs.more-left.more-right{-webkit-mask-image:none;mask-image:none}
+  .tabs::before,.tabs::after{content:'';position:sticky;z-index:1;flex:none;width:30px;pointer-events:none;opacity:0;transition:opacity .15s}
+  .tabs::before{left:-5px;margin-right:-32px;border-radius:999px 0 0 999px;background:linear-gradient(90deg,var(--surface) 25%,transparent)}
+  .tabs::after{right:-5px;margin-left:-32px;border-radius:0 999px 999px 0;background:linear-gradient(270deg,var(--surface) 25%,transparent)}
+  .tabs.more-left::before,.tabs.more-right::after{opacity:1}
   .tab-ico{display:block}
   .tab.active{background:var(--chip);border-color:var(--faint)}
   .tab.busy{padding-right:6px}
