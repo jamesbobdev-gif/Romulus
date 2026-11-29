@@ -556,7 +556,7 @@ if(typeof document!=='undefined'){
 
 // portions: {recipe id: servings he's making this time}; findItem, findRec: what he typed in the two Find boxes
 // undo: foods he marked out, last first; going: pantry ids tapped dark, waiting a moment before they leave
-const kitchenUI={view:'meals',follow:{},editing:null,recipeFilter:'all',afterCook:null,ideasBusy:false,ideasWhy:'',ideasQuiet:false,aim:'',portions:{},findItem:'',findRec:'',undo:[],going:{},shown:{}};
+const kitchenUI={view:'meals',follow:{},editing:null,recipeFilter:'all',afterCook:null,ideasBusy:false,ideasWhy:'',ideasQuiet:false,ideaOpen:{},aim:'',portions:{},findItem:'',findRec:'',undo:[],going:{},shown:{}};
 function kSave(){ persist(); renderKitchen(); }
 const kBrokenPics=new Set(); // pantry pictures that would not load this session; pantry-pictures.js replaces them
 function kTomb(id){ state.kitchen.tombstones.push({id:id,deletedAt:Date.now()}); }
@@ -596,7 +596,7 @@ async function kitchenSync(){
 function kSyncNote(){
   const n=$('kitSyncNote'); if(!n)return;
   const t=!kitchenProfile()?'':kitchenSyncState.unsupported?'Saved on this device only. To sync it, paste supabase/migrations/20261119_sync_kitchen_key.sql into its SQL Editor and press Run.'
-    :kitchenSyncState.err?'Kitchen sync: '+kitchenSyncState.err:'';
+    :kitchenSyncState.err?(/^sync paused/.test(kitchenSyncState.err)?'Sync paused. It picks up on its own.':'Kitchen sync: '+kitchenSyncState.err):'';
   n.textContent=t; n.hidden=!t;
 }
 
@@ -1068,31 +1068,24 @@ function kDrawIdeas(){
   const old=$('kitAim'), typing=!!old&&document.activeElement===old; // a redraw mid-typing keeps his place
   const caret=typing?old.selectionStart:0;
   box.innerHTML='';
-  // one line: the heading, when and by which AI, and the button; the aim box sits under it, light
+  // one line and nothing else: the aim box and the button
   const head=el('div','kit-ideas-head');
-  const words=el('div','kit-ideas-words'); words.appendChild(el('div','kit-k','Ideas from your pantry'));
-  if(ideas)words.appendChild(el('div','kit-ideas-meta',kIdeasAgo(ideas.at).replace(/^./,function(c){ return c.toUpperCase(); })+(ideas.via?' · '+ideas.via:'')+(ideas.aim?' · for '+ideas.aim:'')));
-  head.appendChild(words);
   const busy=kitchenUI.ideasBusy;
   const go=el('button','btn-accent kit-ideas-go'+(busy||waiting?' kit-spin':''),busy?'Thinking':waiting?'Asked your computer':ideas?'New ideas':'Suggest meals');
   go.disabled=busy||waiting||!state.kitchen.items.length; go.hidden=!can;
   go.addEventListener('click',function(){ kitchenUI.ideasWhy=''; kitchenUI.ideasQuiet=false; kAskIdeas(); });
-  head.appendChild(go); box.appendChild(head);
   const aim=document.createElement('input'); aim.className='sm kit-aim'; aim.id='kitAim'; aim.value=kitchenUI.aim; aim.hidden=!can;
-  aim.placeholder='Aim: high protein, under 600 calories, quick'; aim.setAttribute('aria-label','What to aim for');
+  aim.placeholder='Aim: high protein, quick'; aim.setAttribute('aria-label','What to aim for');
   aim.addEventListener('input',function(){ kitchenUI.aim=aim.value.slice(0,300); });
-  const field=el('div','kit-aim-wrap'); field.hidden=!can; field.appendChild(aim); box.appendChild(field);
+  const field=el('div','kit-aim-wrap'); field.hidden=!can; field.appendChild(aim); head.appendChild(field); head.appendChild(go); box.appendChild(head);
   if(typing){ aim.focus(); aim.setSelectionRange(caret,caret); } // before the drop-down listens, so it stays shut
   const plan=kPlan();
   const pickAim=function(text){ kitchenUI.aim=String(text||'').slice(0,300); aim.value=kitchenUI.aim; kitchenUI.ideasWhy=''; kitchenUI.ideasQuiet=false; if(state.kitchen.items.length)kAskIdeas(); };
   // suggestions drop down as he types (kitchen-aim.js); Enter or a pick asks right away
   if(can&&typeof kAimBox==='function')kAimBox(aim,function(){ return {pantry:state.kitchen.items.map(function(i){ return i.name; }),plan:plan}; },pickAim);
   else aim.addEventListener('keydown',function(e){ if(e.key==='Enter')kAskIdeas(); });
-  if(can&&typeof kAimChips==='function')box.appendChild(kAimChips({plan:plan},pickAim));
   box.classList.toggle('kit-ideas-stale',!!(busy&&ideas)); // old ideas fade while new ones come
   if(!state.kitchen.items.length&&!ideas){ box.appendChild(kEmpty('Add food under Pantry to get meal ideas.')); return; }
-  if(can&&plan)box.appendChild(el('div','kit-hint','Sized to your Food plan: '+macroPlanSay(plan,healthYmd(new Date()))+'.'));
-  if(can&&kIdeasRemote())box.appendChild(el('div','kit-hint','Needs Romulus open on your computer.'));
   if(waiting)kpDrawWaiting('ideas',box); // kitchen-photo.js
   kAutoIdeas();
   if(kitchenUI.ideasBusy&&!ideas)box.appendChild(kEmpty('Thinking of meals…'));
@@ -1102,19 +1095,21 @@ function kDrawIdeas(){
   fit.forEach(function(m){
     const ings=m.ingredients.map(parseIngredient).filter(Boolean);
     const missing=ings.filter(function(i){ return !ingredientStatus(state.kitchen.items,i).have; });
-    const card=el('div','kit-card');
-    const top=el('div','kit-card-top'); top.appendChild(el('span','kit-card-name',m.name)); card.appendChild(top);
-    if(m.why)card.appendChild(el('div','kit-card-sub',m.why));
+    // shut, a card is its name (and what's missing); a tap opens the rest
+    const card=el('div','kit-card'), key=m.name.toLowerCase();
+    const top=el('button','kit-card-top kit-idea-top'); top.type='button'; top.appendChild(el('span','kit-card-name',m.name));
+    if(!missing.length){ const ok=el('span','kit-have-all'); ok.title='You have everything for this'; ok.setAttribute('role','img'); ok.setAttribute('aria-label','You have everything for this'); top.appendChild(ok); }
+    card.appendChild(top);
     if(missing.length)card.appendChild(el('div','kit-card-sub','Need: '+missing.map(function(i){ return i.name; }).join(', ')));
-    else { const ok=el('span','kit-have-all'); ok.title='You have everything for this'; ok.setAttribute('role','img'); ok.setAttribute('aria-label','You have everything for this'); card.appendChild(ok); }
-    const more=document.createElement('details'); more.className='kit-idea-more';
-    const sum=document.createElement('summary'); sum.textContent='Ingredients and steps'; more.appendChild(sum);
+    const more=el('div','kit-idea-more'); more.hidden=!kitchenUI.ideaOpen[key]; top.setAttribute('aria-expanded',String(!more.hidden));
+    top.addEventListener('click',function(){ more.hidden=!more.hidden; kitchenUI.ideaOpen[key]=!more.hidden; top.setAttribute('aria-expanded',String(!more.hidden)); });
+    if(m.why)more.appendChild(el('div','kit-card-sub',m.why));
     more.appendChild(el('div','kit-card-sub',m.ingredients.join(', ')));
     if(m.steps.length){ const ol=document.createElement('ol'); ol.className='kit-idea-steps'; m.steps.forEach(function(st){ ol.appendChild(el('li','',st)); }); more.appendChild(ol); }
     card.appendChild(more);
-    kDrawFollow(m,card,kIdeasLocal()||kIdeasRemote());
+    kDrawFollow(m,more,kIdeasLocal()||kIdeasRemote());
     const btns=el('div','kit-card-btns');
-    const saved=kIdeaSaved(m), save=el('button',saved?'ghost':'btn-accent',saved?'Saved to recipes':'Save recipe');
+    const saved=kIdeaSaved(m), save=el('button',saved?'ghost':'btn-accent',saved?'Saved':'Save');
     save.disabled=saved;
     save.addEventListener('click',function(){
       if(kIdeaSaved(m))return;
@@ -1123,7 +1118,7 @@ function kDrawIdeas(){
       state.kitchen.recipes.push(nr);
       kSave(); voiceToast(m.name+' saved to your recipes');
     });
-    btns.appendChild(save); card.appendChild(btns);
+    btns.appendChild(save); more.appendChild(btns);
     box.appendChild(card);
   });
 }
