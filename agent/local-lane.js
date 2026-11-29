@@ -750,6 +750,7 @@ async function runLocalTask(c, t) {
   let lookedFirst = false; // sent once to the class site before asking him for what's there (agent/course-sites.js lookFirst)
   let askedMissing = false; // a coach task sent back once to look for the instructions, rubric, format or due date it hasn't noted
   let askedPin = false; // a "chapter 8" task sent back once to find out what it is before finishing (agent/find-out.js)
+  let askedWhat = false; // sent back once to say what it ended up doing, after a bare "Done."
   let textCalls = 0; // tool calls it wrote as text (the run log counts them)
   let turnedInSeen = 0; // pages of this task's own item that said every attempt is used (agent/course-sites.js turnedIn)
   let stepsUsed = 0; // steps the loop ran (the run log records it after the try below, so it is declared out here)
@@ -828,6 +829,13 @@ async function runLocalTask(c, t) {
         askedPin = true; final = null;
         messages.push({ role: 'user', content: findOut.NOT_PINNED });
         show('\nIt hasn\'t found which class this is yet: looking once more…\n', true);
+        continue;
+      }
+      // a bare "Done." tells him nothing: sent back once to say what it ended up doing (agent/local-answer.js)
+      if (!askedWhat && !coaching && !sweeping && step < maxSteps - 2 && localAnswer.bareNote(final.note)) {
+        askedWhat = true; final = null; wantJson = true;
+        messages.push({ role: 'user', content: localAnswer.ASK_WHAT_DONE });
+        show('\nSaying what it ended up doing…\n', true);
         continue;
       }
       break;
@@ -1039,6 +1047,12 @@ async function runLocalTask(c, t) {
   if (real.length < offered.length) {
     agentLog('local: dropped ' + (offered.length - real.length) + ' option(s) with links it never saw');
     final.note = String(final.note || '') + '\n\n(' + (offered.length - real.length) + ' suggestion(s) removed: their links weren’t on any page I read.)';
+  }
+  // still nothing about what happened: the run's own facts instead of a bare "Done." A "done" it can't back
+  // up (nothing submitted) comes back to him as a question, not as finished
+  if (!coaching && !sweeping && localAnswer.bareNote(final.note)) {
+    final.note = localAnswer.whatItDid({ sites: [...visited], submitted: submittedNow, typed });
+    if (!submittedNow) final.status = 'needs-you';
   }
   const opts = real.length ? (await Promise.all(real.slice(0, 6).map((o) => enrichOption(o, 'local')))).filter(Boolean) : [];
   // words waiting on his yes, shown in full so he can read and edit them: what it really typed into the
