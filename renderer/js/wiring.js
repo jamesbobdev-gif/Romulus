@@ -937,3 +937,5 @@ document.addEventListener('keydown',function(e){
   else if(e.key==='Enter'){ e.preventDefault(); toggleExpand(t); }
   else if(e.key==='Escape'){ state.selectedId=null; render(); }
 });
+// a phone: the round button beside the floating tab bar opens Settings (styles.css .nav-round)
+$('navSettings').addEventListener('click',function(){ $('settingsBtn').click(); });
