@@ -163,6 +163,21 @@ test('tickets skill: flights and event tickets match it, and it is a browsing sk
   assert.strictEqual(tk.nearby, false);
 });
 
+test('calls skill: a phone call to make matches it, other uses of the word do not', () => {
+  const skills = ctx.loadSkills();
+  const calls = skills.find((s) => s.name === 'calls');
+  assert.ok(calls && calls.match && !calls.browser);
+  assert.ok(/gemini@google\.com/.test(calls.body) && /needs-you/.test(calls.body));
+  for (const title of ['Call the dentist to move my cleaning', 'call Example Dental about Friday', 'Phone the landlord\'s office', 'ask the pharmacy by phone if it is in stock',
+    'find out if the shop has it, give them a call', 'reschedule my haircut #call', 'make a phone call to the DMV'])
+    assert.ok(calls.match.test(ctx.skillText({ title })), title);
+  for (const title of ['email my professor', 'buy a phone case on Amazon', 'notes from the conference call', 'write a recall notice summary', 'weekly grocery order'])
+    assert.ok(!calls.match.test(ctx.skillText({ title })), title);
+  // it loads on the mini PC too, which takes only the first two matching skills
+  const local = skills.filter((s) => s.match && s.match.test(ctx.skillText({ title: 'Call the dentist to book a cleaning' }))).slice(0, 2).map((s) => s.name);
+  assert.ok(local.includes('calls'), local.join(', '));
+});
+
 test('cleanDraft: the words to post, kept whole; where is one line; empty is nothing', () => {
   const d = ctx.cleanDraft({ text: '  Hi everyone,\r\n\r\nI live near Springfield.  ', where: 'HIST 1700\n· Week One' });
   assert.deepStrictEqual(d, { text: 'Hi everyone,\n\nI live near Springfield.', where: 'HIST 1700 · Week One' });
