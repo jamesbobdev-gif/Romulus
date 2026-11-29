@@ -4,6 +4,7 @@
 
 /* ── storage ── */
 const KEY = 'tasks.v1';
+const IDB_HAS = 'tasks.v1.inIdb'; // set once a save has gone into IndexedDB: a failed read there is then not a first run
 /* The phone (and a plain browser) keeps the tasks in IndexedDB: localStorage stops at about 5 MB, and a list
    that outgrew it would stop saving. The localStorage copy older versions wrote is read once, then dropped. */
 const idb={
@@ -32,12 +33,23 @@ const store = {
       if(window.desktop.loadRestored)window.desktop.loadRestored().then(function(from){ if(from)setTimeout(function(){ voiceToast('Your tasks file was damaged, so Romulus opened its backup ('+from+').',true); },1500); }).catch(function(){});
       return r?JSON.parse(r):null;
     }
-    try{
-      if(window.storage){ const r=await window.storage.get(KEY); return(r&&r.value)?JSON.parse(r.value):null; }
-      let r=null; try{ r=await idb.get(KEY); }catch(e){}
-      if(r==null)r=localStorage.getItem(KEY);
-      return r?JSON.parse(r):null;
-    }catch(e){ return null; }
+    if(window.storage){ try{ const r=await window.storage.get(KEY); return(r&&r.value)?JSON.parse(r.value):null; }catch(e){ return null; } }
+    // The phone: a read that fails is tried again, and if the tasks are known to be in there (IDB_HAS) but still
+    // can't be read, this throws, so init.js refuses to save, the way the desktop does for a file it can't read.
+    // It used to return null, which means "first run": the app opened empty and the next save wrote that over
+    // everything. Nothing ever saved there (a new install, or a browser without IndexedDB) is still a first run.
+    let r=null, readErr=null;
+    for(let i=0;i<3;i++){
+      try{ r=await idb.get(KEY); readErr=null; break; }
+      catch(e){ readErr=e; await new Promise(function(ok){ setTimeout(ok,250*(i+1)); }); }
+    }
+    if(r==null){ try{ r=localStorage.getItem(KEY); }catch(e){} }
+    if(r==null){
+      let has=false; try{ has=localStorage.getItem(IDB_HAS)==='1'; }catch(e){}
+      if(readErr&&has)throw new Error('this device’s storage could not be opened ('+String((readErr&&readErr.message)||readErr)+')');
+      return null;
+    }
+    try{ return JSON.parse(r); }catch(e){ return null; }
   },
   async save(data){
     const raw=JSON.stringify(data);
@@ -46,7 +58,7 @@ const store = {
       else if(window.storage){ await window.storage.set(KEY,raw); }
       else {
         let inDb=false; try{ await idb.set(KEY,raw); inDb=true; }catch(e){}
-        if(inDb){ try{ localStorage.removeItem(KEY); }catch(e){} }
+        if(inDb){ try{ localStorage.removeItem(KEY); localStorage.setItem(IDB_HAS,'1'); }catch(e){} } // IDB_HAS: the tasks live in IndexedDB now (load)
         else localStorage.setItem(KEY,raw);
       }
       saveWarned=false;
@@ -452,7 +464,9 @@ function mergeRemoteWs(remoteDoc,ws){
     merged.push(byId[id]);
   });
   if(Object.keys(movedOut).length)others=others.filter(function(t){ return !movedOut[t.id]; });
-  const cutoff=Date.now()-60*86400000; // drop tombstones older than 60 days
+  // drop tombstones older than 180 days. It was 60: a phone or laptop left off for longer than that still held
+  // the tasks deleted meanwhile, found no record of the deleting, and put them back on every device.
+  const cutoff=Date.now()-180*86400000;
   const mergedTombs=Object.keys(tombs).filter(function(id){ return tombs[id]>cutoff; })
     .map(function(id){ return {id:id,deletedAt:tombs[id]}; });
   if(ws==='agent'){ // a task just turned "needs you" / "done" on another device: Claude answered

@@ -72,7 +72,7 @@ store.load().then(async function(data){
         // (the desktop also coordinates the mini PC lane, so its interrupted runs go back too)
         // only its own runs, or one nobody has touched for 3 hours: a computer opening at 19:53 put the mini PC's six running tasks back to queued
         if(window.desktop&&out.status==='working'&&(out.lane!=='local'||window.desktop.localStatus)&&claimIsMine(out,host))out.status='queued'; }
-      return out;
+      return carryTaskFields(out,t); // fields this loader doesn't handle are kept as they were saved (task-fields.js)
     });
     state.tombstones=Array.isArray(data.tombstones)?data.tombstones:[];
   }
