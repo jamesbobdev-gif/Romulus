@@ -137,7 +137,7 @@ function hostedPrices(h){
 }
 function hostedPlanPitch(h){
   const days=Math.max(0,Math.floor(Number(h&&h.trialDays)||0)), pr=hostedPrices(h);
-  let pitch='The Group plan: share lists and send each other to-dos with up to 4 more people. Everyone gets 30 days of history, new versions early and 600 MB instead of 50 MB.';
+  let pitch='The Group plan: share lists and send each other to-dos with up to 4 more people. Everyone gets 30 days of history and 600 MB.';
   if(pr.personal)pitch+=' Just you? The Personal plan is $'+pr.personal+' a month.';
   const out=days?{
     button:'Try the Group plan free for '+days+' days',

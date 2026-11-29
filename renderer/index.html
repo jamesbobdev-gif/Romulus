@@ -44,7 +44,6 @@
         </div>
         <details class="settings-sub">
         <summary class="settings-label">Custom CSS (advanced)</summary>
-        <p class="settings-hint">Paste CSS to restyle the app.</p>
         <textarea id="themeCss" class="settings-inp theme-css" rows="9" spellcheck="false" placeholder=":root{
   --bg:#FBFBFA;      /* page background */
   --surface:#FFFFFF; /* cards */
@@ -122,7 +121,7 @@
         <details class="settings-sub" id="hostedMore" style="margin-top:6px">
           <summary class="settings-label">Account, history and more</summary>
           <div id="hostedHistory" hidden style="margin:8px 0 10px">
-            <p class="settings-hint" style="margin:0 0 6px">Restore your lists from a day in the last 30.</p>
+            <p class="settings-hint" style="margin:0 0 6px">Restore a day from the last 30.</p>
             <div class="settings-row" style="align-items:center">
               <select id="hostedHistoryDay" class="settings-inp" style="width:auto;margin:0"></select>
               <button id="hostedRestoreBtn" class="ghost mono">Restore</button>
@@ -169,14 +168,14 @@
       <details class="settings-sub" id="syncManual" style="margin-top:14px">
       <summary class="settings-label">Set up by hand</summary>
       <p class="settings-hint">
-        For your own <a id="supabaseLink">Supabase</a> project. Use the same three values on every device. Keep the sync key private.
+        For your own <a id="supabaseLink">Supabase</a> project. Same three values on every device.
       </p>
       <div id="syncFirstSteps" class="settings-hint" hidden>
-        <p style="margin:0 0 6px"><b>Your own Supabase project.</b> Free up to 500 MB. About ten minutes, once:</p>
+        <p style="margin:0 0 6px"><b>Your own Supabase project</b>, free up to 500 MB:</p>
         <ol style="margin:0 0 8px;padding-left:20px">
-          <li>Make a free account and a <b>New project</b> at Supabase.</li>
-          <li>Press <b>Copy setup.sql</b>. In the project’s <b>SQL Editor</b>, paste it and press <b>Run</b>.</li>
-          <li>From <b>Project Settings → API</b>, copy the <b>Project URL</b> and <b>publishable</b> key into the first two boxes. Never the secret key.</li>
+          <li>Make a <b>New project</b> at Supabase.</li>
+          <li>Press <b>Copy setup.sql</b>, paste it in the project’s <b>SQL Editor</b> and <b>Run</b>.</li>
+          <li>From <b>Project Settings → API</b>, copy the <b>Project URL</b> and <b>publishable</b> key below. Never the secret key.</li>
           <li>Press <b>Save &amp; sync</b>, then <b>Add a device</b> for your phone.</li>
         </ol>
         <div class="settings-row">
@@ -190,7 +189,7 @@
       <input id="syncKey" class="settings-inp" placeholder="Sync key" autocomplete="off" spellcheck="false">
       <details class="settings-sub" style="margin-top:14px">
         <summary class="settings-label" id="syncListsLabel">Per-list keys (optional)</summary>
-        <p class="settings-hint">Only to share one list under a different key, like a Work list with a colleague. Otherwise leave these blank.</p>
+        <p class="settings-hint">Only to share one list under a different key.</p>
         <input id="syncKeyW" class="settings-inp" placeholder="Work sync key (automatic)" autocomplete="off" spellcheck="false">
         <input id="syncKeyA" class="settings-inp" placeholder="Agent sync key (automatic)" autocomplete="off" spellcheck="false">
         <input id="syncKeyS" class="settings-inp" placeholder="School sync key (automatic)" autocomplete="off" spellcheck="false">
@@ -227,19 +226,18 @@
       </div>
       <div class="settings-sub" id="linkSection" hidden>
         <h3 class="settings-subhead">Link wallet</h3>
-        <p class="settings-hint">For stores with no card saved. Link (Stripe’s wallet) makes a one-time card, and you approve the store and amount in the Link app. The AI never sees the number. US and Canada only.</p>
+        <p class="settings-hint">A one-time card from Link (Stripe’s wallet) for stores with no card saved. You approve each amount in the Link app. US and Canada only.</p>
         <div class="settings-row">
           <button id="linkConnectBtn" class="ghost mono">Connect Link</button>
           <button id="linkDisconnectBtn" class="ghost mono danger" hidden>Disconnect</button>
           <span id="linkStatus" class="mono" style="font-size:11px;color:var(--muted)"></span>
         </div>
         <p id="linkCode" class="settings-hint" style="margin-top:8px" hidden></p>
-        <label class="settings-row" style="gap:6px;cursor:pointer"><input type="checkbox" id="linkTest"> <span class="settings-hint" style="margin:0">Test mode: fake cards, nothing charged</span></label>
+        <label class="settings-row" style="gap:6px;cursor:pointer"><input type="checkbox" id="linkTest"> <span class="settings-hint" style="margin:0">Test mode: fake cards</span></label>
       </div>
       <div class="settings-sub" id="lookAheadSection" hidden>
         <h3 class="settings-subhead">Morning look-ahead</h3>
-        <p class="settings-hint">Suggests tasks from your calendar and email.</p>
-        <label class="switch" style="margin-bottom:8px"><input type="checkbox" id="lookAheadOn"><span class="track" aria-hidden="true"></span><span>Look ahead every morning</span></label>
+        <label class="switch" style="margin-bottom:8px"><input type="checkbox" id="lookAheadOn"><span class="track" aria-hidden="true"></span><span>Suggest tasks each morning from my calendar and email</span></label>
         <div class="settings-row">
           <button id="lookAheadRun" class="ghost mono">Run now</button>
           <span id="lookAheadStatus" class="mono" style="font-size:11px;color:var(--muted)"></span>
@@ -247,7 +245,7 @@
       </div>
       <div class="settings-sub" id="wakeSection" hidden>
         <h3 class="settings-subhead">Hey Romulus</h3>
-        <p class="settings-hint">Wait for the chime, then speak. Screen on only. 40 MB download.</p>
+        <p class="settings-hint">Speak after the chime. Screen on only. 40 MB download.</p>
         <label class="switch" style="margin-bottom:8px"><input type="checkbox" id="wakeOn"><span class="track" aria-hidden="true"></span><span>Listen for “Hey Romulus”</span></label>
         <div class="settings-row">
           <button id="wakeOverlayBtn" class="ghost mono" hidden>Let it open the app by itself</button>
@@ -274,7 +272,7 @@
       </div>
       <div class="settings-sub" id="localSection" hidden>
         <h3 class="settings-subhead">Local model</h3>
-        <p class="settings-hint">Your own model through <a id="ollamaLink" href="#">Ollama</a>. Nothing leaves your machines. Private tasks always go here.</p>
+        <p class="settings-hint">Your own model through <a id="ollamaLink" href="#">Ollama</a>. Nothing leaves your machines.</p>
         <!-- local-model.js: start or install Ollama, download a model that fits this computer, switch it on -->
         <div id="localEasy" class="local-easy">
           <div class="settings-row" style="margin-top:0">
@@ -298,7 +296,7 @@
         </div>
         <div id="localWorkerRow" hidden style="margin-top:10px">
           <label class="switch" style="margin-bottom:4px"><input type="checkbox" id="localWorkerOn"><span class="track" aria-hidden="true"></span><span>Run local tasks here for all my devices</span></label>
-          <p class="settings-hint" style="margin:0">Turn on where the model runs, and leave the app open there.</p>
+          <p class="settings-hint" style="margin:0">Leave the app open on that computer.</p>
         </div>
       </div>
       <div class="settings-sub" id="routingSection" hidden>
@@ -327,7 +325,7 @@
       </div>
       <div class="settings-sub" id="standingSection" hidden>
         <h3 class="settings-subhead">Doesn’t ask again</h3>
-        <p class="settings-hint">Steps the Agent no longer asks about. Buying, paying and sending always ask.</p>
+        <p class="settings-hint">Buying, paying and sending always ask.</p>
         <div id="standingList"></div>
         <div class="settings-row" style="margin-top:8px">
           <input id="standingAdd" class="sm" type="text" style="flex:1;min-width:200px" placeholder="e.g. walmart.com: add items to the cart without asking" aria-label="A step it may do without asking">
@@ -337,7 +335,7 @@
       </div>
       <div class="settings-sub" id="howtosSection" hidden>
         <h3 class="settings-subhead">What worked before</h3>
-        <p class="settings-hint">Notes from finished tasks. × removes a wrong one.</p>
+        <p class="settings-hint">Notes from finished tasks.</p>
         <div id="howtosList"></div>
         <div class="settings-row" style="margin-top:10px">
           <button id="howtosCompactBtn" class="ghost mono">Compact now</button>
@@ -349,7 +347,7 @@
       <summary class="settings-label">About you</summary>
       <details class="settings-sub settings-collapse" id="prefsSection" hidden>
         <summary class="settings-subhead">What the Agent knows about you</summary>
-        <p class="settings-hint">Read before every Agent task. One per line. Private details go in Locked.</p>
+        <p class="settings-hint">One per line. Private details go in Locked.</p>
         <textarea id="prefsText" class="settings-inp" rows="8" style="font-family:var(--display);font-size:13.5px;line-height:1.5;resize:vertical" placeholder="- Sign emails as “Alex”&#10;- Morning appointments work best"></textarea>
         <div class="settings-row">
           <button id="prefsSaveBtn" class="btn-accent">Save</button>
@@ -358,7 +356,7 @@
       </details>
       <details class="settings-sub settings-collapse" id="lockedSection" hidden>
         <summary class="settings-subhead">Locked — only the local model sees this</summary>
-        <p class="settings-hint">Resume, address, phone, IDs, for filling in forms. No passwords, card numbers or SSN.</p>
+        <p class="settings-hint">For filling in forms. No passwords, card numbers or SSN.</p>
         <textarea id="lockedText" class="settings-inp" rows="8" style="font-family:var(--display);font-size:13.5px;line-height:1.5;resize:vertical" placeholder="## Resume&#10;- …&#10;&#10;## Contact for forms&#10;- …"></textarea>
         <div class="settings-row">
           <button id="lockedSaveBtn" class="btn-accent">Save</button>
@@ -368,7 +366,7 @@
       </details>
       <details class="settings-sub settings-collapse" id="formFilesSection" hidden>
         <summary class="settings-subhead">Files for forms</summary>
-        <p class="settings-hint">Your resume (PDF is safest), transcript or cover letter. Attached when a job site asks. No AI service gets a copy.</p>
+        <p class="settings-hint">Resume, transcript or cover letter, attached when a job site asks. No AI service gets a copy.</p>
         <div id="formFilesList"></div>
         <div class="settings-row">
           <button id="formFileAddBtn" class="ghost mono">+ Add a file</button>
@@ -378,21 +376,21 @@
     </details>
     <details class="settings-panel settings-collapse" id="healthSection">
       <summary class="settings-label">Health</summary>
-      <p class="settings-hint">Tasks that check themselves off: <b>Walk #steps 8000</b>, <b>Gym #exercise 30</b>, <b>Bed early #sleep 7h</b>. Only daily totals are kept, and no AI sees them.</p>
+      <p class="settings-hint">Tasks that check themselves off: <b>Walk #steps 8000</b>, <b>Gym #exercise 30</b>, <b>Bed early #sleep 7h</b>. No AI sees the totals.</p>
       <div id="healthPhone" hidden>
         <label class="switch" style="margin-bottom:8px"><input type="checkbox" id="healthOn"><span class="track" aria-hidden="true"></span><span id="healthOnText">Read steps, exercise and sleep from Health Connect</span></label>
         <div class="settings-row">
           <button id="healthManage" class="ghost mono" hidden>Health Connect settings</button>
         </div>
       </div>
-      <p id="healthDesk" class="settings-hint" hidden>Turn this on in Romulus on your phone. The totals sync here encrypted.</p>
+      <p id="healthDesk" class="settings-hint" hidden>Turn this on in Romulus on your phone.</p>
       <p class="mono" style="font-size:11px;color:var(--muted);margin:4px 0 0"><span id="healthStatus"></span> <span id="healthToday"></span></p>
     </details>
     <details class="settings-panel settings-collapse settings-group" id="calGroup">
       <summary class="settings-label">Calendar &amp; email</summary>
       <div class="settings-sub" id="gcalSection">
         <h3 class="settings-subhead">Connect your calendar and email</h3>
-        <p class="settings-hint">Pick where they live. Add as many as you like.</p>
+        <p class="settings-hint">Add as many as you like.</p>
         <!-- connect-accounts.js: each choice opens its steps in #connectStep -->
         <div id="connectPick" class="connect-pick">
           <button data-pick="google"><b>Google</b><span>Gmail and Google Calendar</span></button>
@@ -423,7 +421,7 @@
       </div>
       <div class="settings-sub" id="feedsSection" hidden>
         <h3 class="settings-subhead">Due-date calendars</h3>
-        <p class="settings-hint">Calendar links, one per line. Each event becomes a to-do on its due date. <b>Blackboard:</b> Calendar → settings → Share Calendar. <b>D2L:</b> Calendar → Subscribe.</p>
+        <p class="settings-hint">Calendar links, one per line. Each event becomes a to-do.</p>
         <textarea id="feedsText" class="settings-inp" rows="3" style="font-family:var(--mono);font-size:12.5px;resize:vertical" placeholder="Calendar link&#10;Another calendar link" autocomplete="off" spellcheck="false"></textarea>
         <div class="settings-row" style="margin-top:10px">
           <button id="feedsSaveBtn" class="btn-accent">Save &amp; import</button>
@@ -435,12 +433,12 @@
       <summary class="settings-label">More</summary>
       <div class="settings-sub" id="importSection">
         <h3 class="settings-subhead">Import tasks</h3>
-        <p class="settings-hint">From Todoist, TickTick, Google Tasks, Trello, Asana, Notion, a CSV or a pasted list.</p>
+        <p class="settings-hint">Todoist, TickTick, Google Tasks, Trello, Asana, Notion, CSV or a pasted list.</p>
         <div class="settings-row"><button id="importOpenBtn" class="ghost mono">Import from another app</button></div>
       </div>
       <div class="settings-sub" id="backupSection">
         <h3 class="settings-subhead">Backup file</h3>
-        <p class="settings-hint">Your lists, notes, hours, health totals and Kitchen in one file. Not Finance, keys, accounts, the Group list or Settings. Restoring adds what is missing and keeps anything newer.</p>
+        <p class="settings-hint">Your lists, notes, hours, health totals and Kitchen. Not Finance, keys, accounts, the Group list or Settings.</p>
         <div class="settings-row">
           <button id="backupSaveBtn" class="ghost mono">Save a backup file</button>
           <button id="backupPickBtn" class="ghost mono">Restore from a file</button>
