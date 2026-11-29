@@ -602,6 +602,9 @@ async function syncOnce(){
     syncState.errStreak=0; syncState.nextTryAt=0;
     syncState.lastAt=Date.now();
     setSyncStatus('synced '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+(liveAllUp()?' · live':''));
+    // an account from before the lists were encrypted, on the Romulus server: encrypt them now (hosted-sync.js).
+    // After this sync has let go, since the move starts with a sync of its own.
+    if(typeof hostedAutoSeal==='function')setTimeout(function(){ hostedAutoSeal().catch(function(){}); },0);
   }
 }
 function schedulePush(){

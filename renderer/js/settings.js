@@ -799,6 +799,8 @@ async function syncMoveToV2(){
   try{
     for(let i=0;i<40&&syncState.busy;i++)await new Promise(function(r){ setTimeout(r,250); });
     await syncNow(); // this device's latest edits reach the old rows first
+    // another device encrypted them meanwhile and that sync followed it (syncAdoptV2): nothing left to move
+    if(syncState.cfg&&syncState.cfg.personal&&syncState.cfg.personal.v2&&!syncV2Moves(syncState.cfg).length){ setSyncStatus('your lists are end-to-end encrypted'); startSyncLoop(); return true; }
     clearTimeout(syncState.pushTimer); liveStop();
     const moves=syncV2Moves(c);
     await syncCopyRows(moves);
