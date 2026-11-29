@@ -72,12 +72,13 @@ test('the computer asks for room for whole recipes, and the cloud when Lupa answ
   const kitchenAi = require('../main/kitchen-ai');
   let seen = null;
   kitchenAi.init({ dataFile: () => 'no-such-file.json', agentLog: () => {},
-    readPicture: async (q, img, maxTokens, usable) => { seen = { maxTokens, usable }; return { text: six, via: 'Claude' }; } });
+    readPicture: async (q, img, maxTokens, usable, opts) => { seen = { maxTokens, usable, opts }; return { text: six, via: 'Claude' }; } });
   const r = await kitchenAi.handlers['kitchen:ideas'](null, { pantry: [{ name: 'Rice' }] });
   assert.strictEqual(r.meals.length, 6);
   assert.ok(seen.maxTokens >= 6000);
   assert.strictEqual(seen.usable('Sorry, I can\'t help with that.'), false);
   assert.strictEqual(seen.usable(six), true);
+  assert.strictEqual(seen.opts.cloudFirst, true); // his own AI order, Lupa last
 });
 
 const { followPrompt, followInput, parseFollow } = require('../agent/meal-ideas');

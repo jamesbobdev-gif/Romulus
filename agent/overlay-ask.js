@@ -134,6 +134,23 @@ async function ask(cfg, { question, image, history, lane, maxTokens }, deps) {
   return out;
 }
 
+/* One question put to Lupa and his cloud AIs, in the order the caller wants. Lupa first keeps it home when it can
+   (an EBT receipt); cloudFirst follows his own AI order and falls to Lupa only when none of them gives a usable
+   answer (Kitchen). usable(text): false when an answer can't be used (meal ideas with no meal in it), so the other
+   side is asked too. → {text, via}; with nobody usable, the last answer given, or the cloud's reasons, for the page to explain */
+async function askBoth(cfg, q, deps, { cloudFirst, usable } = {}) {
+  const one = (lane) => ask(cfg, Object.assign({}, q, { lane }), deps);
+  const good = (r) => !!(r && r.text) && (!usable || usable(r.text));
+  const lanes = (cloudFirst ? ['cloud', 'local'] : ['local', 'cloud']).filter((l) => l !== 'local' || deps.local);
+  const first = await one(lanes[0]);
+  if (good(first) || lanes.length < 2) return first;
+  const second = await one(lanes[1]);
+  if (good(second)) return second;
+  if (second && second.text) return second;
+  if (first && first.text) return first;
+  return cloudFirst ? first : second; // nobody answered: the cloud's reasons name each AI that was tried
+}
+
 /* a provider's error, as a few plain words: no team ids, links or billing boilerplate on the page */
 function plainError(m) {
   const s = String(m || '');
@@ -190,4 +207,4 @@ function claudeCliRunner({ spawn, exe, env, dir, model }) {
   });
 }
 
-module.exports = { ask, plan, callOne, promptText, plainError, claudeCliRunner, CLAUDE_API_MODELS }; // callOne: also "Do it" (agent/pc-control.js)
+module.exports = { ask, askBoth, plan, callOne, promptText, plainError, claudeCliRunner, CLAUDE_API_MODELS }; // callOne: also "Do it" (agent/pc-control.js)
