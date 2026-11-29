@@ -327,9 +327,13 @@ function homeDrawThread(){
   });
 }
 /* ── everything open, by who it waits on ── */
-function homeRailGroup(box,label,tasks,max,accent,moreTab){
-  if(!tasks.length)return;
-  const head=el('div','home-rh'); head.appendChild(el('span','mono'+(accent?' home-accent':''),label)); head.appendChild(el('span','mono',String(tasks.length))); box.appendChild(head);
+// filter (your own list only): {tags, wsOn} puts the three-line filter button in the heading, the one the To do tab has
+function homeRailGroup(box,label,tasks,max,accent,moreTab,filter){
+  if(!tasks.length&&!filter)return;
+  const head=el('div','home-rh'); head.appendChild(el('span','mono'+(accent?' home-accent':''),label));
+  if(filter)fmenuDraw(head,filter.tags,filter.wsOn); // lists.js
+  head.appendChild(el('span','mono',String(tasks.length))); box.appendChild(head);
+  if(!tasks.length)box.appendChild(el('div','home-empty','Nothing open under this filter.')); // the heading stays, so the filter can be changed back
   tasks.slice(0,max).forEach(function(t){
     const st=homeStatus(t);
     const r=el('div','home-r'+(t.done?' done':''));
@@ -350,12 +354,21 @@ function homeDrawRail(){
   const byKey=function(a,b){ return getSortKey(a)-getSortKey(b); };
   const agent=state.tasks.filter(function(t){ return inTab(t,'agent')&&!t.done; });
   const needs=agent.filter(function(t){ return t.status==='needs-you'&&!t.parked; }).sort(byKey);
-  const mine=state.tasks.filter(function(t){ return taskWs(t)!=='agent'&&inTab(t,'list')&&!t.done; }).sort(byKey);
+  const allMine=state.tasks.filter(function(t){ return taskWs(t)!=='agent'&&inTab(t,'list')&&!t.done; }).sort(byKey);
+  // the same list and tag filter as the To do tab (lists.js render), behind the same three-line button
+  const wsOn=workConfigured();
+  const listNamed=function(tg){ return wsOn&&['personal','work'].indexOf(tg.toLowerCase())!==-1; };
+  const tags=[]; allMine.forEach(function(t){ if(t.tag&&!listNamed(t.tag)&&tags.indexOf(t.tag)===-1)tags.push(t.tag); }); tags.sort(function(a,b){ return a.localeCompare(b); });
+  const mine=allMine.filter(function(t){
+    if(wsOn&&state.wsFilter){ const w=taskWs(t); if(state.wsFilter==='work'?w!=='work':w==='work')return false; } // Personal includes school
+    return state.filter===null||t.tag===state.filter;
+  });
+  const mineFilter=(wsOn||tags.length)&&allMine.length?{tags:tags,wsOn:wsOn}:null;
   const going=agent.filter(function(t){ return t.status==='queued'||t.status==='working'; }).sort(byKey);
   const day=todayStart().getTime();
   const done=state.tasks.filter(function(t){ return t.done&&t.doneAt&&t.doneAt>=day; }).sort(function(a,b){ return b.doneAt-a.doneAt; });
   homeRailGroup(box,'Needs you',needs,6,true,'agent');
-  homeRailGroup(box,'Yours to do',mine,7,false,'list');
+  homeRailGroup(box,'Yours to do',mine,7,false,'list',mineFilter);
   homeRailGroup(box,'The Agent is on',going,5,false,'agent');
   homeRailGroup(box,'Done today',done,4,false,'done');
   if(!box.childNodes.length)box.appendChild(el('div','home-empty','Nothing open. What you send shows up here.'));
