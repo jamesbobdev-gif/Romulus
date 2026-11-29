@@ -54,7 +54,6 @@ h1{font-size:26px;font-weight:650;letter-spacing:-.02em;margin:0}
 .connect-card.welcome>b{font-size:17px}
 .welcome-choices{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-start;margin:0 0 16px}
 .welcome-choices button{margin:0}
-.connect-card.welcome .welcome-sync-note{font-size:12.5px;color:var(--muted);margin-top:-4px}
 /* the other choices read as buttons too, not loose text: outlined, same size as the filled one */
 .welcome-choices .ghost{border:1.5px solid var(--accent);color:var(--ink);background:transparent;border-radius:8px;padding:6px 14px;font-family:var(--display);font-weight:600;font-size:12.5px;transition:background .15s,color .15s}
 .welcome-choices .ghost:hover{background:var(--accent);color:#fff}
