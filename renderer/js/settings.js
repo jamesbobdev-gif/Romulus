@@ -488,7 +488,7 @@ function syncShowFirstSteps(){
   if(window.desktop&&window.desktop.syncQr)$('syncQrBtn').hidden=first;
   let note=$('syncNoServerNote');
   if(!note){
-    note=el('p','settings-hint','This build has no Romulus server, so your first device needs a Supabase project of its own. Already syncing on another device? Press Copy sync code there and paste it into the first box below.');
+    note=el('p','settings-hint','This build has no Romulus server, so your first device needs its own Supabase project. Already syncing elsewhere? Press Copy sync code there and paste it into the first box below.');
     note.id='syncNoServerNote'; note.style.margin='0 0 8px';
     $('syncFirstSteps').prepend(note);
   }

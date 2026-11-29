@@ -137,8 +137,8 @@ function hostedPrices(h){
 }
 function hostedPlanPitch(h){
   const days=Math.max(0,Math.floor(Number(h&&h.trialDays)||0)), pr=hostedPrices(h);
-  let pitch='The Group plan: share lists and send each other to-dos with up to 4 more people, and each of them gets the paid space too. Everyone keeps their own private lists. You also get 30 days of history, new versions early, and 600 MB for photos and files instead of 50 MB.';
-  if(pr.personal)pitch+=' Just you? The Personal plan is $'+pr.personal+' a month, with the same space and history.';
+  let pitch='The Group plan: share lists and send each other to-dos with up to 4 more people. Everyone gets 30 days of history, new versions early and 600 MB instead of 50 MB.';
+  if(pr.personal)pitch+=' Just you? The Personal plan is $'+pr.personal+' a month.';
   const out=days?{
     button:'Try the Group plan free for '+days+' days',
     year:'Pay yearly: 2 months free',
@@ -158,7 +158,7 @@ function hostedPlanText(u,hasPay){
   const paid=!!u.paid_until;
   const full=u.refused==='full'||(quota>0&&used>=quota*0.9);
   let line='Using '+hostedMb(used)+' of '+hostedMb(quota)+(paid?', paid until '+new Date(u.paid_until).toLocaleDateString(undefined,{month:'short',day:'numeric'})+'.':' free.');
-  if(full&&!paid)line+=' Your lists have nearly outgrown the free space. '+(hasPay?'Keep syncing here with a plan ('+hostedMb(u.paid_quota_bytes)+'), or move':'Move')+' to a Supabase project of your own: free up to 500 MB, or Pro at $25 a month.';
+  if(full&&!paid)line+=' The free space is nearly full. '+(hasPay?'Keep syncing with a plan ('+hostedMb(u.paid_quota_bytes)+'), or move':'Move')+' to your own Supabase: free up to 500 MB, or Pro at $25 a month.';
   return {line:line,full:full&&!paid};
 }
 
