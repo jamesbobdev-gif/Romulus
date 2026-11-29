@@ -211,11 +211,11 @@ async function localStatus({ direct = false } = {}) {
 }
 // his latest reply is a yes to submitting what the mini PC last asked about
 function localApproved(t) {
-  const hist = Array.isArray(t.history) ? t.history : [];
-  const lastYou = String(t.reply || (hist.filter((h) => h.who === 'you').slice(-1)[0] || {}).text || '');
-  const asked = (hist.filter((h) => h.who === 'claude' && h.lane === 'local').slice(-1)[0] || {}).text || '';
+  // the newest note must be the mini PC's own ask, and only what he wrote after it counts (helpers.answerTo)
+  const { ask, said } = helpers.answerTo(t);
+  const asked = ask && ask.lane === 'local' ? String(ask.text || '') : '';
   // Holo4 writes the ask its own ways: Reply **yes**, Reply "yes", **Reply “yes” to submit it.**
-  return helpers.isYesTo(lastYou, asked) && /reply\s*[*"“”'‘’]*\s*yes\b/i.test(asked);
+  return helpers.isYesTo(said, asked) && /reply\s*[*"“”'‘’]*\s*yes\b/i.test(asked);
 }
 const LOCAL_BROWSER_RULES = `
 

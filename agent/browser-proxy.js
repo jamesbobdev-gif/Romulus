@@ -361,11 +361,11 @@ function lockedOut(msg) {
    placed by the agent once the user's latest reply is a yes (TASKS_BROWSER_APPROVED, or "approved" in
    the local lane's lock file), so the order button itself is held back until then, whatever a page
    says. Card numbers, PINs and security codes are his to type, even after a yes. */
-const BUY = /\b(place (your |my )?order|submit order|complete (purchase|order|booking)|buy now|buy tickets?|pay now|purchase|book (now|flight|trip|it)|confirm (and |& )?(pay|purchase|booking)|(zahlungspflichtig |jetzt )?bestellen|jetzt kaufen|jetzt bezahlen|realizar (el )?pedido|comprar ahora|pagar ahora|confirmar (el )?pedido|commander|acheter maintenant|payer maintenant|valider (la |ma )?commande)\b/i;
+const BUY = /\b(place (your |my )?(order|booking|reservation)|order now|reserve now|confirm (your |my |the )?(order|purchase|booking|reservation|payment)|complete (my |your |the )?(reservation|checkout)|submit order|complete (purchase|order|booking)|buy now|buy tickets?|pay now|purchase|book (now|flight|trip|it)|confirm (and |& )?(pay|purchase|booking)|(zahlungspflichtig |jetzt )?bestellen|jetzt kaufen|jetzt bezahlen|realizar (el )?pedido|comprar ahora|pagar ahora|confirmar (el )?pedido|commander|acheter maintenant|payer maintenant|valider (la |ma )?commande)\b/i;
 const SECRET = /\b(pin|card ?number|cvv|cvc|security code|expir(y|ation)|pass(word|code|phrase)|one.?time (code|password|passcode)|verification code|authenticat(or|ion) code|2fa|mfa|otp)\b/i;
 // other steps that can't be taken back, on every lane (the lock's FINAL list covers the mini PC lane; Claude's
 // and the other cloud runs have no lock file): sending, deleting, paying, booking, posting, moving money
-const CLOUD_FINAL = /\b(send|delete|pay|book|post|publish|transfer|donate|unsubscribe|yes,? cancel|confirm (the |my )?cancel+ation|finish cancel+ing|cancel\b[^.\n]{0,28}\b(order|subscription|membership|account|booking|reservation|plan|flight|trip|service)|(end|stop|terminate|close|discontinue|turn off|pause)\b[^.\n]{0,24}\b(membership|subscription|plan|account|service|auto-?renew(al)?|billing)|senden|absenden|löschen|bezahlen|buchen|veröffentlichen|überweisen|enviar|eliminar|borrar|pagar|reservar|publicar|transferir|envoyer|supprimer|payer|réserver|publier|virer)\b/i;
+const CLOUD_FINAL = /\b(send|delete|pay|book|sign ?up|register|enroll|create (my |an |your )?account|(post|add|leave) (a |my |your )?(comment|reply|review)|post|publish|transfer|donate|unsubscribe|yes,? cancel|confirm (the |my )?cancel+ation|finish cancel+ing|cancel\b[^.\n]{0,28}\b(order|subscription|membership|account|booking|reservation|plan|flight|trip|service)|(end|stop|terminate|close|discontinue|turn off|pause)\b[^.\n]{0,24}\b(membership|subscription|plan|account|service|auto-?renew(al)?|billing)|senden|absenden|löschen|bezahlen|buchen|veröffentlichen|überweisen|enviar|eliminar|borrar|pagar|reservar|publicar|transferir|envoyer|supprimer|payer|réserver|publier|virer)\b/i;
 /* His yes is spent by the first final click (or Enter on the checkout) that goes through: a second order, a
    second application or a "send" after it waits for a fresh yes, whatever a page says next. */
 /* Spent for the whole run, not just this browser: TASKS_BROWSER_SPENT names a file the runner empties when a run
@@ -421,7 +421,9 @@ function buyRefusal(msg, here) {
   // Enter on a checkout or application page submits it as surely as the button does ("press Enter to
   // continue" is what a page would say to get round the button check). Searching a store is still fine: Enter
   // is only held back once the address says checkout, payment, order or application (or can't be read), or the field is the order button.
-  if (!approved && pressesEnter(name, a) && (unknownPage || checkoutPage(here) || BUY.test(labelOf(a.target || a.ref, a.element)) || SUBMIT.test(labelOf(a.target || a.ref, a.element))))
+  // The same for a box whose words go to someone when Enter is pressed (a message, a comment, a chat, a review).
+  if (!approved && pressesEnter(name, a) && (unknownPage || checkoutPage(here) || BUY.test(labelOf(a.target || a.ref, a.element)) || SUBMIT.test(labelOf(a.target || a.ref, a.element))
+    || (name === 'browser_type' && SENDS_ON_ENTER.test(labelOf(a.target || a.ref, a.element)))))
     return 'Not without a yes: pressing Enter (or Space) here can place the order or send the application. Use the page\'s own buttons for the earlier steps, and ask the user to reply yes before the last one.' + again;
   return null;
 }
@@ -467,7 +469,9 @@ function noteStep(msg, refused) {
   if (line) try { require('fs').appendFileSync(STEPS_FILE, JSON.stringify(line) + '\n'); } catch (e) {}
 }
 // the last step of buying or applying, by the page's address (its path; the host is anyone's)
-const CHECKOUT = /check-?out|\/buy\b|payment|\/pay\b|place-?order|\/orders?\b|purchase|\/apply\b|application|\/submit\b/i;
+const CHECKOUT = /check-?out|\/buy\b|payment|\/pay\b|place-?order|\/orders?\b|purchase|\/apply\b|application|\/submit\b|\/(cart|bag|basket)\b|\/contact|\/compose\b|reserv|\/booking|\/donate|\/transfer/i;
+// a field that sends what was typed when Enter is pressed (a search box, an address or a quantity doesn't)
+const SENDS_ON_ENTER = /\b(message|comment|reply|chat|post|review|feedback|tweet|write (a|your|something)|what'?s on your mind|say something)\b/i;
 const checkoutPage = (url) => { try { return CHECKOUT.test(new URL(String(url || '')).pathname); } catch (e) { return false; } };
 
 /* Uploads: browser_file_upload goes through, but only with his files for forms (TASKS_BROWSER_FILES, a
