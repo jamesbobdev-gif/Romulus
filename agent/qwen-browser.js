@@ -47,6 +47,7 @@ async function tidyAgentTabs() {
    sign-in tabs, all live, on the mini PC that runs out of memory. */
 const KEEP_HELD = 3;
 const { signInPage } = require('./task-tabs');
+const fileSeal = require('./file-seal');
 const signInTab = (p) => signInPage(p.url) || /^sign in to your account$/i.test(String(p.title || '').trim());
 function heldPick(pages) {
   const seen = new Set(), keep = [];
@@ -217,9 +218,9 @@ async function miniPcScreenshot() {
   if (!a.url || !a.key || !a.syncKey) return null;
   // the bucket is public: the folder is a hash of the agent key, never the key (same formula as renderer/js/agent-chat.js attachFolder)
   const folder = 'tk_agent_att_' + require('crypto').createHash('sha256').update(String(a.syncKey)).digest('hex').slice(0, 40);
-  const base = a.url.replace(/\/+$/, ''), file = folder + '/stuck-' + Date.now().toString(36) + '.jpg';
+  const base = a.url.replace(/\/+$/, ''), file = folder + '/' + fileSeal.ATT_MARK + 'stuck-' + Date.now().toString(36) + '.jpg';
   try {
-    const r = await fetch(base + '/storage/v1/object/agent-attachments/' + file, { method: 'POST', body: Buffer.from(out.jpeg, 'base64'),
+    const r = await fetch(base + '/storage/v1/object/agent-attachments/' + file, { method: 'POST', body: fileSeal.seal(a.syncKey, Buffer.from(out.jpeg, 'base64'), fileSeal.ATT_INFO), // any page of his may be in it: encrypted (agent/file-seal.js), opened on his devices
       headers: { apikey: a.key, Authorization: 'Bearer ' + a.key, 'Content-Type': 'image/jpeg' }, signal: AbortSignal.timeout(20000) });
     if (!r.ok) { agentLog('local: screenshot upload failed (' + r.status + ')'); return null; }
   } catch (e) { agentLog('local: screenshot upload failed: ' + e.message); return null; }

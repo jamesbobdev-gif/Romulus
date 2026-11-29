@@ -16,6 +16,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const supabase = require('./supabase');
+const fileSeal = require('./file-seal');
 
 const FILES = ':files';
 const GONE = ':files-gone';
@@ -41,6 +42,10 @@ const folderFor = (syncKey) => 'tk_agent_att_' + sha(proofFor(syncKey)).slice(0,
 const fileKey = (f) => String(f.name) + '|' + Number(f.size) + '|' + Number(f.at);
 // where it goes in the bucket: the folder, then a name made from the key; the extension stays (viewers go by it)
 const objectPath = (syncKey, f) => folderFor(syncKey) + '/dl-' + sha(fileKey(f)).slice(0, 24) + (ext(f.name) ? '.' + ext(f.name) : '');
+// Since files are encrypted before they go up (agent/file-seal.js: the bucket is public, and a worksheet or a bank
+// statement is nobody else's to read), a file's place says nothing about what it is: 'dls-' + a hash, always .bin
+const sealedPath = (syncKey, f) => folderFor(syncKey) + '/dls-' + sha(fileKey(f)).slice(0, 24) + '.bin';
+const isSealedPath = (p) => /\/dls-[0-9a-f]{24}\.bin$/.test(String(p));
 const storageBase = (a) => String(a.url).replace(/\/+$/, '') + '/storage/v1/object/';
 const publicUrl = (a, p) => storageBase(a) + 'public/' + BUCKET + '/' + p;
 const entry = (f) => ({ name: String(f.name), size: Number(f.size) || 0, at: Number(f.at) || 0, path: f.path ? String(f.path) : undefined, url: f.url ? String(f.url) : undefined });
@@ -126,13 +131,14 @@ async function sync(a, { dir = downloadsDir(), fetch: f = fetch, trash = trashFi
   syncing = (async () => {
     const [filesRow, goneRow] = await Promise.all([supabase.readRow(a, FILES, { fetch: f }), supabase.readRow(a, GONE, { fetch: f })]);
     const published = rowFiles(filesRow), gone = rowGone(goneRow);
-    const { keep, upload, drop, trash: toTrash } = plan(listDownloads(dir), published, gone, dir, (p) => ownPath(a.syncKey, p));
+    const { keep, upload, drop, trash: toTrash } = plan(listDownloads(dir), published, gone, dir,
+      (p) => ownPath(a.syncKey, p) && isSealedPath(p)); // one put up readable by an older version goes up again, encrypted, and the readable copy is dropped
     if (toTrash.length) { if (await trash(toTrash)) log('files: ' + toTrash.length + ' file(s) he removed went to the trash'); }
     const out = keep.slice();
     for (const x of upload) {
-      const p = objectPath(a.syncKey, x);
+      const p = sealedPath(a.syncKey, x);
       try {
-        await putObject(a, p, fs.readFileSync(path.join(dir, x.name)), x.name, f);
+        await putObject(a, p, fileSeal.seal(a.syncKey, fs.readFileSync(path.join(dir, x.name)), fileSeal.FILES_INFO), 'file.bin', f);
         out.push(Object.assign({}, x, { path: p, url: publicUrl(a, p) }));
         log('files: ' + x.name + ' is on sync for his other devices');
       } catch (e) { log('files: ' + x.name + ' didn’t go up: ' + e.message); }
@@ -156,12 +162,19 @@ async function list(a, { fetch: f = fetch } = {}) {
     .map((x) => Object.assign({}, x, { url: publicUrl(a, x.path) }));
 }
 // one file from the bucket → a file here; a failed copy leaves nothing behind
-async function download(entryToGet, toFile, { fetch: f = fetch } = {}) {
+// syncKey: the agent key, which opens a file that went up encrypted (every one since agent/file-seal.js)
+async function download(entryToGet, toFile, { fetch: f = fetch, syncKey } = {}) {
   const r = await f(String(entryToGet.url), { signal: AbortSignal.timeout(5 * 60 * 1000) });
   if (!r.ok) throw new Error('the file isn’t on sync any more (HTTP ' + r.status + ')');
   const len = Number(r.headers && typeof r.headers.get === 'function' ? r.headers.get('content-length') : 0);
-  if (len > MAX_BYTES) throw new Error('the file is larger than the bucket allows');
-  const buf = Buffer.from(await r.arrayBuffer());
+  const sealed = isSealedPath(entryToGet.path || entryToGet.url), room = sealed ? 28 : 0; // the iv and tag an encrypted file carries
+  if (len > MAX_BYTES + room) throw new Error('the file is larger than the bucket allows');
+  let buf = Buffer.from(await r.arrayBuffer());
+  if (buf.length > MAX_BYTES + room) throw new Error('the file is larger than the bucket allows');
+  if (sealed) {
+    if (!syncKey) throw new Error('this computer has no sync key to open it with');
+    try { buf = fileSeal.open(syncKey, buf, fileSeal.FILES_INFO); } catch (e) { throw new Error('the file couldn’t be opened with this computer’s sync key'); }
+  }
   if (buf.length > MAX_BYTES) throw new Error('the file is larger than the bucket allows');
   if (entryToGet.size && buf.length !== Number(entryToGet.size)) throw new Error('the copy came back the wrong size');
   fs.writeFileSync(toFile, buf);
@@ -184,4 +197,4 @@ async function remove(a, entries, { fetch: f = fetch } = {}) {
   return true;
 }
 
-module.exports = { FILES, GONE, BUCKET, MAX_BYTES, mimeFor, proofFor, folderFor, fileKey, objectPath, publicUrl, downloadsDir, ownPath, putObject, deleteObject, listDownloads, plan, addGone, sameList, trashFiles, sync, list, download, remove };
+module.exports = { FILES, GONE, BUCKET, MAX_BYTES, mimeFor, proofFor, folderFor, fileKey, objectPath, sealedPath, isSealedPath, publicUrl, downloadsDir, ownPath, putObject, deleteObject, listDownloads, plan, addGone, sameList, trashFiles, sync, list, download, remove };

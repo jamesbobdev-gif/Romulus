@@ -135,11 +135,47 @@ function attachProfile(){ const a=syncState.cfg&&syncState.cfg.agent; return val
 function shrinkImage(file){ return pictureBlob(file,1600,'can’t read that image'); } // → JPEG blob, longest side ≤ 1600px (util.js)
 async function uploadAttachment(blob){
   const a=attachProfile(); if(!a)throw new Error('agent sync isn\u2019t set up');
-  const base=a.url.replace(/\/+$/,''), path=(await attachFolder(a.syncKey))+'/'+uid()+'.jpg';
-  const r=await fetch(base+'/storage/v1/object/agent-attachments/'+path,{method:'POST',headers:{apikey:a.key,Authorization:'Bearer '+a.key,'Content-Type':'image/jpeg'},body:blob});
+  // encrypted before it leaves (att-seal.js): the bucket is public, so it holds ciphertext under a name starting 'e1_'.
+  // It still goes up as a .jpg labelled image/jpeg, which is all the bucket takes; nothing but this app can show it.
+  if(!attCryptoOk())throw new Error('this device can’t encrypt photos');
+  const base=a.url.replace(/\/+$/,''), path=(await attachFolder(a.syncKey))+'/'+ATT_MARK+uid()+'.jpg';
+  const sealed=await attSealBytes(a.syncKey,new Uint8Array(await blob.arrayBuffer()));
+  const r=await fetch(base+'/storage/v1/object/agent-attachments/'+path,{method:'POST',headers:{apikey:a.key,Authorization:'Bearer '+a.key,'Content-Type':'image/jpeg'},body:new Blob([sealed],{type:'image/jpeg'})});
   if(!r.ok)throw new Error('upload failed ('+r.status+')');
   return base+'/storage/v1/object/public/agent-attachments/'+path;
 }
+/* Showing one. A sealed photo's address gives ciphertext, so it is downloaded, opened with the agent key and
+   shown from memory (a blob: address, kept while the app runs); an older plain photo shows straight from its address. */
+const attShown={}; // sealed address → Promise<blob: address>
+function attShowUrl(url){
+  url=String(url);
+  if(!attSealed(url))return Promise.resolve(url);
+  if(!attShown[url]){
+    attShown[url]=(async function(){
+      const a=attachProfile(); if(!a)throw new Error('agent sync isn’t set up');
+      const r=await fetch(url,{referrerPolicy:'no-referrer'});
+      if(!r.ok)throw new Error('couldn’t load it ('+r.status+')');
+      const bytes=await attOpenBytes(a.syncKey,new Uint8Array(await r.arrayBuffer()));
+      return URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));
+    })();
+    attShown[url].catch(function(){ delete attShown[url]; }); // tried again the next time it is drawn
+  }
+  return attShown[url];
+}
+// put a photo in an <img>, whichever kind it is; one that can't be opened fires the img's own 'error'
+function attSrc(im,url){
+  if(!attSealed(url)){ im.src=url; return; }
+  im.dataset.attTried='1';
+  attShowUrl(url).then(function(u){ im.src=u; }).catch(function(){ im.dispatchEvent(new Event('error')); });
+}
+// any other <img> handed a sealed address (a pantry picture on a card, a list row) fails to load once: open it then
+document.addEventListener('error',function(e){
+  const im=e.target;
+  if(!im||im.tagName!=='IMG'||im.dataset.attTried||!attSealed(im.src))return;
+  im.dataset.attTried='1';
+  e.stopImmediatePropagation(); // the img's own "dead picture" handler waits for the real answer
+  attShowUrl(im.src).then(function(u){ im.src=u; }).catch(function(){ im.dispatchEvent(new Event('error')); });
+},true);
 const composerAtts=[]; // photos staged for the new task being typed (pasted into the Add box)
 async function addComposerFiles(list){
   const files=Array.from(list||[]).filter(function(f){ return /^image\//.test(f.type); }).slice(0,Math.max(0,6-composerAtts.length));
@@ -210,8 +246,12 @@ function photoStrip(urls,cls){ // clickable thumbnails → full-screen viewer
   const wrap=el('div',cls||'conv-imgs');
   urls.forEach(function(u,i){
     if(!/^https:\/\//i.test(String(u)))return;
-    const im=document.createElement('img'); im.src=u; im.alt='Attached photo '+(i+1); im.loading='lazy'; im.referrerPolicy='no-referrer';
-    im.addEventListener('click',function(e){ e.stopPropagation(); openLightbox(urls.map(function(x,j){ return {image:x,label:'Your photo '+(j+1)}; }),i); });
+    const im=document.createElement('img'); attSrc(im,u); im.alt='Attached photo '+(i+1); im.loading='lazy'; im.referrerPolicy='no-referrer';
+    im.addEventListener('click',function(e){
+      e.stopPropagation();
+      Promise.all(urls.map(function(x){ return attShowUrl(x).catch(function(){ return null; }); })) // sealed ones opened first
+        .then(function(shown){ openLightbox(shown.map(function(x,j){ return {image:x,label:'Your photo '+(j+1)}; }),i); });
+    });
     wrap.appendChild(im);
   });
   return wrap;

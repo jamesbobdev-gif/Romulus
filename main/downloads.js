@@ -81,7 +81,7 @@ async function lupaFetch(_e, name) {
   const file = await pickPath(safeName(name.replace(/ \(\d+\)(?=\.[^.]+$)/, ''), 'file'),
     (ext ? [{ name: ext.toUpperCase() + ' file', extensions: [ext] }] : []).concat([{ name: 'All files', extensions: ['*'] }]));
   if (!file) return { ok: false, canceled: true };
-  try { await workerFiles.download(f, file); }
+  try { await workerFiles.download(f, file, { syncKey: (channel() || {}).syncKey }); }
   catch (e) { try { fs.unlinkSync(file); } catch (e2) {} ctx.agentLog('downloads: copying ' + name + ' from sync failed: ' + e.message); return { ok: false, error: e.message }; }
   shell.showItemInFolder(file);
   return { ok: true, path: file };

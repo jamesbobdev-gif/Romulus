@@ -262,7 +262,12 @@ async function kpServe(){
     else{
       const res=await fetch(a.url);
       if(!res.ok)r={why:'The picture couldn’t be downloaded ('+res.status+').'};
-      else r=await window.desktop.kitchenPhoto({mode:a.mode,image:await kpShrink(await res.blob()),pantry:kpPantryList()});
+      else{
+        // the phone encrypted it before it went up (att-seal.js): opened here with the agent key
+        let pic=await res.blob();
+        if(attSealed(a.url))pic=new Blob([await attOpenBytes(attachProfile().syncKey,new Uint8Array(await pic.arrayBuffer()))],{type:'image/jpeg'});
+        r=await window.desktop.kitchenPhoto({mode:a.mode,image:await kpShrink(pic),pantry:kpPantryList()});
+      }
     }
     const cur=(state.kitchen.asks||[]).find(function(x){ return x.id===a.id; }); // still there, and not moved on elsewhere
     if(cur&&cur.state==='reading'){

@@ -1184,7 +1184,8 @@ function kDrawPantry(){
     const pic=el('div','kit-tile-pic');
     const letter=function(){ pic.textContent=p.name.charAt(0).toUpperCase(); };
     if(p.image&&/^https:\/\//i.test(String(p.image))){ // the picture from the order it came on
-      const im=document.createElement('img'); im.src=p.image; im.alt=''; im.loading='lazy'; im.referrerPolicy='no-referrer';
+      const im=document.createElement('img'); im.alt=''; im.loading='lazy'; im.referrerPolicy='no-referrer';
+      if(typeof attSrc==='function')attSrc(im,p.image); else im.src=p.image; // one he took is encrypted in his storage (att-seal.js)
       im.addEventListener('error',function(){ // a dead picture: show the letter, and let pantry-pictures.js find another
         im.remove(); letter();
         if(!kBrokenPics.has(String(p.image))){ kBrokenPics.add(String(p.image)); if(typeof window.ppFillSoon==='function')window.ppFillSoon(); }
