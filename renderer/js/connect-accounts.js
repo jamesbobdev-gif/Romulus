@@ -93,7 +93,7 @@ else if(typeof calApi!=='undefined'&&calApi&&document.getElementById('connectPic
   const close=function(){ step.hidden=true; step.innerHTML=''; pick.querySelectorAll('button').forEach(function(b){ b.classList.remove('on'); }); };
   const done=function(msg){
     close();
-    const n=$('connectDone'); n.textContent=msg+' Its events show up on your to-do list within a few minutes. Change what each calendar does below.'; n.hidden=false;
+    const n=$('connectDone'); n.textContent=msg+' Its events reach your to-do list in a few minutes.'; n.hidden=false;
     setTimeout(function(){ n.hidden=true; },20000);
   };
   const box=function(title,body){
@@ -106,21 +106,21 @@ else if(typeof calApi!=='undefined'&&calApi&&document.getElementById('connectPic
   const tick=function(key,label,on){ return '<label class="chk connect-chk"><input type="checkbox" data-opt="'+key+'"'+(on?' checked':'')+'> '+label+'</label>'; };
   const opt=function(key){ const i=step.querySelector('[data-opt="'+key+'"]'); return !!(i&&i.checked); };
   // the computer puts tasks on one calendar (main/gcal-sync.js); a new account takes them if none does yet
-  const pushTick=function(){ return desk?tick('push','Put my tasks on its calendar, so I can see and change them there',!hasPush):''; };
+  const pushTick=function(){ return desk?tick('push','Put my tasks on its calendar',!hasPush):''; };
   const before=async function(){ try{ return (await calApi.calOverview(false)).accounts.map(function(a){ return a.id; }); }catch(e){ return []; } };
 
   /* sign in with Google or Microsoft */
   const signIn=function(provider){
     const g=provider==='google', name=g?'Google':'Microsoft';
     box(g?'Google':'Outlook or Microsoft 365',
-      '<p class="settings-hint">'+(g?'One sign-in connects your Google Calendar'+(canMail?' and Gmail':'')+'. Sign in with the account you use, then come back here.'
-        :'One sign-in connects your Outlook, Microsoft 365, work or school calendar.')+'</p>'+
+      '<p class="settings-hint">'+(g?'Connects your Google Calendar'+(canMail?' and Gmail':'')+'.'
+        :'Outlook, Microsoft 365, work or school.')+'</p>'+
       tick('pull','Put my upcoming events on my to-do list',true)+
       pushTick()+
-      (g&&canMail?tick('mail','Use my Gmail too: find dates in new email, and send emails I approve',true):'')+
+      (g&&canMail?tick('mail','Use my Gmail too: dates in new email, and sending emails I approve',true):'')+
       (!g&&desk?tick('mail','Let the Agent send emails I approve from Outlook',true):'')+
       '<div class="settings-row"><button class="btn-accent connect-go" data-go>Sign in with '+name+'</button></div>'+
-      '<p class="settings-hint connect-wait" data-wait hidden>Finish signing in in the browser window that opened. '+(g?'If Google says it hasn’t verified the app, press <b>Advanced</b>, then <b>Go to Romulus</b>. ':'')+'Tick every box on the permissions screen.</p>');
+      '<p class="settings-hint connect-wait" data-wait hidden>Finish in the browser window that opened. '+(g?'If Google says it hasn’t verified the app, press <b>Advanced</b>, then <b>Go to Romulus</b>. ':'')+'Tick every box on the permissions screen.</p>');
     const go=step.querySelector('[data-go]');
     go.addEventListener('click',async function(){
       err(''); go.disabled=true; go.textContent='Opening browser…';
@@ -144,24 +144,24 @@ else if(typeof calApi!=='undefined'&&calApi&&document.getElementById('connectPic
 
   /* steps that end in a pasted calendar link */
   const GUIDES={
-    microsoft:{title:'Outlook or Microsoft 365',lead:'Outlook can share your calendar as a link. It takes about a minute:',
-      steps:['Open your Outlook calendar settings: <a href="#" data-open="https://outlook.live.com/calendar/0/options/calendar/SharedCalendars">Outlook.com</a> or <a href="#" data-open="https://outlook.office.com/calendar/options/calendar/SharedCalendars">work or school</a>.',
+    microsoft:{title:'Outlook or Microsoft 365',lead:'Share your Outlook calendar as a link:',
+      steps:['Open calendar settings: <a href="#" data-open="https://outlook.live.com/calendar/0/options/calendar/SharedCalendars">Outlook.com</a> or <a href="#" data-open="https://outlook.office.com/calendar/options/calendar/SharedCalendars">work or school</a>.',
         'Under <b>Publish a calendar</b>, pick your calendar and <b>Can view all details</b>, then press <b>Publish</b>.',
         'Copy the <b>ICS</b> link and paste it below.'],
-      foot:'A published link only shows your Outlook events here; your tasks can’t go onto it. Some workplaces and schools turn publishing off. If you don’t see it, ask whoever runs your account, or use <b>Other calendar</b> with a link they give you.'},
+      foot:'A link only shows your events here. Some workplaces turn publishing off.'},
     icloud:{title:'iPhone or iCloud',lead:'Share your iCloud calendar as a link:',
-      steps:['On your iPhone, open <b>Calendar</b> and tap <b>Calendars</b> at the bottom.',
-        'Tap the <b>i</b> next to the calendar you want.',
+      steps:['On your iPhone, open <b>Calendar</b> and tap <b>Calendars</b>.',
+        'Tap the <b>i</b> next to the calendar.',
         'Turn on <b>Public Calendar</b>, tap <b>Share Link</b>, then <b>Copy</b>.',
-        'Paste it below (it starts with webcal://). On a computer you can do the same at <a href="#" data-open="https://www.icloud.com/calendar/">icloud.com/calendar</a>: the share button next to the calendar, then <b>Public Calendar</b>.'],
-      foot:'Your calendar on the phone itself (not iCloud) can’t be shared this way. Turn on iCloud for Calendar first in Settings on the iPhone.'},
-    school:{title:'School',lead:'Your class site can give you a link to every due date:',
-      steps:['<b>Canvas:</b> Calendar, then <b>Calendar Feed</b> at the bottom right. Copy the link.',
-        '<b>Blackboard:</b> Calendar, the gear or settings button, then <b>Share Calendar</b>. Copy the link.',
-        '<b>D2L / Brightspace:</b> Calendar, then <b>Subscribe</b>. Copy the link.',
-        'Paste it below. Add one link for each school.'],
-      foot:canFeeds?'Each due date becomes a to-do on its day, on your School list if you use it.':''},
-    link:{title:'Other calendar',lead:'Any calendar app that can share or publish a calendar gives you a link (it ends in .ics or starts with webcal://). Copy it and paste it below.',steps:[],foot:''}
+        'Paste it below. Or do the same at <a href="#" data-open="https://www.icloud.com/calendar/">icloud.com/calendar</a>.'],
+      foot:'Needs iCloud turned on for Calendar in the iPhone’s Settings.'},
+    school:{title:'School',lead:'Copy the calendar link from your class site:',
+      steps:['<b>Canvas:</b> Calendar, then <b>Calendar Feed</b>.',
+        '<b>Blackboard:</b> Calendar, settings, then <b>Share Calendar</b>.',
+        '<b>D2L / Brightspace:</b> Calendar, then <b>Subscribe</b>.',
+        'Paste it below, one link per school.'],
+      foot:canFeeds?'Each due date becomes a to-do.':''},
+    link:{title:'Other calendar',lead:'Paste the link your calendar app gives when you share or publish a calendar.',steps:[],foot:''}
   };
   const linkStep=function(kind){
     const g=GUIDES[kind];
@@ -173,7 +173,7 @@ else if(typeof calApi!=='undefined'&&calApi&&document.getElementById('connectPic
       (kind==='school'&&canFeeds?'':tick('pull','Put its upcoming events on my to-do list',true))+
       '<div class="settings-row"><button class="btn-accent connect-go" data-add disabled>Add calendar</button></div>'+
       (g.foot?'<p class="settings-hint">'+g.foot+'</p>':'')+
-      (canDav&&(kind==='icloud'||kind==='link')?'<p class="settings-hint">A link only shows your events here. To put your tasks on it too, <a href="#" data-dav>sign in instead</a>.</p>':''));
+      (canDav&&(kind==='icloud'||kind==='link')?'<p class="settings-hint">To put your tasks on it too, <a href="#" data-dav>sign in instead</a>.</p>':''));
     step.querySelectorAll('[data-open]').forEach(function(a){ a.addEventListener('click',function(e){ e.preventDefault(); openExternal(a.dataset.open); }); });
     const inp=step.querySelector('[data-url]'), add=step.querySelector('[data-add]'), seen=step.querySelector('[data-seen]');
     let got=null;
@@ -224,18 +224,18 @@ else if(typeof calApi!=='undefined'&&calApi&&document.getElementById('connectPic
   const davStep=function(kind){
     const ic=kind==='icloud';
     box(ic?'iPhone or iCloud':'Other calendar',
-      (ic?'<p class="settings-hint">Sign in with your Apple ID so your tasks can go on your iPhone calendar too. Apple wants an app-specific password for this, not your normal one. It takes about a minute:</p>'+
+      (ic?'<p class="settings-hint">Apple wants an app-specific password, not your normal one:</p>'+
         '<ol class="connect-steps"><li>Open <a href="#" data-open="https://account.apple.com/account/manage">your Apple Account</a> and sign in.</li>'+
-        '<li>Under <b>Sign-In and Security</b>, choose <b>App-Specific Passwords</b>, then the <b>+</b> button. Name it Tasks.</li>'+
-        '<li>Copy the password it shows (four groups of letters) and paste it below with your Apple ID.</li></ol>'
-      :'<p class="settings-hint">Fastmail, Nextcloud, Yahoo, mailbox.org and most other calendars connect with your address and an app password (make one in that service’s security settings). Your tasks can go on it too.</p>')+
+        '<li>Under <b>Sign-In and Security</b>, choose <b>App-Specific Passwords</b>, then <b>+</b>.</li>'+
+        '<li>Paste the password below with your Apple ID.</li></ol>'
+      :'<p class="settings-hint">Most calendars connect with your address and an app password from that service’s security settings.</p>')+
       '<input class="settings-inp" data-user placeholder="'+(ic?'Apple ID (email)':'Email or user name')+'" autocomplete="off" spellcheck="false">'+
       '<input class="settings-inp" data-pass type="password" placeholder="'+(ic?'App-specific password':'App password')+'" autocomplete="off">'+
       (ic?'':'<input class="settings-inp" data-server placeholder="Server address, e.g. cloud.example.org/remote.php/dav" autocomplete="off" spellcheck="false" hidden>')+
       tick('pull','Put my upcoming events on my to-do list',true)+
       pushTick()+
       '<div class="settings-row"><button class="btn-accent connect-go" data-go>Connect</button></div>'+
-      '<p class="settings-hint">Only want to see it here, not change it? <a href="#" data-link>'+(ic?'Share it as a link instead':'Paste a calendar link instead')+'</a>.</p>');
+      '<p class="settings-hint">Only want to see it here? <a href="#" data-link>'+(ic?'Share it as a link instead':'Paste a calendar link instead')+'</a>.</p>');
     step.querySelectorAll('[data-open]').forEach(function(a){ a.addEventListener('click',function(e){ e.preventDefault(); openExternal(a.dataset.open); }); });
     step.querySelector('[data-link]').addEventListener('click',function(e){ e.preventDefault(); linkStep(ic?'icloud':'link'); });
     const user=step.querySelector('[data-user]'), pass=step.querySelector('[data-pass]'), server=step.querySelector('[data-server]'), go=step.querySelector('[data-go]');
@@ -249,7 +249,7 @@ else if(typeof calApi!=='undefined'&&calApi&&document.getElementById('connectPic
         if(!r||!r.ok){
           savePending(null);
           // not a service it knows: ask where its calendar server is
-          if(r&&r.needsServer&&server){ server.hidden=false; server.focus(); err('What’s your calendar server’s address? It’s in that service’s help pages, often under CalDAV.'); return; }
+          if(r&&r.needsServer&&server){ server.hidden=false; server.focus(); err('What’s your calendar server’s address? Look for CalDAV in that service’s help.'); return; }
           err((r&&r.error)||'Not connected.');
           return;
         }
