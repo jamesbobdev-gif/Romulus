@@ -889,6 +889,11 @@ $('searchBox').addEventListener('keydown',function(e){
     bar.classList.toggle('more-right',bar.scrollWidth-bar.clientWidth-bar.scrollLeft>4);
   }
   bar.addEventListener('scroll',edge,{passive:true}); window.addEventListener('resize',edge);
+  // a tick on the phone as you change tabs: only for a tap on another tab, and before the page redraws so it lands with the finger
+  bar.addEventListener('click',function(e){
+    const t=e.target.closest&&e.target.closest('.tab');
+    if(t&&!t.classList.contains('active'))buzz('tab');
+  },true);
   bar.addEventListener('wheel',function(e){
     if(bar.scrollWidth<=bar.clientWidth||Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;
     bar.scrollLeft+=e.deltaY; e.preventDefault();
