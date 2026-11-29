@@ -9,7 +9,7 @@
    it over this copy (the phone asks once to allow installs from the browser). Tasks and settings stay.
    "Later" hides the banner for that version until the next one. A check that fails (offline, or GitHub's hourly
    limit for the carrier's shared address) is tried again in five minutes, not six hours. A release goes up before
-   its APK does (the Android build runs after the desktop ones, which can wait a while for a Mac machine), so a
+   its APK does (the Android build starts with the desktop ones but takes a few minutes longer than the first), so a
    newer release with no APK yet shows nothing and is looked at again in 20 minutes. Settings → Updates
    says which version this phone runs with a Check for updates that looks right now, past any Later or Not now.
    The answer is shared with his other devices (renderer/js/update-sync.js): Update here makes the computers
