@@ -6,10 +6,11 @@
    - It is a conversation: the Agent's answer is written out under the card, and what you send next (within
      half an hour, until "New topic") is your reply on that same task, so it knows what was said (homeFollows).
    - On a phone the chat fills the screen with the box at the bottom; a swipe left shows the lists and tabs, a
-     swipe right comes back (homePane). What he tells the Agent anywhere else, a reply typed into a notification
+     swipe right comes back (homePane). A computer has the same chat under its tabs, sized to the window, with
+     the lists behind the Lists button (beside the chat when the window is wide). What he tells the Agent anywhere else, a reply typed into a notification
      included, joins the thread from the task's history (homeAdopt).
    - The microphone talks it through: it listens, sends, reads the answer aloud and listens again (homeTalk).
-   - Beside it (under it on a narrow window): everything open, grouped by who it is waiting on.
+   - The lists: everything open, grouped by who it is waiting on.
    Adding goes through addTask() (task-actions.js), so dates, repeats, tags and groceries work as they do in the add box.
    One of the page scripts in renderer/js: they share one global scope and load in the order index.html lists them. */
 'use strict';
@@ -144,7 +145,8 @@ async function homeSend(){
 }
 function homeToEnd(){
   if(homePhone()&&homePaneNow()==='chat'){ window.scrollTo(0,document.documentElement.scrollHeight); return; } // the newest message sits just over the box
-  const last=$('homeThread').lastElementChild; if(last&&last.scrollIntoView)last.scrollIntoView({block:'nearest'});
+  const th=$('homeThread'); th.scrollTop=th.scrollHeight; // a computer: the thread scrolls inside the window
+  const last=th.lastElementChild; if(last&&last.scrollIntoView)last.scrollIntoView({block:'nearest'});
 }
 /* ── on a phone: the chat fills the screen; a swipe left shows the lists and tabs, a swipe right comes back ── */
 function homePhone(){ return typeof matchMedia==='function'&&matchMedia('(max-width:520px)').matches; }
@@ -288,7 +290,10 @@ function homeSetupLinks(){
   return row.childNodes.length?row:null;
 }
 function homeDrawThread(){
-  const box=$('homeThread'); box.textContent='';
+  const box=$('homeThread');
+  // on a computer the thread scrolls on its own: a redraw keeps his place, or stays at the newest message
+  const wasTop=box.scrollTop, atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<40;
+  box.textContent='';
   const all=homeThreadLoad().map(function(e){ return {e:e,t:e.id?state.tasks.find(function(t){ return t.id===e.id; }):null}; })
     .filter(function(x){ return x.t||(!x.e.id&&x.e.text); });
   const shown=homeShowAll?all:all.slice(-HOME_SHOW);
@@ -314,6 +319,7 @@ function homeDrawThread(){
     if(mine){ box.appendChild(homeFrom(ans.text,true)); if(homeTalk.waitFor===x.e.at)spoken=ans.text; }
     else if(x.e.reply&&!ans&&!x.t.done&&(x.t.status==='queued'||x.t.status==='working'))box.appendChild(el('div','home-thinking',homeAiMissing()?'Waiting for an AI to be connected.':'Thinking…'));
   });
+  box.scrollTop=atEnd?box.scrollHeight:wasTop;
   // the conversation is open: the box says so, and "New topic" ends it
   const lastX=all[all.length-1], open=!!(lastX&&lastX.t&&agentAvailable()&&homeFollows('x',lastX.e,lastX.t,Date.now()));
   if(!homeTalk.on)$('homeInput').placeholder=open?'Reply to Romulus':'Message Romulus';
