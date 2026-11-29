@@ -94,11 +94,11 @@ function buildRow(t,canDrag){
     const st=t.status==='working'?['working','working']:t.status==='needs-you'?(t.parked?['','stalled']:['needs','needs you']):t.status==='done'?(t.goalWait?['','next up']:t.goalStarted&&typeof goalProgress==='function'&&!goalProgress(t).all?['working','in steps']:t.trigger&&t.trigger.kind?['','watching']:['ready','finished']):(t.waitUntil&&t.waitUntil>Date.now())?['','after reset']:['','waiting'];
     const sc=el('span','chip st'+(st[0]?' '+st[0]:''),st[1]);
     if(t.status==='working')sc.insertBefore(busyStar(),sc.firstChild); // the same turning star as the open card (busy-line.js)
-    sc.title=t.status==='needs-you'&&t.parked?'You parked this — the Agent’s answer is still in it, it just doesn’t count as needing you':t.status==='needs-you'?'The Agent got as far as it could — expand for what it needs from you':t.status==='working'?'Claude is on it':t.status==='done'?(t.goalWait?'Waits for the step before it to finish':t.goalStarted&&typeof goalProgress==='function'&&!goalProgress(t).all?'Its steps are running one after another':t.trigger&&t.trigger.kind?'Waiting for it to happen: starts '+triggerText(t.trigger):'Claude finished — check it off when you’re happy with it'):'Queued for Claude’s next run';
+    sc.title=t.status==='needs-you'&&t.parked?'You parked this. The Agent’s answer is still in it':t.status==='needs-you'?'Expand for what the Agent needs from you':t.status==='working'?'Claude is on it':t.status==='done'?(t.goalWait?'Waits for the step before it to finish':t.goalStarted&&typeof goalProgress==='function'&&!goalProgress(t).all?'Its steps are running one after another':t.trigger&&t.trigger.kind?'Waiting for it to happen: starts '+triggerText(t.trigger):'Claude finished. Check it off when you’re happy'):'Queued for Claude’s next run';
     // "needs you" ⇄ "stalled": tap the chip to set it aside (still here, no longer counted as needing you) or bring it back
     if(t.status==='needs-you'){
       sc.classList.add('tap'); sc.setAttribute('role','button'); sc.tabIndex=0;
-      sc.title=t.parked?'Stalled — tap to mark it as needing you again':'Needs you — tap to mark it stalled (set aside for now)';
+      sc.title=t.parked?'Stalled — tap to mark it as needing you again':'Needs you. Tap to set it aside';
       const flip=function(e){ e.stopPropagation(); if(t.parked)delete t.parked; else t.parked=true; touch(); };
       sc.addEventListener('click',flip);
       sc.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); flip(e); } });
@@ -136,13 +136,13 @@ function buildRow(t,canDrag){
   }
   // send an Agent task out as a legion: Lupa splits it so no cloud AI sees the whole of it (agent/legion.js)
   if(isAgentTask&&!t.done&&t.status!=='working'&&!/(^|\s)#(legion|research)\b/i.test(t.title)){
-    const lg=iconBtn(I.legion,'Send out as a legion'); lg.title='Legion sends out a legion of agents to do your bidding: your local model splits the question into pieces, each AI you connected takes one piece without seeing the whole, then your local model writes the report';
+    const lg=iconBtn(I.legion,'Send out as a legion'); lg.title='Legion: your local model splits the question, each AI takes one piece without seeing the whole, then your local model writes the report';
     lg.addEventListener('click',function(e){ e.stopPropagation(); sendAsLegion(t); });
     acts.appendChild(lg);
   }
   // a task only he can do (a video, a presentation): his local model reads the assignment and coaches him (task-actions.js coachMe)
   if(!isAgentTask&&agentAvailable()&&looksHumanOnly(t)){
-    const cm=iconBtn(I.coach,'Coach me'); cm.title='Coach me: your local model reads the assignment on Blackboard / D2L and tells you what to do and what to say';
+    const cm=iconBtn(I.coach,'Coach me'); cm.title='Coach me: your local model reads the assignment and tells you what to do and say';
     cm.addEventListener('click',function(e){ e.stopPropagation(); coachMe(t); });
     acts.appendChild(cm);
   }
@@ -252,15 +252,15 @@ function buildPanel(t){
       sb.appendChild(busyLine(t,t.status==='working'?'working':(local||t.lane)?'routing':'picking',who));
     } else sb.appendChild(el('b',null,offline?'The local model isn’t reachable':cloudName+' is out of usage'));
     sb.appendChild(document.createTextNode(local
-      ?(offline?'It doesn’t answer at '+(localStat.address||'its address')+'. Is it on and on Wi-Fi? '+(isLegionTask(t)?'If it stays out of reach, your cloud AIs run the legion without it after about 15 minutes.':'Or switch this task to Claude below.')
+      ?(offline?'It doesn’t answer at '+(localStat.address||'its address')+'. Is it on and on Wi-Fi? '+(isLegionTask(t)?'Your cloud AIs run the legion without it after about 15 minutes.':'Or switch this task to Claude below.')
         :t.status==='working'?'Your own model'+(localStat&&localStat.model?' ('+localStat.model+')':'')+' is slower than Claude: usually a few minutes. Watch it work below.'
-        :localWaitText(localStat)||'It starts within a few seconds while your computer has Tasks running.')
+        :localWaitText(localStat)||'Starts in seconds while Romulus is open on your computer.')
       :t.status==='working'
-      ?(cloudName==='Claude'?'Write below to steer it: it reads your message after its next step.':'Usually under a minute.')
+      ?(cloudName==='Claude'?'Write below to steer it.':'Usually under a minute.')
       :outOfUsage?'Picks this up automatically '+fmtWhen(t.waitUntil)+', when your usage resets. Nothing for you to do.'
       :localStat&&localStat.via==='worker'&&!localStat.quiet
-      ?'It starts within a few seconds while your computer has Romulus running. If it’s off, '+(localStat.name||'your local model’s computer')+' takes it after about 3 minutes.'
-      :'It starts within a few seconds while your computer has Romulus running.'));
+      ?'Starts in seconds while Romulus is open on your computer. If it’s off, '+(localStat.name||'your local model’s computer')+' takes it after about 3 minutes.'
+      :'Starts in seconds while Romulus is open on your computer.'));
     if(!outOfUsage&&window.desktop&&window.desktop.agentRetry)sb.appendChild(retryButton(t));
     if(t.status==='queued'&&typeof window.cloudAgOffer==='function')window.cloudAgOffer(t,sb); // nobody took it: Romulus cloud can (cloud-agent.js)
     panel.appendChild(sb);
@@ -326,7 +326,7 @@ function buildPanel(t){
     if(ask&&ask!==now){
       const name=LANE_NAMES[ask];
       const ar=el('div','lane-ask');
-      ar.appendChild(el('span',null,ask==='local'?'Send this task to the local model? It takes over with the whole conversation.'
+      ar.appendChild(el('span',null,ask==='local'?'Send this task to the local model?'
         :'Send this task to '+name+'? '+name+' will see the whole conversation, including anything the others wrote.'));
       const yes=el('button','btn-accent','Switch'), no=el('button','btn-ghost','Cancel');
       yes.addEventListener('click',function(e){ e.stopPropagation(); setLane(t,ask,true); });
@@ -402,17 +402,17 @@ function buildPanel(t){
       if(canPick&&isLegionTask(t)){
         const booked=(t.bookedFrom||[]).indexOf(label)!==-1;
         const bb=el('button','opt-pick',booked?'Booking…':'Book this'); bb.disabled=booked;
-        bb.title='Makes a booking task: it finds the exact times and prices and asks you before paying';
+        bb.title='Finds times and prices, and asks before paying';
         bb.addEventListener('click',function(e){ e.stopPropagation(); bookFromLegion(t,o,label); });
         btns.appendChild(bb);
       }
       else if(canPick){
         const pb=el('button','opt-pick',kind==='print'?'Print this':kind==='link'?'Send me link':(kind==='order'||kind==='tickets')?'Buy this':'Choose this');
-        pb.title=kind==='print'?'Picks this model and emails it to you to print':kind==='link'?'Picks this and emails you the link':kind==='buy'?'Picks this and emails you the link to buy it':kind==='order'?'The Agent gets the '+store+' order ready and shows it to you; it’s only placed after you reply yes':kind==='tickets'?'The Agent gets the booking ready and shows you the total; it’s only bought after you reply yes':'Picks this option';
+        pb.title=kind==='print'?'Picks this model and emails it to you to print':kind==='link'?'Picks this and emails you the link':kind==='buy'?'Picks this and emails you the link to buy it':kind==='order'?'The Agent gets the '+store+' order ready and shows it to you; it’s only placed after you reply yes':kind==='tickets'?'Shows you the total. Only bought after your yes':'Picks this option';
         pb.addEventListener('click',function(){ const pick=(kind==='print'?'I’ll print option ':'I choose option ')+(i+1)+': '+label+(kind==='order'?'. Buy it on '+store+'.':kind==='tickets'?'. Book it.':''); t.reply=(agentBusy&&t.reply)?t.reply+'\n'+pick:pick; agentSay(t,'you',pick); buzz('send'); if(t.status!=='working')t.status='queued'; delete replyDrafts[t.id]; saveDrafts();
           // stores it orders from, and ticket sites: The Agent builds the order and asks for a yes before placing it
           if(kind==='order')agentSay(t,'sys','Getting the '+store+' order ready. You’ll see it before anything is bought.');
-          else if(kind==='tickets')agentSay(t,'sys','Getting the booking ready. You’ll see the total before anything is bought.');
+          else if(kind==='tickets')agentSay(t,'sys','Getting the booking ready. You’ll see the total first.');
           // other links: stage an email with it — the desktop sends it (never orders anything)
           else if(o.url){ t.buyEmail={label:label,url:String(o.url),price:o.price||null,rating:o.rating||null,image:(o.image&&/^https:\/\//i.test(String(o.image)))?String(o.image):null,at:Date.now()}; if(kind!=='buy')t.buyEmail.kind=kind; agentSay(t,'sys',kind==='print'?'Emailing you the model to print.':kind==='link'?'Emailing you the link.':'Emailing you the link to buy this.'); if(typeof linkEmailPick==='function')linkEmailPick(t); }
           touch(); });
@@ -903,7 +903,7 @@ function render(){
   $('searchBox').hidden=unconnected;
   $('connectCard').hidden=!unconnected;
   if(unconnected){
-    const what=onAgent?['Agent','agent','Hand tasks to the Agent — on this computer or the local model: they work on them and come back when they need you.']
+    const what=onAgent?['Agent','agent','Hand tasks to the Agent. It comes back when it needs you.']
       :onSchool?['School','school','Your assignments, with due dates pulled in from your course calendars.']
       :onFamily?['Family','family','One list everyone on your family plan keeps together: groceries, chores, a trip. Changes show up on everyone’s devices as they happen, end-to-end encrypted.']
       :['Work','work','A second list that syncs with your work project.'];
@@ -979,7 +979,7 @@ function render(){
 
   const es=$('emptyState');
   if(unconnected){ es.hidden=true; }
-  else if(tasks.length===0){ es.hidden=false; es.textContent=onAgent?'No tasks for the Agent yet — add one above, or hand one over from the To do tab.':onSchool?'No assignments yet — add one above (put the class in the tag).':onWork?'No work tasks yet — add one above.':'Nothing here yet — add your first task above.'; }
+  else if(tasks.length===0){ es.hidden=false; es.textContent=onAgent?'No tasks for the Agent yet. Add one above.':onSchool?'No assignments yet — add one above (put the class in the tag).':onWork?'No work tasks yet — add one above.':'Nothing here yet — add your first task above.'; }
   else if(openVis.length===0){
     es.hidden=false;
     es.textContent=q?'No matches for "'+$('searchBox').value.trim()+'".':(state.filter?'Nothing open under "'+state.filter+'".':'All clear.');

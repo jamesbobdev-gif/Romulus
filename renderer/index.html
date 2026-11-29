@@ -616,7 +616,7 @@
     <!-- Agent tab, nothing connected yet (welcome.js drawAgentSetup) -->
     <div id="agentSetupCard" class="connect-card" hidden>
       <b>Pick an AI to do your tasks</b>
-      <p>The Agent hands each task to an AI that can search the web, read pages, fill forms and shop, then comes back when it needs you. The quickest start is free: sign in to OpenRouter (or make an account) in your browser and you're done.</p>
+      <p>An AI searches the web, fills forms and shops for you, and comes back when it needs you. The quickest start is free: sign in to OpenRouter.</p>
       <button id="agentQuickBtn" class="btn-accent">Connect free with OpenRouter ↗</button>
       <p class="settings-hint" id="agentQuickStatus" style="margin:8px 0 0"></p>
       <p style="margin:10px 0 0"><a href="#" id="agentSetupBtn">Use Claude, ChatGPT, Gemini or your own model instead</a></p>
@@ -638,8 +638,8 @@
     <!-- the Agent tab only: one log of what it did, across every task (wiring.js loadLog, welcome.js drawAgentSetup) -->
     <details class="settings-collapse agent-log" id="actionsSection" hidden>
       <summary class="settings-subhead">What the Agent did</summary>
-      <p class="settings-hint">One log across every task: orders placed, applications sent, mail opened and files handed over (as its browser let each through), its answers, your replies, and the runner's own notes on what went wrong. Tap a line to open its task.</p>
-      <input id="logSearch" class="settings-inp" type="search" placeholder="Search the log… (a site, a word, a task)" aria-label="Search the log">
+      <p class="settings-hint">Everything it did, across every task. Tap a line to open its task.</p>
+      <input id="logSearch" class="settings-inp" type="search" placeholder="Search the log…" aria-label="Search the log">
       <div class="log-filters" id="logFilters" role="tablist">
         <button class="chip st tap on" data-kind="">All</button><button class="chip st tap" data-kind="action">Actions</button><button class="chip st tap" data-kind="answer">Answers</button><button class="chip st tap" data-kind="you">You</button><button class="chip st tap" data-kind="system">System</button><button class="chip st tap" data-kind="runner" hidden>Runner</button>
       </div>

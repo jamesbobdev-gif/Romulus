@@ -128,7 +128,7 @@ document.addEventListener('paste',function(e){
   // 3) nothing chosen → staged on the new task you're writing (like attaching in a chat box)
   if(!listy)return;
   if(!attachProfile()){ pasteToast('Screenshots need agent sync — connect it in Settings.'); return; }
-  if(pics.length+replies.length>1){ pasteToast('A few tasks are open — click the one you want, then paste again.'); return; }
+  if(pics.length+replies.length>1){ pasteToast('Click the task you want, then paste again.'); return; }
   e.preventDefault(); addComposerFiles(imgs); $('newTitle').focus();
 });
 function attachProfile(){ const a=syncState.cfg&&syncState.cfg.agent; return validProfile(a)?a:null; }
@@ -309,7 +309,7 @@ function retryAgent(t){
 }
 function retryButton(t){
   const b=el('button','btn-ghost agent-retry','↻ Retry');
-  b.title='Start this task over now (if this AI fails, the next one takes it)';
+  b.title='Start this task over now';
   b.addEventListener('click',function(e){ e.stopPropagation(); retryAgent(t); });
   return b;
 }

@@ -732,7 +732,7 @@ function drawActions(){
     return !q||(r.text+' '+r.task).toLowerCase().indexOf(q)!==-1;
   }).slice(0,LOG_MAX);
   box.innerHTML='';
-  if(!rows.length){ box.appendChild(el('p','settings-hint',q?'Nothing in the log matches that.':'Nothing yet. Lines appear here as the Agent works: what it did, what it answered, what you told it.')); return; }
+  if(!rows.length){ box.appendChild(el('p','settings-hint',q?'Nothing in the log matches that.':'Nothing yet.')); return; }
   rows.forEach(function(r){
     const row=el('div','howto log-row'), head=el('div','howto-head');
     head.appendChild(el('span','log-kind '+r.kind,LOG_KINDS[r.kind]));

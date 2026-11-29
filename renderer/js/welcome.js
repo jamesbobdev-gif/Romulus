@@ -86,7 +86,7 @@ function drawAgentSetup(onAgent,tasks,es){
   if(!card.hidden)es.hidden=true;
   const waiting=tasks.filter(function(t){ return !t.done&&(t.status||'queued')==='queued'; }).length;
   nudge.hidden=!(none&&waiting>0);
-  if(!nudge.hidden)$('agentNudgeText').textContent=(waiting===1?'1 task is':waiting+' tasks are')+' waiting, but no AI is connected to do them.';
+  if(!nudge.hidden)$('agentNudgeText').textContent=(waiting===1?'1 task is':waiting+' tasks are')+' waiting, but no AI is connected.';
   hint.hidden=!(show&&known&&ready&&!agentConfigured());
   drawAgentExamples(onAgent&&tasks.length===0&&(!isDesktopApp||known&&ready));
 }

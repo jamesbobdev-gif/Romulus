@@ -24,13 +24,13 @@ function callWaitApply(t,r,now,say){
   }
   if(r&&r.cantRead){
     delete t.callWait;
-    t.note='Sent to Gemini. Romulus may send from that account but not read it, so the answer will be in your Gemini app and your email. To see it here, connect the account again in Settings → Calendar & email and allow reading.';
+    t.note='Sent to Gemini. The answer will be in your Gemini app and your email. To see it here, connect the account again in Settings → Calendar & email and allow reading.';
     t.updatedAt=now; return true;
   }
   if(now-w.at>CALL_WAIT_MS){
     const heard=(w.seen||[]).length>0;
     delete t.callWait;
-    if(!heard){ t.note='Gemini hasn’t written back in two days. Look in your Gemini app, or make the call yourself.'; t.status='needs-you'; t.updatedAt=now; }
+    if(!heard){ t.note='Gemini hasn’t written back in two days. Check your Gemini app, or make the call yourself.'; t.status='needs-you'; t.updatedAt=now; }
     return true;
   }
   return false;
@@ -95,7 +95,7 @@ function emailBox(t){
     const lt=liveTask(t), who=r.to.concat(r.cc||[]).join(', ');
     agentSay(lt,'you','Sent the email “'+(email.subject||'(no subject)')+'” to '+who+(r.from?' from '+r.from:''));
     lt.note='Sent to '+who+'.'; lt.status='done'; lt.email=null; lt.updatedAt=Date.now();
-    if(callIsHandoff(r.to)&&r.acct){ lt.callWait=callWaitStart(r,email.subject,Date.now()); lt.note='Sent to Gemini. What it hears on the call will show up here.'; setTimeout(callWaitTick,60*1000); }
+    if(callIsHandoff(r.to)&&r.acct){ lt.callWait=callWaitStart(r,email.subject,Date.now()); lt.note='Sent to Gemini. What it hears will show up here.'; setTimeout(callWaitTick,60*1000); }
     delete emailEdits[t.id];
     buzz('send'); touch();
   });
