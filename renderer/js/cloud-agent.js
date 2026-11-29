@@ -407,7 +407,7 @@ if(typeof document!=='undefined'){
     if(!p){ sec.hidden=true; return; }
     sec.hidden=false; sec.innerHTML='';
     sec.appendChild(el('h3','settings-subhead',CLOUD_AG_NAME));
-    sec.appendChild(el('p','settings-hint','Answers Agent tasks with web search when your computers are off. Finance, photos and private tasks never go. It can’t shop, send or sign in.'));
+    sec.appendChild(el('p','settings-hint','Answers Agent tasks when your computers are off. It can’t shop, send or sign in. Finance, photos and private tasks never go.'));
     const sel=document.createElement('select');
     [['','Ask each time'],['always','Always, when no computer is on'],['never','Never: wait for my computer']].forEach(function(o){ const x=document.createElement('option'); x.value=o[0]; x.textContent=o[1]; sel.appendChild(x); });
     sel.value=cloudAgPref();

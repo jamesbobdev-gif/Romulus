@@ -146,7 +146,7 @@ if(window.desktop&&window.desktop.aiStatus){
         const busy=function(b,t){ b.disabled=true; b.textContent=t; };
         if(!c.installed){
           // step 1: Claude Code itself (the official installer; no Node needed)
-          const how=el('p','settings-hint','Claude runs through Claude Code. Install it, then sign in with your Claude account or paste an API key.'); how.style.margin='8px 0 0'; box.appendChild(how);
+          const how=el('p','settings-hint','Install Claude Code, then sign in or paste an API key.'); how.style.margin='8px 0 0'; box.appendChild(how);
           const r=el('div','settings-row'); r.style.marginTop='8px';
           const b=el('button','btn-accent','Install Claude Code');
           b.addEventListener('click',async function(){ busy(b,'installing… (a minute or two)');
@@ -209,7 +209,7 @@ if(window.desktop&&window.desktop.aiStatus){
           r.appendChild(b); box.appendChild(r);
         }
         // Google's terms: free-tier prompts may be used to improve its models and read by people; paid ones aren't
-        const gw=el('p','settings-hint','On a free key, Google may use your tasks to improve its models. On a paid key it doesn’t.');
+        const gw=el('p','settings-hint','On a free key, Google may train on your tasks. On a paid key it doesn’t.');
         gw.style.margin='8px 0 0'; box.appendChild(gw);
       }
       if(p.id==='openai'){
@@ -235,7 +235,7 @@ if(window.desktop&&window.desktop.aiStatus){
           box.appendChild(r);
           if(cx.signedIn)box.appendChild(modelRow('codex','codexModel',g.codexModel));
           const r2=el('div','settings-row'); r2.style.marginTop='4px'; r2.appendChild(swap('Use an API key instead','key')); box.appendChild(r2);
-          box.appendChild(el('p','settings-hint','Runs on your ChatGPT plan through OpenAI’s Codex app. Web search and the agent browser; no files, Gmail or shell.'));
+          box.appendChild(el('p','settings-hint','Runs on your ChatGPT plan. Web search and the agent browser; no files, Gmail or shell.'));
           box.lastChild.style.margin='8px 0 0';
         } else {
           box.appendChild(keyRow(g.hasKey?'replace OpenAI API key':'OpenAI API key (platform.openai.com/api-keys)','openaiKey'));
@@ -316,7 +316,7 @@ if(window.desktop&&window.desktop.aiStatus){
     cs.appendChild(el('span','','Save Claude for last: the other AIs go first'));
     cc.addEventListener('change',function(){ save({claudeLast:cc.checked}); });
     list.appendChild(cs);
-    list.appendChild(el('p','settings-hint','Claude only gets a task when the others can’t do it or are out of usage. Pick Claude on a task’s pill to send it straight there.'));
+    list.appendChild(el('p','settings-hint','Claude only gets a task when the others can’t do it or are out of usage.'));
     list.lastChild.style.margin='6px 0 0';
     // the mini PC may hand research to these AIs as helpers (never private tasks or his details)
     const hs=el('label','switch'); hs.style.marginTop='6px'; const hc=document.createElement('input'); hc.type='checkbox'; hc.checked=ai.helpers;
