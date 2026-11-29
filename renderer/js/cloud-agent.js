@@ -407,7 +407,7 @@ if(typeof document!=='undefined'){
     if(!p){ sec.hidden=true; return; }
     sec.hidden=false; sec.innerHTML='';
     sec.appendChild(el('h3','settings-subhead',CLOUD_AG_NAME));
-    sec.appendChild(el('p','settings-hint','When none of your computers is on, Romulus cloud can answer Agent tasks with web search. Only the task and your notes about yourself go; your lists stay encrypted, and Finance, photos and tasks with private words never go. It can’t shop, send or sign in for you.'));
+    sec.appendChild(el('p','settings-hint','Answers Agent tasks with web search when your computers are off. Finance, photos and private tasks never go. It can’t shop, send or sign in.'));
     const sel=document.createElement('select');
     [['','Ask each time'],['always','Always, when no computer is on'],['never','Never: wait for my computer']].forEach(function(o){ const x=document.createElement('option'); x.value=o[0]; x.textContent=o[1]; sel.appendChild(x); });
     sel.value=cloudAgPref();

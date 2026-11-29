@@ -164,7 +164,7 @@ function paDraw(){
   if(paPlugin){
     sec.appendChild(el('p','settings-hint',paState.steps.length
       ?'This phone asks '+window.phoneAi.names().join(', then ')+' itself, for Kitchen photos. The keys stay on this phone and aren’t synced.'
-      :'Scan the code from your computer (Settings, Agent, Use these on your phone) so this phone can read Kitchen photos itself. Without it, a computer with Romulus open reads them.'));
+      :'Scan the code from your computer (Settings, Agent, Use these on your phone) so this phone can read Kitchen photos itself.'));
     const row=el('div','settings-row');
     const scan=el('button','ghost mono',paState.steps.length?'Scan again':'Scan the code'); scan.addEventListener('click',paScan);
     row.appendChild(scan);

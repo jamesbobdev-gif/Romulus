@@ -85,7 +85,7 @@ if(calApi){
       box.appendChild(el);
     });
     $('calSyncRow').hidden=!calData.accounts.length;
-    if(calData.phone)$('gcalSection').querySelector('.settings-hint').textContent='Where does your calendar live? Pick one and follow the steps. Email and putting your tasks on a calendar are set up in the desktop app.';
+    if(calData.phone)$('gcalSection').querySelector('.settings-hint').textContent='Pick where your calendar lives. Email and tasks on a calendar are set up in the desktop app.';
     $('mailEventsBox').hidden=!calData.accounts.some(function(a){ return a.provider==='google'; });
     if(window.mailRefresh)window.mailRefresh();
   };
