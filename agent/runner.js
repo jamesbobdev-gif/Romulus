@@ -20,6 +20,7 @@ const accounts = require('./ai-accounts');
 const { BROWSER_DENIED, findNode, prepareAgentBrowser, mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, saidYes, approvedHostsFor, STORE_HOSTS, stepsFile, spentFile, closeStoreTabs, SHOPS, SHOPS_DENIED, shopAgents, formFiles } = require('./agent-browser');
 const { trimRunLog, offline } = require('./helpers');
 const agentFiles = require('./agent-files');
+const fileSeal = require('./file-seal');
 const supabase = require('./supabase');
 const runLive = require('./run-live');
 const taskTabs = require('./task-tabs');
@@ -229,8 +230,10 @@ async function startAgentRun() {
       try {
         const r = await fetch(keep[i], { signal: AbortSignal.timeout(15000) });
         if (!r.ok) continue;
-        const buf = Buffer.from(await r.arrayBuffer());
+        let buf = Buffer.from(await r.arrayBuffer());
         if (buf.length > 6 * 1024 * 1024) continue;
+        // encrypted on the device that attached it (agent/file-seal.js): opened here, on his own computer, for Claude to look at
+        if (fileSeal.attSealed(keep[i])) buf = fileSeal.open(a.syncKey, buf, fileSeal.ATT_INFO);
         const dir = path.join(attDir, t.id); fs.mkdirSync(dir, { recursive: true });
         const name = (i + 1) + '.jpg'; fs.writeFileSync(path.join(dir, name), buf);
         files.push({ file: 'attachments/' + t.id + '/' + name, latestReply: (t.replyImages || []).includes(keep[i]) });
