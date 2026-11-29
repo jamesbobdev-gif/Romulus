@@ -46,8 +46,8 @@ const fake = (status, body, seen) => async (url, opts) => { seen.url = url; seen
 
 test('send through Gmail: users.messages.send with the raw message', async () => {
   const seen = {};
-  const r = await mailSend.send({ provider: 'google', email: 'me@gmail.com' }, 'tok', EMAIL, { fetch: fake(200, { id: 'm1' }, seen) });
-  assert.deepStrictEqual(r, { id: 'm1' });
+  const r = await mailSend.send({ provider: 'google', email: 'me@gmail.com' }, 'tok', EMAIL, { fetch: fake(200, { id: 'm1', threadId: 'th1' }, seen) });
+  assert.deepStrictEqual(r, { id: 'm1', threadId: 'th1' });
   assert.strictEqual(seen.url, 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send');
   assert.strictEqual(seen.opts.headers.Authorization, 'Bearer tok');
   const raw = Buffer.from(JSON.parse(seen.opts.body).raw, 'base64url').toString('utf8');

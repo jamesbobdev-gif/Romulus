@@ -56,7 +56,7 @@ async function check(res, what) {
   const data = await res.json().catch(() => null);
   throw new Error((data && data.error && (data.error.message || data.error)) || what + ' HTTP ' + res.status);
 }
-// → {id} (Gmail's message id; Graph gives none). Throws with the provider's reason.
+// → {id, threadId} (Gmail's message and conversation ids; Graph gives none). Throws with the provider's reason.
 async function send(acct, token, email, { fetch: f = fetch } = {}) {
   const e = cleanEmail(email);
   if (!e) throw new Error('the email needs a body and one to ten good addresses');
@@ -64,7 +64,7 @@ async function send(acct, token, email, { fetch: f = fetch } = {}) {
     const raw = Buffer.from(mime(Object.assign({ from: acct.email || '' }, e)), 'utf8').toString('base64url');
     const data = await check(await f('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ raw }), signal: AbortSignal.timeout(30000) }), 'Gmail');
-    return { id: (data && data.id) || null };
+    return { id: (data && data.id) || null, threadId: (data && data.threadId) || null };
   }
   if (acct.provider === 'microsoft') {
     const rcpt = (list) => (list || []).map((address) => ({ emailAddress: { address } }));

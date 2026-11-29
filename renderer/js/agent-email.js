@@ -2,8 +2,40 @@
    The Agent ends its run "needs-you" with t.email ({to, cc, subject, body}) and never sends anything itself.
    This card shows the whole email, editable, and Send goes out from his own Gmail or Outlook through the
    computer that holds the account (window.desktop.mailSend → agent/mail-send.js).
-   His edits are kept per task while the app is open (emailEdits), not synced. */
+   His edits are kept per task while the app is open (emailEdits), not synced.
+   A call for Gemini to make (an email to gemini@google.com, agent/skills/calls.md) is watched after it goes:
+   the task keeps callWait, and every two minutes the computer that holds the account looks for Gemini's
+   answer (agent/call-reply.js) and puts it on the task. */
 'use strict';
+const CALL_GEMINI='gemini@google.com', CALL_WAIT_MS=48*60*60*1000;
+function callIsHandoff(to){ return (to||[]).some(function(a){ return String(a).trim().toLowerCase()===CALL_GEMINI; }); }
+// what the task keeps once the request is sent (r: what mail:send answered)
+function callWaitStart(r,subject,now){ return {acct:r.acct||null,threadId:r.threadId||null,sentId:r.id||null,at:now,subject:String(subject||''),seen:[]}; }
+function callWaiting(tasks){ return (tasks||[]).filter(function(t){ return t.ws==='agent'&&!t.done&&t.callWait&&t.callWait.acct; }); }
+/* r: what mail:call-reply answered. Puts Gemini's words on the task (say(text) adds them to its conversation)
+   and stops looking after two days, or when this account can't be read. → true when the task changed */
+function callWaitApply(t,r,now,say){
+  const w=t.callWait; if(!w)return false;
+  if(r&&r.replies&&r.replies.length){
+    r.replies.forEach(function(m){ say('Gemini, after the call:\n'+m.text); });
+    w.seen=(w.seen||[]).concat(r.replies.map(function(m){ return m.id; })).slice(-30);
+    t.note='Gemini: '+r.replies[r.replies.length-1].text; t.status='needs-you'; t.updatedAt=now;
+    return true;
+  }
+  if(r&&r.cantRead){
+    delete t.callWait;
+    t.note='Sent to Gemini. Romulus may send from that account but not read it, so the answer will be in your Gemini app and your email. To see it here, connect the account again in Settings → Calendar & email and allow reading.';
+    t.updatedAt=now; return true;
+  }
+  if(now-w.at>CALL_WAIT_MS){
+    const heard=(w.seen||[]).length>0;
+    delete t.callWait;
+    if(!heard){ t.note='Gemini hasn’t written back in two days. Look in your Gemini app, or make the call yourself.'; t.status='needs-you'; t.updatedAt=now; }
+    return true;
+  }
+  return false;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={callIsHandoff,callWaitStart,callWaiting,callWaitApply,CALL_WAIT_MS};
 const emailEdits={}; // task id → {to, cc, subject, body} while he's changing it
 
 function hasEmail(t){
@@ -63,6 +95,7 @@ function emailBox(t){
     const lt=liveTask(t), who=r.to.concat(r.cc||[]).join(', ');
     agentSay(lt,'you','Sent the email “'+(email.subject||'(no subject)')+'” to '+who+(r.from?' from '+r.from:''));
     lt.note='Sent to '+who+'.'; lt.status='done'; lt.email=null; lt.updatedAt=Date.now();
+    if(callIsHandoff(r.to)&&r.acct){ lt.callWait=callWaitStart(r,email.subject,Date.now()); lt.note='Sent to Gemini. What it hears on the call will show up here.'; setTimeout(callWaitTick,60*1000); }
     delete emailEdits[t.id];
     buzz('send'); touch();
   });
@@ -70,3 +103,22 @@ function emailBox(t){
   requestAnimationFrame(fit);
   return box;
 }
+
+// look for Gemini's answers, one task at a time; only the computer that holds the account gets any
+let callWaitBusy=false;
+async function callWaitTick(){
+  if(callWaitBusy||!(window.desktop&&window.desktop.mailCallReply))return;
+  callWaitBusy=true;
+  try{
+    const list=callWaiting(state.tasks); let changed=false;
+    for(const t of list){
+      const w=t.callWait; let r=null;
+      try{ r=await window.desktop.mailCallReply({acct:w.acct,threadId:w.threadId,sentId:w.sentId,at:w.at,subject:w.subject,seen:w.seen||[],only:list.length===1}); }catch(e){}
+      const lt=liveTask(t);
+      if(!lt.callWait||(r&&(r.skipped||r.error)))continue;
+      if(callWaitApply(lt,r,Date.now(),function(text){ agentSay(lt,'claude',text,{call:true}); }))changed=true;
+    }
+    if(changed)touch();
+  }finally{ callWaitBusy=false; }
+}
+if(typeof document!=='undefined')setInterval(callWaitTick,2*60*1000);
