@@ -76,6 +76,7 @@ store.load().then(async function(data){
     });
     state.tombstones=Array.isArray(data.tombstones)?data.tombstones:[];
   }
+  state.syncBase=fmCleanBase(data&&data.syncBase); // what this device and the server last agreed on (field-merge.js)
   state.ideas=normIdeas(data&&data.ideas);
   state.hours=normHours(data&&data.hours);
   state.health=normHealth(data&&data.health); // daily health totals (health.js)

@@ -432,7 +432,9 @@ function wsDoc(ws,remoteDoc){
 // Merge one channel's remote doc into that workspace's slice of local state.
 // Per task id the newer updatedAt wins; a tombstone beats a task unless the
 // task was edited after the deletion.
-function mergeRemoteWs(remoteDoc,ws){
+// base (syncOnce only): what this device and the server last agreed on, so a change on each side of one task
+// is kept when they touched different parts of it (field-merge.js). Without it the newer copy wins whole.
+function mergeRemoteWs(remoteDoc,ws,base){
   const rTasksRaw=(remoteDoc&&Array.isArray(remoteDoc.tasks))?remoteDoc.tasks:[];
   const rTombs=(remoteDoc&&Array.isArray(remoteDoc.tombstones))?remoteDoc.tombstones:[];
   const rTasks=rTasksRaw.map(function(t){ const c=Object.assign({},t); c.ws=ws; if(!Array.isArray(c.subs))c.subs=[]; return c; });
@@ -448,8 +450,13 @@ function mergeRemoteWs(remoteDoc,ws){
       // a lane is only ever changed (switching), never removed: a newer copy that hasn't heard of it yet keeps it
       if(prev&&prev.lane&&!t.lane){ t=Object.assign({},t,{lane:prev.lane}); }
       if(prev)t=histCarry(t,prev); // the online copy comes without the old conversation: this device's stays (history-trim.js)
+      if(prev&&base)t=fmRescue(t,prev,base[t.id]); // what the older copy changed and this one didn't is put back
       byId[t.id]=t;
-    } else if(t.lane&&!prev.lane){ byId[t.id]=Object.assign({},prev,{lane:t.lane}); }
+    } else {
+      let keep=t.lane&&!prev.lane?Object.assign({},prev,{lane:t.lane}):prev;
+      if(base)keep=fmRescue(keep,t,base[t.id]);
+      if(keep!==prev)byId[t.id]=keep;
+    }
   });
   // A task lives in one list. One moved to another list (Personal → Work) is still in the old list's online
   // copy, and must not come back there: the newer copy says where it lives (a tie keeps it where it is now
@@ -526,11 +533,16 @@ async function syncOnce(){
           setTimeout(startSyncLoop,0); return;
         }
         if(row.doc&&typeof markWelcomed==='function')markWelcomed(); // the account already has lists, so it was welcomed on another device
-        const r=mergeRemoteWs(row.doc,ws);
+        const r=mergeRemoteWs(row.doc,ws,state.syncBase);
+        // this list as it stands right now is what goes up (or already matches): once that is settled below, it is
+        // the agreed state the next merge compares against. Taken here, before any wait, so an edit he makes while
+        // the upload is on its way is not counted as agreed.
+        const agreed=fmSnapshot(state.tasks.filter(function(t){ return taskWs(t)===ws; }));
+        const settle=function(){ const live={}; state.tasks.forEach(function(t){ live[t.id]=1; }); state.syncBase=fmCommit(state.syncBase,agreed,live); };
         if(ws==='family'&&typeof familyNoteRemote==='function'&&await familyNoteRemote(row.doc))r.changedRemote=true; // this device's entry on it
         if(r.changedLocal)anyLocal=true;
-        if(!(r.changedRemote||!row.doc))break;
-        if(await syncPushCas(p,wsDoc(ws,row.doc),row.updatedAt))break;
+        if(!(r.changedRemote||!row.doc)){ settle(); break; }
+        if(await syncPushCas(p,wsDoc(ws,row.doc),row.updatedAt)){ settle(); break; }
         if(attempt===3)throw new Error('the list kept changing; will retry');
       }
     }catch(e){
