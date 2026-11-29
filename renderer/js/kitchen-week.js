@@ -84,7 +84,7 @@ function kWeekDraw(box,h){
   });
   form.appendChild(go);
   box.appendChild(form);
-  if(!h.items.length){ box.appendChild(el('div','kit-empty','Add food under Pantry, then this plans a week of meal prep from all of it.')); return; }
+  if(!h.items.length){ box.appendChild(el('div','kit-empty','Add food under Pantry to plan a week of meal prep.')); return; }
   const cookSay=cook.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
   box.appendChild(el('div','kit-hint','One cook on '+cookSay+' for Monday to Sunday, from your whole pantry'+
     (h.plan?', each day adding up to your Food plan.':'. Set a Food plan on the Health tab and each day adds up to it.')+
@@ -138,14 +138,14 @@ function kWeekDraw(box,h){
     w.buy.forEach(function(b){ ul.appendChild(el('li','',b)); });
     card.appendChild(ul);
     const btns=el('div','kit-card-btns'), g=el('button','btn-accent','Add to grocery list');
-    g.title='Put these on the Agent’s grocery list for the next order';
+    g.title='Add to the next grocery order';
     g.addEventListener('click',function(){
       const n=h.toGroceries(w.buy.map(function(b){ return typeof parseIngredient==='function'?parseIngredient(b):null; }).filter(Boolean));
-      voiceToast(n<0?'No grocery list yet: ask the Agent for groceries once.':n+' item'+(n===1?'':'s')+' on your grocery list for the next order');
+      voiceToast(n<0?'No grocery list yet. Ask the Agent for groceries once.':n+' item'+(n===1?'':'s')+' on your grocery list for the next order');
     });
     btns.appendChild(g); card.appendChild(btns);
     box.appendChild(card);
-  } else box.appendChild(el('div','kit-hint','Your pantry covers the whole week: nothing to buy.'));
+  } else box.appendChild(el('div','kit-hint','Nothing to buy this week.'));
   (w.notes||[]).forEach(function(n){ box.appendChild(el('div','kit-hint',n)); });
   if(saved.via)box.appendChild(el('div','kit-hint','Planned by '+saved.via+' on '+new Date(saved.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})+'.'));
 }

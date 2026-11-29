@@ -133,24 +133,24 @@ function kpDraw(mode,box,under){
   if(!box)return; box.innerHTML='';
   if(!kpAvailable())return;
   if(mode==='shop'){
-    const pick=kpPickBtn('shop','Photo','Add from a photo: a handwritten list, an empty package, a recipe or a screenshot. Lupa reads it if it’s set up, otherwise your AI connections');
+    const pick=kpPickBtn('shop','Photo','Add from a photo: a list, a package, a recipe or a screenshot');
     box.appendChild(pick);
     under=under||box;
     kpDrawWaiting('shop',under);
     if(kpUI.why&&kpUI.busy===''&&!kpUI.shop&&kpUI.whyFor==='shop')under.appendChild(el('div','kit-empty',kpUI.why));
     const f=kpUI.shop; if(!f)return;
-    kpDrawChecklist(under,f,'Found in the picture','Untick anything you don’t want, and fix an amount if it’s off.','already on the list','Add to shopping list',kpShopAdd,function(){ kpDone('shop'); persist(); kpRedraw(); });
+    kpDrawChecklist(under,f,'Found in the picture','Untick what you don’t want.','already on the list','Add to shopping list',kpShopAdd,function(){ kpDone('shop'); persist(); kpRedraw(); });
     return;
   }
   if(mode==='food'){
-    const plus=kpPickBtn('food','+','Add from a photo or receipt: a picture of groceries you’re putting away, or of the receipt. Lupa reads it if it’s set up, otherwise your AI connections');
+    const plus=kpPickBtn('food','+','Add from a photo of groceries or a receipt');
     const pb=plus.querySelector('button'); pb.className='ghost kp-plus'; pb.setAttribute('aria-label','Add from a photo or receipt');
     if(kpUI.busy==='food')pb.textContent='…';
     box.appendChild(plus);
     kpDrawWaiting('food',box);
     if(kpUI.why&&kpUI.busy===''&&!kpUI.food&&kpUI.whyFor==='food')box.appendChild(el('div','kit-empty',kpUI.why));
     const f=kpUI.food; if(!f)return;
-    kpDrawChecklist(box,f,'Found in the picture','Untick anything you don’t want added, and fix an amount if it’s off.','adds to what you have','Add to pantry',kpFoodAdd,function(){ kpDone('food'); persist(); kpRedraw(); });
+    kpDrawChecklist(box,f,'Found in the picture','Untick what you don’t want added.','adds to what you have','Add to pantry',kpFoodAdd,function(){ kpDone('food'); persist(); kpRedraw(); });
     return;
   }
 }
