@@ -1661,9 +1661,29 @@ body.home-mode #syncNudge{display:none} /* Home's first message offers sync itse
 .home-r-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .home-more{display:block;margin-top:8px}
 .home-empty{color:var(--muted);font-size:13px}
-@media(min-width:1000px){ /* a wide window: the thread and the lists side by side */
+@media(min-width:521px){ /* a computer: the same chat as the phone's, sized to the window. The thread scrolls on its own with the
+    newest message just over the box, the box stays at the bottom, and the lists are behind the Lists button (body.home-dash) */
+  body.home-mode:not(.settings-open):not(.review-open) main{height:100vh;box-sizing:border-box;display:flex;flex-direction:column;padding-bottom:18px}
+  body.home-mode:not(.settings-open):not(.review-open) main>*{flex:none}
+  body.home-mode:not(.settings-open):not(.review-open) main>.home-view{flex:1;min-height:0;margin-top:0;display:flex;flex-direction:column}
+  .home-main{flex:1;min-height:0;display:flex;flex-direction:column}
+  .home-thread{flex:1;min-height:0;overflow-y:auto;margin:0;padding:2px 8px 14px 0;scrollbar-width:thin;scrollbar-color:var(--hairline) transparent}
+  .home-thread>:first-child{margin-top:auto} /* a short thread sits at the bottom, by the box */
+  .home-foot{flex:none}
+  .home-try{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .home-try-chip{flex:none}
+  .home-rail{flex:1;min-height:0;overflow-y:auto;margin-top:0;scrollbar-width:thin;scrollbar-color:var(--hairline) transparent}
+}
+@media(min-width:521px) and (max-width:999px){
+  body.home-mode:not(.home-dash) .home-rail{display:none}
+  body.home-mode:not(.home-dash) .home-bar{display:flex;justify-content:flex-end;margin:-10px 0 4px}
+  .home-bar-name{display:none}
+  body.home-dash .home-main{display:none}
+  body.home-dash .home-back{display:inline-block;align-self:flex-start;margin:-10px 0 14px}
+}
+@media(min-width:1000px){ /* a wide window: the chat and the lists side by side */
   body.home-mode main{max-width:960px}
   body.home-mode.settings-open main,body.home-mode.review-open main{max-width:620px}
-  .home-view{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:36px;align-items:start}
-  .home-rail{margin-top:0;position:sticky;top:44px;background:var(--surface);border:1px solid var(--hairline);border-radius:12px;padding:16px 16px 12px}
+  body.home-mode:not(.settings-open):not(.review-open) main>.home-view{display:grid;grid-template-columns:minmax(0,1fr) 280px;grid-template-rows:minmax(0,1fr);gap:36px}
+  .home-rail{align-self:start;max-height:100%;box-sizing:border-box;background:var(--surface);border:1px solid var(--hairline);border-radius:12px;padding:16px 16px 12px}
 }
