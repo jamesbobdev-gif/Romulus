@@ -102,7 +102,7 @@ const HOME_SHOW=6; // messages showing until "Earlier" is pressed
 let homeShowAll=false, homeBusy=false;
 function homeThreadLoad(){ try{ const l=JSON.parse(localStorage.getItem(HOME_THREAD_KEY)||'[]'); return Array.isArray(l)?l:[]; }catch(e){ return []; } }
 function homeThreadSave(list){ try{ localStorage.setItem(HOME_THREAD_KEY,JSON.stringify(list.slice(-40))); }catch(e){} }
-const HOME_TRY=[['Call the dentist tomorrow at 9','me'],['Pay rent every month on the 1st','me'],['Find 3 easy dinner recipes for tonight','agent'],['Compare prices for AirPods Pro','agent'],['Draft a polite email asking my landlord to fix the heater','agent']];
+const HOME_TRY=[['Call the dentist tomorrow at 9','me'],['Pay rent every month on the 1st','me'],['Find 3 easy dinner recipes for tonight','agent'],['Compare prices for AirPods Pro','agent'],['Email my landlord to fix the heater','agent']];
 
 function homeAiMissing(){ return !!(window.desktop&&window.desktop.aiStatus)&&window.agentAiReady!==undefined&&!anyAiReady(); }
 function homeWelcomed(){ if(typeof markWelcomed==='function')markWelcomed(); }
@@ -241,7 +241,7 @@ function homeStatus(t){
   else if(t.status==='needs-you'){ out.chip=['','set aside']; out.sub=homePlain(t.note); out.acts.push(['See it',open]); }
   else if(t.status==='working'){ out.chip=['working','working']; out.sub='The Agent is working on it now.'; out.acts.push(['Watch',open]); }
   else if(t.status==='done'){ out.chip=['ready','finished']; out.sub=homePlain(t.note)||'Finished.'; out.acts.push(['See it',open]); }
-  else if(homeAiMissing()){ out.chip=['','waiting']; out.sub='I can do this one once an AI is connected.'; out.acts.push(['Connect an AI',function(){ openSettingsAt('agentGroup','aiSection'); },true]); }
+  else if(homeAiMissing()){ out.chip=['','waiting']; out.sub='I can do this once an AI is connected.'; out.acts.push(['Connect an AI',function(){ openSettingsAt('agentGroup','aiSection'); },true]); }
   else{ out.chip=['','waiting']; out.sub='With the Agent. It asks before anything final.'; }
   return out;
 }
@@ -295,8 +295,8 @@ function homeDrawThread(){
   if(!all.length){
     const intro=el('div','home-from'); intro.appendChild(el('span','mono','Romulus'));
     intro.appendChild(document.createTextNode(agentAvailable()
-      ?'Tell me what you need to do, the way you’d text a person. I’ll keep it on your list, or do it myself and ask before anything final.'
-      :'Tell me what you need to do, the way you’d text a person. I’ll keep it on your list and work out the date.'));
+      ?'Text me what you need to do. I’ll list it, or do it and ask before anything final.'
+      :'Text me what you need to do. I’ll list it and work out the date.'));
     box.appendChild(intro);
     const links=homeSetupLinks(); if(links)box.appendChild(links);
   }
@@ -373,7 +373,7 @@ function homeDrawRail(){
   homeRailGroup(box,'Yours to do',mine,7,false,'list',mineFilter);
   homeRailGroup(box,'The Agent is on',going,5,false,'agent');
   homeRailGroup(box,'Done today',done,4,false,'done');
-  if(!box.childNodes.length)box.appendChild(el('div','home-empty','Nothing open. What you send shows up here.'));
+  if(!box.childNodes.length)box.appendChild(el('div','home-empty','Nothing open.'));
 }
 function renderHome(){
   const view=$('homeView'); if(!view||view.hidden)return;
