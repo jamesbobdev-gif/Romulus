@@ -225,3 +225,22 @@ test('deleting the account takes three clicks: the button says which one is next
   assert.match(h.hostedDeleteStepText(2).button, /3 of 3/);
   assert.match(h.hostedDeleteStepText(2).text, /Type the number/);
 });
+
+test('an older account on the Romulus server encrypts its lists by itself; one on its own project keeps the button', () => {
+  const now = Date.UTC(2026, 10, 29), hosted = (u) => u === 'https://romulus.example';
+  const mine = { url: 'https://romulus.example', key: 'anon', syncKey: 'tk_abcdefghijklmnop' };
+  const due = (cfg, last, crypto = true) => h.hostedAutoSealDue(cfg, hosted, crypto, last, now);
+  assert.strictEqual(due({ personal: mine }, null), true);
+  assert.strictEqual(due({ personal: mine, agent: { ...mine, syncKey: 'tk_agent_abcdefghijklmnop', derived: true } }, '0'), true);
+  // already encrypted, sync off, or a device that can't encrypt
+  assert.strictEqual(due({ personal: { ...mine, v2: true } }, null), false);
+  assert.strictEqual(due(null, null), false);
+  assert.strictEqual(due({ personal: { url: mine.url, key: 'anon' } }, null), false);
+  assert.strictEqual(due({ personal: mine }, null, false), false);
+  // his own project, or one list kept on it
+  assert.strictEqual(due({ personal: { ...mine, url: 'https://own.example' } }, null), false);
+  assert.strictEqual(due({ personal: mine, work: { ...mine, url: 'https://own.example', syncKey: 'tk_work_zzzzzzzzzzzzzzzz' } }, null), false);
+  // a try that stopped waits six hours
+  assert.strictEqual(due({ personal: mine }, String(now - 3600 * 1000)), false);
+  assert.strictEqual(due({ personal: mine }, String(now - h.HOSTED_AUTOSEAL_WAIT - 1)), true);
+});

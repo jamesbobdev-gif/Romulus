@@ -80,6 +80,34 @@ async function hostedTopUpMarkers(){
   try{ localStorage.setItem(HOSTED_MARKED_KEY,JSON.stringify({sig:JSON.stringify(HOSTED_SIDE_ROWS),all:all,at:Date.now()})); }catch(e){}
   return ok;
 }
+/* An account older than encryption still keeps its lists readable in the project, behind a button in Device sync
+   that most people never find. On the Romulus server nothing is left that can't read sealed lists (its functions
+   open them, every build since 1.0.10 follows the marker), so there the app presses the button itself: after a
+   sync that went through, once, and again no sooner than six hours after a try that stopped. A list kept on
+   someone's own Supabase project keeps the button: that project's connector and feeds may be older copies that
+   would stop working. → whether this device should encrypt its lists now (pure, for tests) */
+const HOSTED_AUTOSEAL_KEY='tasks.autoSealTried'; // when this device last tried, in ms
+const HOSTED_AUTOSEAL_WAIT=6*3600*1000;
+function hostedAutoSealDue(cfg,isHosted,cryptoOk,lastTry,now){
+  const ok=function(p){ return !!(p&&p.url&&p.key&&p.syncKey); };
+  const p=cfg&&cfg.personal;
+  if(!cryptoOk||!ok(p)||p.v2)return false;
+  // every list it would move, each on the Romulus server
+  if(!['personal','work','agent','school'].every(function(ws){ return !ok(cfg[ws])||isHosted(cfg[ws].url); }))return false;
+  lastTry=Number(lastTry)||0;
+  return !(lastTry&&now-lastTry<HOSTED_AUTOSEAL_WAIT);
+}
+let hostedAutoSealing=false;
+async function hostedAutoSeal(){
+  if(hostedAutoSealing||typeof syncMoveToV2!=='function')return false;
+  let last=0; try{ last=localStorage.getItem(HOSTED_AUTOSEAL_KEY); }catch(e){}
+  if(!hostedAutoSealDue(syncState.cfg,hostedIs,syncCryptoOk(),last,Date.now()))return false;
+  hostedAutoSealing=true;
+  try{ localStorage.setItem(HOSTED_AUTOSEAL_KEY,String(Date.now())); }catch(e){}
+  try{ return await syncMoveToV2(); } // says what it did, or why it stopped, in the sync status line
+  catch(e){ return false; }
+  finally{ hostedAutoSealing=false; if(typeof syncFillForm==='function')syncFillForm(); }
+}
 async function hostedStart(){
   const h=hostedServer();
   if(!h||!syncCryptoOk())return false;
@@ -566,4 +594,4 @@ if(typeof document!=='undefined'&&document.getElementById('hostedBox')){
   if(hostedServer())SYNC_REFUSED.full='sync paused: your free online space is full. Your lists are safe on this device. Settings → Device sync has the options.';
 }
 
-if(typeof module!=='undefined')module.exports={hostedJustPaid,hostedMyPlanText,hostedMarkerKeys,hostedSealMarkers,hostedMarkerTodo,HOSTED_SIDE_ROWS,hostedPlanPitch,hostedPlanText,hostedRestorePlan,hostedDayLabel,hostedIs,hostedMb,hostedInStore,hostedCanPay,hostedDeleteBody,hostedDeleteCode,hostedDeleteCodeShown,hostedDeleteCodeMatches,hostedDeleteStepText};
+if(typeof module!=='undefined')module.exports={hostedAutoSealDue,HOSTED_AUTOSEAL_WAIT,hostedJustPaid,hostedMyPlanText,hostedMarkerKeys,hostedSealMarkers,hostedMarkerTodo,HOSTED_SIDE_ROWS,hostedPlanPitch,hostedPlanText,hostedRestorePlan,hostedDayLabel,hostedIs,hostedMb,hostedInStore,hostedCanPay,hostedDeleteBody,hostedDeleteCode,hostedDeleteCodeShown,hostedDeleteCodeMatches,hostedDeleteStepText};
