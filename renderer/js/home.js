@@ -167,9 +167,11 @@ function homeNewTopic(){
 
 /* ── talking: say it, hear the answer, say the next thing. The same conversation as typing. ── */
 const homeTalk={on:false,waitFor:0,partial:null};
+const HOME_WAVE='<svg class="home-wave" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2 8v2M5.5 5.5v7M9 2.5v13M12.5 5.5v7M16 8v2"/></svg>';
 function homeTalkBtn(){
   const b=$('homeMicBtn'); if(!b)return;
-  b.classList.toggle('on',homeTalk.on); b.innerHTML=homeTalk.on?I.stop:I.mic;
+  // a phone shows it as a Talk button with the word on it (styles.css .home-wave, .home-mic-word); a computer keeps the small mic
+  b.classList.toggle('on',homeTalk.on); b.innerHTML=(homeTalk.on?I.stop:'<span class="home-mic-ico">'+I.mic+'</span>'+HOME_WAVE)+'<span class="home-mic-word">'+(homeTalk.on?'Stop':'Talk')+'</span>';
   b.title=homeTalk.on?'Stop talking':'Talk to Romulus'; b.setAttribute('aria-label',b.title);
 }
 function homeTalkEnd(msg){

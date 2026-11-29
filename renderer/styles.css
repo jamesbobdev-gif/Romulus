@@ -1605,6 +1605,7 @@ body.home-mode #syncNudge{display:none} /* Home's first message offers sync itse
 .home-mic{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .home-mic:hover{color:var(--ink);background:var(--chip)}
 .home-mic.on{background:var(--accent-soft,color-mix(in srgb,var(--accent) 10%,var(--surface)));color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow,color-mix(in srgb,var(--accent) 12%,transparent))}
+.home-wave,.home-mic-word{display:none}
 .home-newtopic{display:block;margin:8px 0 0 18px}
 .home-answer{max-width:min(620px,100%)}
 .home-answer-text{overflow-wrap:anywhere;white-space:pre-wrap}
@@ -1628,6 +1629,20 @@ body.home-mode #syncNudge{display:none} /* Home's first message offers sync itse
   body.home-mode:not(.home-dash) .home-thread{padding-bottom:230px}
   body.home-mode:not(.home-dash) .home-foot{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:8px 16px calc(84px + env(safe-area-inset-bottom));background:var(--bg)} /* the tab bar floats under the message box */
   body.home-mode:not(.home-dash):has(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):focus,textarea:focus,[contenteditable]:focus) .home-foot{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  /* the message box on a phone: one tall rounded bar like the tab bar under it. Empty, it ends in a Talk button;
+     with words in it, Send takes Talk's place */
+  .home-box{gap:8px;min-height:58px;border:1px solid var(--hairline);border-radius:29px;padding:8px 8px 8px 20px;box-shadow:0 6px 22px rgba(0,0,0,.16)}
+  .home-box:focus-within{box-shadow:0 6px 22px rgba(0,0,0,.16);border-color:var(--faint)}
+  #homeInput{font-size:17px;font-weight:400}
+  .home-send{width:40px;height:40px;background:var(--ink);color:var(--bg)}
+  .home-send:hover{background:var(--ink)}
+  .home-mic,.home-mic:hover{width:auto;height:40px;gap:7px;padding:0 16px 0 13px;border-radius:999px;background:var(--ink);color:var(--bg);font-family:var(--display);font-size:15px;font-weight:600}
+  .home-mic.on{background:var(--chip);color:var(--ink);box-shadow:none}
+  .home-mic-ico{display:none}
+  .home-wave{display:block}
+  .home-mic-word{display:inline}
+  #homeInput:placeholder-shown~.home-mic:not([hidden])~.home-send{display:none}
+  #homeInput:not(:placeholder-shown)~.home-mic:not(.on){display:none}
   body.home-mode:not(.home-dash) .home-try{flex-wrap:nowrap;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}
   body.home-mode:not(.home-dash) .home-try-chip{flex:none}
   body.home-mode:not(.home-dash) .home-newtopic{margin-top:6px}
