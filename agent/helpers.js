@@ -45,10 +45,29 @@ const GO = '(yes|yep|yeah|yup|go ahead|do it|place it|order it|send it|submit it
 const YES_START = new RegExp('^\\s*((ok|okay|sure|alright|y)[,!.]?\\s+)?' + GO + '\\b', 'i');
 const YES_WHOLE = /^\s*(ok|okay|sure|alright|y|yes|yep|yeah|yup)[\s!.]*$/i;
 const HOLD = /\b(don'?t|do not|never|not (yet|now|today|that)|wait|hold (on|off)|later|instead|cancel|stop|but (first )?(check|ask|look|tell|show|confirm|make sure)|before you (do|order|place|send|submit|buy|post))\b/i;
+// "send me the total first", "book a different time", "buy the other one": the verb is there, but it leads into
+// something else to do, not the step that was asked about ("send it", "order now", "submit" alone still stand)
+const OTHER = /^\s*((ok|okay|sure|alright|y)[,!.]?\s+)?(go ahead and )?(submit|send|apply|post|buy|order|book)\b(?!\s+(it|them|that|this|now|please|both|all)\b)\s+[a-z]/i;
 function isYes(text) {
   const t = String(text || '').slice(0, 240);
   if (/\?/.test(t.split(':')[0])) return false; // a question is not a go-ahead (text he dictates after a colon may hold one)
-  return (YES_WHOLE.test(t) || YES_START.test(t)) && !HOLD.test(t);
+  return (YES_WHOLE.test(t) || YES_START.test(t)) && !HOLD.test(t) && !OTHER.test(t);
+}
+
+/* What he said in answer to the Agent's newest note on a task: {ask, said}. Only words he wrote AFTER that note
+   count. A yes from before it answered an earlier ask: last week's yes on a repeating order, or a yes typed while
+   a run was still working that the app carried over as the next reply (agent-results.js lateReply). Runs the app
+   starts by itself (a cart check, a scheduled round) have no reply at all, and then nothing was said. */
+function answerTo(t) {
+  const hist = Array.isArray(t && t.history) ? t.history : [];
+  let i = -1; hist.forEach((h, k) => { if (h && h.who === 'claude') i = k; });
+  if (i < 0) return { ask: null, said: '' };
+  const ask = hist[i], mine = (h) => h && h.who === 'you' && h.text;
+  const after = hist.filter((h, k) => mine(h) && k > i && !(h.at && ask.at && h.at < ask.at)).map((h) => String(h.text));
+  if (after.length) return { ask, said: after.join('\n') };
+  const reply = String((t && t.reply) || '');
+  const carried = hist.some((h, k) => mine(h) && k < i && reply.includes(String(h.text))); // written before the ask
+  return { ask, said: carried ? '' : reply };
 }
 
 /* His yes to a particular ask (saidYes in agent-browser.js, localApproved in local-lane.js): everything isYes
@@ -147,4 +166,4 @@ async function fetchPublic(url, opts = {}) {
    the pages a run read */
 const OFFLINE_RE = /\b(ENOTFOUND|EAI_AGAIN|ENETUNREACH|ENETDOWN|EHOSTUNREACH|ECONNREFUSED|ECONNRESET|ETIMEDOUT)\b|Can.t reach the API|getaddrinfo|fetch failed|network (error|is unreachable)/i;
 const offline = (r) => !!r && OFFLINE_RE.test([r.why, String(r.text || '').slice(-2000), String(r.log || '').slice(-4000)].join('\n'));
-module.exports = { noEmoji, MAX_QUESTIONS, HELPER_PROMPT, leaksPrivate, lockedValues, rotate, askPool, show, isYes, isYesTo, isPublicUrl, fetchPublic, trimRunLog, offline };
+module.exports = { noEmoji, MAX_QUESTIONS, HELPER_PROMPT, leaksPrivate, lockedValues, rotate, askPool, show, isYes, isYesTo, answerTo, isPublicUrl, fetchPublic, trimRunLog, offline };

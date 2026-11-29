@@ -21,6 +21,16 @@ function accounts() {
   try { const a = JSON.parse(fs.readFileSync(process.env.MAIL_ACCOUNTS_FILE, 'utf8')); return Array.isArray(a) ? a.filter((x) => x && x.token) : []; } catch (e) { return []; }
 }
 const finalOk = () => process.env.MAIL_FINAL === '1';
+/* Who his yes covered (MAIL_FINAL_TO, a JSON list the runner makes from the ask he said yes to and his own
+   words: agent-browser.js approvedAddressesFor). A new email or a forward to anyone else is refused, so an email
+   read during the run can't have his mail sent to its writer. Not set = no list (older callers, tests). */
+function needNamed(r) {
+  let ok; try { ok = JSON.parse(process.env.MAIL_FINAL_TO); } catch (e) { return; }
+  if (!Array.isArray(ok)) return;
+  const bad = [].concat(r.to || [], r.cc || [], r.bcc || []).filter((x) => !ok.includes(String(x).toLowerCase()));
+  if (bad.length) throw new Error(bad.join(', ') + (bad.length > 1 ? ' were' : ' was') + ' not in what he said yes to. Don\'t send it: name each address in your note, ' +
+    'ask him to reply yes, and set the task to needs-you.');
+}
 const NOT_CONNECTED = 'No mailbox is connected: he can tick email on his Google or Microsoft account in Settings → Calendars';
 const NEEDS_YES = 'This one sends or trashes mail, so it waits for his yes. Don\'t call it again in this run: list exactly what ' +
   'you would do in your note (each email: to, subject, first line; or which emails go to the trash), ask him to reply yes, and ' +
@@ -202,7 +212,8 @@ const gmailTools = {
   },
   async send_message(acct, a) {
     needSend(acct);
-    const r = recipients(a), raw = mime(Object.assign({ from: acct.email, subject: a.subject, body: bodyOf(a) }, r));
+    const r = recipients(a); needNamed(r);
+    const raw = mime(Object.assign({ from: acct.email, subject: a.subject, body: bodyOf(a) }, r));
     const m = await gmail(acct, 'messages/send', { method: 'POST', body: { raw } });
     return { sent: true, id: m.id, to: r.to };
   },
@@ -215,7 +226,7 @@ const gmailTools = {
   },
   async forward(acct, a) {
     needSend(acct);
-    const r = recipients(a);
+    const r = recipients(a); needNamed(r);
     const m = await gmail(acct, 'messages/' + needId(a.messageId, 'messageId') + '?format=full');
     const subj = header(m, 'subject');
     const body = (String(a.body || '').trim() ? String(a.body).trim() + '\n\n' : '') + '---------- Forwarded message ---------\nFrom: ' + header(m, 'from') +
@@ -310,7 +321,7 @@ const outlookTools = {
   },
   async send_message(acct, a) {
     needSend(acct);
-    const r = recipients(a);
+    const r = recipients(a); needNamed(r);
     await graph(acct, 'sendMail', { method: 'POST', body: { message: { subject: oneLine(a.subject), body: { contentType: 'Text', content: bodyOf(a) },
       toRecipients: rcpt(r.to), ccRecipients: rcpt(r.cc), bccRecipients: rcpt(r.bcc) }, saveToSentItems: true } });
     return { sent: true, to: r.to };
@@ -322,7 +333,7 @@ const outlookTools = {
   },
   async forward(acct, a) {
     needSend(acct);
-    const r = recipients(a);
+    const r = recipients(a); needNamed(r);
     await graph(acct, 'messages/' + needId(a.messageId, 'messageId') + '/forward', { method: 'POST', body: { comment: String(a.body || ''), toRecipients: rcpt(r.to) } });
     return { sent: true, to: r.to };
   },

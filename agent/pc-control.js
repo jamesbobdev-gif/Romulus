@@ -82,6 +82,15 @@ function keyCombo(keys) {
 
 // 13 to 19 digits, maybe in groups: a card number, never typed for him
 const CARDISH = /(?:\d[ -]?){12,18}\d/;
+/* A step that sends, buys or deletes, by the AI's own reason for it ("why"): the app asks him before it runs
+   (main/overlay.js), whatever the AI was told by the screen. A click is only pixels, so its reason is all the
+   code can go by: an AI that hides what a click does is not caught here, one that forgot to ask is.
+   → the question to put to him, or null. */
+const FINAL_WHY = /\b(send|submit|buy|purchase|pay|place (the |my |your |an )?order|order now|check ?out|book|reserve|delete|post|publish|confirm|transfer|donate|unsubscribe|sign up|sign(?! ?(in|on)\b))\b/i;
+function finalStep(a) {
+  if (!a || !['click', 'type', 'key'].includes(a.do) || !a.why || !FINAL_WHY.test(a.why)) return null;
+  return 'It is about to do this: "' + String(a.why).slice(0, 200) + '". Reply yes to let it, or anything else to stop that step.';
+}
 const num = (v) => Number.isFinite(Number(v)) ? Math.round(Number(v)) : NaN;
 const inShot = (x, y, w, h) => x >= 0 && y >= 0 && x < w && y < h;
 
@@ -166,4 +175,4 @@ async function next(cfg, { goal, steps, image, w, h, lane, stick }, deps) {
   return { why: 'No AI answered. ' + tried.join(' · ') };
 }
 
-module.exports = { next, parseAction, promptText, keyCombo, describe, firstJson, MAX_STEPS, SHOT_W };
+module.exports = { next, parseAction, promptText, keyCombo, describe, firstJson, finalStep, MAX_STEPS, SHOT_W };

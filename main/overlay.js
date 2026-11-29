@@ -15,6 +15,7 @@ const ai = require('../agent/ai-connections');
 const overlayAsk = require('../agent/overlay-ask');
 const providers = require('../agent/providers');
 const pcControl = require('../agent/pc-control');
+const { isYes } = require('../agent/helpers');
 const pcInput = require('./pc-input');
 const { claudeExe, claudeEnv } = require('../agent/platform');
 
@@ -257,7 +258,7 @@ async function runDo(goal) {
   catch (e) { emit('bad', e.message); return; }
   ctx.agentLog('do it: started (' + lane + ')');
   const steps = [];
-  let stick = null, misses = 0, ended = false;
+  let stick = null, misses = 0, ended = false, yesNext = false; // yesNext: he just said yes to one final step
   try {
     await stepAside();
     for (let i = 0; i < pcControl.MAX_STEPS && !doing.stop; i++) {
@@ -283,6 +284,19 @@ async function runDo(goal) {
         await stepAside();
         continue;
       }
+      // a step that sends, buys or deletes waits for his yes here, in code (pc-control.js finalStep). After a yes
+      // the AI takes the step again from a fresh screenshot: answering moved the focus, so the old one is stale.
+      const final = pcControl.finalStep(a);
+      if (final && !yesNext) {
+        const ans = await waitAnswer(final);
+        if (ans == null || doing.stop) break;
+        yesNext = isYes(ans);
+        steps.push('Before a final step he was asked: ' + final + ' He answered: ' + (ans.trim() || '(nothing)') + (yesNext ? ' Do that one step now.' : ' So leave that step out.'));
+        ctx.agentLog('do it: final step ' + (yesNext ? 'allowed' : 'held back'));
+        await stepAside();
+        continue;
+      }
+      if (final) yesNext = false; // his yes covered this one step
       try {
         await act(hands, a, d, shot);
         misses = 0;

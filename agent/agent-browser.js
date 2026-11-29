@@ -5,7 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const platform = require('./platform');
 const { findChrome, findNode } = platform;
-const { isYes, isYesTo } = require('./helpers');
+const { isYes, isYesTo, answerTo } = require('./helpers');
 
 let ctx = null; // { userData, readConfig, agentLog }
 function init(c) { ctx = c; }
@@ -163,10 +163,17 @@ function webGuardHooks() { // → the hook, for a run's --settings (agent/runner
 }
 // his latest reply is a yes to something Claude asked him to say yes to (to a cancel ask, "yes, cancel it" too: helpers.isYesTo)
 function saidYes(t) {
+  const { ask, said } = answerTo(t); // only what he wrote after that ask (helpers.answerTo)
+  const asked = String((ask && ask.text) || '');
+  return isYesTo(said, asked) && /reply\s*\**\s*yes/i.test(asked);
+}
+/* The addresses his yes covered, for the mail tools (mail-mcp.js MAIL_FINAL_TO): the ones in the ask he said yes
+   to (it lists each email's "to") and the ones in his own replies. Not the title or the task's notes: other
+   features write those from emails and pages. An email read during the run can't add one either. */
+function approvedAddressesFor(t) {
   const hist = Array.isArray(t.history) ? t.history : [];
-  const lastYou = String(t.reply || (hist.filter((h) => h.who === 'you').slice(-1)[0] || {}).text || '');
-  const asked = (hist.filter((h) => h.who === 'claude').slice(-1)[0] || {}).text || '';
-  return isYesTo(lastYou, asked) && /reply\s*\**\s*yes/i.test(asked);
+  const text = [t.reply, String((answerTo(t).ask || {}).text || '')].concat(hist.filter((h) => h && h.who === 'you').map((h) => h.text)).join('\n');
+  return [...new Set((text.match(/[^\s@<>()",;:\\[\]]+@[a-z0-9-]+(\.[a-z0-9-]+)+/gi) || []).map((a) => a.toLowerCase().replace(/^[*_`'.]+|[.*_`']+$/g, '')))];
 }
 const { hostOf } = require('./util');
 /* The sites his yes was about: where the run stopped to ask (t.page), the cart's or options' links, and links he
@@ -229,4 +236,4 @@ async function closeWindowedAgentBrowser() {
 }
 
 module.exports = { init, handlers, AGENT_BROWSER_PORT, BROWSER_DENIED, SHOPS, SHOPS_DENIED, shopAgents, agentBrowserDir, formFilesDir, formFiles, findChrome, findNode, prepareAgentBrowser,
-  mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, hookArg, saidYes, approvedHostsFor, STORE_HOSTS, actionsLogFile, stepsFile, spentFile, readActions, openAgentBrowser, agentBrowserUp, ensureAgentBrowser, closeStoreTabs, STORE_PAGE, chromeArgs, closeWindowedAgentBrowser };
+  mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, hookArg, saidYes, approvedHostsFor, approvedAddressesFor, STORE_HOSTS, actionsLogFile, stepsFile, spentFile, readActions, openAgentBrowser, agentBrowserUp, ensureAgentBrowser, closeStoreTabs, STORE_PAGE, chromeArgs, closeWindowedAgentBrowser };
