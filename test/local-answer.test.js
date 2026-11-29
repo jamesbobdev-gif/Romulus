@@ -31,3 +31,21 @@ test('keepDraft swaps in the longer plain-text answer', () => {
   assert.strictEqual(keepDraft({ note: 'short' }, draft).note, draft);
   assert.strictEqual(keepDraft({ note: draft }, 'tiny').note, draft);
 });
+
+test('bareNote spots a note that says nothing', () => {
+  const { bareNote } = require('../agent/local-answer');
+  for (const n of ['', 'Done.', 'done', 'Task completed.', 'All done!', 'It is done now.']) assert.strictEqual(bareNote(n), true, n);
+  for (const n of ['Done: posted the reply in ENT 315.', 'Saved the draft to Downloads/deliverable2.docx', 'I could not open Blackboard.']) assert.strictEqual(bareNote(n), false, n);
+});
+
+test('whatItDid says what the run recorded', () => {
+  const { whatItDid } = require('../agent/local-answer');
+  const none = whatItDid({ sites: [], submitted: false, typed: null });
+  assert.match(none, /did not open any page or submit anything/);
+  assert.match(none, /nothing has been turned in/);
+  const some = whatItDid({ sites: ['school.example.com'], submitted: false, typed: { where: 'Write Submission' } });
+  assert.match(some, /went to school\.example\.com, typed text into .Write Submission., did not submit/);
+  const sent = whatItDid({ sites: ['school.example.com'], submitted: true, typed: null });
+  assert.match(sent, /pressed a final button/);
+  assert.doesNotMatch(sent, /nothing has been turned in/);
+});
