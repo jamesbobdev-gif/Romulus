@@ -151,6 +151,12 @@ function buzz(kind){
     if(kind==='check')H.notification({type:'SUCCESS'});                            // ticked a task off
     else if(kind==='add')H.impact({style:'MEDIUM'});                              // new task
     else if(kind==='tap'||kind==='tick')H.impact({style:'LIGHT'});                // a small pick, mic on
+    else if(kind==='tab'){                                                        // changed tabs: the shortest, sharpest one
+      // Android: the phone's own tick (TickPlugin.java), the plugin's buzz is too long; iPhone: its picker tick
+      if(typeof cap.isPluginAvailable==='function'&&cap.isPluginAvailable('Tick')){ const p=cap.nativePromise('Tick','tick',{}); if(p&&p.catch)p.catch(function(){}); }
+      else if(typeof cap.getPlatform==='function'&&cap.getPlatform()==='ios'){ call('selectionStart'); call('selectionChanged'); call('selectionEnd'); }
+      else H.impact({style:'LIGHT'});
+    }
     else if(kind==='delete')H.notification({type:'WARNING'});
     else if(kind==='send'){ H.impact({style:'MEDIUM'}); later(90,function(){ H.impact({style:'LIGHT'}); }); } // to the Agent
     else if(kind==='answer'){ H.impact({style:'LIGHT'}); later(140,function(){ H.impact({style:'LIGHT'}); }); } // the Agent replied
