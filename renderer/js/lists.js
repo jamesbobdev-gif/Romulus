@@ -826,6 +826,48 @@ function buildPanel(t){
 
 /* ── render ── */
 let renderWaiting=false; // a phone, mid-answer: the redraw is held until the box is left
+// the filter menu under the three-line button: open or not; a tap anywhere else, or Escape, closes it
+let fmenuOpen=false;
+document.addEventListener('click',function(e){
+  if(fmenuOpen&&!(e.target.closest&&e.target.closest('.fmenu-wrap'))){ fmenuOpen=false; render(); }
+});
+document.addEventListener('keydown',function(e){ if(fmenuOpen&&e.key==='Escape'){ fmenuOpen=false; render(); } });
+// The three-line filter button and its menu, put into box. Used by the To do tab and by Home's own list
+// (home.js), so one choice holds on both. wsOn: offer All / Personal / Work as well as the tags.
+function fmenuDraw(box,tags,wsOn){
+  const wrap=el('span','fmenu-wrap');
+  const now=[];
+  if(wsOn&&state.wsFilter)now.push(state.wsFilter==='work'?'Work':'Personal');
+  if(state.filter!==null)now.push(state.filter);
+  const mb=el('button','fmenu-btn'+(now.length?' active':'')); mb.type='button';
+  mb.setAttribute('aria-label','Filter tasks'); mb.setAttribute('aria-expanded',fmenuOpen?'true':'false'); mb.title='Filter tasks';
+  mb.appendChild(el('span','fmenu-lines'));
+  if(now.length)mb.appendChild(el('span','fmenu-now',now.join(' · '))); // what is filtered now, so a short list is no surprise
+  // render() swaps this button for a new one, so the tap must not reach the close-on-tap-elsewhere check
+  mb.addEventListener('click',function(e){ e.stopPropagation(); fmenuOpen=!fmenuOpen; render(); });
+  wrap.appendChild(mb);
+  if(fmenuOpen){
+    const menu=el('div','fmenu'); menu.setAttribute('role','menu');
+    const item=function(label,on,pick){
+      const b=el('button','fmenu-item'+(on?' on':''),label); b.type='button'; b.setAttribute('role','menuitemradio'); b.setAttribute('aria-checked',on?'true':'false');
+      b.addEventListener('click',function(e){ e.stopPropagation(); pick(); fmenuOpen=false; render(); });
+      menu.appendChild(b);
+    };
+    if(wsOn){
+      if(tags.length)menu.appendChild(el('div','fmenu-head','List'));
+      [['All',null],['Personal','personal'],['Work','work']].forEach(function(pair){
+        item(pair[0],state.wsFilter===pair[1],function(){ state.wsFilter=pair[1]; });
+      });
+    }
+    if(tags.length){
+      if(wsOn)menu.appendChild(el('div','fmenu-head','Tag'));
+      item('All tags',state.filter===null,function(){ state.filter=null; });
+      tags.forEach(function(tg){ item(tg,state.filter===tg,function(){ state.filter=tg; }); });
+    }
+    wrap.appendChild(menu);
+  }
+  box.appendChild(wrap);
+}
 function render(){
   if(typeof drawSyncNudge==='function')drawSyncNudge(); // welcome.js: nothing syncing yet → recommend it
   if(typeof demoDraw==='function')demoDraw(); // demo.js: the example to-dos are on the list → say so
@@ -903,27 +945,15 @@ function render(){
   $('legionBtn').hidden=!onAgent; if(!onAgent)setLegion(false);
   $('newTitle').placeholder=onAgent&&legionOn?'What should the legion research?':onAgent?'Add a task for the Agent…':onSchool?'Add an assignment… (tag = class)':onWork?'Add a work task…':onFamily?'Add something for the family…':'Add a task…';
 
-  // workspace filter chips (only when a work list is connected; not on the Agent tab)
-  const wsf=$('wsFilters'); wsf.innerHTML='';
-  if(workConfigured()&&tab==='list'){
-    wsf.hidden=false;
-    [['All',null],['Personal','personal'],['Work','work']].forEach(function(pair){
-      const b=el('button','fchip'+(state.wsFilter===pair[1]?' active':''),pair[0]);
-      b.addEventListener('click',function(){ state.wsFilter=pair[1]; render(); });
-      wsf.appendChild(b);
-    });
-  } else { wsf.hidden=true; if(!workConfigured()&&state.wsFilter)state.wsFilter=null; }
-
+  // filters: one three-line button that opens a menu, the same on the computer and the phone.
+  // The list choices (All / Personal / Work) show only when a work list is connected, and not on the Agent tab.
+  const wsOn=workConfigured()&&tab==='list';
+  if(!workConfigured()&&state.wsFilter)state.wsFilter=null;
   const fl=$('filters'); fl.innerHTML='';
-  if(tags.length){
+  if(wsOn||tags.length){
     fl.hidden=false;
-    const all=el('button','fchip'+(state.filter===null?' active':''),'All');
-    all.addEventListener('click',function(){ state.filter=null; render(); }); fl.appendChild(all);
-    tags.forEach(function(tg){
-      const b=el('button','fchip'+(state.filter===tg?' active':''),tg);
-      b.addEventListener('click',function(){ state.filter=(state.filter===tg)?null:tg; render(); }); fl.appendChild(b);
-    });
-  } else { fl.hidden=true; }
+    fmenuDraw(fl,tags,wsOn);
+  } else { fl.hidden=true; if(tab!=='home')fmenuOpen=false; }
 
   const q=state.search;
   const visible=function(t){

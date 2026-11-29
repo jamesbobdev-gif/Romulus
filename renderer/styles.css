@@ -225,9 +225,24 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
 .btn-accent:hover{background:var(--accent-dim)}
 
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin:18px 2px 0}
-.fchip{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;padding:4px 10px;border:1px solid var(--hairline);border-radius:999px;background:transparent;color:var(--muted);cursor:pointer}
-.fchip:hover{border-color:#CFCFC9;color:var(--ink)}
-.fchip.active{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+/* the filter menu: a three-line button, and the list it opens under it */
+.fmenu-wrap{position:relative;display:inline-block}
+/* on Home it sits in the "Yours to do" heading, before the count, and opens toward the left */
+.home-rh .fmenu-wrap{margin-left:auto;margin-right:10px;align-self:center}
+.home-rh .fmenu-btn{min-height:24px;padding:4px 8px}
+.home-rh .fmenu-now{max-width:110px}
+.home-rh .fmenu{left:auto;right:0}
+.fmenu-btn{display:inline-flex;align-items:center;gap:8px;min-height:30px;padding:6px 10px;border:1px solid var(--hairline);border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}
+.fmenu-btn:hover,.fmenu-btn[aria-expanded=true]{border-color:#CFCFC9;color:var(--ink)}
+.fmenu-btn.active{color:var(--ink);border-color:var(--ink)}
+.fmenu-lines{width:15px;height:11px;flex:none;background:linear-gradient(currentColor,currentColor) top/100% 1.5px no-repeat,linear-gradient(currentColor,currentColor) center/100% 1.5px no-repeat,linear-gradient(currentColor,currentColor) bottom/100% 1.5px no-repeat}
+.fmenu-now{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fmenu{position:absolute;top:100%;left:0;z-index:30;margin-top:6px;min-width:180px;max-width:min(280px,90vw);max-height:60vh;overflow-y:auto;padding:5px;border:1px solid var(--hairline);border-radius:10px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.fmenu-head{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);padding:8px 10px 3px}
+.fmenu-item{display:block;width:100%;text-align:left;padding:8px 10px;border:0;border-radius:6px;background:transparent;color:var(--ink);font-family:var(--display);font-size:13.5px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fmenu-item:hover{background:var(--hairline)}
+.fmenu-item.on{font-weight:600}
+.fmenu-item.on::after{content:'';float:right;width:6px;height:6px;margin-top:6px;border-radius:50%;background:var(--accent)}
 
 .search{display:block;width:100%;margin:14px 0 0;border:1px solid var(--hairline);border-radius:9px;padding:8px 11px;font-family:var(--display);font-size:13.5px;background:var(--surface);color:var(--ink);outline:0;transition:border-color .15s,box-shadow .15s}
 .search[hidden]{display:none}
