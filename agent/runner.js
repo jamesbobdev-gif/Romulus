@@ -18,7 +18,7 @@ const courseSites = require('./course-sites');
 const { cloudOrder, cloudReady, runOrder, homeCloud, claudeLast, couldntDo, PINNED_CLOUDS, acctCfg, nameOf } = require('./ai-connections');
 const accounts = require('./ai-accounts');
 const { BROWSER_DENIED, findNode, prepareAgentBrowser, mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, saidYes, approvedHostsFor, approvedAddressesFor, STORE_HOSTS, stepsFile, spentFile, closeStoreTabs, SHOPS, SHOPS_DENIED, shopAgents, formFiles } = require('./agent-browser');
-const { trimRunLog, offline } = require('./helpers');
+const { trimRunLog, offline, falseOrderClaim, ORDER_NOT_PLACED } = require('./helpers');
 const agentFiles = require('./agent-files');
 const fileSeal = require('./file-seal');
 const supabase = require('./supabase');
@@ -555,6 +555,14 @@ async function runQueuedTasks() {
       agentLog('pantry: ' + u.id + ' said it added food but sent no items');
       u.status = 'needs-you';
       u.note = 'Nothing went into your pantry yet: the answer said it did, but it didn\'t send the order\'s items. Reply "try again" to have it look at the order and send them.';
+    }
+    // "Ordered it" after his yes, with no order button pressed this run: nothing was bought, so it doesn't say it was
+    if (!mailRun && falseOrderClaim(u, { yes: tasks.length === 1 && saidYes(tasks[0]), spent: fs.existsSync(spentFile()) })) {
+      agentLog('order: ' + (providers.NAMES[via] || via) + ' said ' + u.id + ' was ordered, but no order button was pressed');
+      u.status = 'needs-you';
+      u.note = ORDER_NOT_PLACED;
+      if (u.list) delete u.list.bought; // nor does its food go into the pantry or its cart get cleared (cart-keep.js cartOutcome)
+      u.ordered = null;
     }
     u.draft = u.status === 'needs-you' ? (cleanDraft(u.draft) || null) : null; // the words waiting on his yes, in full: he can edit them
     u.email = u.status === 'needs-you' ? (mailSend.cleanEmail(u.email) || null) : null; // an email he sends with his Send (agent/mail-send.js)

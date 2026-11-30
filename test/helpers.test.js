@@ -108,3 +108,17 @@ test('offline(): a try that never reached its AI', () => {
   assert.ok(!helpers.offline({ text: 'here is the answer', log: 'exit 0' }));
   assert.ok(!helpers.offline(null));
 });
+
+test('falseOrderClaim: "ordered" after his yes with no order button pressed', () => {
+  const { claimsOrder, falseOrderClaim } = require('../agent/helpers');
+  const said = 'Ordered the refurbished AirPods Pro 1 for $99.00 ($107 with tax).';
+  assert.strictEqual(falseOrderClaim({ note: said }, { yes: true, spent: false }), true);
+  assert.strictEqual(falseOrderClaim({ note: said }, { yes: true, spent: true }), false); // the click went through: it was placed
+  assert.strictEqual(falseOrderClaim({ note: said }, { yes: false, spent: false }), false); // no yes: it is reading about an order, not placing one
+  assert.strictEqual(falseOrderClaim(null, { yes: true, spent: false }), false);
+  for (const s of ['Your order has been placed. It arrives Thursday.', 'I placed the order with your saved Visa.', 'Done. Order confirmation #112-4455.', 'Purchased 2 tickets for Friday.'])
+    assert.strictEqual(claimsOrder(s), true, s);
+  for (const s of ['No, it was not actually ordered yet. Reply yes to proceed.', 'The cart is ready: $107 with tax. Reply **yes** to place this order.',
+    'Amazon wants your card confirmed, so I couldn’t place the order.', 'The checkout page failed to load.', 'Here are three options under $100.', ''])
+    assert.strictEqual(claimsOrder(s), false, s);
+});

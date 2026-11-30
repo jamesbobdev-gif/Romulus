@@ -166,4 +166,21 @@ async function fetchPublic(url, opts = {}) {
    the pages a run read */
 const OFFLINE_RE = /\b(ENOTFOUND|EAI_AGAIN|ENETUNREACH|ENETDOWN|EHOSTUNREACH|ECONNREFUSED|ECONNRESET|ETIMEDOUT)\b|Can.t reach the API|getaddrinfo|fetch failed|network (error|is unreachable)/i;
 const offline = (r) => !!r && OFFLINE_RE.test([r.why, String(r.text || '').slice(-2000), String(r.log || '').slice(-4000)].join('\n'));
-module.exports = { noEmoji, MAX_QUESTIONS, HELPER_PROMPT, leaksPrivate, lockedValues, rotate, askPool, show, isYes, isYesTo, answerTo, isPublicUrl, fetchPublic, trimRunLog, offline };
+/* An answer that says the order was placed when no order button was pressed. After his yes the browser launcher
+   lets one final click through and writes it down (browser-proxy.js markSpent → agent-browser.js spentFile), so
+   the run knows whether anything was placed whatever the AI writes. Seen 2026-11-29: an AI answered his yes
+   with "Ordered the ... for $99.00" twenty seconds later, having clicked nothing.
+   u: the answer; yes: this run had his yes to a final step; spent: a final click went through this run. */
+const ORDER_CLAIM = /\b(?:ordered|purchased|bought)\b|\b(?:order|purchase)\b[^.\n]{0,25}\b(?:placed|confirmed|completed?|submitted|went through|is in)\b|\bplaced\b[^.\n]{0,20}\border\b|\border (?:confirmation|number)\b/i;
+// still asking, or saying it didn't: not a claim
+const ORDER_NOT_DONE = /\b(?:not|never|unable|cannot|can’t|can't|couldn|didn|wasn|isn|hasn|haven|won|failed|declined|reply\s*\**\s*yes|before (?:i|it)|ready to|about to|waiting)\b/i;
+function claimsOrder(note) {
+  const s = String(note || '');
+  return ORDER_CLAIM.test(s) && !ORDER_NOT_DONE.test(s);
+}
+function falseOrderClaim(u, run) {
+  return !!(u && run && run.yes && !run.spent && claimsOrder(u.note));
+}
+const ORDER_NOT_PLACED = 'This was not ordered. The answer said it was, but no order button was pressed, so nothing was bought. Check the store’s orders page if you want to be sure, then reply **yes** to have it place the order.';
+
+module.exports = { claimsOrder, falseOrderClaim, ORDER_NOT_PLACED, noEmoji,MAX_QUESTIONS, HELPER_PROMPT, leaksPrivate, lockedValues, rotate, askPool, show, isYes, isYesTo, answerTo, isPublicUrl, fetchPublic, trimRunLog, offline };
