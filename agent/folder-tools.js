@@ -94,7 +94,7 @@ function textOf(full, name, st) {
   }
   if (ext === 'pdf') throw new Error('"' + name + '" is a PDF: this can\'t read PDFs yet. Say so in your note.');
   if (buf.slice(0, 8000).includes(0)) throw new Error('"' + name + '" isn\'t text (a picture, a program or another kind of file): it can be moved or copied, not read.');
-  return buf.toString('utf8').replace(/^﻿/, '');
+  return buf.toString('utf8').replace(/^\uFEFF/, '');
 }
 function textToWrite(a, rel) {
   if (!WRITE_EXT.test(rel)) throw new Error('A file made here is a document: its name ends in .txt, .md, .csv, .json or .html (not "' + (extOf(rel) ? '.' + extOf(rel) : 'no ending') + '").');
