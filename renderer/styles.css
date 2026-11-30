@@ -556,8 +556,9 @@ html.tab-sliding{overflow-x:clip}
 .tab.tab-off{display:none} /* switched off in Settings > Tabs (tab-picker.js) */
 .tab-ico,.nav-round,.tab-bubble{display:none}
 @media(max-width:520px){ /* a phone: the tabs float at the bottom as one rounded bar, an icon over each name, the open tab a lighter pill;
-    Settings is the round button beside it. More tabs than fit: the bar scrolls sideways. Both step aside while he types. */
-  .tabs{position:fixed;left:12px;right:74px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:6;margin:0;gap:2px;padding:5px;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);box-shadow:0 6px 22px rgba(0,0,0,.16)}
+    Settings is the round button at the top right, the only thing up there: no title bar, the page fades out under it.
+    More tabs than fit: the bar scrolls sideways. The bar steps aside while he types. */
+  .tabs{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:6;margin:0;gap:2px;padding:5px;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);box-shadow:0 6px 22px rgba(0,0,0,.16)}
   .tab{flex:1 0 68px;min-width:68px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 6px 6px;margin:0;border:1px solid transparent;border-radius:999px;font-family:var(--display);font-size:11px;font-weight:600;text-transform:none;letter-spacing:0}
   /* the bar floats over the page here, so fading the bar itself would let the page show through its ends;
      the ends are covered in the bar's own colour instead */
@@ -589,9 +590,12 @@ html.tab-sliding{overflow-x:clip}
   .tabs:not(.dragging) .tab.active .tab-ico .ti-d,.tabs:not(.dragging) .tab.active .tab-ico .ti-k,.tabs.dragging .tab.drag-over .tab-ico .ti-d,.tabs.dragging .tab.drag-over .tab-ico .ti-k{stroke:var(--chip)}
   .tab.busy{padding-right:6px}
   .tab.busy::after{top:9px;right:calc(50% - 17px);margin-top:0}
-  .nav-round{display:flex;align-items:center;justify-content:center;position:fixed;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:6;width:54px;height:60px;padding:0;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);color:var(--muted);box-shadow:0 6px 22px rgba(0,0,0,.16);cursor:pointer}
-  main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
-  body:has(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):focus,textarea:focus,[contenteditable]:focus) .tabs,body:has(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):focus,textarea:focus,[contenteditable]:focus) .nav-round{display:none}
+  .nav-round{display:flex;align-items:center;justify-content:center;position:fixed;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:7;width:48px;height:48px;padding:0;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);color:var(--muted);box-shadow:0 6px 22px rgba(0,0,0,.16);cursor:pointer}
+  main{padding-top:calc(68px + env(safe-area-inset-top));padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+  main>.top{display:none}
+  body.settings-open main{padding-top:calc(20px + env(safe-area-inset-top))} /* the round button is away while Settings is open */
+  body::before{content:'';position:fixed;left:0;right:0;top:0;z-index:5;height:calc(84px + env(safe-area-inset-top));background:linear-gradient(var(--bg) 30%,transparent);pointer-events:none}
+  body:has(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):focus,textarea:focus,[contenteditable]:focus) .tabs{display:none}
   .wake-bubble,body .idea-note{bottom:calc(92px + env(safe-area-inset-bottom))}
 }
 
@@ -1710,11 +1714,9 @@ body.home-mode #syncNudge{display:none} /* Home's first message offers sync itse
   body.home-mode:not(.home-dash):not(.settings-open):not(.review-open) main>#counts,
   body.home-mode:not(.home-dash):not(.settings-open):not(.review-open) main>.rule,
   body.home-mode:not(.home-dash) .home-rail{display:none}
-  body.home-mode:not(.home-dash) main{padding-top:0}
   body.home-mode:not(.home-dash) .home-view{margin-top:0}
   body.home-mode:not(.home-dash) .home-thread{animation:homeIn .18s ease-out} /* not the whole view: a moving parent would carry the fixed message box with it */
-  body.home-mode:not(.home-dash) .home-bar{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5;margin:0 -16px 12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:var(--bg);border-bottom:3px double var(--hairline)}
-  .home-bar-name{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.14em}
+  /* no bar above the chat: the lists are a swipe left or a tab away, the chat a swipe right or the Home tab */
   body.home-mode:not(.home-dash) .home-thread{padding-bottom:230px}
   body.home-mode:not(.home-dash) .home-foot{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:8px 16px calc(84px + env(safe-area-inset-bottom));background:var(--bg)} /* the tab bar floats under the message box */
   body.home-mode:not(.home-dash):has(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):focus,textarea:focus,[contenteditable]:focus) .home-foot{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
@@ -1736,7 +1738,6 @@ body.home-mode #syncNudge{display:none} /* Home's first message offers sync itse
   body.home-mode:not(.home-dash) .home-try-chip{flex:none}
   body.home-mode:not(.home-dash) .home-newtopic{margin-top:6px}
   body.home-dash .home-main{display:none}
-  body.home-dash .home-back{display:inline-block;margin-bottom:14px}
   body.home-dash .home-rail{margin-top:0;animation:homeIn .18s ease-out}
 }
 @keyframes homeIn{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
