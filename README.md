@@ -119,7 +119,7 @@ The same web UI in Capacitor's iOS project, `mobile/ios`. On a Mac with Xcode: `
 
 ### Where your data lives
 
-Tasks are in `tasks.json` in the app's user-data folder (`%APPDATA%\Romulus` on Windows, `~/Library/Application Support/Romulus` on macOS, `~/.config/Romulus` on Linux; copies before 1.0.3 used a `Tasks` folder, moved on first start). Back up that one file, or use **Settings → Backup file**, which saves the lists, notes, hours, health totals and the pantry to one file you keep (never Finance, keys or connected accounts) and restores from it by merging. Config and keys are in `config.json` next to it, secrets encrypted.
+Tasks are in `tasks.json` in the app's user-data folder (`%APPDATA%\Romulus` on Windows, `~/Library/Application Support/Romulus` on macOS, `~/.config/Romulus` on Linux; copies before 1.0.3 used a `Tasks` folder, moved on first start). The file is encrypted under a key tied to your account on that computer, so a copy of it opens nowhere else: to back up, use **Settings → Backup file**, which saves the lists, notes, hours, health totals and the pantry to one file you keep (never Finance, keys or connected accounts) and restores from it by merging. Config and keys are in `config.json` next to it, secrets encrypted the same way.
 
 ### Desktop behaviour
 

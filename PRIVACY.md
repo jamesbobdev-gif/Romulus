@@ -13,8 +13,8 @@ goes only to services *you* connect, under your own accounts and keys.
 
 ## What stays on your device
 
-- Your tasks and lists, settings, API keys and sign-in tokens. On a computer, keys and tokens are encrypted
-  with the operating system's own encryption (DPAPI, Keychain or the Linux keyring).
+- Your tasks and lists, settings, API keys and sign-in tokens. On a computer, the tasks file, keys and tokens
+  are encrypted with the operating system's own encryption (DPAPI, Keychain or the Linux keyring).
 - Finance (bank data and receipts): encrypted with AES-256-GCM under a passphrase that is never saved, and on
   a phone under a key released only by your fingerprint. It is never sent to a cloud AI. When sync is on, the
   SimpleFIN access link and a copy of your Finance data (accounts, history, your fixed and variable marks, EBT

@@ -1,5 +1,5 @@
-/* What the app keeps on this computer, in the user-data folder: the tasks file, config.json and the
-   agent runner's diary. No Electron here: main.js passes in the folder and Electron's safeStorage. */
+/* What the app keeps on this computer, in the user-data folder: where the tasks file is (main/tasks-file.js
+   reads and writes it, encrypted), config.json and the agent runner's diary. No Electron here: main.js passes in the folder and Electron's safeStorage. */
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -318,4 +318,6 @@ function agentLog(msg) {
 }
 
 module.exports = { init, dataFile, configFile, readConfig, writeConfig, flush, writing, load, sealPlainSecrets, agentLog, mapSecrets,
-  sealValue, openValue, sealAsync, openAsync, SECRET_KEYS, isSealed };
+  sealValue, openValue, sealAsync, openAsync, SECRET_KEYS, isSealed,
+  // for the tasks file's key (main/tasks-file.js)
+  sealText, openText, canEncrypt: canEncryptAsync, ownKeyMode: () => ownKeyMode(readConfig()) };

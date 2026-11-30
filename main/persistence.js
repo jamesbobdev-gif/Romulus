@@ -1,10 +1,12 @@
 /* The tasks file: loading it, and saving it, which also wakes everything that follows an edit
-   (tray counts, the Agent lanes, "Buy this" emails, calendar sync). */
+   (tray counts, the Agent lanes, "Buy this" emails, calendar sync). On disk the file and its copies are
+   encrypted (main/tasks-file.js); here and in the page it is plain text. */
 const fs = require('fs');
 const path = require('path');
 const { learnFrom } = require('../agent/routing');
 const { processBuyEmails } = require('./buy-emails');
 const { performSync } = require('./gcal-sync');
+const tasksFile = require('./tasks-file');
 
 let ctx = null; // { dataFile, refreshTrayStatus, scheduleAgentRun, scheduleLocalRun }
 function init(c) { ctx = c; }
@@ -24,17 +26,20 @@ handle('tasks:load', async () => {
   let problem = null;
   for (let i = 1; ; i++) {
     try {
-      const raw = fs.readFileSync(file, 'utf8');
+      const raw = tasksFile.read(file);
       if (taskCount(raw) != null) return raw;
       problem = 'damaged'; break;
     } catch (e) {
       if (e.code === 'ENOENT') { problem = 'missing'; break; }
+      // the key is there but would not open (a locked keyring): an older plain copy must not be loaded and saved over it
+      if (e.code === 'ELOCKED') throw new Error('could not read ' + path.basename(file) + ' (its key could not be opened; sign in to this computer again, or restart Romulus)');
+      if (e.code === 'EDAMAGED') { problem = 'damaged'; break; }
       if (i >= LOAD_TRIES) { problem = e.code || e.message; break; }
       await new Promise((r) => setTimeout(r, 300 * i));
     }
   }
   for (const copy of backupCopies(file)) {
-    let raw = null; try { raw = fs.readFileSync(copy, 'utf8'); } catch (e) { continue; }
+    let raw = null; try { raw = tasksFile.read(copy); } catch (e) { continue; }
     if (taskCount(raw) == null) continue;
     restoredFrom = path.basename(copy);
     console.error(path.basename(file) + ' was ' + problem + '; loaded ' + restoredFrom);
@@ -63,7 +68,7 @@ function dailyCopy(file, raw, now = new Date()) {
   try {
     if (fs.existsSync(path.join(dir, name))) return;
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, name), raw);
+    fs.writeFileSync(path.join(dir, name), tasksFile.seal(raw));
     fs.readdirSync(dir).filter((n) => /^tasks-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().reverse()
       .slice(DAILY_KEEP).forEach((n) => { try { fs.unlinkSync(path.join(dir, n)); } catch (e) {} });
   } catch (e) { console.error('daily copy failed:', e.message); }
@@ -88,10 +93,10 @@ handle('tasks:save', async (_event, raw) => {
   try {
     const file = dataFile();
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    let oldRaw = null; try { oldRaw = fs.readFileSync(file, 'utf8'); } catch (e) {}
+    let oldRaw = null; try { oldRaw = tasksFile.read(file); } catch (e) {}
     if (oldRaw != null && wipesTasks(oldRaw, raw)) { console.error('Refused to save: it would empty ' + path.basename(file)); return false; }
     const tmp = file + '.tmp';
-    fs.writeFileSync(tmp, raw);
+    fs.writeFileSync(tmp, tasksFile.seal(raw)); // throws while the key is locked: nothing is written
     if (oldRaw != null && taskCount(oldRaw) != null) { try { fs.copyFileSync(file, file + '.bak'); } catch (e) {} } // the last good copy, like config.json's
     fs.renameSync(tmp, file); // atomic-ish: never leaves a half-written file
     if (taskCount(raw) > 0) dailyCopy(file, raw);

@@ -3,6 +3,8 @@
 const fs = require('fs');
 
 let ctx = null; // { dataFile, readConfig, writeConfig, showWindow, quit, agentLog, icon }
+// the tasks file's text: it is encrypted on disk (main/tasks-file.js), so main.js hands the reader in
+const readTasks = () => (ctx.readTasks ? ctx.readTasks() : readTasks());
 function init(c) { ctx = c; }
 
 let tray = null;
@@ -69,7 +71,7 @@ function refreshTrayStatus(raw) {
   if (!tray) return;
   let data;
   try {
-    data = raw != null ? JSON.parse(raw) : JSON.parse(fs.readFileSync(ctx.dataFile(), 'utf8'));
+    data = raw != null ? JSON.parse(raw) : JSON.parse(readTasks());
   } catch (e) { return; }
   tray.setToolTip(trayTip(Array.isArray(data.tasks) ? data.tasks : []));
 }

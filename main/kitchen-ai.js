@@ -16,13 +16,15 @@ const { newestGroceryList, macroBrief } = require('../agent/grocery');
 
 const CLOUD_FIRST = { cloudFirst: true }; // every Kitchen ask: his own AI order, Lupa last
 let ctx = null; // { dataFile, readPicture, agentLog }
+// the tasks file's text: it is encrypted on disk (main/tasks-file.js), so main.js hands the reader in
+const readTasks = () => (ctx.readTasks ? ctx.readTasks() : readTasks());
 let asking = false, reading = false, planning = false;
 const IDEAS_TOKENS = 6000;
 function init(c) { ctx = c; }
 
 function usualGroceries() {
   let tasks = [];
-  try { tasks = JSON.parse(fs.readFileSync(ctx.dataFile(), 'utf8')).tasks || []; } catch (e) {}
+  try { tasks = JSON.parse(readTasks()).tasks || []; } catch (e) {}
   return (newestGroceryList(tasks) || []).map((x) => (x && typeof x === 'object' ? x.name : x));
 }
 

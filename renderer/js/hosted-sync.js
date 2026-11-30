@@ -56,6 +56,17 @@ async function hostedSealMarkers(p,sk){
     }
   }
 }
+/* A list set up on a project of one's own (Settings, Save & sync) starts end-to-end encrypted too, when nothing
+   is under its key yet: there is no older device, connector or feed reading it that could stop working. A key
+   that already holds plain lists keeps the button, and so does a setup with a list on a key of its own.
+   rows = what sync_get gave for the plain key. → 'seal' (put the markers, then encrypted) | 'adopt' (another
+   device already encrypted it) | 'leave' (pure, for tests) */
+function syncNewListPlan(rows,cryptoOk,ownKeys){
+  if(!cryptoOk||ownKeys)return 'leave';
+  const doc=rows&&rows[0]&&rows[0].doc;
+  if(!doc)return 'seal';
+  return doc.moved==='v2'?'adopt':'leave';
+}
 /* Encrypted lists that were set up before a side row existed have no marker under that row's plain key, so a
    device that held the key but not the "encrypted" setting could put that one row up readable. This marks the
    rows added since, once per device and list of rows (tried again at most once a day until every one took: an
@@ -594,4 +605,4 @@ if(typeof document!=='undefined'&&document.getElementById('hostedBox')){
   if(hostedServer())SYNC_REFUSED.full='sync paused: your free online space is full. Your lists are safe on this device. Settings → Device sync has the options.';
 }
 
-if(typeof module!=='undefined')module.exports={hostedAutoSealDue,HOSTED_AUTOSEAL_WAIT,hostedJustPaid,hostedMyPlanText,hostedMarkerKeys,hostedSealMarkers,hostedMarkerTodo,HOSTED_SIDE_ROWS,hostedPlanPitch,hostedPlanText,hostedRestorePlan,hostedDayLabel,hostedIs,hostedMb,hostedInStore,hostedCanPay,hostedDeleteBody,hostedDeleteCode,hostedDeleteCodeShown,hostedDeleteCodeMatches,hostedDeleteStepText};
+if(typeof module!=='undefined')module.exports={syncNewListPlan,hostedAutoSealDue,HOSTED_AUTOSEAL_WAIT,hostedJustPaid,hostedMyPlanText,hostedMarkerKeys,hostedSealMarkers,hostedMarkerTodo,HOSTED_SIDE_ROWS,hostedPlanPitch,hostedPlanText,hostedRestorePlan,hostedDayLabel,hostedIs,hostedMb,hostedInStore,hostedCanPay,hostedDeleteBody,hostedDeleteCode,hostedDeleteCodeShown,hostedDeleteCodeMatches,hostedDeleteStepText};

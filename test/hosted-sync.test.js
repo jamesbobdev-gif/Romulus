@@ -226,6 +226,16 @@ test('deleting the account takes three clicks: the button says which one is next
   assert.match(h.hostedDeleteStepText(2).text, /Type the number/);
 });
 
+test('a new list on your own project starts encrypted; one that already holds plain lists is left alone', () => {
+  assert.strictEqual(h.syncNewListPlan([], true, false), 'seal');
+  assert.strictEqual(h.syncNewListPlan([{ doc: null }], true, false), 'seal');
+  assert.strictEqual(h.syncNewListPlan([{ doc: { moved: 'v2' } }], true, false), 'adopt');
+  assert.strictEqual(h.syncNewListPlan([{ doc: { v: 1, tasks: [] } }], true, false), 'leave');
+  // a device that can't encrypt, or a list on a key of its own
+  assert.strictEqual(h.syncNewListPlan([], false, false), 'leave');
+  assert.strictEqual(h.syncNewListPlan([], true, true), 'leave');
+});
+
 test('an older account on the Romulus server encrypts its lists by itself; one on its own project keeps the button', () => {
   const now = Date.UTC(2026, 10, 29), hosted = (u) => u === 'https://romulus.example';
   const mine = { url: 'https://romulus.example', key: 'anon', syncKey: 'tk_abcdefghijklmnop' };

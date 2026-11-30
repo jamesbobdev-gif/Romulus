@@ -59,6 +59,8 @@ let ctx = null; // { userData, readConfig, dataFile, agentLog, sendToRenderer, p
 function init(c) { ctx = c; }
 const readConfig = () => ctx.readConfig();
 const dataFile = () => ctx.dataFile();
+// the tasks file's text: it is encrypted on disk (main/tasks-file.js), so main.js hands the reader in
+const readTasks = () => (ctx.readTasks ? ctx.readTasks() : fs.readFileSync(ctx.dataFile(), 'utf8'));
 const agentLog = (m) => ctx.agentLog(m);
 const sendToRenderer = (ch, p) => ctx.sendToRenderer(ch, p);
 const handlers = {};
@@ -89,7 +91,7 @@ function localCfg() {
 const isLocalLane = (t) => laneOf(t) === 'local';
 function queuedLocalTasks(raw) {
   let data;
-  try { data = JSON.parse(raw != null ? raw : fs.readFileSync(dataFile(), 'utf8')); } catch (e) { return []; }
+  try { data = JSON.parse(raw != null ? raw : readTasks()); } catch (e) { return []; }
   const queued = (Array.isArray(data.tasks) ? data.tasks : []).filter((t) => t.ws === 'agent' && !t.done && (t.status || 'queued') === 'queued' && isLocalLane(t));
   // the local model's own computer takes these for every device (agent/worker.js): this one starts only its share
   const here = worker.isWorker(readConfig());
@@ -693,7 +695,7 @@ async function runLocalTask(c, t) {
   const taskNotes = siteNotesFor(taskLinks(t).concat(coaching || sweeping || findingOut ? coach.SCHOOL_HOSTS : []));
   const earlier = howtosFor(t);
   // which of his classes is on Blackboard and which on D2L (agent/course-sites.js), from the School list
-  let allTasks = []; try { allTasks = JSON.parse(fs.readFileSync(dataFile(), 'utf8')).tasks || []; } catch (e) {}
+  let allTasks = []; try { allTasks = JSON.parse(readTasks()).tasks || []; } catch (e) {}
   const classes = courseSites.courseSites(allTasks);
   const classesText = !money && courseSites.relevant(t, classes, { coaching: coaching || sweeping || findingOut }) ? courseSites.show(classes) : '';
   const schools = courseSites.schoolHosts(classes, prefs); // his real Blackboard / D2L, for when it strays onto the companies' sites

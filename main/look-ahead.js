@@ -10,6 +10,8 @@ const usage = require('../agent/usage-limit');
 const gmailDates = require('./gmail-dates');
 
 let ctx = null; // { readConfig, writeConfig, agentLog, dataFile }
+// the tasks file's text: it is encrypted on disk (main/tasks-file.js), so main.js hands the reader in
+const readTasks = () => (ctx.readTasks ? ctx.readTasks() : readTasks());
 function init(c) { ctx = c; }
 const readConfig = () => ctx.readConfig();
 const writeConfig = (c) => ctx.writeConfig(c);
@@ -26,7 +28,7 @@ function saveSettings(change) {
 const proposalId = (key) => 'look-' + crypto.createHash('sha1').update(key).digest('hex').slice(0, 16);
 
 function allTasks() {
-  let data; try { data = JSON.parse(fs.readFileSync(ctx.dataFile(), 'utf8')); } catch (e) { return []; }
+  let data; try { data = JSON.parse(readTasks()); } catch (e) { return []; }
   return Array.isArray(data.tasks) ? data.tasks : [];
 }
 // his open tasks, soonest first: titles only, so the AI doesn't suggest what's already there. A task with one

@@ -17,6 +17,8 @@ function init(c) { ctx = c; }
 const readConfig = () => ctx.readConfig();
 const writeConfig = (c) => ctx.writeConfig(c);
 const dataFile = () => ctx.dataFile();
+// the tasks file's text: it is encrypted on disk (main/tasks-file.js), so main.js hands the reader in
+const readTasks = () => (ctx.readTasks ? ctx.readTasks() : fs.readFileSync(ctx.dataFile(), 'utf8'));
 const agentLog = (m) => ctx.agentLog(m);
 
 const MEMORY_TIDY_EVERY_MS = 7 * 24 * 60 * 60 * 1000;
@@ -49,7 +51,7 @@ function privateTask(t) {
 }
 function recentReplies() { // the user's own words to Claude in the last 14 days, with the question each one answered
   let data;
-  try { data = JSON.parse(fs.readFileSync(dataFile(), 'utf8')); } catch (e) { return []; }
+  try { data = JSON.parse(readTasks()); } catch (e) { return []; }
   const since = Date.now() - 14 * 24 * 60 * 60 * 1000, out = [];
   for (const t of (Array.isArray(data.tasks) ? data.tasks : [])) {
     if (t.ws !== 'agent' || !Array.isArray(t.history) || privateTask(t)) continue;

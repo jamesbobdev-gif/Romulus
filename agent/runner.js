@@ -52,6 +52,8 @@ let ctx = null; // { userData, documents, readConfig, dataFile, agentLog, sendTo
 function init(c) { ctx = c; }
 const readConfig = () => ctx.readConfig();
 const dataFile = () => ctx.dataFile();
+// the tasks file's text: it is encrypted on disk (main/tasks-file.js), so main.js hands the reader in
+const readTasks = () => (ctx.readTasks ? ctx.readTasks() : fs.readFileSync(ctx.dataFile(), 'utf8'));
 const agentLog = (m) => ctx.agentLog(m);
 const sendToRenderer = (ch, p) => ctx.sendToRenderer(ch, p);
 
@@ -100,7 +102,7 @@ const clearMailTools = () => { try { fs.writeFileSync(path.join(mailDir(), 'acco
 const PLAN_TOOLS = 'TaskCreate,TaskUpdate';
 function queuedAgentTasks(raw) {
   let data;
-  try { data = JSON.parse(raw != null ? raw : fs.readFileSync(dataFile(), 'utf8')); } catch (e) { return []; }
+  try { data = JSON.parse(raw != null ? raw : readTasks()); } catch (e) { return []; }
   return (Array.isArray(data.tasks) ? data.tasks : [])
     .filter((t) => t.ws === 'agent' && !t.done && (t.status || 'queued') === 'queued' && isClaudeLane(t));
 }
@@ -255,7 +257,7 @@ async function startAgentRun() {
   const calendar = tasks.some(wantsCalendar) ? await calendarForAgent() : null;
   if (calendar) agentLog('calendar: ' + calendar.events.length + ' event(s) handed over');
   let allTasks = [], kitchen;
-  try { const doc = JSON.parse(fs.readFileSync(dataFile(), 'utf8')); allTasks = doc.tasks || []; kitchen = doc.kitchen; } catch (e) {}
+  try { const doc = JSON.parse(readTasks()); allTasks = doc.tasks || []; kitchen = doc.kitchen; } catch (e) {}
   // his EBT wallet for grocery runs (agent/grocery.js ebtBrief): about what's left, from Finance's sealed copy
   let ebt;
   if (tasks.some((t) => isGroceryRun(t, allTasks)) && ctx.finance && ctx.finance.ebtNow && !readConfig().ebtOff) { // Settings → EBT off: none
