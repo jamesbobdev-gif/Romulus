@@ -6,7 +6,7 @@ If you find a way to make the Agent act without the user's yes, read data it sho
 
 ## Threat model
 
-The Agent is an AI that reads your tasks, browses the web and fills forms for you. The things it must not be talked into doing are locked in code, not only in the prompt.
+The Agent is an AI that reads your tasks, browses the web and fills forms for you. The things it must not be talked into doing are locked in code, not only in the prompt. For a shorter read, [docs/TRUST.md](docs/TRUST.md) answers the five questions people ask first: key storage, MFA, computer access, local models, and what approval covers.
 
 **What the Agent may do by itself**: search the web, read pages, compare, summarize, write and rewrite, build a shopping cart, pick seats, fill a form up to the final button, draft an email, read your Gmail or Outlook and save drafts, label, archive or mark mail read there (through the app's own sign-ins, in runs with no internet tools open), add suggestions to your lists each morning, and keep notes of what you've told it.
 
