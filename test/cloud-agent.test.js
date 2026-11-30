@@ -96,6 +96,34 @@ test('every refusal reads as plain words', () => {
   assert.match(c.cloudAgWhyText('limit', { limit: 20 }), /20 Romulus cloud tasks/);
 });
 
+test('on a computer with no AI, a refusal points at connecting one, not at waiting for a computer', () => {
+  for (const why of ['limit', 'spend', 'server', 'ip', 'off', 'no_account', 'new_account', 'other']) {
+    const s = c.cloudAgWhyText(why, { limit: 20 }, true);
+    assert.match(s, /Connect an AI of your own/, why);
+    assert.doesNotMatch(s, /waits for your computer/, why);
+  }
+  assert.match(c.cloudAgWhyText('limit', { limit: 20 }, true), /20 Romulus cloud tasks/);
+  assert.match(c.cloudAgWaits(false), /waits for your computer/);
+});
+
+test('a computer with no AI and no other computer on the lists does not wait for one', () => {
+  const now = 1e9;
+  assert.strictEqual(c.cloudAgDue(task({ updatedAt: now }), now, false, true), true);
+  assert.strictEqual(c.cloudAgDue(task({ updatedAt: now }), now, false, false), false);
+  // still never a finished, running or held-back task
+  assert.strictEqual(c.cloudAgDue(task({ status: 'working', updatedAt: now }), now, false, true), false);
+  assert.strictEqual(c.cloudAgDue(task({ done: true, updatedAt: now }), now, false, true), false);
+  assert.strictEqual(c.cloudAgDue(task({ updatedAt: now, waitUntil: now + 1000 }), now, false, true), false);
+});
+
+test('another computer on the lists is found by kind, leaving out this device and phones', () => {
+  const doc = { devices: { a: { kind: 'computer' }, b: { kind: 'phone' }, c: { kind: 'browser' } } };
+  assert.strictEqual(c.cloudAgOtherComputer(doc, 'a'), false);
+  assert.strictEqual(c.cloudAgOtherComputer(doc, 'b'), true);
+  assert.strictEqual(c.cloudAgOtherComputer({ devices: { a: { kind: 'computer' }, d: { kind: 'computer' } } }, 'a'), true);
+  assert.strictEqual(c.cloudAgOtherComputer(null, 'a'), false);
+});
+
 /* ── scheduled runs: a repeating task kept on the server for when every device is off ── */
 const rep = (o) => task(Object.assign({ repeat: { every: 'day', at: '08:00', day: null }, nextRun: 1800000000000, done: true, status: 'done' }, o));
 

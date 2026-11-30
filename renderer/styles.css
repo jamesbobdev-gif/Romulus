@@ -1576,7 +1576,7 @@ body.home-mode #syncNudge{display:none} /* Home's first message offers sync itse
 .home-thread{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
 .home-from{font-size:14.5px;line-height:1.5;max-width:480px}
 .home-from .mono{display:block;margin-bottom:3px;color:var(--muted)}
-.home-setup{display:flex;flex-wrap:wrap;gap:6px 16px;margin:-2px 0 6px}
+.first-links{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin:-40px 0 40px}
 .home-me{align-self:flex-end;max-width:85%;background:var(--ink);color:var(--bg);border-radius:16px 16px 4px 16px;padding:8px 14px;font-size:14.5px;line-height:1.4;overflow-wrap:anywhere}
 .home-card{align-self:flex-start;width:min(480px,100%);background:var(--surface);border:1px solid var(--hairline);border-radius:12px;padding:11px 14px;font-size:14.5px}
 .home-card.need{border-color:var(--accent-ring,color-mix(in srgb,var(--accent) 40%,var(--hairline)));box-shadow:0 0 0 4px var(--accent-glow,color-mix(in srgb,var(--accent) 12%,transparent))}

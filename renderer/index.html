@@ -552,18 +552,6 @@
 
   <!-- List view -->
   <div id="listView">
-    <!-- first launch only (welcome.js): what to set up -->
-    <div id="welcomeCard" class="connect-card welcome" hidden>
-      <b>Welcome to Romulus</b>
-      <div class="welcome-choices">
-        <button id="welcomeTasksBtn" class="btn-accent">Just tasks</button>
-        <button id="welcomeDemoBtn" class="ghost">Show me with examples</button>
-        <button id="welcomeAiBtn" class="ghost">Add an AI assistant</button>
-        <button id="welcomeSyncBtn" class="ghost">Sync with my phone</button>
-        <button id="welcomeCalBtn" class="ghost">Connect my calendar and email</button>
-        <button id="welcomeImportBtn" class="ghost">Bring tasks from another app</button>
-      </div>
-    </div>
     <!-- the example to-dos are on the list (demo.js): say so, and take them away in one click -->
     <div id="demoBar" class="nudge sync-nudge" hidden><span>These to-dos are examples to try things on. Nothing here is real.</span> <button id="demoRemoveBtn" class="btn-accent">Remove the examples</button></div>
     <!-- bringing tasks over from Todoist, TickTick, Google Tasks, a spreadsheet… (task-import.js) -->
@@ -609,6 +597,11 @@
     <div id="suggestPrompts" class="yes-prompts" hidden></div>
     <ul id="openList" class="list"></ul>
     <div id="emptyState" class="empty" hidden></div>
+    <!-- a new install's empty To do list (welcome.js drawFirstLinks): two ways to fill it, gone after the first task -->
+    <div id="welcomeCard" class="first-links" hidden>
+      <button id="welcomeDemoBtn" class="home-link" type="button">Show me with examples</button>
+      <button id="welcomeImportBtn" class="home-link" type="button">Bring tasks from another app</button>
+    </div>
     <!-- Agent tab, an AI connected but no tasks yet: things to try, one tap each (welcome.js) -->
     <div id="agentExamples" class="agent-examples" hidden>
       <span class="agent-examples-head">Try one:</span>

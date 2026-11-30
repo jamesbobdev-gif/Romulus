@@ -140,6 +140,7 @@ async function homeSend(){
   const list=homeThreadLoad().filter(function(e){ return !e.id||state.tasks.some(function(t){ return t.id===e.id; }); });
   list.push(entry); homeThreadSave(list);
   inp.value=''; homeWelcomed(); renderHome();
+  if(typeof window.cloudAgSoon==='function')window.cloudAgSoon(); // nothing here can run it: Romulus cloud looks now (cloud-agent.js)
   inp.focus(); homeToEnd();
   return entry;
 }
@@ -243,9 +244,31 @@ function homeStatus(t){
   else if(t.status==='needs-you'){ out.chip=['','set aside']; out.sub=homePlain(t.note); out.acts.push(['See it',open]); }
   else if(t.status==='working'){ out.chip=['working','working']; out.sub='The Agent is working on it now.'; out.acts.push(['Watch',open]); }
   else if(t.status==='done'){ out.chip=['ready','finished']; out.sub=homePlain(t.note)||'Finished.'; out.acts.push(['See it',open]); }
-  else if(homeAiMissing()){ out.chip=['','waiting']; out.sub='I can do this once an AI is connected.'; out.acts.push(['Connect an AI',function(){ openSettingsAt('agentGroup','aiSection'); },true]); }
-  else{ out.chip=['','waiting']; out.sub='With the Agent. It asks before anything final.'; }
+  else{
+    out.chip=['','waiting'];
+    // nothing of his own can run it yet: Romulus cloud can (cloud-agent.js), or one sign-in connects a free AI
+    const cloud=typeof window.cloudAgCan==='function'?window.cloudAgCan(t):'', missing=homeAiMissing();
+    if(cloud==='offer'){
+      out.sub='Romulus cloud can answer this and your next ones, free. It sees only the task and your notes about yourself, and keeps nothing once you have the answer.';
+      out.acts.push(['Use Romulus cloud',function(){ window.cloudAgYes(liveTask(t)); },true]);
+      if(missing)out.acts.push(['Use my own AI',homeConnectAi]);
+    }
+    else if(cloud==='auto')out.sub='Going to Romulus cloud.';
+    else if(missing){
+      out.sub='I can do this once an AI is connected. One sign-in connects a free one.';
+      out.acts.push(['Connect a free AI',homeConnectAi,true]);
+      out.acts.push(['Other AIs',function(){ openSettingsAt('agentGroup','aiSection'); }]);
+    }
+    else out.sub='With the Agent. It asks before anything final.';
+  }
   return out;
+}
+// one sign-in at OpenRouter makes a key and switches it on (wiring.js quickConnectAi); the waiting task runs once it is in
+async function homeConnectAi(){
+  if(typeof window.quickConnectAi!=='function'){ openSettingsAt('agentGroup','aiSection'); return; }
+  voiceToast('Finish signing in to OpenRouter in your browser. Your task starts once it connects.');
+  try{ const r=await window.quickConnectAi(); if(!r||!r.ok)voiceToast('Didn’t connect: '+((r&&r.error)||'try again'),true); }
+  catch(e){ voiceToast('Didn’t connect: try again',true); }
 }
 // Romulus's side of the thread: a plain line, or an answer drawn as the text it is (lists, links, bold)
 function homeFrom(text,rich){
@@ -279,16 +302,6 @@ function homeCard(t,entry,answered){
   if(acts.childNodes.length)card.appendChild(acts);
   return card;
 }
-function homeSetupLinks(){
-  const row=el('div','home-setup');
-  const add=function(label,fn){ const b=el('button','home-link',label); b.type='button'; b.addEventListener('click',function(){ homeWelcomed(); fn(); }); row.appendChild(b); };
-  const desktop=!!(window.desktop&&window.desktop.aiStatus);
-  if(homeAiMissing())add('Connect an AI',function(){ switchTab('agent'); window.scrollTo(0,0); });
-  if(!syncEnabled())add(desktop?'Sync with my phone':'Sync with my computer',function(){ openSettingsAt(null,'syncSection'); });
-  if((window.desktop&&window.desktop.calOverview)||window.phoneCal)add('Connect my calendar and email',function(){ if(window.openConnect)window.openConnect(); else openSettingsAt('calGroup','gcalSection'); });
-  if(!state.tasks.length&&$('welcomeImportBtn'))add('Bring tasks from another app',function(){ switchTab('list'); $('welcomeImportBtn').click(); });
-  return row.childNodes.length?row:null;
-}
 function homeDrawThread(){
   const box=$('homeThread');
   // on a computer the thread scrolls on its own: a redraw keeps his place, or stays at the newest message
@@ -302,8 +315,7 @@ function homeDrawThread(){
     intro.appendChild(document.createTextNode(agentAvailable()
       ?'Text me what you need to do. I’ll list it, or do it and ask before anything final.'
       :'Text me what you need to do. I’ll list it and work out the date.'));
-    box.appendChild(intro);
-    const links=homeSetupLinks(); if(links)box.appendChild(links);
+    box.appendChild(intro); // nothing to set up first: what to connect comes up when a message needs it
   }
   if(shown.length<all.length){
     const more=el('button','home-link home-earlier','Earlier ('+(all.length-shown.length)+')'); more.type='button';
@@ -317,7 +329,7 @@ function homeDrawThread(){
     const nx=shown[i+1], ans=homeAnswer(x.t,x.e), mine=ans&&!(nx&&nx.t===x.t&&nx.e.at<=ans.at);
     if(!x.e.reply)box.appendChild(homeCard(x.t,x.e,!!mine));
     if(mine){ box.appendChild(homeFrom(ans.text,true)); if(homeTalk.waitFor===x.e.at)spoken=ans.text; }
-    else if(x.e.reply&&!ans&&!x.t.done&&(x.t.status==='queued'||x.t.status==='working'))box.appendChild(el('div','home-thinking',homeAiMissing()?'Waiting for an AI to be connected.':'Thinking…'));
+    else if(x.e.reply&&!ans&&!x.t.done&&(x.t.status==='queued'||x.t.status==='working'))box.appendChild(el('div','home-thinking',homeAiMissing()&&x.t.status!=='working'&&!(typeof window.cloudAgCan==='function'&&window.cloudAgCan(x.t)==='auto')?'Waiting for an AI to be connected.':'Thinking…'));
   });
   box.scrollTop=atEnd?box.scrollHeight:wasTop;
   // the conversation is open: the box says so, and "New topic" ends it
