@@ -6,8 +6,9 @@
    that, or leaving Finance (which closes behind you), the page slides out and the next one glides in after.
    The tabs go in the order the bar shows them, skipping any switched off in Settings > Tabs; nothing wraps
    round at either end. Things that scroll sideways themselves (a table, the option cards, the tab bar) and
-   boxes you type in keep their own drag. On a phone, Home's chat keeps its own swipe to the lists (home.js);
-   from the lists a swipe left carries on to the next tab. */
+   boxes you type in keep their own drag. On a phone, Home's chat and its lists are two pages of the same strip:
+   left from the chat is the lists, left again the next tab. The chat's message box doesn't ride along; it fades
+   where it sits. The bar's pill moves between the two tabs as far as the finger has gone. */
 'use strict';
 
 const TAB_SLIDE_PAGES='main>.composer,main>[id$="View"]'; // what changes from tab to tab, so what moves
@@ -56,7 +57,7 @@ if (typeof document !== 'undefined') (function(){
   }
   // may a sideways move that starts on this element change the tab
   function mayStart(el){
-    if(busy||!el||!el.closest||homeChat())return false;
+    if(busy||!el||!el.closest)return false;
     // the empty space under a short page counts too: there the touch lands on main or the page behind it
     const bare=el===document.documentElement||el===document.body||el.tagName==='MAIN';
     if(!el.closest(TAB_SLIDE_PAGES)&&!(bare&&shown().length&&!document.body.classList.contains('settings-open')&&!document.body.classList.contains('review-open')))return false;
@@ -85,7 +86,7 @@ if (typeof document !== 'undefined') (function(){
     passing=true;
     try{
       // on a phone the Home tab's button opens the chat; coming in sideways lands on its lists, the pane beside the tabs
-      if(btn.id==='tabHome'&&homePhone()){ document.body.classList.add('home-dash'); switchTab('home'); window.scrollTo(0,0); }
+      if(btn.id==='tabHome'&&homePhone()){ homeAnim(); document.body.classList.add('home-dash'); switchTab('home'); window.scrollTo(0,0); }
       else btn.click();
     }finally{ passing=false; }
   }
@@ -98,8 +99,15 @@ if (typeof document !== 'undefined') (function(){
   }
 
   /* the two pages as one strip */
-  function unname(){ [].forEach.call(document.querySelectorAll(TAB_SLIDE_PAGES),function(n){ n.style.viewTransitionName=''; }); }
-  function name(kind){ const l=shown(); l.forEach(function(n,i){ n.style.viewTransitionName='tab-'+kind+'-'+i; }); return l.length; }
+  const PANE_EXTRA=',main>.top,main>#counts,main>.rule'; // what Home's lists have above them that its chat doesn't (phone)
+  function parts(pane){ return [].filter.call(document.querySelectorAll(TAB_SLIDE_PAGES+(pane?PANE_EXTRA:'')),function(n){ return !n.hidden&&n.getClientRects().length; }); }
+  function unname(){ [].forEach.call(document.querySelectorAll(TAB_SLIDE_PAGES+PANE_EXTRA+',.home-foot'),function(n){ n.style.viewTransitionName=''; }); }
+  // name what moves, and the chat's message box apart from it (it fades where it sits). n: how many move
+  function name(kind,pane){
+    const l=parts(pane); l.forEach(function(n,i){ n.style.viewTransitionName='tab-'+kind+'-'+i; });
+    const box=homeChat()?document.querySelector('.home-foot'):null; if(box)box.style.viewTransitionName='tab-box-'+kind;
+    return {n:l.length,box:!!box};
+  }
   function px(x){ return 'translate3d('+x+'px,0,0)'; }
   // move one side's pictures from a to b; held still (to follow a finger) when hold is set
   function run(me,side,a,b,ms,ease,hold){
@@ -111,40 +119,66 @@ if (typeof document !== 'undefined') (function(){
     }
     return out;
   }
-  function scrub(me){ me.anims.forEach(function(a){ try{ a.currentTime=me.p*1000; }catch(e){} }); }
-  // a drag let go early: the tab it came from is the tab again
+  // the message box: gone by the time the chat is halfway out, back once it is halfway in (q: how far across, 0 to 1)
+  function boxAt(side,q){ return side==='out'?Math.max(0,1-q*2):Math.max(0,q*2-1); }
+  function runBox(me,a,b,ms,ease,hold){
+    const out=[];
+    ['out','in'].forEach(function(side){
+      if(!(side==='out'?me.boxOut:me.boxIn))return;
+      const kf=[{opacity:boxAt(side,a)},{opacity:boxAt(side,b)}];
+      if((a-.5)*(b-.5)<0)kf.splice(1,0,{opacity:0,offset:(.5-a)/(b-a)});
+      const an=root.animate(kf,{duration:ms,easing:ease,fill:'both',pseudoElement:'::view-transition-'+(side==='out'?'old':'new')+'(tab-box-'+side+')'});
+      if(hold)an.pause();
+      out.push(an);
+    });
+    return out;
+  }
+  // the bar's pill, that far between the two tabs (tab-drag.js); glide: it slides there instead of jumping
+  function pill(me,p,glide){ if(me.from&&me.btn!==me.from&&typeof tabBubbleFollow==='function')tabBubbleFollow(me.from,me.btn,p,glide); }
+  function pillFree(){ if(typeof tabBubbleFollow==='function')tabBubbleFollow(null); }
+  function scrub(me){ me.anims.forEach(function(a){ try{ a.currentTime=me.p*1000; }catch(e){} }); pill(me,me.p); }
+  // a drag let go early: the tab (or the side of Home) it came from is the one showing again
   function revert(me){
     if(me.reverted)return; me.reverted=true;
-    unname(); open(me.from); window.scrollTo(0,me.y0);
+    unname();
+    if(me.pane)homePane(me.pane==='dash'?'chat':'dash'); else open(me.from);
+    window.scrollTo(0,me.y0);
   }
   // let go: the rest of the way across, or back to where it started
   function settle(me){
     const W=me.W, d=me.dir, yes=me.end.commit, held=me.anims;
     const a=run(me,'out',-d*W*me.p,yes?-d*W:0,yes?MS_ACROSS:MS_BACK,GLIDE), b=run(me,'in',d*W*(1-me.p),yes?0:d*W,yes?MS_ACROSS:MS_BACK,GLIDE);
     me.anims=a.concat(b); held.forEach(function(h){ try{ h.cancel(); }catch(e){} });
+    me.anims=runBox(me,me.p,yes?1:0,yes?MS_ACROSS:MS_BACK,GLIDE).concat(me.anims); // the pages last: after() waits on the last one
+    if(yes)pillFree(); else pill(me,0,true);
     if(!yes)after(me.anims,MS_BACK,function(){ revert(me); try{ me.vt.skipTransition(); }catch(e){} });
   }
-  // start it. follow: a finger is on it, so the pages wait where the finger is; tap: the tab's own button was pressed
-  function begin(dir,btn,follow,tap){
+  // start it. follow: a finger is on it, so the pages wait where the finger is; tap: the tab's own button was pressed;
+  // pane: no other tab, the other side of Home on a phone ('dash' its lists, 'chat' its chat)
+  function begin(dir,btn,follow,tap,pane){
     const b=tabBtns(), from=b.filter(function(x){ return x.classList.contains('active'); })[0];
     stopAnims();
-    const me=s={dir:dir,btn:btn,from:from,y0:window.scrollY,W:innerWidth,x0:at,p:0,follow:follow,ready:false,dead:false,end:null,reverted:false,anims:[],nOut:name('out'),nIn:0};
+    const o=name('out',pane);
+    const me=s={dir:dir,btn:btn||from,from:from,pane:pane||'',y0:window.scrollY,W:innerWidth,x0:at,p:0,follow:follow,ready:false,dead:false,end:null,reverted:false,anims:[],nOut:o.n,boxOut:o.box,nIn:0,boxIn:false};
     busy=true; root.classList.add('tab-sliding');
+    if(follow)pill(me,0); // held before the tab changes, or it would set off for the new tab on its own
     me.vt=document.startViewTransition(function(){
       me.called=true; place(0); unname();
-      if(tap){ passing=true; try{ btn.click(); }finally{ passing=false; } } else open(btn);
-      me.nIn=name('in');
+      if(pane)homePane(pane);
+      else if(tap){ passing=true; try{ btn.click(); }finally{ passing=false; } } else open(btn);
+      const i=name('in',pane); me.nIn=i.n; me.boxIn=i.box;
     });
     me.vt.ready.then(function(){
       const W=me.W, d=dir;
       // the page leaving was caught wherever the drag had left it (x0), so both start from there
       me.anims=follow?run(me,'out',0,-d*W,1000,'linear',true).concat(run(me,'in',d*W,0,1000,'linear',true))
                      :run(me,'out',0,-d*W-me.x0,MS_ACROSS+20,GLIDE).concat(run(me,'in',d*W+me.x0,0,MS_ACROSS+20,GLIDE));
+      me.anims=me.anims.concat(follow?runBox(me,0,1,1000,'linear',true):runBox(me,0,1,MS_ACROSS+20,GLIDE));
       me.ready=true;
       if(follow){ scrub(me); if(me.end)settle(me); }
     }).catch(function(){});
     const done=function(){
-      me.dead=true; unname();
+      me.dead=true; unname(); pillFree();
       me.anims.forEach(function(a){ try{ a.cancel(); }catch(e){} });
       if(me.end&&!me.end.commit)revert(me);
       if(s===me){ s=null; busy=false; root.classList.remove('tab-sliding'); }
@@ -208,10 +242,14 @@ if (typeof document !== 'undefined') (function(){
       if(!t.on){
         const sw=tabSlideSideways(dx,dy); if(sw===null)return;
         const noteDrag=typeof ideaUI!=='undefined'&&ideaUI&&ideaUI.drag;
-        if(!sw||noteDrag||(homeLists()&&dx>0)||busy){ drop(); return; } // up and down scrolls; from Home's lists a swipe right is home.js's, back to the chat
-        t.on=true; t.dir=dx<0?1:-1; stopAnims();
-        const btn=target(t.dir);
-        if(btn&&smooth()&&state.activeTab!=='finance')t.s=begin(t.dir,btn,true); // leaving Finance closes it, so that waits for the finger to lift
+        const dir=dx<0?1:-1, chat=homeChat(), pane=chat?(dir===1?'dash':''):(homeLists()&&dir===-1?'chat':''); // the other side of Home, when that is what lies this way
+        // up and down scrolls; in the chat a drag to the right is a reply to that message (home.js); and where the two
+        // sides of Home can't ride together, home.js changes them over itself when the finger lifts
+        if(!sw||noteDrag||busy||(chat&&!pane)||(pane&&!smooth())){ drop(); return; }
+        t.on=true; t.dir=dir; stopAnims();
+        const btn=pane?null:target(dir);
+        if(pane)t.s=begin(dir,null,true,false,pane);
+        else if(btn&&smooth()&&state.activeTab!=='finance')t.s=begin(dir,btn,true); // leaving Finance closes it, so that waits for the finger to lift
       }
       if(t.s){ t.s.p=Math.max(0,Math.min(1,-dx*t.dir/t.s.W)); if(t.s.ready&&!t.s.dead)scrub(t.s); }
       else drag(dx);
@@ -238,7 +276,7 @@ if (typeof document !== 'undefined') (function(){
     const wx=tabSlideWheel(e.deltaX,e.deltaY,e.shiftKey);
     if(e.ctrlKey||e.metaKey||e.defaultPrevented||!wx)return;
     if(lock){ relock(); return; } // the tail of the scroll that just changed the tab
-    if(!mayStart(e.target))return;
+    if(homeChat()||!mayStart(e.target))return;
     if(!acc)stopAnims();
     acc+=wx*(e.deltaMode===1?40:1);
     clearTimeout(idle);

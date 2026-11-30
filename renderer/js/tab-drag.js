@@ -34,11 +34,11 @@ if(typeof document!=='undefined')(function(){
   bar.insertBefore(bubble,bar.firstChild);
   const phone=window.matchMedia('(max-width:520px)'); // the same line styles.css draws the floating bar at
   const shown=function(){ return Array.prototype.filter.call(bar.querySelectorAll('.tab'),function(t){ return t.offsetWidth>0; }); };
-  let drag=null, swallowUntil=0;
+  let drag=null, swallowUntil=0, follow=false; // follow: tab-slide.js has the bubble, part way between two tabs
 
   // put the bubble behind the open tab; it slides there unless told to jump (a resize, the first draw)
   function place(jump){
-    if(drag)return;
+    if(drag||follow)return;
     const act=bar.querySelector('.tab.active');
     if(!phone.matches||!act||!act.offsetWidth){ if(bar.classList.contains('has-bubble'))bar.classList.remove('has-bubble'); return; }
     if(jump)bubble.style.transition='none';
@@ -105,6 +105,16 @@ if(typeof document!=='undefined')(function(){
     if(!e.isTrusted||Date.now()>swallowUntil||!bar.contains(e.target))return;
     swallowUntil=0; e.stopPropagation(); e.preventDefault();
   },true);
+
+  // tab-slide.js, while a finger drags the page across: the bubble sits that far (p, 0 to 1) from tab a to tab b,
+  // jumping there, or sliding if glide is set. Called with no tab it is let go, and settles behind the open tab.
+  window.tabBubbleFollow=function(a,b,p,glide){
+    if(!a||!b){ if(!follow)return; follow=false; bubble.style.transition=''; place(); return; }
+    if(drag||!bar.classList.contains('has-bubble'))return;
+    follow=true; bubble.style.transition=glide?'':'none';
+    bubble.style.setProperty('--x',(a.offsetLeft+(b.offsetLeft-a.offsetLeft)*p)+'px');
+    bubble.style.width=(a.offsetWidth+(b.offsetWidth-a.offsetWidth)*p)+'px';
+  };
 
   new MutationObserver(function(){ place(); }).observe(bar,{attributes:true,subtree:true,attributeFilter:['class','hidden']}); // another tab opened, or one switched off
   window.addEventListener('resize',function(){ place(true); });

@@ -187,8 +187,11 @@ function homeToEnd(){
 /* ── on a phone: the chat fills the screen; a swipe left shows the lists and tabs, a swipe right comes back ── */
 function homePhone(){ return typeof matchMedia==='function'&&matchMedia('(max-width:520px)').matches; }
 function homePaneNow(){ return document.body.classList.contains('home-dash')?'dash':'chat'; }
+// the little glide in when Home changes over, unless tab-slide.js is sliding the pages across itself
+function homeAnim(){ document.body.classList.toggle('home-anim',!document.documentElement.classList.contains('tab-sliding')); }
 function homePane(to){
   if(homePaneNow()===to)return;
+  homeAnim();
   document.body.classList.toggle('home-dash',to==='dash');
   renderHome(); if(to==='chat')homeToEnd(); else window.scrollTo(0,0);
 }
@@ -442,7 +445,7 @@ function renderHome(){
 }
 
 if (typeof document !== 'undefined') {
-$('tabHome').addEventListener('click',function(){ document.body.classList.remove('home-dash'); switchTab('home'); homeToEnd(); }); // on a phone, Home is the chat
+$('tabHome').addEventListener('click',function(){ if(state.activeTab!=='home'||homePaneNow()!=='chat')homeAnim(); document.body.classList.remove('home-dash'); switchTab('home'); homeToEnd(); }); // on a phone, Home is the chat
 $('homeDashBtn').addEventListener('click',function(){ homePane('dash'); });
 $('homeChatBtn').addEventListener('click',function(){ homePane('chat'); });
 homeSince();
@@ -457,6 +460,7 @@ homeSince();
   document.addEventListener('touchend',function(e){
     if(sx===null)return;
     const c=e.changedTouches[0], to=homeSwipeTo(c.clientX-sx,c.clientY-sy,homePaneNow()); sx=null;
+    if(document.documentElement.classList.contains('tab-sliding'))return; // tab-slide.js had this one: the two sides rode across under the finger
     if(to){ buzz('tap'); homePane(to); }
   },{passive:true});
 })();

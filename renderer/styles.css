@@ -559,7 +559,7 @@ html.tab-sliding .nav-round{view-transition-name:tab-gear}
 html.tab-sliding body::before{view-transition-name:tab-topfade}
 html.tab-sliding::view-transition-group(*),html.tab-sliding::view-transition-old(*),html.tab-sliding::view-transition-new(*){animation:none;mix-blend-mode:normal}
 html.tab-sliding::view-transition-old(root),html.tab-sliding::view-transition-old(tab-bar),html.tab-sliding::view-transition-old(tab-gear),html.tab-sliding::view-transition-old(tab-topfade){display:none}
-html.tab-sliding::view-transition-group(tab-topfade){z-index:1}
+html.tab-sliding::view-transition-group(tab-topfade),html.tab-sliding::view-transition-group(tab-box-out),html.tab-sliding::view-transition-group(tab-box-in){z-index:1} /* tab-box: the chat's message box, which fades where it sits */
 html.tab-sliding::view-transition-group(tab-bar),html.tab-sliding::view-transition-group(tab-gear){z-index:2}
 
 /* ── tabs ── */
@@ -1787,7 +1787,7 @@ body.home-mode #syncNudge{display:none} /* Home's first message offers sync itse
   body.home-mode:not(.home-dash):not(.settings-open):not(.review-open) main>.rule,
   body.home-mode:not(.home-dash) .home-rail{display:none}
   body.home-mode:not(.home-dash) .home-view{margin-top:0}
-  body.home-mode:not(.home-dash) .home-thread{animation:homeIn .18s ease-out} /* not the whole view: a moving parent would carry the fixed message box with it */
+  body.home-anim.home-mode:not(.home-dash) .home-thread{animation:homeIn .18s ease-out} /* not the whole view: a moving parent would carry the fixed message box with it */
   /* no bar above the chat: the lists are a swipe left or a tab away, the chat a swipe right or the Home tab */
   body.home-mode:not(.home-dash) .home-thread{padding-bottom:230px}
   body.home-mode:not(.home-dash) .home-foot{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:8px 16px calc(84px + env(safe-area-inset-bottom));background:var(--bg)} /* the tab bar floats under the message box */
@@ -1810,7 +1810,10 @@ body.home-mode #syncNudge{display:none} /* Home's first message offers sync itse
   body.home-mode:not(.home-dash) .home-try-chip{flex:none}
   body.home-mode:not(.home-dash) .home-newtopic{margin-top:6px}
   body.home-dash .home-main{display:none}
-  body.home-dash .home-rail{margin-top:0;animation:homeIn .18s ease-out}
+  body.home-dash .home-rail{margin-top:0}
+  /* home-anim (homeAnim in home.js): only when Home changes over on its own. Under a slide from tab-slide.js this
+     nudge would make the page a touch wider than the screen for a moment, and the phone drops the slide for that */
+  body.home-anim.home-dash .home-rail{animation:homeIn .18s ease-out}
 }
 @keyframes homeIn{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
 .home-rail{margin-top:30px}
