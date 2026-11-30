@@ -1,7 +1,7 @@
 {
   "name": "romulus",
   "productName": "Romulus",
-  "version": "1.3.81",
+  "version": "1.3.104",
   "description": "Romulus",
   "main": "main.js",
   "engines": {
@@ -36,6 +36,9 @@
     ],
     "mac": {
       "category": "public.app-category.productivity",
+      "extendInfo": {
+        "NSAppleEventsUsageDescription": "Romulus sends your iMessage answers through the Messages app."
+      },
       "target": [
         {
           "target": "dmg",

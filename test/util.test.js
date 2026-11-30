@@ -44,3 +44,16 @@ test('base64 round trip, including base64url without padding and a big buffer', 
   const url = Buffer.from([251, 255, 0]).toString('base64url');
   assert.deepStrictEqual([...page.b64ToBytes(url)], [251, 255, 0]);
 });
+
+test('parseDoc: the same text is parsed once; new text is parsed again; bad text throws', () => {
+  const { parseDoc } = require('../agent/util');
+  const raw = JSON.stringify({ v: 1, tasks: [{ id: 'a' }] });
+  const d = parseDoc(raw);
+  assert.strictEqual(parseDoc(raw), d);
+  assert.strictEqual(parseDoc(JSON.stringify({ v: 1, tasks: [{ id: 'a' }] })), d, 'equal text, not only the same string');
+  assert.notStrictEqual(parseDoc(JSON.stringify({ v: 1, tasks: [] })), d);
+  assert.throws(() => parseDoc('{"tasks":['));
+  assert.deepStrictEqual(parseDoc(raw).tasks, [{ id: 'a' }], 'bad text did not spoil the next read');
+  const obj = { tasks: [] };
+  assert.strictEqual(parseDoc(obj), obj, 'a document passes through');
+});

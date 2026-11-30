@@ -20,6 +20,8 @@ const MAIL_MAX = 15;
 const PAGE_BYTES = 1024 * 1024;
 
 let ctx = null; // { readConfig, writeConfig, agentLog, dataFile }
+// the tasks file's text: it is encrypted on disk (main/tasks-file.js), so main.js hands the reader in
+const readTasks = () => (ctx.readTasks ? ctx.readTasks() : readTasks());
 function init(c) { ctx = c; }
 const readConfig = () => ctx.readConfig();
 const agentLog = (m) => ctx.agentLog(m);
@@ -35,7 +37,7 @@ function saveState(s) {
   ctx.writeConfig(cfg);
 }
 function armedTasks() {
-  let data; try { data = JSON.parse(fs.readFileSync(ctx.dataFile(), 'utf8')); } catch (e) { return []; }
+  let data; try { data = JSON.parse(readTasks()); } catch (e) { return []; }
   return (Array.isArray(data.tasks) ? data.tasks : []).filter(triggers.armed);
 }
 const header = (m, name) => ((m.payload && m.payload.headers) || []).find((h) => h.name.toLowerCase() === name)?.value || '';

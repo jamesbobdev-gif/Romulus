@@ -29,8 +29,16 @@ function shouldInstallNow({ idleSec, busy }) {
   return idleSec >= IDLE_ENOUGH_SEC && !busy;
 }
 
+/* A computer that runs the local model for every device (localModel.worker, on Linux: the same test as
+   main/store.js) has nobody at it to press Update, and the yes from another device only arrives through
+   sync. When its sync is broken, the fix for that is in the very update it is waiting to be told about,
+   so it stays on the old version for good. It updates by itself, whatever Settings says. */
+function unattended(cfg, platform) {
+  return (platform || process.platform) === 'linux' && !!((cfg && cfg.localModel) || {}).worker;
+}
+
 // 'ask' (the default) or 'auto'
-function mode(cfg) { return cfg && cfg.updates === 'auto' ? 'auto' : 'ask'; }
+function mode(cfg, platform) { return cfg && (cfg.updates === 'auto' || unattended(cfg, platform)) ? 'auto' : 'ask'; }
 
 // 1.0.10 is newer than 1.0.9 (the same as renderer/js/update-sync.js)
 function versionNewer(candidate, current) {
@@ -247,4 +255,4 @@ const handlers = {
   },
 };
 
-module.exports = { init, start, wantsPrerelease, installNow, placeAppImage, shouldInstallNow, mode, onAvailable, versionNewer, shared, handlers };
+module.exports = { init, start, wantsPrerelease, installNow, placeAppImage, shouldInstallNow, mode, unattended, onAvailable, versionNewer, shared, handlers };

@@ -16,13 +16,15 @@ const { newestGroceryList, macroBrief } = require('../agent/grocery');
 
 const CLOUD_FIRST = { cloudFirst: true }; // every Kitchen ask: his own AI order, Lupa last
 let ctx = null; // { dataFile, readPicture, agentLog }
+// the tasks file's text: it is encrypted on disk (main/tasks-file.js), so main.js hands the reader in
+const readTasks = () => (ctx.readTasks ? ctx.readTasks() : readTasks());
 let asking = false, reading = false, planning = false;
 const IDEAS_TOKENS = 6000;
 function init(c) { ctx = c; }
 
 function usualGroceries() {
   let tasks = [];
-  try { tasks = JSON.parse(fs.readFileSync(ctx.dataFile(), 'utf8')).tasks || []; } catch (e) {}
+  try { tasks = JSON.parse(readTasks()).tasks || []; } catch (e) {}
   return (newestGroceryList(tasks) || []).map((x) => (x && typeof x === 'object' ? x.name : x));
 }
 
@@ -35,21 +37,28 @@ async function askData(req, pantry) {
   return mealIdeas.input({ pantry, recipes: req.recipes, usual: usualGroceries(), prefs, aim: req.aim, plan: brief && brief.perDay });
 }
 
+// The page hears which AI is being asked ('kitchen:asking'), so the button can say who it is waiting on.
+const RETRY_UNDER_MS = 60 * 1000; // a second ask only when the first came back quickly
+function askOpts(e) {
+  return { cloudFirst: true, onStep: (who) => { try { if (e && e.sender && !e.sender.isDestroyed()) e.sender.send('kitchen:asking', who); } catch (x) {} } };
+}
+
 // {pantry, recipes, aim, plan} → {meals, via} or {why}
-async function ideas(_e, req) {
+async function ideas(e, req) {
   if (asking) return { why: 'Still working on the last ones.' };
   req = req || {};
   const pantry = Array.isArray(req.pantry) ? req.pantry : [];
   if (!pantry.length) return { why: 'Add some food to the Pantry first.' };
-  if (req.follow) return follow(req.follow, pantry);
+  if (req.follow) return follow(req.follow, pantry, e);
   asking = true;
   try {
     const question = mealIdeas.prompt() + '\n' + await askData(req, pantry);
     // room for six whole recipes (2000 tokens cut them off), and the cloud when Lupa's answer has no meals in it
     let r = null, meals = [];
-    for (let tries = 0; tries < 2 && !meals.length; tries++) { // an answer that isn't meals gets one quiet second ask
-      r = await ctx.readPicture(question, null, IDEAS_TOKENS, (text) => mealIdeas.parse(text).length > 0, CLOUD_FIRST);
-      if (!r || !r.text) { ctx.agentLog('meal ideas: ' + ((r && r.why) || 'no answer')); return { why: (r && r.why) || 'No answer.' }; }
+    const began = Date.now();
+    for (let tries = 0; tries < 2 && !meals.length && (tries === 0 || Date.now() - began < RETRY_UNDER_MS); tries++) { // an answer that isn't meals gets one quiet second ask
+      r = await ctx.readPicture(question, null, IDEAS_TOKENS, (text) => mealIdeas.parse(text).length > 0, askOpts(e));
+      if (!r || !r.text) { ctx.agentLog('meal ideas: ' + ((r && (r.detail || r.why)) || 'no answer')); return { why: (r && r.why) || 'No answer.' }; }
       meals = mealIdeas.parse(r.text);
       ctx.agentLog('meal ideas: ' + meals.length + ' from ' + r.via);
     }
@@ -61,7 +70,7 @@ async function ideas(_e, req) {
 
 /* A follow-up on one idea: {meal, talk, said} → {reply, meal|null, via} or {why}. Same order of AIs. */
 let following = false;
-async function follow(f, pantry) {
+async function follow(f, pantry, e) {
   const said = typeof f.said === 'string' ? f.said.trim().slice(0, 300) : '';
   if (!said || !f.meal || typeof f.meal !== 'object') return { why: 'Nothing to ask.' };
   if (following) return { why: 'Still answering the last one.' };
@@ -69,7 +78,7 @@ async function follow(f, pantry) {
   try {
     const prefs = await agentRow(':prefs').catch(() => '');
     const question = mealIdeas.followPrompt() + '\n' + mealIdeas.followInput({ meal: f.meal, talk: f.talk, said, pantry, prefs });
-    const r = await ctx.readPicture(question, null, undefined, undefined, CLOUD_FIRST);
+    const r = await ctx.readPicture(question, null, undefined, undefined, askOpts(e));
     if (!r || !r.text) { ctx.agentLog('meal follow-up: ' + ((r && (r.detail || r.why)) || 'no answer')); return { why: (r && r.why) || 'No answer.' }; }
     const out = mealIdeas.parseFollow(r.text);
     ctx.agentLog('meal follow-up: ' + (out ? (out.meal ? 'changed' : 'answered') : 'unusable') + ' from ' + r.via);

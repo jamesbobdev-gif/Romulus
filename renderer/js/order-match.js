@@ -161,5 +161,8 @@ function regularLooks(tasks,now){
   });
   return out;
 }
+/* A look at his orders (t.orderLook) is the app's own errand, not something he asked for: it runs behind the
+   scenes, off the Agent list and Home, with no dot, buzz or phone notification. Only one that needs him shows */
+function quietLook(t){ return !!(t&&t.orderLook)&&t.status!=='needs-you'; }
 
-if(typeof module!=='undefined'&&module.exports){ module.exports={orderTotalFrom:orderTotalFrom,orderEbtFrom:orderEbtFrom,orderStore:orderStore,agentOrders:agentOrders,emailOrders:emailOrders,matchOrders:matchOrders,storesToCheck:storesToCheck,regularLooks:regularLooks}; }
+if(typeof module!=='undefined'&&module.exports){ module.exports={quietLook:quietLook,orderTotalFrom:orderTotalFrom,orderEbtFrom:orderEbtFrom,orderStore:orderStore,agentOrders:agentOrders,emailOrders:emailOrders,matchOrders:matchOrders,storesToCheck:storesToCheck,regularLooks:regularLooks}; }

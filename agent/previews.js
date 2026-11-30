@@ -190,7 +190,9 @@ function instacartPick(html, name) {
   }
   return best ? 'https://www.instacart.com/image-server/394x394/filters:fill(FFFFFF,true):format(jpg)/d2lnr5mha7bycj.cloudfront.net/product-image/file/' + best.file : null;
 }
-async function kitchenPictureFor(_e, name) {
+const kitchenPictureFor = (_e, name) => namePicture(name);
+// also for an order card that came with no picture and no product page (runner.js, task-context.js picturesByName)
+async function namePicture(name) {
   const q = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   if (!q) return null;
   try {
@@ -200,4 +202,4 @@ async function kitchenPictureFor(_e, name) {
 }
 const handlers = { 'kitchen:picture': kitchenPicture, 'kitchen:pictureFor': kitchenPictureFor };
 
-module.exports = { init, handlers, PREVIEW_UA, absHttps, pagePreviewImage, hiddenWindowPreview, enrichOption, instacartPick, amazonAsinPicture };
+module.exports = { init, handlers, PREVIEW_UA, absHttps, pagePreviewImage, hiddenWindowPreview, enrichOption, instacartPick, namePicture, amazonAsinPicture };

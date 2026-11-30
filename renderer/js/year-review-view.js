@@ -1,4 +1,5 @@
 /* Year in review: a page that looks back on a whole year (the numbers come from year-review.js).
+   Opening it plays the story first (year-review-story.js: one full screen per moment); this page is all the numbers after it.
    It opens like Settings, in place of the lists: a few cards, each led by one big number (the way Spotify
    Wrapped, GitHub's year in review and the budgeting apps' recaps lead with one), then a chart and a few lines.
    Shown from January 1 through February (a card at the top of the To do list until he opens it or says not now),
@@ -104,14 +105,18 @@ function openReview(opts){
   $('reviewPanel').hidden=false;
   drawReview();
   window.scrollTo(0,0);
+  if(!opts.noStory)yrStoryPlay();
 }
 function closeReview(){
   if(!yr.open)return;
+  yrStoryClose();
   yr.open=false; yr.sample=null; yr.moneyHost=null;
   yrScreenOff();
   $('reviewPanel').hidden=true; $('reviewPanel').textContent='';
   document.body.classList.remove('review-open');
 }
+// bank numbers are about to show outside the Finance tab: keep them out of screenshots, as that tab does
+function yrScreenOn(){ if(finApi&&finApi.financeScreen&&!fin.screen&&!fin.allowCapture&&!yr.screen){ yr.screen=true; finApi.financeScreen(true); } }
 function yrScreenOff(){
   // the Finance tab keeps its own screen protection; anywhere else it goes back off with the bank data
   if(yr.screen&&finApi&&finApi.financeScreen&&state.activeTab!=='finance'&&!fin.screen)finApi.financeScreen(false);
@@ -129,6 +134,7 @@ function drawReview(){
   head.appendChild(back);
   const h=el('h2',null,y+(soFar?' so far':' in review')); head.appendChild(h);
   if(s)head.appendChild(el('span','chip yr-sample','made-up data'));
+  const replay=el('button','settings-back yr-replay','Play it'); replay.addEventListener('click',yrStoryPlay); head.appendChild(replay);
   p.appendChild(head);
 
   const t=tasksYear(tasks,log,y), a=agentYear(tasks,log,y), hr=hoursYear(hours,y);
@@ -202,7 +208,7 @@ function drawReview(){
 async function yrMoneyGate(host){
   host.textContent='';
   if(!finApi)return;
-  if(fin.data&&fin.data.accounts&&fin.data.accounts.length)return yrDrawMoney(host,fin.data.accounts,fin.data.kinds,fin.data.accounts[0].currency);
+  if(fin.data&&fin.data.accounts&&fin.data.accounts.length){ yrScreenOn(); return yrDrawMoney(host,fin.data.accounts,fin.data.kinds,fin.data.accounts[0].currency); }
   let set=null; try{ set=await finApi.financeStatus(); }catch(e){}
   if(!set||!set.setUp||!yr.open||yr.moneyHost!==host)return; // no Finance here: no money card
   const c=yrCard('Money',null,'Your income, spending and net worth for the year, from the Finance tab.');
@@ -218,7 +224,7 @@ async function yrMoneyGate(host){
     go.disabled=false;
     if(!st||!st.setUp){ msg.hidden=false; msg.textContent='Finance isn’t set up yet.'; go.hidden=true; return; }
     if(!st.unlocked){ locked=true; go.textContent='Unlock Finance'; msg.hidden=false; msg.textContent='Finance is locked. Unlock it and the year comes back here.'; return; }
-    if(finApi.financeScreen&&!fin.screen&&!fin.allowCapture&&!yr.screen){ yr.screen=true; finApi.financeScreen(true); }
+    yrScreenOn();
     const d=await finApi.financeData().catch(function(){ return {locked:true}; });
     if(!yr.open||yr.moneyHost!==host){ yrScreenOff(); return; }
     if(d.locked||!d.accounts||!d.accounts.length){ yrScreenOff(); msg.hidden=false; msg.textContent=d.locked?'Finance locked again.':'No bank accounts yet.'; return; }

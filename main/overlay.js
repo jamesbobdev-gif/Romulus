@@ -327,11 +327,13 @@ function stop() { try { globalShortcut.unregisterAll(); } catch (e) {} if (overl
    when it's set up, so the picture stays home, then his cloud AIs in his order. → {text, via} or {why}
    maxTokens: room for a longer answer (the Kitchen tab's week plan). usable(text): false when Lupa's answer
    can't be used (meal ideas with no meal in it), so his cloud AIs are asked too.
-   opts.cloudFirst (Kitchen): his cloud AIs in his order instead, and Lupa only when none of them answers */
+   opts.cloudFirst (Kitchen): his cloud AIs in his order instead, and Lupa only when none of them answers.
+   opts.stepMs: a shorter wait for each AI; opts.onStep(name): told as each one is asked */
 async function readPicture(question, image, maxTokens, usable, opts) {
   const cfg = ctx.readConfig(), local = localModel();
+  opts = opts || {};
   const deps = {
-    fetch, order: ai.cloudOrder(), local,
+    fetch, order: ai.cloudOrder(), local, stepMs: opts.stepMs, onStep: opts.onStep,
     notReady: providers.settings(cfg).order.filter((o) => o.on && !ai.cloudReady(o.id)).map((o) => o.id),
     claudeCli: overlayAsk.claudeCliRunner({ spawn, exe: claudeExe(cfg), env: claudeEnv(cfg), dir: path.join(ctx.userData(), 'screen-helper'), model: (cfg.ai || {}).claudeModel }),
   };

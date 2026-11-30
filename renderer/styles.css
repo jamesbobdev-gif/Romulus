@@ -239,6 +239,14 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
 .fmenu{position:absolute;top:100%;left:0;z-index:30;margin-top:6px;min-width:180px;max-width:min(280px,90vw);max-height:60vh;overflow-y:auto;padding:5px;border:1px solid var(--hairline);border-radius:10px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.18)}
 .fmenu-head{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);padding:8px 10px 3px}
 .fmenu-item{display:block;width:100%;text-align:left;padding:8px 10px;border:0;border-radius:6px;background:transparent;color:var(--ink);font-family:var(--display);font-size:13.5px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fmenu-item.sub{padding-left:24px}
+.fmenu-rule{height:1px;margin:5px 4px 2px;background:var(--hairline)}
+.fmenu-sub{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:8px 10px;border:0;border-radius:6px;background:transparent;color:var(--muted);font-family:var(--display);font-size:13.5px;cursor:pointer}
+.fmenu-sub::before{content:'';flex:none;width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .12s}
+.fmenu-sub[aria-expanded=true]::before{transform:rotate(45deg)}
+.fmenu-sub[aria-expanded=true]{color:var(--ink)}
+.fmenu-sub:hover{background:var(--hairline)}
+.fmenu-count{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--faint)}
 .fmenu-item:hover{background:var(--hairline)}
 .fmenu-item.on{font-weight:600}
 .fmenu-item.on::after{content:'';float:right;width:6px;height:6px;margin-top:6px;border-radius:50%;background:var(--accent)}
@@ -537,6 +545,9 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
   .day-pop .day-pop-row{padding:11px 0} /* bigger touch targets in the day list */
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* tab-slide.js: a sideways drag on a tab's page belongs to the slide to the next tab; up and down still scrolls */
+main>.composer,main>[id$="View"]{touch-action:pan-y pinch-zoom}
+html.tab-sliding{overflow-x:clip}
 
 /* ── tabs ── */
 /* a rubber band: however many tabs are on, they share the bar in equal widths (two fill it in halves, three in thirds);
@@ -551,18 +562,49 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
 .tab:hover{color:var(--ink)}
 .tab.active{color:var(--ink);border-bottom-color:var(--ink)}
 .tab.tab-off{display:none} /* switched off in Settings > Tabs (tab-picker.js) */
-.tab-ico,.nav-round{display:none}
+.tab-ico,.nav-round,.tab-bubble{display:none}
 @media(max-width:520px){ /* a phone: the tabs float at the bottom as one rounded bar, an icon over each name, the open tab a lighter pill;
-    Settings is the round button beside it. More tabs than fit: the bar scrolls sideways. Both step aside while he types. */
-  .tabs{position:fixed;left:12px;right:74px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:6;margin:0;gap:2px;padding:5px;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);box-shadow:0 6px 22px rgba(0,0,0,.16)}
+    Settings is the round button at the top right, the only thing up there: no title bar, the page fades out under it.
+    More tabs than fit: the bar scrolls sideways. The bar steps aside while he types. */
+  .tabs{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:6;margin:0;gap:2px;padding:5px;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);box-shadow:0 6px 22px rgba(0,0,0,.16)}
   .tab{flex:1 0 68px;min-width:68px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 6px 6px;margin:0;border:1px solid transparent;border-radius:999px;font-family:var(--display);font-size:11px;font-weight:600;text-transform:none;letter-spacing:0}
+  /* the bar floats over the page here, so fading the bar itself would let the page show through its ends;
+     the ends are covered in the bar's own colour instead */
+  .tabs.more-left,.tabs.more-right,.tabs.more-left.more-right{-webkit-mask-image:none;mask-image:none}
+  .tabs::before,.tabs::after{content:'';position:sticky;z-index:1;flex:none;width:30px;pointer-events:none;opacity:0;transition:opacity .15s}
+  .tabs::before{left:-5px;margin-right:-32px;border-radius:999px 0 0 999px;background:linear-gradient(90deg,var(--surface) 25%,transparent)}
+  .tabs::after{right:-5px;margin-left:-32px;border-radius:0 999px 999px 0;background:linear-gradient(270deg,var(--surface) 25%,transparent)}
+  .tabs.more-left::before,.tabs.more-right::after{opacity:1}
   .tab-ico{display:block}
   .tab.active{background:var(--chip);border-color:var(--faint)}
+  /* the pill is its own piece (tab-drag.js): it slides to the tab picked, and held it follows the finger along the bar.
+     Below the tabs (z-index -1 inside the bar), so the names and the edge covers stay on top of it */
+  .tab{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  .tabs.has-bubble .tab-bubble{display:block;position:absolute;left:0;z-index:-1;box-sizing:border-box;border:1px solid var(--faint);border-radius:999px;background:var(--chip);pointer-events:none;transform:translateX(var(--x,0)) scale(var(--s,1));transition:transform .34s cubic-bezier(.3,1.4,.5,1),width .2s,box-shadow .2s;will-change:transform}
+  .tabs.has-bubble .tab.active{background:transparent;border-color:transparent;touch-action:none}
+  .tab-bubble.held{--s:1.06}
+  .tabs.dragging .tab-bubble{--s:1.1;transition:width .15s,box-shadow .2s;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+  .tabs.dragging .tab{color:var(--muted)}
+  .tabs.dragging .tab.drag-over{color:var(--ink)}
+  .tabs.dragging .tab-ico{transition:transform .15s}
+  .tabs.dragging .tab.drag-over .tab-ico{transform:scale(1.12)}
+  @media(prefers-reduced-motion:reduce){.tabs.has-bubble .tab-bubble{transition:none}}
+  /* the open tab's icon is the filled one, as phone apps do: its shape goes solid (ti-f), the lines inside it are cut out
+     in the pill's colour (ti-d, ti-k); an icon that is only lines gets a solid tile behind them (ti-b) */
+  .tab-ico .ti-b{display:none}
+  /* while the bubble is dragged the filled icon goes with it: the tab it is over, not the one still open */
+  .tabs:not(.dragging) .tab.active .tab-ico .ti-b,.tabs.dragging .tab.drag-over .tab-ico .ti-b{display:block;fill:currentColor;stroke:none}
+  .tabs:not(.dragging) .tab.active .tab-ico .ti-f,.tabs.dragging .tab.drag-over .tab-ico .ti-f{fill:currentColor}
+  .tabs:not(.dragging) .tab.active .tab-ico .ti-d,.tabs:not(.dragging) .tab.active .tab-ico .ti-k,.tabs.dragging .tab.drag-over .tab-ico .ti-d,.tabs.dragging .tab.drag-over .tab-ico .ti-k{stroke:var(--chip)}
   .tab.busy{padding-right:6px}
   .tab.busy::after{top:9px;right:calc(50% - 17px);margin-top:0}
-  .nav-round{display:flex;align-items:center;justify-content:center;position:fixed;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:6;width:54px;height:60px;padding:0;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);color:var(--muted);box-shadow:0 6px 22px rgba(0,0,0,.16);cursor:pointer}
-  main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
-  body:has(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):focus,textarea:focus,[contenteditable]:focus) .tabs,body:has(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):focus,textarea:focus,[contenteditable]:focus) .nav-round{display:none}
+  .nav-round{display:flex;align-items:center;justify-content:center;position:fixed;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:7;width:38px;height:38px;padding:0;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);color:var(--muted);box-shadow:0 6px 22px rgba(0,0,0,.16);cursor:pointer}
+  .nav-round svg{width:17px;height:17px}
+  main{padding-top:calc(58px + env(safe-area-inset-top));padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+  main>.top{display:none}
+  body.settings-open main{padding-top:calc(20px + env(safe-area-inset-top))} /* the round button is away while Settings is open */
+  body::before{content:'';position:fixed;left:0;right:0;top:0;z-index:5;height:calc(72px + env(safe-area-inset-top));background:linear-gradient(var(--bg) 30%,transparent);pointer-events:none}
+  body:has(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):focus,textarea:focus,[contenteditable]:focus) .tabs{display:none}
   .wake-bubble,body .idea-note{bottom:calc(92px + env(safe-area-inset-bottom))}
 }
 
@@ -766,6 +808,12 @@ body.settings-open .top-right>*:not(#settingsBtn){display:none!important}
 .tab-pick-group{margin-bottom:12px} /* Settings > Tabs, sorted into groups (tab-picker.js) */
 .tab-pick-head{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
 .tab-pick-row{display:flex;flex-wrap:wrap;gap:8px 22px}
+.tab-order-row{gap:8px} /* Settings > Tabs > Order: each showing tab with an arrow either side */
+.tab-order-item{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--hairline);border-radius:7px;padding:2px 3px;font-size:13px}
+.tab-order-btn{border:0;background:transparent;color:var(--muted);cursor:pointer;padding:5px 8px;font-size:14px;line-height:1;border-radius:5px}
+.tab-order-btn:hover:not(:disabled){color:var(--ink);background:var(--chip)}
+.tab-order-btn:disabled{opacity:.25;cursor:default}
+.tab-order-reset{display:block;border:0;background:transparent;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:12.5px;padding:8px 0 0}
 .switch{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13.5px;color:var(--ink);user-select:none}
 .switch input{position:absolute;opacity:0;width:1px;height:1px}
 .switch .track{flex:none;width:34px;height:20px;border-radius:10px;background:var(--hairline);position:relative;transition:background .15s}
@@ -1242,6 +1290,58 @@ body.review-open .top-right{display:none!important}
 .yr-end{text-align:center;padding:22px 0 40px}
 .yr-end b{font-family:var(--display);font-size:20px}
 @media(max-width:520px){.yr-big{font-size:32px}.yr-hero .yr-big{font-size:48px}}
+.yr-head .yr-replay{margin-left:auto}
+.yr-head .yr-sample+.yr-replay{margin-left:0}
+/* Year in review, the story (year-review-story.js): one full screen per moment, in its own colors in both themes */
+body.yrs-open{overflow:hidden}
+.yrs{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;color:#fff;background:#0D0E14;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;outline:0;cursor:pointer;animation:yrsFade .35s both}
+.yrs[data-tone=ink]{background:linear-gradient(160deg,#22253A,#0D0E14)}
+.yrs[data-tone=blue]{background:linear-gradient(160deg,#3350E0,#161A6B)}
+.yrs[data-tone=ember]{background:linear-gradient(160deg,#C23A22,#6E1444)}
+.yrs[data-tone=green]{background:linear-gradient(160deg,#0C7556,#0A3048)}
+.yrs[data-tone=violet]{background:linear-gradient(160deg,#6A35D6,#26145F)}
+.yrs[data-tone=gold]{background:linear-gradient(160deg,#A35F06,#641F12)}
+.yrs-glow{position:absolute;inset:0;pointer-events:none}
+.yrs-glow::before,.yrs-glow::after{content:"";position:absolute;border-radius:50%}
+.yrs-glow::before{width:70vmax;height:70vmax;left:-25vmax;top:-30vmax;background:radial-gradient(circle,rgba(255,255,255,.2),transparent 65%);animation:yrsDrift 16s ease-in-out infinite alternate}
+.yrs-glow::after{width:60vmax;height:60vmax;right:-22vmax;bottom:-26vmax;border:1.5px solid rgba(255,255,255,.16);box-shadow:0 0 0 6vmax rgba(255,255,255,.04),0 0 0 13vmax rgba(255,255,255,.03);animation:yrsDrift 20s ease-in-out infinite alternate-reverse}
+@keyframes yrsDrift{to{transform:translate(8vmax,6vmax) scale(1.15)}}
+@keyframes yrsUp{from{opacity:0;transform:translateY(26px)}}
+@keyframes yrsGrow{from{transform:scaleY(0)}}
+@keyframes yrsFade{from{opacity:0}}
+.yrs-segs{position:relative;flex:none;display:flex;gap:4px;width:min(560px,calc(100% - 32px));margin-top:14px;transition:opacity .2s}
+.yrs.held .yrs-segs{opacity:.4}
+.yrs-segs span{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.28);overflow:hidden}
+.yrs-segs i{display:block;height:100%;width:0;background:#fff}
+.yrs-close{position:absolute;top:30px;right:max(16px,calc(50% - 280px));z-index:2;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:999px;padding:6px 14px;font-family:var(--mono);font-size:11.5px;cursor:pointer}
+.yrs-close:hover{background:rgba(255,255,255,.26)}
+.yrs-stage{position:relative;flex:1;min-height:0;width:min(560px,calc(100% - 48px));display:flex}
+.yrs-slide{margin:auto 0;width:100%;padding:60px 0 36px;display:flex;flex-direction:column;gap:10px}
+.yrs-in{animation:yrsUp .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*150ms + 100ms)}
+.yrs-eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.82}
+.yrs-huge{font-weight:800;font-size:clamp(84px,24vw,176px);line-height:.92;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.yrs-big{font-weight:800;font-size:clamp(44px,11vw,84px);line-height:1;letter-spacing:-.03em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.yrs-line{font-size:clamp(18px,4.4vw,24px);line-height:1.3;font-weight:500}
+.yrs-small{font-size:14.5px;line-height:1.45;opacity:.85;margin-top:6px}
+.yrs-cols{display:flex;align-items:flex-end;gap:6px;height:150px;margin:12px 0 4px}
+.yrs-col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
+.yrs-col i{display:block;width:100%;border-radius:5px 5px 0 0;background:rgba(255,255,255,.38);transform-origin:bottom;animation:yrsGrow .8s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*55ms + .5s)}
+.yrs-col.peak i{background:#fff}
+.yrs-col b{flex:none;font-family:var(--mono);font-size:10.5px;font-weight:400;opacity:.78}
+.yrs-rank{display:flex;flex-direction:column;margin-top:6px}
+.yrs-rank-row{display:flex;align-items:baseline;gap:14px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.2);animation:yrsUp .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*120ms + .45s)}
+.yrs-rank-n{flex:none;width:14px;font-family:var(--mono);font-size:13px;opacity:.75}
+.yrs-rank-name{flex:1;min-width:0;font-size:21px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yrs-rank-row:first-child .yrs-rank-name{font-size:34px;font-weight:800;letter-spacing:-.02em}
+.yrs-rank-v{flex:none;font-family:var(--mono);font-size:13px;opacity:.88}
+.yrs-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.yrs-tile{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:13px 14px}
+.yrs-tile span{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;opacity:.78}
+.yrs-tile b{display:block;font-size:clamp(18px,5.4vw,24px);font-weight:800;letter-spacing:-.01em;margin-top:4px;overflow-wrap:anywhere}
+.yrs-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.yrs-acts button{border:1.5px solid #fff;border-radius:999px;background:#fff;color:#14151B;padding:11px 20px;font-family:var(--display);font-weight:700;font-size:14px;cursor:pointer}
+.yrs-acts button.quiet{background:transparent;color:#fff}
+@media(max-height:640px){.yrs-cols{height:92px}.yrs-slide{padding:48px 0 16px;gap:6px}.yrs-huge{font-size:clamp(64px,18vw,120px)}.yrs-tile{padding:9px 12px}.yrs-tile b{font-size:19px}}
 
 /* Settings → Calendars & email: the picker and its steps (connect-accounts.js) */
 .connect-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0 4px}
@@ -1512,8 +1612,11 @@ body.review-open .top-right{display:none!important}
 .kp-item .kit-hint{margin:0;white-space:nowrap}
 @media(max-width:520px){.kit-row-for{display:none}.kit-form-btns{margin-left:0;width:100%}.kit-form-btns .btn-accent{flex:1}}
 .kit-ideas-head{display:flex;align-items:center;gap:12px;margin:18px 2px 8px}
-.kit-ideas-words{flex:1;min-width:0}
-.kit-ideas-meta{font-size:12px;color:var(--faint);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kit-ideas-head .kit-aim-wrap{flex:1;min-width:0}
+.kit-ideas-head .kit-aim{margin-bottom:0}
+.kit-idea-top{width:100%;background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.kit-idea-top .kit-have-all{flex:none;margin-top:0}
+.kit-idea-more[hidden]{display:none}
 .kit-ideas-go{flex:none;display:inline-flex;align-items:center;gap:7px}
 .kit-ideas-go[hidden]{display:none}
 .kit-spin::before{content:"";width:11px;height:11px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:kit-spin .8s linear infinite}
@@ -1525,7 +1628,6 @@ body.review-open .top-right{display:none!important}
 .kit-aim[hidden]{display:none}
 .kit-ideas-stale .kit-card{opacity:.5;transition:opacity .2s}
 .kit-idea-more{margin-top:6px}
-.kit-idea-more summary{font-size:12.5px;color:var(--muted);cursor:pointer}
 .kit-idea-steps{margin:6px 0 0 18px;padding:0;font-size:13px;color:var(--ink)}
 .kit-idea-steps li{margin:2px 0}
 .kit-drop{margin-top:8px;padding:8px 10px;border:1px solid var(--hairline);border-radius:8px}
@@ -1621,11 +1723,9 @@ body.home-mode #syncNudge{display:none} /* Home's first message offers sync itse
   body.home-mode:not(.home-dash):not(.settings-open):not(.review-open) main>#counts,
   body.home-mode:not(.home-dash):not(.settings-open):not(.review-open) main>.rule,
   body.home-mode:not(.home-dash) .home-rail{display:none}
-  body.home-mode:not(.home-dash) main{padding-top:0}
   body.home-mode:not(.home-dash) .home-view{margin-top:0}
   body.home-mode:not(.home-dash) .home-thread{animation:homeIn .18s ease-out} /* not the whole view: a moving parent would carry the fixed message box with it */
-  body.home-mode:not(.home-dash) .home-bar{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5;margin:0 -16px 12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:var(--bg);border-bottom:3px double var(--hairline)}
-  .home-bar-name{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.14em}
+  /* no bar above the chat: the lists are a swipe left or a tab away, the chat a swipe right or the Home tab */
   body.home-mode:not(.home-dash) .home-thread{padding-bottom:230px}
   body.home-mode:not(.home-dash) .home-foot{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:8px 16px calc(84px + env(safe-area-inset-bottom));background:var(--bg)} /* the tab bar floats under the message box */
   body.home-mode:not(.home-dash):has(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):focus,textarea:focus,[contenteditable]:focus) .home-foot{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
@@ -1647,7 +1747,6 @@ body.home-mode #syncNudge{display:none} /* Home's first message offers sync itse
   body.home-mode:not(.home-dash) .home-try-chip{flex:none}
   body.home-mode:not(.home-dash) .home-newtopic{margin-top:6px}
   body.home-dash .home-main{display:none}
-  body.home-dash .home-back{display:inline-block;margin-bottom:14px}
   body.home-dash .home-rail{margin-top:0;animation:homeIn .18s ease-out}
 }
 @keyframes homeIn{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
@@ -1682,8 +1781,34 @@ body.home-mode #syncNudge{display:none} /* Home's first message offers sync itse
   body.home-dash .home-back{display:inline-block;align-self:flex-start;margin:-10px 0 14px}
 }
 @media(min-width:1000px){ /* a wide window: the chat and the lists side by side */
-  body.home-mode main{max-width:960px}
-  body.home-mode.settings-open main,body.home-mode.review-open main{max-width:620px}
+  main{max-width:960px}
+  body.settings-open main,body.review-open main{max-width:620px}
   body.home-mode:not(.settings-open):not(.review-open) main>.home-view{display:grid;grid-template-columns:minmax(0,1fr) 280px;grid-template-rows:minmax(0,1fr);gap:36px}
   .home-rail{align-self:start;max-height:100%;box-sizing:border-box;background:var(--surface);border:1px solid var(--hairline);border-radius:12px;padding:16px 16px 12px}
 }
+
+/* Settings → Apps (apps.js): one row per app the Agent may use */
+.apps-head{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 4px}
+.apps-row{border-top:1px solid var(--hairline);padding:9px 0}
+.apps-head+.apps-row{border-top:0}
+.apps-top{display:flex;gap:10px;align-items:center}
+.apps-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13.5px}
+.apps-line{font-size:12.5px;color:var(--muted);line-height:1.45}
+.apps-line.warn{color:var(--accent)}
+.apps-acts{display:flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+.apps-switch{margin-top:8px;font-size:13px}
+.apps-other{margin-top:10px;font-size:13px}
+.apps-other summary{cursor:pointer;color:var(--muted);margin-bottom:8px}
+
+/* ── the command bar (command-bar.js): Ctrl+K ── */
+.cmd-backdrop{position:fixed;inset:0;z-index:300;background:rgba(20,20,20,.28);display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px}
+.cmd-backdrop[hidden]{display:none}
+.cmd-box{width:min(600px,100%);max-height:70vh;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--hairline);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.28);overflow:hidden}
+.cmd-input{border:0;border-bottom:1px solid var(--hairline);background:transparent;color:var(--ink);font:inherit;font-size:16px;padding:15px 18px;outline:none;width:100%}
+.cmd-input::placeholder{color:var(--faint)}
+.cmd-list{overflow:auto;padding:6px}
+.cmd-row{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:9px;font-size:14px;cursor:pointer}
+.cmd-row.on{background:var(--accent-soft,color-mix(in srgb,var(--accent) 10%,var(--surface)))}
+.cmd-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmd-hint{font-size:11px;color:var(--muted);white-space:nowrap}
+.cmd-foot{border-top:1px solid var(--hairline);padding:8px 18px;font-size:11px;color:var(--faint)}

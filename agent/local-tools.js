@@ -10,6 +10,8 @@ let ctx = null; // { readConfig, dataFile, agentLog }
 function init(c) { ctx = c; }
 const readConfig = () => ctx.readConfig();
 const dataFile = () => ctx.dataFile();
+// the tasks file's text: it is encrypted on disk (main/tasks-file.js), so main.js hands the reader in
+const readTasks = () => (ctx.readTasks ? ctx.readTasks() : fs.readFileSync(ctx.dataFile(), 'utf8'));
 const agentLog = (m) => ctx.agentLog(m);
 
 // script/style/svg/head blocks are cut out by a scan, not a regex: an unclosed <script in a big page made the regex
@@ -80,7 +82,7 @@ const STOP = new Set(('the a an and or of to in on for with my me i is are was b
   'about do does did can could should would will please find look up get').split(' '));
 function myDataSources(known) {
   const out = [];
-  let data = {}; try { data = JSON.parse(fs.readFileSync(dataFile(), 'utf8')); } catch (e) {}
+  let data = {}; try { data = JSON.parse(readTasks()); } catch (e) {}
   for (const t of Array.isArray(data.tasks) ? data.tasks : []) {
     const list = t.ws === 'agent' ? 'agent task' : t.ws === 'school' ? 'school task' : t.ws === 'work' ? 'work task' : 'task';
     const head = '[' + list + (t.done ? ', done' : '') + (t.due ? ', due ' + t.due : '') + '] ' + t.title;

@@ -171,6 +171,19 @@ function cloudAgResult(id,a){
   }).filter(function(o){ return o.label; });
   return {id:id,status:a.status==='done'?'done':'needs-you',note:a.note.slice(0,6000),options:options,lane:'claude',via:'claude',model:CLOUD_AG_NAME};
 }
+/* Romulus cloud has no browser and can't buy anything, so an answer to his yes that says the order was placed is
+   wrong whatever it says: the task says so instead and waits on him. The same check his computers make from
+   their record of the order button (agent/helpers.js falseOrderClaim; the wording there matches this). */
+const CLOUD_AG_ORDER_CLAIM=/\b(?:ordered|purchased|bought)\b|\b(?:order|purchase)\b[^.\n]{0,25}\b(?:placed|confirmed|completed?|submitted|went through|is in)\b|\bplaced\b[^.\n]{0,20}\border\b|\border (?:confirmation|number)\b/i;
+const CLOUD_AG_ORDER_NOT_DONE=/\b(?:not|never|unable|cannot|can’t|can't|couldn|didn|wasn|isn|hasn|haven|won|failed|declined|reply\s*\**\s*yes|before (?:i|it)|ready to|about to|waiting)\b/i;
+const CLOUD_AG_YES=/^(yes|yep|yeah|yup|y|ok(ay)?|sure|go( ahead)?|do it|place (it|the order)|order it|buy it|confirm(ed)?)\b/i;
+const CLOUD_AG_NOT_ORDERED='This was not ordered. The answer said it was, but '+CLOUD_AG_NAME+' can’t buy anything, so nothing was bought. One of your own computers can place it: reply **yes** when one is on.';
+// t: the task as he sent it (his reply still on it); res: cloudAgResult's result → res, corrected when it claims an order
+function cloudAgNotOrdered(t,res){
+  if(!res||!t||!CLOUD_AG_YES.test(String(t.reply||'').trim()))return res;
+  if(!CLOUD_AG_ORDER_CLAIM.test(res.note)||CLOUD_AG_ORDER_NOT_DONE.test(res.note))return res;
+  return Object.assign({},res,{status:'needs-you',note:CLOUD_AG_NOT_ORDERED,options:[]});
+}
 // why the server said no → what the task says
 function cloudAgWhyText(why,r){
   if(why==='limit')return 'You’ve used this month’s '+((r&&r.limit)||'')+' Romulus cloud tasks. It waits for your computer, or a paid plan (Settings, Device sync) gives you more.';
@@ -235,7 +248,7 @@ function cloudSchedWhyText(why,r){
 // said under every Romulus cloud answer that has links: a web page could have planted one
 const CLOUD_AG_LINK_NOTE='Answered by Romulus cloud with web search. Its links come from the web and aren’t checked: look at the address before you sign in or pay anywhere.';
 
-if(typeof module!=='undefined'&&module.exports)module.exports={cloudAgLearned,cloudAgKeyWords,cloudSchedWhyNot,cloudSchedId,cloudSchedTask,cloudSchedRule,cloudSchedPrint,cloudSchedPlan,cloudSchedWhyText,CLOUD_SCHED_REFRESH_MS,cloudAgPrivateIn,cloudAgPrefs,cloudAgAccount,CLOUD_AG_LINK_NOTE,cloudAgWhyNot,cloudAgTask,cloudAgDue,cloudAgTriedThisRound,cloudAgKeyPair,cloudAgSeal,cloudAgOpen,cloudAgResult,cloudAgWhyText,CLOUD_AG_WAIT_MS,CLOUD_AG_WORKER_WAIT_MS};
+if(typeof module!=='undefined'&&module.exports)module.exports={cloudAgNotOrdered,cloudAgLearned,cloudAgKeyWords,cloudSchedWhyNot,cloudSchedId,cloudSchedTask,cloudSchedRule,cloudSchedPrint,cloudSchedPlan,cloudSchedWhyText,CLOUD_SCHED_REFRESH_MS,cloudAgPrivateIn,cloudAgPrefs,cloudAgAccount,CLOUD_AG_LINK_NOTE,cloudAgWhyNot,cloudAgTask,cloudAgDue,cloudAgTriedThisRound,cloudAgKeyPair,cloudAgSeal,cloudAgOpen,cloudAgResult,cloudAgWhyText,CLOUD_AG_WAIT_MS,CLOUD_AG_WORKER_WAIT_MS};
 
 if(typeof document!=='undefined'){
   // the ':learned' row, read at most every ten minutes; '' when there is none or it can't be read
@@ -349,7 +362,7 @@ if(typeof document!=='undefined'){
       const priv=j.priv||await cloudAgKeyDo('get',j.job);
       cloudAgKeyDo('del',j.job); // handed over once: the key is no use any more
       if(r.state==='done'&&r.sealed&&waiting&&priv){
-        let res=null; try{ res=cloudAgResult(t.id,await cloudAgOpen(priv,r.sealed)); }catch(e){}
+        let res=null; try{ res=cloudAgNotOrdered(t,cloudAgResult(t.id,await cloudAgOpen(priv,r.sealed))); }catch(e){}
         if(res){
           agentApplyResult(res); delete t.claimedBy; delete t.claimedAt;
           if(res.options&&res.options.some(function(o){ return o.url; }))agentSay(t,'sys',CLOUD_AG_LINK_NOTE);

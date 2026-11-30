@@ -6,6 +6,8 @@ const { performSync } = require('./gcal-sync');
 let ctx = null; // { readConfig, dataFile }
 function init(c) { ctx = c; }
 const dataFile = () => ctx.dataFile();
+// the tasks file's text: it is encrypted on disk (main/tasks-file.js), so main.js hands the reader in
+const readTasks = () => (ctx.readTasks ? ctx.readTasks() : fs.readFileSync(ctx.dataFile(), 'utf8'));
 const handlers = {};
 const handle = (ch, fn) => { handlers[ch] = fn; };
 
@@ -41,7 +43,7 @@ handle('cal:set-prefs', (_e, change) => {
 // events from the calendars switched on, as to-dos; the app's own task events are left out
 handle('cal:pull', async () => {
   let own = [];
-  try { own = (JSON.parse(fs.readFileSync(dataFile(), 'utf8')).tasks || []).map((t) => t.googleEventId).filter(Boolean); } catch (e) {}
+  try { own = (JSON.parse(readTasks()).tasks || []).map((t) => t.googleEventId).filter(Boolean); } catch (e) {}
   return calendars.pull(own);
 });
 handle('gcal:sync-now', async () => performSync());

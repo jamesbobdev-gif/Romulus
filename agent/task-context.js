@@ -164,6 +164,21 @@ function cleanDraft(d) {
   const where = String(d.where == null ? '' : d.where).replace(/\s+/g, ' ').trim().slice(0, 120);
   return where ? { text, where } : { text };
 }
+// notes it wants kept in his Notes tab (renderer/js/agent-results.js fileAgentNote): [{under, title, text}], up to 5.
+// `under` = one of his groups or notes by name (or a new group); the page files it, so "added to your notes" is true
+function cleanNotes(n) {
+  const line = (x, max) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, max);
+  const out = (Array.isArray(n) ? n : [n]).slice(0, 5).map((x) => {
+    if (typeof x === 'string') x = { text: x };
+    if (!x || typeof x !== 'object') return null;
+    let title = line(x.title, 120);
+    let text = String(x.text == null ? '' : x.text).replace(/\r\n/g, '\n').trim().slice(0, 8000);
+    if (!title) { const i = text.indexOf('\n'); title = line(i < 0 ? text : text.slice(0, i), 120); text = i < 0 ? '' : text.slice(i + 1).trim(); }
+    if (!title) return null;
+    return { under: line(x.under || x.group, 60), title, text };
+  }).filter(Boolean);
+  return out.length ? out : undefined;
+}
 // the order it built, shown as cards he can deselect (renderer/js/grocery-list.js): [{name, qty, price, unit, image,
 // swap, suggested, why, options: [{name, qty, price, unit, image, url}]}] — suggested = something new that goes with the rest, in the cart but unselected until he taps it
 function cleanCart(c) {
@@ -227,6 +242,38 @@ function missingPictures(u) {
     .filter((it) => it && !it.image && it.url);
   return ordered.concat(rest).slice(0, 80);
 }
+/* Pictures and pages that are the store's, not the item's: a logo, or the same picture (or the same page, such
+   as the store's front page) on items with different names. They come off, so each card gets its own picture
+   by name (picturesByName) instead of a wall of store logos. runner.js runs this before the product pages are
+   asked and again after: a store's front page gives its logo as its preview picture. Sizes of one product
+   ("Eggs, 12 ct", "Eggs, 18 ct") may share a picture. */
+const STORE_LOGO = /\/logos?\/|[-_/]logo[-_.]/i;
+function dropSharedPictures(u) {
+  const all = [].concat(u.cart || [], ...(u.cart || []).map((it) => (it && it.options) || []), u.cards || [],
+    ...(u.ordered || []).map((o) => (o && o.items) || [])).filter(Boolean);
+  const product = (it) => String(it.name || '').split(',')[0].trim().toLowerCase();
+  for (const key of ['image', 'url']) {
+    const used = {};
+    all.forEach((it) => { if (it[key]) (used[it[key]] = used[it[key]] || new Set()).add(product(it)); });
+    all.forEach((it) => { if (it[key] && (used[it[key]].size > 1 || (key === 'image' && STORE_LOGO.test(it[key])))) delete it[key]; });
+  }
+  return u;
+}
+/* What still has no picture once the product pages were asked, in a grocery cart (one whose items are marked
+   food or not): the AI read names and prices off the cart and sent no links, or a page had no picture. Each
+   gets the closest product from the store's search by name (runner.js, previews.js namePicture), so the
+   name to search is the item without its size or notes ("Ground Turkey (93% lean), 19.2 oz" → "Ground
+   Turkey"). Things that aren't food are left as they are: the search is a grocery store's.
+   → [{item, name}], at most 60 */
+function picturesByName(u) {
+  const cart = (u.cart || []).filter(Boolean);
+  if (!cart.some((it) => typeof it.food === 'boolean')) return [];
+  const food = cart.filter((it) => it.food !== false);
+  return food.concat(...food.map((it) => it.options || []))
+    .filter((it) => it && !it.image)
+    .map((item) => ({ item, name: String(item.name || '').split(',')[0].replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim() }))
+    .filter((p) => p.name).slice(0, 60);
+}
 /* The same claim when the list is end-to-end encrypted (a.v2): the server can't read the task, so the worker
    opens the list, stamps the task and writes it back compare-and-swap. Two workers racing both read the same
    version, and the database takes only the first write back (sync_put's p_prev), so still only one wins.
@@ -250,6 +297,7 @@ async function claimSealed(a, id, worker, lane) {
    task on the local model's lane is ever claimed by Claude */
 const claimLane = (t, lane) => (lane === 'local' && t && t.lane === 'claude' ? 'claude'
   : lane === 'claude' && t && t.lane === 'local' && !t.financeSeen && require('./study-plan').isStudy(t) ? 'local' : lane);
+const CLAIM_WAITS = [1000, 2000, 5000];
 // claim on the server first (atomic: only one worker can win a queued task) → the tasks we may run
 async function claimAgentTasks(tasks, lane = 'claude') {
   const a = supabase.channel(readConfig());
@@ -259,8 +307,8 @@ async function claimAgentTasks(tasks, lane = 'claude') {
   for (const t of tasks) {
     let ok = null;
     const as = claimLane(t, lane);
-    for (let i = 0; i < 3 && ok !== true; i++) { // our own reply may still be uploading: try a few times
-      if (i) await new Promise((r) => setTimeout(r, 4000));
+    for (let i = 0; i < 4 && ok !== true; i++) { // our own reply may still be uploading: try a few times, soon at first
+      if (i) await new Promise((r) => setTimeout(r, CLAIM_WAITS[i - 1]));
       if (a.v2) { ok = await claimSealed(a, t.id, worker, as); if (ok === null) break; continue; }
       try {
         const r = await fetch(supabase.base(a) + '/rpc/agent_claim_task', {
@@ -277,4 +325,4 @@ async function claimAgentTasks(tasks, lane = 'claude') {
 }
 
 module.exports = { init, handlers, wantsCalendar, calendarForAgent, loadSkills, wantsNearby, siteNoteDirs, taskLinks, howtos, howtoFile, howtosFor, learnHowto,
-  siteNotesFor, skillText, cartBrief, wantsInbox, agentRow, prefLine, cleanAsk, cleanCart, cleanOrdered, cleanDraft, claimAgentTasks, claimLane, missingPictures };
+  siteNotesFor, skillText, cartBrief, wantsInbox, agentRow, prefLine, cleanAsk, cleanCart, cleanOrdered, cleanDraft, cleanNotes, claimAgentTasks, claimLane, missingPictures, picturesByName, dropSharedPictures };

@@ -28,7 +28,8 @@ function stampChanges(){
   });
   Object.keys(lastSnap).forEach(function(id){ if(!seen[id])delete lastSnap[id]; });
 }
-function currentDoc(){ return {v:1,tasks:state.tasks,tombstones:state.tombstones,ideas:state.ideas,hours:state.hours,health:state.health,kitchen:state.kitchen}; }
+function currentDoc(){ return {v:1,tasks:state.tasks,tombstones:state.tombstones,ideas:state.ideas,hours:state.hours,health:state.health,kitchen:state.kitchen,
+  syncBase:state.syncBase||{}}; } // syncBase: what was last agreed with the server, for this device only (field-merge.js)
 function persist(){
   if(state.loadFailed){ voiceToast('Not saved: your tasks file couldn’t be read at start-up. Restart Romulus.',true); return; }
   clearTimeout(saveTimer);
@@ -141,6 +142,8 @@ function makeDraggable(li,t){
 function liveTask(t){ return state.tasks.find(function(x){ return x.id===t.id; })||t; }
 // a short buzz on the phone for the few moments that matter (nothing on a computer)
 function buzz(kind){
+  // Settings > Vibration turns them all off, on this phone only (wiring.js)
+  try{ if(localStorage.getItem('buzz.off')==='1')return; }catch(e){}
   // no JS bundler in the phone app, so call the native plugin through the bridge directly
   const cap=window.Capacitor;
   if(!cap||typeof cap.nativePromise!=='function')return;
@@ -149,8 +152,14 @@ function buzz(kind){
   const later=function(ms,f){ setTimeout(function(){ try{ f(); }catch(e){} },ms); };
   try{
     if(kind==='check')H.notification({type:'SUCCESS'});                            // ticked a task off
-    else if(kind==='add')H.impact({style:'MEDIUM'});                              // new task
+    else if(kind==='add'||kind==='grab')H.impact({style:'MEDIUM'});               // new task; the tab bubble picked up (tab-drag.js)
     else if(kind==='tap'||kind==='tick')H.impact({style:'LIGHT'});                // a small pick, mic on
+    else if(kind==='tab'){                                                        // changed tabs: the shortest, sharpest one
+      // Android: the phone's own tick (TickPlugin.java), the plugin's buzz is too long; iPhone: its picker tick
+      if(typeof cap.isPluginAvailable==='function'&&cap.isPluginAvailable('Tick')){ const p=cap.nativePromise('Tick','tick',{}); if(p&&p.catch)p.catch(function(){}); }
+      else if(typeof cap.getPlatform==='function'&&cap.getPlatform()==='ios'){ call('selectionStart'); call('selectionChanged'); call('selectionEnd'); }
+      else H.impact({style:'LIGHT'});
+    }
     else if(kind==='delete')H.notification({type:'WARNING'});
     else if(kind==='send'){ H.impact({style:'MEDIUM'}); later(90,function(){ H.impact({style:'LIGHT'}); }); } // to the Agent
     else if(kind==='answer'){ H.impact({style:'LIGHT'}); later(140,function(){ H.impact({style:'LIGHT'}); }); } // the Agent replied

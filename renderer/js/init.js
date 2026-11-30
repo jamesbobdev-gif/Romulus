@@ -9,6 +9,14 @@ function claimIsMine(t,host){
   if(String(t.claimedBy).split('@').slice(1).join('@')===host)return true;
   return !!t.claimedAt&&Date.now()-t.claimedAt>3*60*60*1000;
 }
+// its own run cut off by a restart: back in the queue, and the claim goes with it. The new time is what makes this
+// copy win over the online one (still "working"), so it is saved and sent, and the runner can claim it again.
+// Without it the screen said "waiting" while the saved task still said "working", and nothing ever started it.
+function requeueCutOff(t,host,now){
+  if(t.status!=='working'||!claimIsMine(t,host))return false;
+  t.status='queued'; delete t.claimedBy; delete t.claimedAt; t.updatedAt=now;
+  return true;
+}
 $('stamp').textContent=new Date().toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short'});
 $('stamp').addEventListener('click',function(){ switchTab('calendar'); });
 store.load().then(async function(data){
@@ -18,6 +26,7 @@ store.load().then(async function(data){
   if(typeof hostedAutoStart==='function'){ try{ await hostedAutoStart(); }catch(e){} }
   // this computer's name: a run another computer claimed ('relay@lupa-…') isn't this one's to put back in the queue
   let host=null; if(window.desktop&&window.desktop.hostName){ try{ host=await window.desktop.hostName(); }catch(e){} }
+  let cutOff=false; // a run the restart cut off went back in the queue: saved below, which starts it again
   if(data&&Array.isArray(data.tasks)){
     state.tasks=data.tasks.map(function(t){
       const out={
@@ -67,23 +76,23 @@ store.load().then(async function(data){
         if(t.goalId){ out.goalId=t.goalId; out.goalStep=t.goalStep||null; if(t.goalWait)out.goalWait=true; }
         if(t.buyEmail&&t.buyEmail.url)out.buyEmail=t.buyEmail; // chosen product → desktop emails the buy link
         // lane = which worker gets it ('claude' here, 'local' = the mini PC); a worker claims a task before starting
-        if(t.financeSeen)out.financeSeen=true; // the local model read Finance for it: it stays off the cloud AIs after a restart too (agent/routing.js)
-        if(t.lanePick==='claude'||t.lanePick==='local')out.lanePick=t.lanePick; // the lane he, or a handoff, put it on (agent/routing.js laneOf)
-        if(t.lane==='claude'||t.lane==='local')out.lane=t.lane;if(t.routedLane==='claude'||t.routedLane==='local')out.routedLane=t.routedLane; if(typeof t.taskType==='string'&&t.taskType)out.taskType=t.taskType.slice(0,40); if((PINNED_CLOUDS.indexOf(t.cloud)!==-1||t.cloud==='claude')&&out.lane==='claude')out.cloud=t.cloud; if(t.claimedBy){ out.claimedBy=t.claimedBy; out.claimedAt=t.claimedAt||null; }
+        if(t.lane==='claude'||t.lane==='local')out.lane=t.lane; if(t.routedLane==='claude'||t.routedLane==='local')out.routedLane=t.routedLane; if(typeof t.taskType==='string'&&t.taskType)out.taskType=t.taskType.slice(0,40); if((PINNED_CLOUDS.indexOf(t.cloud)!==-1||t.cloud==='claude')&&out.lane==='claude')out.cloud=t.cloud; if(t.claimedBy){ out.claimedBy=t.claimedBy; out.claimedAt=t.claimedAt||null; }
         // this computer runs the Claude lane: its own run cut off by a restart goes back in the queue
         // (the desktop also coordinates the mini PC lane, so its interrupted runs go back too)
         // only its own runs, or one nobody has touched for 3 hours: a computer opening at 19:53 put the mini PC's six running tasks back to queued
-        if(window.desktop&&out.status==='working'&&(out.lane!=='local'||window.desktop.localStatus)&&claimIsMine(out,host))out.status='queued'; }
-      return out;
+        if(window.desktop&&(out.lane!=='local'||window.desktop.localStatus)&&requeueCutOff(out,host,Date.now()))cutOff=true; }
+      return carryTaskFields(out,t); // fields this loader doesn't handle are kept as they were saved (task-fields.js)
     });
     state.tombstones=Array.isArray(data.tombstones)?data.tombstones:[];
   }
+  state.syncBase=fmCleanBase(data&&data.syncBase); // what this device and the server last agreed on (field-merge.js)
   state.ideas=normIdeas(data&&data.ideas);
   state.hours=normHours(data&&data.hours);
   state.health=normHealth(data&&data.health); // daily health totals (health.js)
   state.kitchen=normKitchen(data&&data.kitchen); // the Kitchen tab (kitchen.js)
   rebuildSnap();
-  if(spawnMissedRecurs())persist();
+  const spawned=spawnMissedRecurs();
+  if(spawned||cutOff)persist();
   if(sweepSchool())persist(); // assignments two days past their deadline come off (school-overdue.js)
   // a first launch shows To do, Agent and Notes only; a tasks file with work in it means this install isn't new (tab-picker.js)
   if(typeof tabsKeepAllIfExisting==='function')tabsKeepAllIfExisting(state.tasks.length>0||(state.ideas.cards||[]).length>0||(state.hours.entries||[]).length>0);

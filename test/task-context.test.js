@@ -211,9 +211,57 @@ test('missingPictures: items of an order he placed himself get a picture from th
   assert.deepStrictEqual(ctx.missingPictures({}), []);
 });
 
+test('picturesByName: a grocery cart sent with no links gets its pictures from a search by name', () => {
+  const u = { cart: [
+    { name: 'Store Brand Fresh Ground Turkey (93% lean), 19.2 oz', food: true },
+    { name: 'Bananas, about 0.33 lb each', food: true, options: [{ name: 'Organic Bananas, 2 lb' }, { name: 'Plantains', image: 'https://x.com/p.jpg' }] },
+    { name: 'Eggs, 12 ct', food: true, image: 'https://x.com/e.jpg' },
+    { name: 'AA Batteries, 8 ct', food: false },
+  ] };
+  const out = ctx.picturesByName(u);
+  assert.deepStrictEqual(out.map((p) => p.name), ['Store Brand Fresh Ground Turkey', 'Bananas', 'Organic Bananas']);
+  assert.strictEqual(out[0].item, u.cart[0]); // the picture is written onto the cart's own item
+  // not a grocery cart (nothing marked food or not): a grocery store's search would find the wrong thing
+  assert.deepStrictEqual(ctx.picturesByName({ cart: [{ name: 'USB cable' }] }), []);
+  assert.deepStrictEqual(ctx.picturesByName({}), []);
+});
+
+test('dropSharedPictures: a store logo or front page on every item comes off, so each gets its own picture', () => {
+  const logo = 'https://www.instacart.com/assets/domains/warehouse/logo/12/abc.png';
+  const front = 'https://www.instacart.com/store/examplemart/storefront';
+  const u = { cart: [
+    { name: 'Tomatoes On the Vine, 24 oz', food: true, image: logo, url: front },
+    { name: 'Raspberries, 6 oz', food: true, image: logo, url: front },
+    { name: 'Eggs, 12 ct', food: true, image: 'https://x.com/e.jpg', url: 'https://x.com/eggs', options: [{ name: 'Eggs, 18 ct', image: 'https://x.com/e.jpg', url: 'https://x.com/eggs18' }] },
+    { name: 'Milk', food: true, image: 'https://x.com/same.jpg' }, { name: 'Bread', food: true, image: 'https://x.com/same.jpg' },
+  ] };
+  ctx.dropSharedPictures(u);
+  assert.deepStrictEqual(u.cart.slice(0, 2).map((it) => [it.image, it.url]), [[undefined, undefined], [undefined, undefined]]);
+  assert.strictEqual(u.cart[2].image, 'https://x.com/e.jpg'); // sizes of one product may share a picture
+  assert.strictEqual(u.cart[2].options[0].image, 'https://x.com/e.jpg');
+  assert.strictEqual(u.cart[2].url, 'https://x.com/eggs');
+  assert.strictEqual(u.cart[3].image, undefined); // one picture on two different things is neither's
+  assert.deepStrictEqual(ctx.missingPictures(u), []); // the front page is not asked for a picture
+  assert.deepStrictEqual(ctx.picturesByName(u).map((p) => p.name), ['Tomatoes On the Vine', 'Raspberries', 'Milk', 'Bread']);
+  // a lone logo comes off too
+  assert.strictEqual(ctx.dropSharedPictures({ cards: [{ name: 'Kiwi', image: logo }] }).cards[0].image, undefined);
+  assert.deepStrictEqual(ctx.dropSharedPictures({}), {});
+});
+
 test('claimLane: a task the app moved off Claude (a #legion) is claimed under the lane it is saved with', () => {
   assert.strictEqual(ctx.claimLane({ lane: 'claude', title: '#legion usb-c charger' }, 'local'), 'claude');
   assert.strictEqual(ctx.claimLane({ lane: 'local' }, 'local'), 'local');
   assert.strictEqual(ctx.claimLane({}, 'local'), 'local');
   assert.strictEqual(ctx.claimLane({ lane: 'local' }, 'claude'), 'claude'); // Claude never takes the local model's tasks this way
+});
+
+test('cleanNotes: what it was asked to keep in his Notes', () => {
+  assert.deepStrictEqual(ctx.cleanNotes({ under: ' Company  valuation ', title: 'Investment X-Ray', text: 'a\r\nb ' }),
+    [{ under: 'Company valuation', title: 'Investment X-Ray', text: 'a\nb' }]);
+  // `group` is taken for `under`; with no title the first line is the title
+  assert.deepStrictEqual(ctx.cleanNotes([{ group: 'Business', text: 'First line\nrest' }, 'Just a line', { title: '' }, null]),
+    [{ under: 'Business', title: 'First line', text: 'rest' }, { under: '', title: 'Just a line', text: '' }]);
+  assert.strictEqual(ctx.cleanNotes(null), undefined);
+  assert.strictEqual(ctx.cleanNotes([{ text: '  ' }]), undefined);
+  assert.strictEqual(ctx.cleanNotes(new Array(9).fill({ title: 'x' })).length, 5);
 });

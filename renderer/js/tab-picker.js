@@ -1,4 +1,4 @@
-/* Settings > Tabs: switch off the tabs you don't use and they leave the tab bar.
+/* Settings > Tabs: switch off the tabs you don't use and they leave the tab bar, and put the rest in the order you want.
    The same on every device he syncs (shared-settings.js), unless this one is set to keep its own: a phone may
    want fewer tabs than the computer.
    A fresh install starts with Home, To do, Agent and Notes; the rest wait in Settings > Tabs.
@@ -15,6 +15,40 @@ const TABS_START_ON=['home','list','agent','ideas'];
 const TABS_TOUCHED_KEY='tabsTouched'; // tabs the person switched by hand: the app never switches those back on for them
 // true when this launch wrote the three-tab default: init.js undoes it if the tasks file turns out to hold an older install's work
 let tabsDefaulted=false;
+
+const TABS_ORDER_KEY='tabsOrder'; // the order he put the tabs in, per device like the switches
+
+// the saved order, minus tabs that are gone, plus tabs added since: a new tab lands after the one the app lists before it
+function tabOrderMerge(saved,all){
+  const out=(Array.isArray(saved)?saved:[]).filter(function(t,i,l){ return all.indexOf(t)!==-1&&l.indexOf(t)===i; });
+  all.forEach(function(t,i){ if(out.indexOf(t)===-1)out.splice(i?out.indexOf(all[i-1])+1:0,0,t); });
+  return out;
+}
+// one place earlier (dir -1) or later (1) among the tabs that show; a tab that is off is stepped over and keeps its place
+function tabOrderMove(order,name,dir,showing){
+  const at=order.indexOf(name); if(at===-1)return order;
+  let to=at+dir;
+  while(to>=0&&to<order.length&&showing.indexOf(order[to])===-1)to+=dir;
+  if(to<0||to>=order.length)return order;
+  const out=order.slice(); out.splice(at,1); out.splice(to,0,name);
+  return out;
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { tabOrderMerge, tabOrderMove };
+
+function tabsOrderLoad(){
+  let saved=[]; try{ saved=JSON.parse(localStorage.getItem(TABS_ORDER_KEY)||'[]'); }catch(e){}
+  return tabOrderMerge(saved,TAB_PICK.map(function(p){ return p[1]; }));
+}
+function tabsOrderStore(list){ try{ if(list)localStorage.setItem(TABS_ORDER_KEY,JSON.stringify(list)); else localStorage.removeItem(TABS_ORDER_KEY); }catch(e){} }
+// TAB_PICK in his order
+function tabPickOrdered(){
+  const o=tabsOrderLoad();
+  return TAB_PICK.slice().sort(function(a,b){ return o.indexOf(a[1])-o.indexOf(b[1]); });
+}
+function applyTabsOrder(){
+  const bar=$('tabHome').parentNode;
+  tabPickOrdered().forEach(function(p){ bar.appendChild($(p[0])); });
+}
 
 function tabsOffLoad(){ try{ const l=JSON.parse(localStorage.getItem(TABS_OFF_KEY)||'[]'); return Array.isArray(l)?l:[]; }catch(e){ return []; } }
 // first launch on this device (nothing saved here yet): switch off every pickable tab but the starting ones
@@ -47,7 +81,7 @@ function applyTabsOff(atStart){
   TAB_PICK.forEach(function(p){ $(p[0]).classList.toggle('tab-off',off.indexOf(p[1])!==-1); });
   // the open tab is switched off: go to the first one still showing
   if(off.indexOf(state.activeTab)!==-1){
-    const next=TAB_PICK.filter(function(p){ return tabAvailable(p)&&off.indexOf(p[1])===-1; })[0];
+    const next=tabPickOrdered().filter(function(p){ return tabAvailable(p)&&off.indexOf(p[1])===-1; })[0];
     if(!next)return;
     if(atStart)state.activeTab=next[1]; // init.js opens it once the tasks are loaded
     else switchTab(next[1]);
@@ -69,6 +103,7 @@ function drawTabPicker(){
     inGroup.forEach(function(p){ row.appendChild(tabPickSwitch(p,off,onCount)); });
     box.appendChild(sec);
   });
+  drawTabOrder(box,avail,off);
   // with sync on, the choice above follows him to his other devices; this device can opt out
   if(typeof sharedTabsOwn==='function'&&typeof syncState!=='undefined'&&syncState.cfg&&syncState.cfg.personal){
     const lab=el('label','switch'); lab.style.marginTop='12px';
@@ -79,6 +114,42 @@ function drawTabPicker(){
     lab.appendChild(inp); lab.appendChild(track); lab.appendChild(name);
     box.appendChild(lab);
   }
+}
+// under the switches: the tabs that show, in tab-bar order, each with an arrow either side to move it
+function drawTabOrder(box,avail,off){
+  const showing=tabPickOrdered().filter(function(p){ return avail.indexOf(p)!==-1&&off.indexOf(p[1])===-1; });
+  if(showing.length<2)return;
+  const names=showing.map(function(p){ return p[1]; });
+  const sec=el('div','tab-pick-group');
+  const head=el('div','tab-pick-head'); head.textContent='Order'; sec.appendChild(head);
+  const row=el('div','tab-pick-row tab-order-row'); sec.appendChild(row);
+  showing.forEach(function(p,i){
+    const label=($(p[0]).textContent||'').trim()||p[2];
+    const item=el('span','tab-order-item');
+    [[-1,'←','earlier'],[1,'→','later']].forEach(function(a){
+      const b=el('button','tab-order-btn'); b.type='button'; b.textContent=a[1];
+      b.setAttribute('aria-label','Move '+label+' '+a[2]); b.title=b.getAttribute('aria-label');
+      b.dataset.move=p[1]+':'+a[0];
+      b.disabled=a[0]<0?i===0:i===showing.length-1;
+      b.addEventListener('click',function(){
+        tabsOrderStore(tabOrderMove(tabsOrderLoad(),p[1],a[0],names));
+        applyTabsOrder(); drawTabPicker();
+        // the picker was redrawn: keep the keyboard on the same arrow, or its twin when this one hit the end
+        const again=$('tabPicker').querySelector('[data-move="'+b.dataset.move+'"]:not(:disabled)')||$('tabPicker').querySelector('[data-move="'+p[1]+':'+(-a[0])+'"]');
+        if(again)again.focus();
+      });
+      item.appendChild(b);
+      if(a[0]<0){ const name=document.createElement('span'); name.textContent=label; item.appendChild(name); }
+    });
+    row.appendChild(item);
+  });
+  let custom=false; try{ custom=localStorage.getItem(TABS_ORDER_KEY)!==null; }catch(e){}
+  if(custom){
+    const reset=el('button','tab-order-reset'); reset.type='button'; reset.textContent='Back to the usual order';
+    reset.addEventListener('click',function(){ tabsOrderStore(null); applyTabsOrder(); drawTabPicker(); });
+    sec.appendChild(reset);
+  }
+  box.appendChild(sec);
 }
 function tabPickSwitch(p,off,onCount){
     const lab=el('label','switch');
@@ -98,6 +169,9 @@ function tabPickSwitch(p,off,onCount){
     return lab;
 }
 
-tabsOffDefault();
-applyTabsOff(true);
-drawTabPicker();
+if(typeof document!=='undefined'){
+  tabsOffDefault();
+  applyTabsOrder();
+  applyTabsOff(true);
+  drawTabPicker();
+}

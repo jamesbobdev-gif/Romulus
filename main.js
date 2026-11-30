@@ -14,6 +14,7 @@ const speak = require('./main/speak');
 const buyEmails = require('./main/buy-emails');
 const feeds = require('./main/feeds');
 const persistence = require('./main/persistence');
+const tasksFile = require('./main/tasks-file');
 const gcalSync = require('./main/gcal-sync');
 const deviceSync = require('./main/device-sync');
 const calendarAccounts = require('./main/calendar-accounts');
@@ -24,6 +25,7 @@ const agentLogMod = require('./main/agent-log');
 const usage = require('./agent/usage-limit');
 const routingMod = require('./agent/routing');
 const ai = require('./agent/ai-connections');
+const apps = require('./agent/apps'); // Settings → Apps: Notion, Todoist, Zapier… for the Agent
 const agentBrowser = require('./agent/agent-browser');
 const linkWallet = require('./agent/link-wallet');
 const taskContext = require('./agent/task-context');
@@ -58,6 +60,8 @@ const ctx = {
   documents: () => app.getPath('documents'),
   isPackaged: app.isPackaged,
   dataFile: store.dataFile, readConfig, writeConfig, agentLog: store.agentLog,
+  // the tasks file is encrypted on disk: everything reads and writes its text through these
+  readTasks: () => tasksFile.read(store.dataFile()), writeTasks: (text) => tasksFile.write(store.dataFile(), text),
   sendToRenderer: win.sendToRenderer, showWindow, newHiddenWindow: win.newHiddenWindow,
   reloadWindow: win.reloadWindow, version: app.getVersion(),
   quit: win.quit, icon: win.ICON, refreshTrayStatus,
@@ -82,7 +86,7 @@ const ctx = {
   openOverlay: () => overlay.toggle(), // the screen helper (main/overlay.js), from the tray
 };
 const modules = [trayMod, speak, feeds, persistence, gcalSync, buyEmails, deviceSync, calendarAccounts, gmailDates, lookAheadMod, triggersMod, agentLogMod,
-  usage, routingMod, ai, agentBrowser, linkWallet, taskContext, qwenBrowser, previews, runner, memoryTidy, localTools, localLane, ollamaSetup, liveView, finance, downloads, updater, overlay];
+  usage, routingMod, ai, apps, agentBrowser, linkWallet, taskContext, qwenBrowser, previews, runner, memoryTidy, localTools, localLane, ollamaSetup, liveView, finance, downloads, updater, overlay];
 const allHandlers = {};
 for (const m of modules) {
   m.init(ctx);
@@ -93,6 +97,10 @@ for (const [channel, fn] of Object.entries(allHandlers)) ipcMain.handle(channel,
 const kitchenAi = require('./main/kitchen-ai');
 kitchenAi.init(ctx);
 for (const [channel, fn] of Object.entries(kitchenAi.handlers)) ipcMain.handle(channel, fn);
+// Settings: message Romulus from Telegram, Discord, Slack, WhatsApp or iMessage (main/chat-apps.js)
+const chatApps = require('./main/chat-apps');
+chatApps.init(ctx);
+for (const [channel, fn] of Object.entries(chatApps.handlers)) ipcMain.handle(channel, fn);
 // Settings: the QR code that copies his AI keys to the phone (main/phone-ai-code.js)
 const phoneAiCode = require('./main/phone-ai-code');
 phoneAiCode.init(ctx);
@@ -138,6 +146,9 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     // every secret in config.json opened (and any still in plain text encrypted) before anything reads them
     await store.load();
+    // the key to the tasks file opened (or made), and a plain file from an older version encrypted
+    const sealedAs = await tasksFile.loadKey(store, store.dataFile());
+    if (sealedAs !== 'sealed') agentLog('tasks file: ' + (sealedAs === 'locked' ? 'its key could not be opened, so it is not being read or written' : 'no OS encryption on this computer, so it stays a plain file'));
     // Setting up another computer: drop seed-config.json (sync links, runner off) into its user-data
     // folder (%APPDATA%/tasks) before first launch. It fills in a fresh install that has no sync yet, so
     // every list shows up without setup; it never overrides. It is never bundled into the installer —

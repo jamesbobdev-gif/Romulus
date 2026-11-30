@@ -598,6 +598,14 @@ $('syncSaveBtn').addEventListener('click',function(){
       catch(e){ setSyncStatus('couldn’t set up encryption in that project: '+e.message,true); return; }
       raw.personal.v2=true;
     }
+    // a project of one's own with nothing under this key yet starts end-to-end encrypted (syncNewListPlan)
+    if(!raw.personal.v2&&!(hosted&&hostedIs(url))&&typeof syncNewListPlan==='function'&&typeof hostedSealMarkers==='function'){
+      try{
+        const plan=syncNewListPlan(await syncRpc({url:url,key:key},'sync_get',{p_sync_key:sk}),syncCryptoOk(),!!(raw.work||raw.agent||raw.school));
+        if(plan==='seal')await hostedSealMarkers({url:url,key:key},sk);
+        if(plan!=='leave')raw.personal.v2=true;
+      }catch(e){} // a project that can't take the marker (an older setup.sql): the lists sync as before, and the button stays
+    }
     clearInterval(syncState.pollTimer); clearTimeout(syncState.pushTimer);
     for(let i=0;i<40&&syncState.busy;i++)await new Promise(function(r){ setTimeout(r,250); }); // let a sync already running finish
     syncState.cfg=normalizeSyncCfg(raw);

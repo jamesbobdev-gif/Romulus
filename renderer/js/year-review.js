@@ -87,14 +87,15 @@ function yrAll(tasks,log){
 }
 
 /* → { total, byList {personal, work, school, agent}, byMonth [12], byWeekday [7] (Sunday first), busiestMonth,
-       bestDay {day, count}, streak {days, from, to}, activeDays, topTags [{name, count}], lastYear, dated } */
+       bestDay {day, count}, streak {days, from, to}, activeDays, topTags [{name, count}], lastYear, dated,
+       byHour [24], peakHour (-1 with nothing done) } */
 function tasksYear(tasks,log,year){
   const all=yrAll(tasks,log);
   const done=all.filter(function(t){ return t.done&&yrIn(t.at,year); });
-  const byList={personal:0,work:0,school:0,agent:0}, byMonth=new Array(12).fill(0), byWeekday=new Array(7).fill(0), days={}, tags={};
+  const byList={personal:0,work:0,school:0,agent:0}, byMonth=new Array(12).fill(0), byWeekday=new Array(7).fill(0), byHour=new Array(24).fill(0), days={}, tags={};
   done.forEach(function(t){
     const d=new Date(t.at);
-    byList[t.ws]++; byMonth[d.getMonth()]++; byWeekday[d.getDay()]++;
+    byList[t.ws]++; byMonth[d.getMonth()]++; byWeekday[d.getDay()]++; byHour[d.getHours()]++;
     const k=yrDayKey(t.at); days[k]=(days[k]||0)+1;
     if(t.tag)tags[t.tag]=(tags[t.tag]||0)+1;
   });
@@ -110,7 +111,7 @@ function tasksYear(tasks,log,year){
   const dated=new Array(12).fill(0);
   all.forEach(function(t){ if(t.due&&!t.suggested&&+t.due.slice(0,4)===year)dated[+t.due.slice(5,7)-1]++; });
   return {total:done.length,byList:byList,byMonth:byMonth,byWeekday:byWeekday,busiestMonth:yrMaxAt(byMonth),bestDay:bestDay,streak:streak,
-    activeDays:keys.length,topTags:yrTop(tags,5),lastYear:all.filter(function(t){ return t.done&&yrIn(t.at,year-1); }).length,
+    activeDays:keys.length,byHour:byHour,peakHour:yrMaxAt(byHour),topTags:yrTop(tags,5),lastYear:all.filter(function(t){ return t.done&&yrIn(t.at,year-1); }).length,
     dated:{total:dated.reduce(function(s,v){ return s+v; },0),byMonth:dated,busiestMonth:yrMaxAt(dated)}};
 }
 
@@ -129,6 +130,21 @@ function agentYear(tasks,log,year){
   });
   return {answers:answers,tasks:touched,finished:all.filter(function(t){ return t.done&&yrIn(t.at,year); }).length,
     byWho:yrTop(byWho,8),local:local,byMonth:byMonth,busiestMonth:yrMaxAt(byMonth),longest:longest&&longest.count>1?longest:null};
+}
+
+/* The year as one name, for the story's reveal (year-review-story.js): the first of these that fits, else the
+   steady one. t, a: tasksYear and agentYear. → null with nothing done, else { key, name, line } */
+function yearPersona(t,a){
+  if(!t||!t.total)return null;
+  const share=function(from,to){ let n=0; for(let h=from;h!==to;h=(h+1)%24)n+=t.byHour[h]; return n/t.total; };
+  const perDay=t.total/Math.max(1,t.activeDays);
+  if(a&&a.answers>=20&&a.answers>=t.total*0.5)return {key:'delegator',name:'The Delegator',line:'You handed the Agent the legwork and kept the decisions.'};
+  if(t.streak.days>=14)return {key:'streak',name:'The Streak Keeper',line:t.streak.days+' days in a row without a miss. You show up.'};
+  if(share(21,5)>=0.35)return {key:'owl',name:'The Night Owl',line:'Most of your year got done after dark.'};
+  if(share(5,9)>=0.35)return {key:'early',name:'The Early Bird',line:'Done before most people have started.'};
+  if((t.byWeekday[0]+t.byWeekday[6])/t.total>=0.4)return {key:'weekend',name:'The Weekend Warrior',line:'Saturdays and Sundays carried your year.'};
+  if(t.bestDay&&t.bestDay.count>=5&&t.bestDay.count>=perDay*4)return {key:'sprinter',name:'The Sprinter',line:'Quiet stretches, then '+t.bestDay.count+' things in a single day.'};
+  return {key:'steady',name:'The Steady Hand',line:'A few things at a time, all year long.'};
 }
 
 /* the Hours tab: → { total, byKind {school, work}, byMonth [12], busiestMonth, days } */
@@ -261,4 +277,4 @@ function reviewSample(year,now){
   return {tasks:tasks,log:log,hours:entries,accounts:accounts,kinds:{}};
 }
 
-if(typeof module!=='undefined'&&module.exports){ module.exports={reviewYearFor:reviewYearFor,tasksYear:tasksYear,agentYear:agentYear,hoursYear:hoursYear,moneyYear:moneyYear,reviewLogAdd:reviewLogAdd,reviewLogEntry:reviewLogEntry,reviewLogMerge:reviewLogMerge,reviewSample:reviewSample}; }
+if(typeof module!=='undefined'&&module.exports){ module.exports={reviewYearFor:reviewYearFor,tasksYear:tasksYear,yearPersona:yearPersona,agentYear:agentYear,hoursYear:hoursYear,moneyYear:moneyYear,reviewLogAdd:reviewLogAdd,reviewLogEntry:reviewLogEntry,reviewLogMerge:reviewLogMerge,reviewSample:reviewSample}; }

@@ -325,8 +325,8 @@ function homeDrawThread(){
   if(!homeTalk.on)$('homeInput').placeholder=open?'Reply to Romulus':'Message Romulus';
   if($('homeNewTopic'))$('homeNewTopic').hidden=!open;
   if(spoken&&homeTalk.on){ homeTalk.waitFor=0; $('homeInput').placeholder='Message Romulus'; homeSpeak(spoken,homeListen); }
-  // things to try, until a few have been sent
-  const tryBox=$('homeTry'); tryBox.textContent=''; tryBox.hidden=all.length>=3;
+  // things to try, only while the thread is empty
+  const tryBox=$('homeTry'); tryBox.textContent=''; tryBox.hidden=all.length>0;
   if(!tryBox.hidden)HOME_TRY.forEach(function(p){
     if(p[1]==='agent'&&!agentAvailable())return;
     const b=el('button','home-try-chip'+(p[1]==='agent'?' agent':''),p[0]); b.type='button'; b.title=p[1]==='agent'?'One for the Agent':'One for your list';

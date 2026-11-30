@@ -65,6 +65,14 @@ contextBridge.exposeInMainWorld('desktop', {
   // more than one account per AI: add one (base: 'claude', 'openai'...) or take one away
   aiAccountAdd: (base, label) => ipcRenderer.invoke('ai:account-add', String(base || ''), String(label || '')),
   aiAccountRemove: (acct) => ipcRenderer.invoke('ai:account-remove', String(acct || '')),
+  // Settings → Apps: the apps the Agent may use (agent/apps.js). Only names and on/off come back, never a token
+  appsStatus: () => ipcRenderer.invoke('apps:status'),
+  appsConnect: (id) => ipcRenderer.invoke('apps:connect', String(id || '')),
+  appsAdd: (url, name, token) => ipcRenderer.invoke('apps:add', String(url || ''), String(name || ''), String(token || '')),
+  appsToken: (id, token) => ipcRenderer.invoke('apps:token', String(id || ''), String(token || '')),
+  appsDisconnect: (id) => ipcRenderer.invoke('apps:disconnect', String(id || '')),
+  appsChanges: (id, on) => ipcRenderer.invoke('apps:changes', String(id || ''), !!on),
+  appsTest: (id) => ipcRenderer.invoke('apps:test', String(id || '')),
   // Claude Code on this computer: install it, sign in, look again, prove it works
   aiClaudeInstall: () => ipcRenderer.invoke('ai:claude-install'),
   aiClaudeLogin: (acct) => ipcRenderer.invoke('ai:claude-login', typeof acct === 'string' ? acct : undefined),
@@ -143,6 +151,8 @@ contextBridge.exposeInMainWorld('desktop', {
   // the Kitchen tab's Suggest meals (main/kitchen-ai.js): {pantry, recipes, aim} → {meals, via} or {why};
   // {pantry, follow: {meal, talk, said}} → {reply, meal|null, via}, a question or change on one idea
   kitchenIdeas: (req) => ipcRenderer.invoke('kitchen:ideas', req),
+  // while it's asking: the name of the AI it's waiting on now (Lupa, Groq...)
+  onKitchenAsking: (cb) => ipcRenderer.on('kitchen:asking', (_event, who) => cb(who)),
   // pantry photos (main/kitchen-ai.js): {mode: 'food'|'meal', image: {mime, b64}, pantry} → {items|meal, used, via} or {why}
   kitchenPhoto: (req) => ipcRenderer.invoke('kitchen:photo', req),
   // Settings: copy AI keys to the phone by QR code (main/phone-ai-code.js)
@@ -176,6 +186,15 @@ contextBridge.exposeInMainWorld('desktop', {
   updateGetEarly: () => ipcRenderer.invoke('update:get-early'),
   updateSetEarly: (on) => ipcRenderer.invoke('update:set-early', !!on),
   onUpdateState: (cb) => ipcRenderer.on('update:state', (_event, s) => cb(s)),
+  // Chat apps (main/chat-apps.js): message Romulus from Telegram or Discord; the tokens stay in the main process
+  chatAppsStatus: () => ipcRenderer.invoke('chatapps:status'),
+  chatAppsConnect: (app, o) => ipcRenderer.invoke('chatapps:connect', app, o),
+  chatAppsWaOpen: (rows) => ipcRenderer.invoke('chatapps:waOpen', rows),
+  chatAppsSlackManifest: () => ipcRenderer.invoke('chatapps:slackManifest'),
+  chatAppsDisconnect: (app) => ipcRenderer.invoke('chatapps:disconnect', app),
+  chatAppsSend: (app, text, replyTo) => ipcRenderer.invoke('chatapps:send', app, text, replyTo),
+  onChatAppsMessage: (cb) => ipcRenderer.on('chatapps:message', (_event, msg) => cb(msg)),
+  onChatAppsChanged: (cb) => ipcRenderer.on('chatapps:changed', () => cb()),
   // Speak on desktop: Windows dictation; partials stream in while listening
   voiceListen: () => ipcRenderer.invoke('voice:listen'),
   voiceStop: () => ipcRenderer.invoke('voice:stop'),

@@ -1,5 +1,5 @@
-/* What the app keeps on this computer, in the user-data folder: the tasks file, config.json and the
-   agent runner's diary. No Electron here: main.js passes in the folder and Electron's safeStorage. */
+/* What the app keeps on this computer, in the user-data folder: where the tasks file is (main/tasks-file.js
+   reads and writes it, encrypted), config.json and the agent runner's diary. No Electron here: main.js passes in the folder and Electron's safeStorage. */
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -18,7 +18,7 @@ function configFile() {
    the file is useless if copied off this account. Everything else stays plain so it can still be
    hand-edited; a secret typed in by hand is picked up as-is and encrypted on the next save. */
 const SECRET_KEYS = new Set(['access_token', 'refresh_token', 'id_token', 'clientSecret', 'appPassword', 'key', 'syncKey',
-  'geminiKey', 'openaiKey', 'anthropicKey', 'openrouterKey', 'xaiKey', 'groqKey', 'cloudflareKey', 'nvidiaKey', 'buyEmailUrl', 'calendarFeeds']);
+  'geminiKey', 'openaiKey', 'anthropicKey', 'openrouterKey', 'xaiKey', 'groqKey', 'cloudflareKey', 'nvidiaKey', 'buyEmailUrl', 'calendarFeeds', 'botToken', 'hookSecret']);
 const ENC = 'enc:v1:';
 
 /* A computer that runs the local model for every device (localModel.worker, on Linux) runs with nobody at it:
@@ -321,4 +321,6 @@ function agentLog(msg) {
 }
 
 module.exports = { init, dataFile, configFile, readConfig, writeConfig, flush, writing, load, sealPlainSecrets, agentLog, mapSecrets,
-  sealValue, openValue, sealAsync, openAsync, SECRET_KEYS, isSealed };
+  sealValue, openValue, sealAsync, openAsync, SECRET_KEYS, isSealed,
+  // for the tasks file's key (main/tasks-file.js)
+  sealText, openText, canEncrypt: canEncryptAsync, ownKeyMode: () => ownKeyMode(readConfig()) };

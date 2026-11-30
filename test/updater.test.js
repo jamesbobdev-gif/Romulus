@@ -20,6 +20,15 @@ test('asks before updating unless Settings says automatically', () => {
   assert.strictEqual(onAvailable('1.0.9', { updates: 'auto' }), 'download');
 });
 
+test('a computer that runs the local model with nobody at it updates by itself', () => {
+  const worker = { localModel: { worker: true } };
+  assert.strictEqual(mode(worker, 'linux'), 'auto');
+  assert.strictEqual(mode(Object.assign({ updates: 'ask' }, worker), 'linux'), 'auto');
+  assert.strictEqual(mode(worker, 'win32'), 'ask'); // someone sits at that one
+  assert.strictEqual(mode({ localModel: { worker: false } }, 'linux'), 'ask');
+  assert.strictEqual(mode({}, 'linux'), 'ask');
+});
+
 test('Not now skips that version only', () => {
   assert.strictEqual(onAvailable('1.0.9', { updateSkip: '1.0.9' }), 'skip');
   assert.strictEqual(onAvailable('1.0.10', { updateSkip: '1.0.9' }), 'offer');

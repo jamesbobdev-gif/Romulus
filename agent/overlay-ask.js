@@ -106,8 +106,17 @@ async function callOne(step, cfg, { text, image, maxTokens }, deps) {
   throw new Error('unknown');
 }
 
+/* one AI's answer, or a "timed out" error once ms have gone by (no ms: its own limit above applies) */
+function capped(p, ms) {
+  if (!(ms > 0)) return p;
+  let t;
+  return Promise.race([p, new Promise((_r, reject) => { t = setTimeout(() => reject(new Error('timed out')), ms); })])
+    .finally(() => clearTimeout(t));
+}
+
 /* {question, image: {mime, b64} | null, history, lane} → {text, via} or {why}
-   deps: {fetch, order: the cloud AIs in his order, notReady: ids turned on but not connected, local: {url, model} | null, claudeCli(text, image) → text} */
+   deps: {fetch, order: the cloud AIs in his order, notReady: ids turned on but not connected, local: {url, model} | null, claudeCli(text, image) → text,
+   stepMs: optional shorter wait for each AI, onStep(name): optional, called as each one is asked} */
 async function ask(cfg, { question, image, history, lane, maxTokens }, deps) {
   const steps = plan(cfg, { lane, order: deps.order, local: deps.local, image });
   if (!steps.length) {
@@ -118,8 +127,9 @@ async function ask(cfg, { question, image, history, lane, maxTokens }, deps) {
   const text = promptText(question, history), tried = [], raw = [];
   for (const step of steps) {
     const who = step.id === 'local' ? 'Lupa' : providers.NAMES[step.id] || step.id;
+    if (typeof deps.onStep === 'function') { try { deps.onStep(who); } catch (e) {} }
     try {
-      const out = String(await callOne(step, cfg, { text, image, maxTokens }, deps) || '').trim();
+      const out = String(await capped(callOne(step, cfg, { text, image, maxTokens }, deps), deps.stepMs) || '').trim();
       if (out) return { text: out, via: who };
       tried.push(who + ': no answer');
     } catch (e) {
@@ -207,4 +217,4 @@ function claudeCliRunner({ spawn, exe, env, dir, model }) {
   });
 }
 
-module.exports = { ask, askBoth, plan, callOne, promptText, plainError, claudeCliRunner, CLAUDE_API_MODELS }; // callOne: also "Do it" (agent/pc-control.js)
+module.exports = { ask, askBoth, plan, callOne, capped, promptText, plainError, claudeCliRunner, CLAUDE_API_MODELS }; // callOne: also "Do it" (agent/pc-control.js)

@@ -297,6 +297,12 @@ function cloudNameOf(t){
   if(!id){ const last=(Array.isArray(t.history)?t.history:[]).filter(function(h){ return h.who==='claude'&&h.lane!=='local'; }).slice(-1)[0]; id=last&&last.via; }
   return CLOUD_NAMES[id]||'Claude';
 }
+// whether a cloud AI has this task yet: you picked one on the pill, or one has answered it. A new task has none until
+// the run starts, so its line says "Picking a model" rather than naming Claude (your order may give it to another AI)
+function cloudKnown(t){
+  if(t.cloud)return true;
+  return (Array.isArray(t.history)?t.history:[]).some(function(h){ return h.who==='claude'&&h.lane!=='local'; });
+}
 const laneAsks={}; // task id → the lane a switch is waiting on your OK for (asked in the panel)
 // Retry: back in the queue now. A run still on it is stopped (Claude/Gemini), so it starts over at once
 function retryAgent(t){

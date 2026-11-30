@@ -4,6 +4,7 @@
 
 /* ── storage ── */
 const KEY = 'tasks.v1';
+const IDB_HAS = 'tasks.v1.inIdb'; // set once a save has gone into IndexedDB: a failed read there is then not a first run
 /* The phone (and a plain browser) keeps the tasks in IndexedDB: localStorage stops at about 5 MB, and a list
    that outgrew it would stop saving. The localStorage copy older versions wrote is read once, then dropped. */
 const idb={
@@ -32,12 +33,23 @@ const store = {
       if(window.desktop.loadRestored)window.desktop.loadRestored().then(function(from){ if(from)setTimeout(function(){ voiceToast('Your tasks file was damaged, so Romulus opened its backup ('+from+').',true); },1500); }).catch(function(){});
       return r?JSON.parse(r):null;
     }
-    try{
-      if(window.storage){ const r=await window.storage.get(KEY); return(r&&r.value)?JSON.parse(r.value):null; }
-      let r=null; try{ r=await idb.get(KEY); }catch(e){}
-      if(r==null)r=localStorage.getItem(KEY);
-      return r?JSON.parse(r):null;
-    }catch(e){ return null; }
+    if(window.storage){ try{ const r=await window.storage.get(KEY); return(r&&r.value)?JSON.parse(r.value):null; }catch(e){ return null; } }
+    // The phone: a read that fails is tried again, and if the tasks are known to be in there (IDB_HAS) but still
+    // can't be read, this throws, so init.js refuses to save, the way the desktop does for a file it can't read.
+    // It used to return null, which means "first run": the app opened empty and the next save wrote that over
+    // everything. Nothing ever saved there (a new install, or a browser without IndexedDB) is still a first run.
+    let r=null, readErr=null;
+    for(let i=0;i<3;i++){
+      try{ r=await idb.get(KEY); readErr=null; break; }
+      catch(e){ readErr=e; await new Promise(function(ok){ setTimeout(ok,250*(i+1)); }); }
+    }
+    if(r==null){ try{ r=localStorage.getItem(KEY); }catch(e){} }
+    if(r==null){
+      let has=false; try{ has=localStorage.getItem(IDB_HAS)==='1'; }catch(e){}
+      if(readErr&&has)throw new Error('this device’s storage could not be opened ('+String((readErr&&readErr.message)||readErr)+')');
+      return null;
+    }
+    try{ return JSON.parse(r); }catch(e){ return null; }
   },
   async save(data){
     const raw=JSON.stringify(data);
@@ -46,7 +58,7 @@ const store = {
       else if(window.storage){ await window.storage.set(KEY,raw); }
       else {
         let inDb=false; try{ await idb.set(KEY,raw); inDb=true; }catch(e){}
-        if(inDb){ try{ localStorage.removeItem(KEY); }catch(e){} }
+        if(inDb){ try{ localStorage.removeItem(KEY); localStorage.setItem(IDB_HAS,'1'); }catch(e){} } // IDB_HAS: the tasks live in IndexedDB now (load)
         else localStorage.setItem(KEY,raw);
       }
       saveWarned=false;
@@ -85,7 +97,21 @@ function applyThemeMode(mode){
    --faint is ~2.7:1, so deliberately quiet text is left alone) gets the theme's --ink or --surface,
    whichever reads, else black/white; rechecked as the screen changes, undone when Custom goes off. */
 let themeGuardObs=null, themeGuardTimer=0;
-function themeGuardRgba(s){ const m=String(s).match(/[\d.]+/g); if(!m||m.length<3)return null; return [+m[0],+m[1],+m[2],m.length>3?+m[3]:1]; }
+// reads rgb()/rgba() and also color(srgb r g b / a), which is what a color-mix() background computes to
+// (its channels run 0 to 1: read as 0 to 255 they look black, and dark text on it got turned white)
+function themeGuardRgba(s){
+  s=String(s);
+  const hex=s.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i); // a variable read raw, like --bg
+  if(hex){ const h=hex[1].length===3?hex[1].replace(/./g,'$&$&'):hex[1]; return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16),1]; }
+  const m=s.match(/[\d.]+%?/g); if(!m||m.length<3)return null;
+  const num=function(v,full){ return v.slice(-1)==='%'?parseFloat(v)/100*full:+v; };
+  if(/^\s*color\(/.test(s)){
+    if(!/^\s*color\(\s*srgb\s/.test(s))return null; // another colour space: not guessed at
+    return [num(m[0],1)*255,num(m[1],1)*255,num(m[2],1)*255,m.length>3?num(m[3],1):1];
+  }
+  if(!/^\s*rgba?\(/.test(s))return null;
+  return [num(m[0],255),num(m[1],255),num(m[2],255),m.length>3?num(m[3],1):1];
+}
 function themeGuardLum(c){ const f=function(v){ v/=255; return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4); }; return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2]); }
 function themeGuardOver(top,bot){ const a=top[3]; return [top[0]*a+bot[0]*(1-a),top[1]*a+bot[1]*(1-a),top[2]*a+bot[2]*(1-a),1]; }
 function themeGuardRatio(a,b){ const x=themeGuardLum(a), y=themeGuardLum(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); }
@@ -231,7 +257,7 @@ function schoolSurfaced(t){ const f=schoolShowFrom(t); return !f||todayStart()>=
 // which tasks a list tab shows ('list' = Human)
 function inTab(t,tab){
   const ws=taskWs(t);
-  if(tab==='agent')return ws==='agent'&&t.status!=='suggested'; // a suggestion waits on the Human tab for Accept / Deny
+  if(tab==='agent')return ws==='agent'&&t.status!=='suggested'&&!(typeof quietLook==='function'&&quietLook(t)); // a suggestion waits on the Human tab for Accept / Deny; a look at his orders runs unseen (order-match.js)
   if(tab==='school')return ws==='school';
   if(tab==='work')return ws==='work';
   if(tab==='family')return ws==='family'; // the family's list stays on its own tab
@@ -420,7 +446,9 @@ function wsDoc(ws,remoteDoc){
 // Merge one channel's remote doc into that workspace's slice of local state.
 // Per task id the newer updatedAt wins; a tombstone beats a task unless the
 // task was edited after the deletion.
-function mergeRemoteWs(remoteDoc,ws){
+// base (syncOnce only): what this device and the server last agreed on, so a change on each side of one task
+// is kept when they touched different parts of it (field-merge.js). Without it the newer copy wins whole.
+function mergeRemoteWs(remoteDoc,ws,base){
   const rTasksRaw=(remoteDoc&&Array.isArray(remoteDoc.tasks))?remoteDoc.tasks:[];
   const rTombs=(remoteDoc&&Array.isArray(remoteDoc.tombstones))?remoteDoc.tombstones:[];
   const rTasks=rTasksRaw.map(function(t){ const c=Object.assign({},t); c.ws=ws; if(!Array.isArray(c.subs))c.subs=[]; return c; });
@@ -436,8 +464,13 @@ function mergeRemoteWs(remoteDoc,ws){
       // a lane is only ever changed (switching), never removed: a newer copy that hasn't heard of it yet keeps it
       if(prev&&prev.lane&&!t.lane){ t=Object.assign({},t,{lane:prev.lane}); }
       if(prev)t=histCarry(t,prev); // the online copy comes without the old conversation: this device's stays (history-trim.js)
+      if(prev&&base)t=fmRescue(t,prev,base[t.id]); // what the older copy changed and this one didn't is put back
       byId[t.id]=t;
-    } else if(t.lane&&!prev.lane){ byId[t.id]=Object.assign({},prev,{lane:t.lane}); }
+    } else {
+      let keep=t.lane&&!prev.lane?Object.assign({},prev,{lane:t.lane}):prev;
+      if(base)keep=fmRescue(keep,t,base[t.id]);
+      if(keep!==prev)byId[t.id]=keep;
+    }
   });
   // A task lives in one list. One moved to another list (Personal → Work) is still in the old list's online
   // copy, and must not come back there: the newer copy says where it lives (a tie keeps it where it is now
@@ -452,12 +485,14 @@ function mergeRemoteWs(remoteDoc,ws){
     merged.push(byId[id]);
   });
   if(Object.keys(movedOut).length)others=others.filter(function(t){ return !movedOut[t.id]; });
-  const cutoff=Date.now()-60*86400000; // drop tombstones older than 60 days
+  // drop tombstones older than 180 days. It was 60: a phone or laptop left off for longer than that still held
+  // the tasks deleted meanwhile, found no record of the deleting, and put them back on every device.
+  const cutoff=Date.now()-180*86400000;
   const mergedTombs=Object.keys(tombs).filter(function(id){ return tombs[id]>cutoff; })
     .map(function(id){ return {id:id,deletedAt:tombs[id]}; });
   if(ws==='agent'){ // a task just turned "needs you" / "done" on another device: Claude answered
     const before={}; localWs.forEach(function(t){ before[t.id]=t.status; });
-    if(merged.some(function(t){ return before[t.id]&&before[t.id]!==t.status&&(t.status==='needs-you'||t.status==='done'); }))buzz('answer');
+    if(merged.some(function(t){ return before[t.id]&&before[t.id]!==t.status&&(t.status==='needs-you'||t.status==='done')&&!(typeof quietLook==='function'&&quietLook(t)); }))buzz('answer');
   }
   const changedLocal=canonTasks(merged)!==canonTasks(localWs)||Object.keys(movedOut).length>0;
   const upTombs=ws==='family'&&typeof familyTombs==='function'?familyTombs(mergedTombs,remoteDoc):mergedTombs; // what wsDoc sends
@@ -467,6 +502,7 @@ function mergeRemoteWs(remoteDoc,ws){
   state.tasks=others.concat(merged);
   state.tombstones=mergedTombs;
   if(changedLocal&&typeof billAlerts==='function')billAlerts(); // a bill to-do came from the computer (bill-reminders.js)
+  if(ws==='agent'&&changedLocal&&typeof cardStepSync==='function')cardStepSync(); // an answer that stops at a card or PIN step: his to-do (card-step.js)
   return {changedLocal:changedLocal,changedRemote:changedRemote};
 }
 
@@ -512,11 +548,16 @@ async function syncOnce(){
           setTimeout(startSyncLoop,0); return;
         }
         if(row.doc&&typeof markWelcomed==='function')markWelcomed(); // the account already has lists, so it was welcomed on another device
-        const r=mergeRemoteWs(row.doc,ws);
+        const r=mergeRemoteWs(row.doc,ws,state.syncBase);
+        // this list as it stands right now is what goes up (or already matches): once that is settled below, it is
+        // the agreed state the next merge compares against. Taken here, before any wait, so an edit he makes while
+        // the upload is on its way is not counted as agreed.
+        const agreed=fmSnapshot(state.tasks.filter(function(t){ return taskWs(t)===ws; }));
+        const settle=function(){ const live={}; state.tasks.forEach(function(t){ live[t.id]=1; }); state.syncBase=fmCommit(state.syncBase,agreed,live); };
         if(ws==='family'&&typeof familyNoteRemote==='function'&&await familyNoteRemote(row.doc))r.changedRemote=true; // this device's entry on it
         if(r.changedLocal)anyLocal=true;
-        if(!(r.changedRemote||!row.doc))break;
-        if(await syncPushCas(p,wsDoc(ws,row.doc),row.updatedAt))break;
+        if(!(r.changedRemote||!row.doc)){ settle(); break; }
+        if(await syncPushCas(p,wsDoc(ws,row.doc),row.updatedAt)){ settle(); break; }
         if(attempt===3)throw new Error('the list kept changing; will retry');
       }
     }catch(e){

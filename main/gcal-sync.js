@@ -8,6 +8,8 @@ let ctx = null; // { readConfig, dataFile, sendToRenderer }
 function init(c) { ctx = c; }
 const readConfig = () => ctx.readConfig();
 const dataFile = () => ctx.dataFile();
+// the tasks file's text: it is encrypted on disk (main/tasks-file.js), so main.js hands the reader in
+const readTasks = () => (ctx.readTasks ? ctx.readTasks() : fs.readFileSync(ctx.dataFile(), 'utf8'));
 
 function addDays(dateStr, n) {
   const [y, m, d] = dateStr.split('-').map(Number);
@@ -55,7 +57,7 @@ async function performSyncOnce() {
   if (!(cfg.calAccounts || []).length) return [];
   const target = calendars.pushTarget(); // 'acct|calendar' tasks go onto, or null (then the app's events come off)
   let saved;
-  try { saved = JSON.parse(fs.readFileSync(dataFile(), 'utf8')); } catch (e) { return []; }
+  try { saved = JSON.parse(readTasks()); } catch (e) { return []; }
   const tasks = Array.isArray(saved.tasks) ? saved.tasks : [];
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const changed = [];
@@ -90,11 +92,11 @@ async function performSyncOnce() {
     // the file as it is now, instead of putting back the copy read at the start
     try {
       const file = dataFile();
-      const latest = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const latest = JSON.parse(readTasks());
       const ids = new Map(changed.map((t) => [t.id, t]));
       for (const t of Array.isArray(latest.tasks) ? latest.tasks : []) if (ids.has(t.id)) { t.googleEventId = ids.get(t.id).googleEventId; t.calRef = ids.get(t.id).calRef; }
-      fs.writeFileSync(file + '.tmp', JSON.stringify(latest));
-      fs.renameSync(file + '.tmp', file);
+      if (ctx.writeTasks) ctx.writeTasks(JSON.stringify(latest));
+      else { fs.writeFileSync(file + '.tmp', JSON.stringify(latest)); fs.renameSync(file + '.tmp', file); }
     } catch (e) { console.error('calendar sync: could not save event ids:', e.message); }
   }
   ctx.sendToRenderer('gcal:sync-done', changed.map((t) => ({ id: t.id, googleEventId: t.googleEventId, calRef: t.calRef || null })));

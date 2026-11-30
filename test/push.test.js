@@ -31,6 +31,8 @@ test('only an answer the page put on an open Agent task sends a notification', (
   assert.ok(!push.pushWants(agentTask({ ws: 'personal' }), u), 'not an Agent task');
   assert.ok(!push.pushWants(agentTask({ done: true }), u), 'checked off');
   assert.ok(!push.pushWants(agentTask({ parked: true }), u), 'set aside');
+  assert.ok(!push.pushWants(agentTask({ orderLook: 'instacart', status: 'done', note: 'No new orders.' }), { status: 'done', note: 'No new orders.' }), 'a look at his orders says nothing');
+  assert.ok(push.pushWants(agentTask({ orderLook: 'instacart' }), u), 'unless it needs him');
   assert.ok(!push.pushWants(agentTask({ status: 'queued' }), u), 'handed on or queued again');
   assert.ok(!push.pushWants(agentTask(), { handoff: 'crashed' }), 'passed to the next AI');
   assert.ok(!push.pushWants(agentTask({ note: 'an older answer' }), u), 'the page dropped this answer');

@@ -27,6 +27,8 @@ function init(c) {
 }
 const readConfig = () => ctx.readConfig();
 const dataFile = () => ctx.dataFile();
+// the tasks file's text: it is encrypted on disk (main/tasks-file.js), so main.js hands the reader in
+const readTasks = () => (ctx.readTasks ? ctx.readTasks() : fs.readFileSync(ctx.dataFile(), 'utf8'));
 const sendToRenderer = (ch, p) => ctx.sendToRenderer(ch, p);
 
 // private words: checked before his rules (only a #claude tag beats them); a match always stays on the mini PC
@@ -174,7 +176,7 @@ function isClaudeLane(t) { return laneOf(t) === 'claude'; }
 // the task's type and how likely the lane it went to is to do it well, for the "Routed" note: {type, note}
 function routeInfo(t, lane) { const type = learn.typeOf(t); return { type, note: learn.describe(type, lane) }; }
 // every save: count what finished and what he switched off a lane (agent/route-learn.js)
-function learnFrom(raw) { try { learn.learn(raw != null ? raw : fs.readFileSync(dataFile(), 'utf8')); } catch (e) {} }
+function learnFrom(raw) { try { learn.learn(raw != null ? raw : readTasks()); } catch (e) {} }
 
 /* d1 sees new Agent tasks before they're routed. false = it's still looking (both runs are scheduled again
    once it's done); true = go ahead (decided, or d1 isn't available and the rules decide alone) */
@@ -183,9 +185,9 @@ function decided(raw) {
   if (deciding) return false;
   if (!decider.usable()) return true;
   let data;
-  try { data = JSON.parse(raw != null ? raw : fs.readFileSync(dataFile(), 'utf8')); } catch (e) { return true; }
+  try { data = raw != null ? require('./util').parseDoc(raw) : JSON.parse(readTasks()); } catch (e) { return true; }
   const fresh = (Array.isArray(data.tasks) ? data.tasks : []).filter((t) => t.ws === 'agent' && !t.done && (t.status || 'queued') === 'queued' &&
-    !t.lane && !t.financeSeen && String(t.title || '').trim() && !decider.get(t));
+    !t.lane && !t.financeSeen && String(t.title || '').trim() && !decider.get(t)).map((t) => structuredClone(t)); // its own copies: the parsed save is shared
   if (!fresh.length) return true;
   deciding = true;
   decider.decide(fresh).finally(() => { deciding = false; ctx.scheduleAgentRun(); ctx.scheduleLocalRun(); });
