@@ -34,6 +34,7 @@ const { enrichOption, pagePreviewImage } = require('./previews');
 const standing = require('./standing');
 const goals = require('./goals');
 const linkWallet = require('./link-wallet');
+const sitOut = require('./sit-out');
 const calendars = require('./calendars');
 
 // Claude comes after the AI being asked: what it can't do goes to Claude, rather than back to him as needs-you
@@ -54,7 +55,8 @@ const dataFile = () => ctx.dataFile();
 const agentLog = (m) => ctx.agentLog(m);
 const sendToRenderer = (ch, p) => ctx.sendToRenderer(ch, p);
 
-const AGENT_GRACE_MS = 8 * 1000;        // let a burst of edits settle first
+const AGENT_GRACE_MS = 3 * 1000;        // let a burst of edits settle first
+const REPLY_GRACE_MS = 1000;            // his answer to a question is sent whole: it starts right away
 const { groceryBrief, groceryChanges, groceryListFor, lastOrderFor, ebtBrief, isGroceryRun, macroBrief, macroChanges, knownOrders, asksPantryFill, emptyPantryClaim, foodBrief, weightBrief } = require('./grocery');
 const mailSend = require('./mail-send');
 const triggers = require('./triggers');
@@ -153,12 +155,13 @@ function scheduleAgentRun(raw) {
     if (!usage.isHolding()) holdForUsage(queued.map((t) => t.id), usage.blockedUntil() - 60 * 1000);
     return;
   }
-  if (!agentTimer) agentLog('queued: ' + n + ' task(s), starting in ' + (AGENT_GRACE_MS / 1000) + 's');
+  const grace = queued.every((t) => t.reply) ? REPLY_GRACE_MS : AGENT_GRACE_MS;
+  if (!agentTimer) agentLog('queued: ' + n + ' task(s), starting in ' + (grace / 1000) + 's');
   clearTimeout(agentTimer);
   agentTimer = setTimeout(() => {
     agentTimer = null;
     startAgentRun().catch((e) => { agentProc = null; agentLog('run crashed: ' + (e && e.stack || e)); });
-  }, AGENT_GRACE_MS);
+  }, grace);
 }
 function failAgentTasks(ids, why) {
   sendToRenderer('agent:results', ids.map((id) => ({ id, status: 'needs-you',
@@ -196,8 +199,12 @@ async function startAgentRun() {
   const queuedKey = queued.map((t) => t.id).sort().join(',');
   if (queuedKey === agentLastKey && Date.now() - agentLastAt < AGENT_RETRY_MS) { agentLog('skip: same queue failed recently'); return; }
   agentProc = 'claiming'; // hold the lock while we talk to the server
+  // where the time before the first AI is asked goes, for the log
+  const t0 = Date.now(), took = []; let lapAt = t0;
+  const lap = (what) => { const ms = Date.now() - lapAt; lapAt = Date.now(); if (ms >= 1000) took.push(what + ' ' + Math.round(ms / 1000) + 's'); };
   let tasks;
   try { tasks = await claimAgentTasks(queued); } finally { agentProc = null; }
+  lap('claim');
   if (!tasks.length) { agentLog('skip: every queued task was taken by another worker'); return; }
   const ids = tasks.map((t) => t.id).sort();
   agentLastKey = ids.join(','); agentLastAt = Date.now();
@@ -205,8 +212,9 @@ async function startAgentRun() {
   const exe = claudeExe({ agentRunner: cfg });
   let rules;
   try { rules = fs.readFileSync(path.join(__dirname, 'instant-prompt.md'), 'utf8'); } catch (e) { agentLog('cannot read instructions: ' + e.message); return; }
-  const prefs = await agentRow(':prefs');
-  const standingText = await agentRow(':standing'); // steps he said yes to once and for all (agent/standing.js)
+  // steps he said yes to once and for all (agent/standing.js)
+  const [prefs, standingText] = await Promise.all([agentRow(':prefs'), agentRow(':standing')]);
+  lap('preferences');
   // photos the user attached (this reply + the latest few earlier ones) → ./attachments/<task>/ so
   // Claude can open them with its Read tool; only files from his own attachments bucket
   const workDir = path.join(ctx.documents(), 'Claude Agent');
@@ -243,6 +251,7 @@ async function startAgentRun() {
     if (files.length) photos[t.id] = files;
   }
   if (Object.keys(photos).length) agentLog('photos for Claude: ' + Object.values(photos).reduce((n, f) => n + f.length, 0));
+  lap('photos');
   const calendar = tasks.some(wantsCalendar) ? await calendarForAgent() : null;
   if (calendar) agentLog('calendar: ' + calendar.events.length + ' event(s) handed over');
   let allTasks = [], kitchen;
@@ -269,6 +278,7 @@ async function startAgentRun() {
   const nearMe = tasks.filter((t) => wantsNearby(t, allSkills)).map((t) => t.id);
   const here = nearMe.length ? await where.hereNow().catch(() => null) : null;
   if (nearMe.length) agentLog(here ? 'location: handed over (±' + (here.accuracyM || '?') + ' m)' : 'location: unavailable (Windows location off?)');
+  lap('calendar, groceries, location');
   const brief = tasks.map((t, i) => ({ id: t.id, n: tasks.length > 1 ? i + 1 : undefined, title: t.title, due: t.due, dueTime: t.dueTime, tag: t.tag,
     photos: photos[t.id] || undefined, // files to open with the Read tool (paths relative to your working folder)
     note: t.note || null, reply: t.reply || null,
@@ -347,6 +357,7 @@ async function startAgentRun() {
   const browserCfg = mailRun || cfg.browser === false ? null : await prepareAgentBrowser().catch((e) => { agentLog('browser: ' + e.message); return null; });
   // his Link wallet, for a store with no saved card (agent/link-wallet.js): where the launcher finds it, and what Claude is told
   const link = browserCfg ? await linkWallet.forRun().catch((e) => { agentLog('link: ' + e.message); return null; }) : null;
+  lap('browser and Link');
   if (link) agentLog('link wallet: on' + (link.test ? ' (test mode)' : ''));
   // ...they get his mail tools instead, whichever AI answers. Send and trash only when his yes started this run:
   // one task, and his latest reply is the yes to its ask (a yes never unlocks them for another task)
@@ -370,7 +381,10 @@ async function startAgentRun() {
   // answered. A task already on an AI (pinned = the pill, or whoever answered it last) tries that one
   // first; its pill follows whichever AI takes over. (Inbox runs: his order, each with the Gmail tools.)
   // (his extra accounts are entries of their own: Claude 2 takes over when Claude is out of usage)
-  const order = runOrder({ order: cloudOrder({ accounts: true }), pinned, mailRun, ready: cloudReady });
+  // one that failed a short while ago (out of usage, a bad key, timed out) sits this run out (agent/sit-out.js)
+  const fullOrder = runOrder({ order: cloudOrder({ accounts: true }), pinned, mailRun, ready: cloudReady });
+  const order = sitOut.pick(fullOrder);
+  if (order.length < fullOrder.length) agentLog('not asking ' + sitOut.skipped(fullOrder).map(nameOf).join(', ') + ': failed a short while ago');
   if (!order.length) { failAgentTasks(ids, pinned ? providers.NAMES[pinned] + ' isn’t set up: connect it in Settings → AI connections' : 'no AI is connected: turn one on in Settings → AI connections'); agentLastKey = ''; return; }
   if (pinned && order[0] !== pinned) agentLog(providers.NAMES[pinned] + ' isn’t set up: trying the others');
   let pending = ids.slice(), claudeResetAt = null, lastWhy = 'no usable answer', tries = 0;
@@ -382,6 +396,8 @@ async function startAgentRun() {
   const openIds = allTasks.filter((t) => t.ws === 'agent' && !t.done && t.status !== 'done').map((t) => t.id);
   const startTab = browserCfg ? await taskTabs.startRun(ids, openIds).catch(() => null) : null;
   let endPageP = null;
+  lap('tabs');
+  if (Date.now() - t0 >= 3000) agentLog('ready after ' + Math.round((Date.now() - t0) / 1000) + 's' + (took.length ? ' (' + took.join(', ') + ')' : ''));
   agentProc = 'running'; runIds = ids; runRetried = false;
   // a run must not be cut off by this computer idling to sleep. A closed lid (or Modern Standby with the screen
   // off) still freezes it: a beat that comes late tells us, and then the run starts over once it's awake, with
@@ -474,6 +490,7 @@ async function startAgentRun() {
         : (r.why || 'no usable answer');
       if (!offline(r)) wasOnline = true;
       if (runRetried) { agentLog(name + ' stopped: he pressed Retry'); break; }
+      if (base !== 'claude') sitOut.note(id, r, { offline: offline(r) });
       agentLog(name + ': ' + lastWhy + (isLast ? '' : ', trying the next one'));
     }
   } finally {

@@ -21,7 +21,8 @@ function init(c) {
 const readConfig = () => ctx.readConfig();
 const writeConfig = (c) => ctx.writeConfig(c);
 const agentLog = (m) => ctx.agentLog(m);
-const scheduleAgentRun = () => ctx.scheduleAgentRun();
+// every caller here is a change to his AI connections: the ones sitting out after a failure get asked again (agent/sit-out.js)
+const scheduleAgentRun = () => { require('./sit-out').clear(); ctx.scheduleAgentRun(); };
 const handlers = {};
 const handle = (ch, fn) => { handlers[ch] = fn; };
 /* extra accounts (agent/ai-accounts.js): the config a run on one uses, and what it's called */

@@ -250,6 +250,7 @@ async function claimSealed(a, id, worker, lane) {
    task on the local model's lane is ever claimed by Claude */
 const claimLane = (t, lane) => (lane === 'local' && t && t.lane === 'claude' ? 'claude'
   : lane === 'claude' && t && t.lane === 'local' && !t.financeSeen && require('./study-plan').isStudy(t) ? 'local' : lane);
+const CLAIM_WAITS = [1000, 2000, 5000];
 // claim on the server first (atomic: only one worker can win a queued task) → the tasks we may run
 async function claimAgentTasks(tasks, lane = 'claude') {
   const a = supabase.channel(readConfig());
@@ -259,8 +260,8 @@ async function claimAgentTasks(tasks, lane = 'claude') {
   for (const t of tasks) {
     let ok = null;
     const as = claimLane(t, lane);
-    for (let i = 0; i < 3 && ok !== true; i++) { // our own reply may still be uploading: try a few times
-      if (i) await new Promise((r) => setTimeout(r, 4000));
+    for (let i = 0; i < 4 && ok !== true; i++) { // our own reply may still be uploading: try a few times, soon at first
+      if (i) await new Promise((r) => setTimeout(r, CLAIM_WAITS[i - 1]));
       if (a.v2) { ok = await claimSealed(a, t.id, worker, as); if (ok === null) break; continue; }
       try {
         const r = await fetch(supabase.base(a) + '/rpc/agent_claim_task', {
