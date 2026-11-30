@@ -99,6 +99,7 @@ function kpFoodAdd(){
     names.push(p.name+(p.qty!=null?', '+p.qty+(p.unit?' '+p.unit:''):''));
   });
   const added=stockPantry(state.kitchen,names,Date.now(),uid);
+  if(typeof kitchenBackIn==='function')kitchenBackIn(added);
   // a picture of just one food: that is the item's picture too, kept like one he took of it (kitchen.js kSetOwnPic)
   const ask=f.askId&&(state.kitchen.asks||[]).find(function(a){ return a.id===f.askId; });
   const shot=f.items.length===1&&added.length===1?(ask&&ask.url)||(!f.askId&&kpUI.foodFile)||null:null;

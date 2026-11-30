@@ -9,7 +9,7 @@
    state.kitchen = {items, recipes, asks, ideas, extra, tombstones}
      extra:  what he put on the shopping list himself, shaped like an item
      item:   {id, name, qty (number, or null = "some, amount not known"), unit, where? (fridge, freezer or cupboard), updatedAt}
-     recipe: {id, name, ingredients:[{name, qty|null, unit}], servings? (how many the ingredients make, when more than 1),
+     recipe: {id, name, ingredients:[{name, qty|null, unit}], servings? (how many meals the ingredients make, when more than 1),
               steps? ([how to make it, one line each]), liked, planned, made:['YYYY-MM-DD'], updatedAt}
      ideas:  the last meals his AIs suggested {at, via, aim, meals}, or null: kept so they're still there after a
              restart, and synced so the phone shows them too
@@ -66,7 +66,9 @@ function sameFood(a,b){
   const wa=ka.split(' '), wb=kb.split(' ');
   const short=wa.length<=wb.length?wa:wb, long=short===wa?wb:wa;
   // the shorter name's words are all in the longer one, and they name the same thing (the last word)
-  return short[short.length-1]===long[long.length-1]&&short.every(function(w){ return long.indexOf(w)!==-1; });
+  // "tomatoes on the vine", "tuna in water": the thing is named before on / in / with
+  const head=function(w){ const i=w.findIndex(function(x,n){ return n>0&&(x==='on'||x==='in'||x==='with'); }); return (i===-1?w:w.slice(0,i)).slice(-1)[0]; };
+  return head(short)===head(long)&&short.every(function(w){ return long.indexOf(w)!==-1; });
 }
 // always in the kitchen: never missing, never used up
 const KITCHEN_STAPLES=['salt','pepper','black pepper','salt and pepper','water','ice'];
@@ -544,8 +546,17 @@ function pantryRanOut(k,names,now){
   return gone;
 }
 
+// food just put in the pantry isn't "ran out" on his grocery list (items {name, out}) any more → how many it cleared
+function kBackIn(list,names){
+  let n=0;
+  (list||[]).forEach(function(x){
+    if(x.out&&(names||[]).some(function(f){ return sameFood(String(x.name).split(',')[0],f); })){ x.out=false; n++; }
+  });
+  return n;
+}
+
 if(typeof module!=='undefined'&&module.exports){
-  module.exports={parseIngredient:parseIngredient,kPantryLines:kPantryLines,kConvert:kConvert,sameFood:sameFood,foodKey:foodKey,normKitchen:normKitchen,
+  module.exports={kBackIn:kBackIn,parseIngredient:parseIngredient,kPantryLines:kPantryLines,kConvert:kConvert,sameFood:sameFood,foodKey:foodKey,normKitchen:normKitchen,
     mergeKitchenDocs:mergeKitchenDocs,ingredientStatus:ingredientStatus,kIdeasCanMake:kIdeasCanMake,kIdeaShown:kIdeaShown,kIdeaFollowed:kIdeaFollowed,kKeepTalked:kKeepTalked,suggestMeals:suggestMeals,cookRecipe:cookRecipe,
     shoppingList:shoppingList,planNeeds:planNeeds,addToShop:addToShop,dropFromShop:dropFromShop,shopRowGone:shopRowGone,stockPantry:stockPantry,pantryRanOut:pantryRanOut,kFmtQty:kFmtQty,usePantry:usePantry,pantryAskTodo:pantryAskTodo,pantryAnswers:pantryAnswers,askToServe:askToServe,pruneAsks:pruneAsks,
     uncookRecipe:uncookRecipe,kPlaceOf:kPlaceOf,kNudge:kNudge,kMatch:kMatch,kScale:kScale,kSized:kSized,kFixSized:kFixSized,kSteps:kSteps,saveAgentRecipe:saveAgentRecipe};
@@ -556,8 +567,13 @@ if(typeof document!=='undefined'){
 
 // portions: {recipe id: servings he's making this time}; findItem, findRec: what he typed in the two Find boxes
 // undo: foods he marked out, last first; going: pantry ids tapped dark, waiting a moment before they leave
-const kitchenUI={view:'meals',follow:{},editing:null,recipeFilter:'all',afterCook:null,ideasBusy:false,ideasWhy:'',ideasQuiet:false,ideaOpen:{},aim:'',portions:{},findItem:'',findRec:'',undo:[],going:{},shown:{}};
+const kitchenUI={view:'meals',follow:{},editing:null,recipeFilter:'all',afterCook:null,ideasBusy:false,ideasWhy:'',ideasQuiet:false,ideaOpen:{},aim:'',portions:{},findItem:'',findRec:'',undo:[],going:{},shown:{},asking:''};
 function kSave(){ persist(); renderKitchen(); }
+// while meal ideas or a follow-up are being asked: which AI it's waiting on now (main/kitchen-ai.js, a minute each)
+if(window.desktop&&window.desktop.onKitchenAsking)window.desktop.onKitchenAsking(function(who){
+  kitchenUI.asking=String(who||'').slice(0,40);
+  if(kitchenUI.ideasBusy||Object.keys(kitchenUI.follow).some(function(k){ return kitchenUI.follow[k].busy; }))renderKitchen();
+});
 const kBrokenPics=new Set(); // pantry pictures that would not load this session; pantry-pictures.js replaces them
 function kTomb(id){ state.kitchen.tombstones.push({id:id,deletedAt:Date.now()}); }
 
@@ -614,6 +630,13 @@ function kitchenToGroceries(entries){
   });
   t.list=list; touch();
   return entries.length;
+}
+// he put these in the pantry himself (typed or from a photo): they're not "ran out" on the grocery list any more
+function kitchenBackIn(names){
+  const t=typeof groceryTask==='function'?groceryTask():null;
+  if(!t)return;
+  const list=normList(t.list);
+  if(kBackIn(list,names)){ t.list=list; touch(); }
 }
 // or as a to-do with a checklist, for the store run he does himself
 function kitchenToTodo(entries,meals){
@@ -716,6 +739,7 @@ function kBuild(view){
       if(more!=null)p.qty=kRound(p.qty+more); else if(i.qty!=null&&p.qty==null){ p.qty=i.qty; p.unit=i.unit; }
       p.updatedAt=now;
     });
+    kitchenBackIn(lines.map(function(i){ return i.name; }));
     inp.value=''; kSave(); $('kitAddItem').focus();
   };
   $('kitAddItemBtn').addEventListener('click',addItem);
@@ -817,12 +841,14 @@ function kPlanBtn(r){
   });
   return b;
 }
-// how many servings he's making: what he picked on the card, or what the recipe is written for
+// how many meals he's making: what he picked on the card, or what the recipe is written for.
+// (The stored field is still called servings; one serving is one meal.)
 function kPortion(r){ return kitchenUI.portions[r.id]||r.servings||1; }
+function kMeals(n){ return n+(n===1?' meal':' meals'); }
 function kPortionBox(r){
-  const l=el('label','kit-check kit-portion','Servings');
+  const l=el('label','kit-check kit-portion','Meals');
   const i=el('input','sm kit-serv'); i.type='number'; i.min='1'; i.max='99'; i.inputMode='numeric'; i.value=kPortion(r);
-  i.title='Servings you’re making';
+  i.title='Meals you’re making';
   i.addEventListener('change',function(){
     const n=Math.round(Number(i.value));
     if(n>=1&&n<100&&n!==(r.servings||1))kitchenUI.portions[r.id]=n; else delete kitchenUI.portions[r.id];
@@ -840,7 +866,7 @@ function kRecipeDrop(r,btns,card){
   btns.appendChild(b);
   const panel=el('div','kit-drop'); panel.hidden=!open;
   const ings=kScale(r.ingredients,kPortion(r)/(r.servings||1));
-  panel.appendChild(el('div','kit-k','Ingredients'+(kPortion(r)>1?' for '+kPortion(r)+' servings':'')));
+  panel.appendChild(el('div','kit-k','Ingredients'+(kPortion(r)>1?' for '+kMeals(kPortion(r)):'')));
   const ul=document.createElement('ul'); ul.className='kit-drop-ings';
   ings.forEach(function(i){ ul.appendChild(el('li','',fmtIngredient(i))); });
   panel.appendChild(ul);
@@ -999,7 +1025,7 @@ async function kAskIdeas(auto){
     kitchenUI.ideasWhy=''; kSave(); if(auto!==true)voiceToast('Sent to your computer to think of meals');
     return;
   }
-  kitchenUI.ideasBusy=true; kitchenUI.ideasWhy=''; renderKitchen();
+  kitchenUI.ideasBusy=true; kitchenUI.ideasWhy=''; kitchenUI.asking=''; renderKitchen();
   if(kitchenUI.aim.trim()&&typeof kAimSave==='function')kAimSave(kitchenUI.aim);
   try{
     const k=state.kitchen;
@@ -1031,7 +1057,7 @@ async function kAskFollow(m){
     state.kitchen.asks.push({id:uid(),mode:'ideas',meal:m.name,url:'',said:said,from:kpMe(),at:now,updatedAt:now,state:'waiting',reader:'',readAt:0,why:''});
     f.text=''; kSave(); return;
   }
-  f.busy=true; renderKitchen();
+  f.busy=true; kitchenUI.asking=''; renderKitchen();
   try{
     const r=await window.desktop.kitchenIdeas({pantry:state.kitchen.items.map(function(i){ return {name:i.name,qty:i.qty,unit:i.unit}; }),
       follow:{meal:{name:m.name,why:m.why,ingredients:m.ingredients,steps:m.steps},talk:m.talk||[],said:said}});
@@ -1054,7 +1080,7 @@ function kDrawFollow(m,card,can){
   box.placeholder='Ask or change it: add rice, make it spicier'; box.setAttribute('aria-label','Ask about '+m.name);
   box.addEventListener('input',function(){ f.text=box.value.slice(0,300); });
   box.addEventListener('keydown',function(e){ if(e.key==='Enter')kAskFollow(m); });
-  const go=el('button','ghost',f.busy?'Thinking…':waiting?'Asked your computer…':'Ask');
+  const go=el('button','ghost',f.busy?(kitchenUI.asking?'Asking '+kitchenUI.asking+'…':'Thinking…'):waiting?'Asked your computer…':'Ask');
   go.disabled=f.busy||waiting;
   go.addEventListener('click',function(){ kAskFollow(m); });
   form.appendChild(box); form.appendChild(go); card.appendChild(form);
@@ -1071,7 +1097,7 @@ function kDrawIdeas(){
   // one line and nothing else: the aim box and the button
   const head=el('div','kit-ideas-head');
   const busy=kitchenUI.ideasBusy;
-  const go=el('button','btn-accent kit-ideas-go'+(busy||waiting?' kit-spin':''),busy?'Thinking':waiting?'Asked your computer':ideas?'New ideas':'Suggest meals');
+  const go=el('button','btn-accent kit-ideas-go'+(busy||waiting?' kit-spin':''),busy?(kitchenUI.asking?'Asking '+kitchenUI.asking:'Thinking'):waiting?'Asked your computer':ideas?'New ideas':'Suggest meals');
   go.disabled=busy||waiting||!state.kitchen.items.length; go.hidden=!can;
   go.addEventListener('click',function(){ kitchenUI.ideasWhy=''; kitchenUI.ideasQuiet=false; kAskIdeas(); });
   const aim=document.createElement('input'); aim.className='sm kit-aim'; aim.id='kitAim'; aim.value=kitchenUI.aim; aim.hidden=!can;
@@ -1089,6 +1115,7 @@ function kDrawIdeas(){
   if(waiting)kpDrawWaiting('ideas',box); // kitchen-photo.js
   kAutoIdeas();
   if(kitchenUI.ideasBusy&&!ideas)box.appendChild(kEmpty('Thinking of meals…'));
+  if(kitchenUI.ideasBusy)box.appendChild(el('div','kit-hint','Each AI gets up to a minute; a slow one is skipped for the next.'));
   if(kitchenUI.ideasWhy)box.appendChild(kEmpty(kitchenUI.ideasWhy));
   const fit=ideas?ideas.meals.filter(function(m){ return kIdeaShown(state.kitchen.items,m); }):[]; // the pantry may have changed since
   if(ideas&&!fit.length)box.appendChild(kEmpty('None fit your pantry now. Ask for new ideas.'));
@@ -1311,10 +1338,11 @@ function kDrawRecipes(){
     const card=el('div','kit-card');
     const top=el('div','kit-card-top'); top.appendChild(el('span','kit-card-name',r.name)); top.appendChild(kLikeBtn(r)); card.appendChild(top);
     card.appendChild(el('div','kit-card-sub',r.ingredients.map(fmtIngredient).join(', ')||'No ingredients yet'));
-    if(r.steps&&r.steps.length){ const ol=document.createElement('ol'); ol.className='kit-idea-steps'; r.steps.forEach(function(s){ ol.appendChild(el('li','',s)); }); card.appendChild(ol); }
-    const meta=[r.servings?'makes '+r.servings+' servings':'',r.made.length?kLastMade(r):''].filter(Boolean).join(' · ');
+    const meta=[r.servings?'makes '+kMeals(r.servings):'',r.made.length?kLastMade(r):''].filter(Boolean).join(' · ');
     if(meta)card.appendChild(el('div','kit-card-meta',meta));
     const btns=el('div','kit-card-btns'); btns.appendChild(kPlanBtn(r));
+    card.appendChild(btns);
+    kRecipeDrop(r,btns,card); // Show recipe: ingredients and steps open under the card
     const ed=iconBtn(I.pen,'Edit '+r.name); ed.addEventListener('click',function(){ kEditRecipe(r); }); btns.appendChild(ed);
     const del=iconBtn(I.x,'Delete '+r.name); del.addEventListener('click',function(){
       if(!confirm('Delete the recipe "'+r.name+'"?'))return;
@@ -1322,7 +1350,6 @@ function kDrawRecipes(){
       if(kitchenUI.editing===r.id)kEditRecipe(null);
       kSave(); });
     btns.appendChild(del);
-    card.appendChild(btns);
     box.appendChild(card);
   });
 }

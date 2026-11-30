@@ -21,11 +21,11 @@ const ppPantryLines=function(pantry){
 function pantryPhotoPrompt(mode,pantry,said){
   if(mode==='meal'&&said){
     return 'One person just made this at home, in his own words: "'+ppClean(said,300)+'". Work out which foods '+
-      'from his pantry went into it and about how much, for one serving unless he says more.\n'+
+      'from his pantry went into it and about how much, for one meal unless he says more.\n'+
       '- Use the pantry names exactly as written below. Leave out salt, pepper, water and oil, and anything '+
       'not in the pantry.\n'+
       '- Amounts are short and shopping-style: "6 oz", "1 cup", "2" (for eggs, tortillas, slices). Use his '+
-      'amount when he gives one, otherwise a usual serving. Use the same kind of unit the pantry uses for that '+
+      'amount when he gives one, otherwise a usual amount for one meal. Use the same kind of unit the pantry uses for that '+
       'food when you can.\n'+
       '- sure is true only when he named that food, or it is plainly the main part of the dish he named. A '+
       'sauce, spice or side you are guessing at is sure: false.\n'+

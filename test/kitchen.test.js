@@ -27,6 +27,16 @@ test('the same food under different names, but not a different food', () => {
   assert.ok(k.sameFood('ground beef', 'beef'));
   assert.ok(!k.sameFood('rice vinegar', 'rice'));
   assert.ok(!k.sameFood('milk', 'milk chocolate'));
+  assert.ok(k.sameFood('Tomatoes', 'tomatoes on the vine'));
+  assert.ok(k.sameFood('tuna', 'Tuna in water'));
+  assert.ok(!k.sameFood('vine', 'tomatoes on the vine'));
+  assert.ok(!k.sameFood('tomato', 'tuna in tomato sauce'));
+});
+
+test('food put in the pantry is no longer "ran out" on the grocery list', () => {
+  const list = [{ name: 'Tomatoes, fresh (about 2 lb)', out: true }, { name: 'Chicken breast, boneless skinless', out: true }, { name: 'Apples', out: false }];
+  assert.strictEqual(k.kBackIn(list, ['tomatoes on the vine', 'apples']), 1);
+  assert.deepStrictEqual(list.map((x) => x.out), [false, true, false]);
 });
 
 test('units convert within weight or volume only', () => {

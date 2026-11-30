@@ -113,6 +113,24 @@ test('the chat so far goes along as text', () => {
   assert.match(promptText('', []), /What's on my screen/);
 });
 
+test('stepMs: a stuck AI is passed over for the next one, and onStep hears each name as it is asked', async () => {
+  const stuck = async (url, o) => {
+    if (new URL(url).host === 'generativelanguage.googleapis.com') return new Promise(() => {}); // never answers
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'Rice bowls.' } }] }) };
+  };
+  const seen = [];
+  const r = await ask(cfg({ geminiKey: 'g', openrouterKey: 'o' }), { question: 'meals?', image: null, lane: 'cloud' },
+    { fetch: stuck, order: ['gemini', 'openrouter'], stepMs: 30, onStep: (who) => seen.push(who) });
+  assert.deepStrictEqual(r, { text: 'Rice bowls.', via: 'OpenRouter' });
+  assert.deepStrictEqual(seen, ['Gemini', 'OpenRouter']);
+});
+
+test('stepMs: every AI too slow says so in plain words', async () => {
+  const r = await ask(cfg({ geminiKey: 'g' }), { question: 'meals?', image: null, lane: 'cloud' },
+    { fetch: () => new Promise(() => {}), order: ['gemini'], stepMs: 20 });
+  assert.match(r.why, /Gemini: took too long/);
+});
+
 // Lupa and one cloud AI, each answering with its own name
 const BOTH = { 'lupa:11434': { json: { message: { content: 'from Lupa' } } }, 'generativelanguage.googleapis.com': { json: { candidates: [{ content: { parts: [{ text: 'from Gemini' }] } }] } } };
 const LUPA = { url: 'http://lupa:11434', model: 'holo' };
