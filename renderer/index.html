@@ -16,6 +16,8 @@
 <body>
 <main>
   <header class="top">
+    <!-- Home only: the apps the Agent may use, at the top left (wiring.js); on every other tab they are in Settings -->
+    <button id="appsBtn" class="settings-btn" type="button" aria-label="Apps" title="Apps" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></svg></button>
     <h1>Romulus</h1>
     <div class="top-right">
       <button class="mono stamp" id="stamp" title="Calendar view" aria-label="Open calendar view"></button>
@@ -516,6 +518,7 @@
   </div>
   <button id="navSettings" class="nav-round" type="button" aria-label="Settings" title="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
 
+  <button id="navApps" class="nav-round" type="button" aria-label="Apps" title="Apps" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></svg></button>
   <section class="composer" aria-label="Add a task">
     <!-- one line until it's in use; the mic stays on it, the date, time and tag row shows once you're in the box (styles.css .composer-meta) -->
     <div class="composer-line">

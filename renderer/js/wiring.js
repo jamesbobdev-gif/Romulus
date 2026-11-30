@@ -968,3 +968,18 @@ document.addEventListener('keydown',function(e){
 });
 // a phone: the round button beside the floating tab bar opens Settings (styles.css .nav-round)
 $('navSettings').addEventListener('click',function(){ $('settingsBtn').click(); });
+// Home only (styles.css): the button at the top left opens the apps the Agent may use, Settings > Agent > Apps.
+// A phone has no apps of its own, so there it opens what a phone can connect: calendars and email.
+(function(){
+  const hasApps=!!(window.desktop&&window.desktop.appsStatus);
+  const open=function(){
+    const s=$('appsSection');
+    if(s&&!s.hidden)openSettingsAt('agentGroup','appsSection');
+    else if(window.openConnect)window.openConnect();
+    else openSettingsAt('calGroup','gcalSection');
+  };
+  ['appsBtn','navApps'].forEach(function(id){
+    const b=$(id); b.hidden=false; b.addEventListener('click',open);
+    if(!hasApps){ b.title='Calendars and email'; b.setAttribute('aria-label','Calendars and email'); }
+  });
+})();

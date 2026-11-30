@@ -779,6 +779,11 @@ body.ideas-mode .ideas-bar{justify-content:center}
 /* ── settings panel ── */
 .top-right{display:flex;align-items:center;gap:10px}.settings-btn{font-size:14px;border:0;background:transparent;cursor:pointer;padding:4px 6px;border-radius:6px;color:var(--faint);line-height:1;transition:color .15s}
 .settings-btn:hover,.settings-btn.active{color:var(--ink)}
+/* Home only: the apps button at the top left, across from the Settings gear (wiring.js) */
+.top-right{margin-left:auto}
+#appsBtn,#navApps,html.tab-sliding #navApps{display:none;view-transition-name:none}
+body.home-mode:not(.settings-open):not(.review-open) #appsBtn:not([hidden]){display:inline-block;align-self:center;margin-left:-6px}
+@media(max-width:520px){body.home-mode:not(.settings-open):not(.review-open) #navApps:not([hidden]){display:flex;left:12px;right:auto}}
 .settings-panel{background:var(--surface);border:1px solid var(--hairline);border-radius:12px;padding:18px;margin-bottom:20px;box-shadow:0 1px 3px rgba(20,20,20,.04)}
 .settings-label{font-family:var(--mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--faint);display:block;margin-bottom:12px}
 .settings-collapse>summary{cursor:pointer;list-style:none;user-select:none}
