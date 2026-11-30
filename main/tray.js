@@ -71,7 +71,7 @@ function refreshTrayStatus(raw) {
   if (!tray) return;
   let data;
   try {
-    data = raw != null ? JSON.parse(raw) : JSON.parse(readTasks());
+    data = raw != null ? require('../agent/util').parseDoc(raw) : JSON.parse(readTasks());
   } catch (e) { return; }
   tray.setToolTip(trayTip(Array.isArray(data.tasks) ? data.tasks : []));
 }

@@ -81,7 +81,7 @@ function describe(type, lane) {
    against that lane (once); a finished task counts for the lane that finished it (once). Called on every save. */
 function learn(raw) {
   let data;
-  try { data = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return false; }
+  try { data = require('./util').parseDoc(raw); } catch (e) { return false; }
   const tasks = data && Array.isArray(data.tasks) ? data.tasks : [];
   const s = load();
   let changed = false;

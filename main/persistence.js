@@ -7,6 +7,7 @@ const { learnFrom } = require('../agent/routing');
 const { processBuyEmails } = require('./buy-emails');
 const { performSync } = require('./gcal-sync');
 const tasksFile = require('./tasks-file');
+const { parseDoc } = require('../agent/util');
 
 let ctx = null; // { dataFile, refreshTrayStatus, scheduleAgentRun, scheduleLocalRun }
 function init(c) { ctx = c; }
@@ -27,7 +28,7 @@ handle('tasks:load', async () => {
   for (let i = 1; ; i++) {
     try {
       const raw = tasksFile.read(file);
-      if (taskCount(raw) != null) return raw;
+      if (taskCount(raw) != null) { noteGood(file); return raw; }
       problem = 'damaged'; break;
     } catch (e) {
       if (e.code === 'ENOENT') { problem = 'missing'; break; }
@@ -87,19 +88,39 @@ function wipesTasks(oldRaw, newRaw) {
   const before = taskCount(oldRaw);
   return before > 0 && taskCount(newRaw) === 0 && tombstoneCount(newRaw) === 0;
 }
+// the text being saved, parsed once and shared with everything the save wakes (agent/util.js parseDoc)
+function savedDoc(raw) { try { const d = parseDoc(raw); return d && typeof d === 'object' ? d : null; } catch (e) { return null; } }
+/* The file as this app last read or wrote it (size and time). While it still looks like that, it is a tasks
+   document and goes to .bak as it is; only a file something else has touched is read and checked first.
+   Reading and parsing the whole file on every save was most of what a save cost. */
+let good = null;
+function noteGood(file) { try { const st = fs.statSync(file); good = { file, size: st.size, at: st.mtimeMs }; } catch (e) { good = null; } }
+function stillGood(file) {
+  if (!good || good.file !== file) return false;
+  try { const st = fs.statSync(file); return st.size === good.size && st.mtimeMs === good.at; } catch (e) { return false; }
+}
 
 let syncDebounce = null;
 handle('tasks:save', async (_event, raw) => {
   try {
     const file = dataFile();
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    let oldRaw = null; try { oldRaw = tasksFile.read(file); } catch (e) {}
-    if (oldRaw != null && wipesTasks(oldRaw, raw)) { console.error('Refused to save: it would empty ' + path.basename(file)); return false; }
+    const doc = savedDoc(raw);
+    const count = doc && Array.isArray(doc.tasks) ? doc.tasks.length : null;
+    const empties = count === 0 && !(Array.isArray(doc.tombstones) && doc.tombstones.length);
+    // the file as it is now is read only when it has to be: this save has no tasks in it, or something else wrote the file
+    let oldGood = stillGood(file);
+    if (empties || !oldGood) {
+      let oldRaw = null; try { oldRaw = tasksFile.read(file); } catch (e) {}
+      if (oldRaw != null && wipesTasks(oldRaw, raw)) { console.error('Refused to save: it would empty ' + path.basename(file)); return false; }
+      oldGood = oldRaw != null && taskCount(oldRaw) != null;
+    }
     const tmp = file + '.tmp';
     fs.writeFileSync(tmp, tasksFile.seal(raw)); // throws while the key is locked: nothing is written
-    if (oldRaw != null && taskCount(oldRaw) != null) { try { fs.copyFileSync(file, file + '.bak'); } catch (e) {} } // the last good copy, like config.json's
+    if (oldGood) { try { fs.copyFileSync(file, file + '.bak'); } catch (e) {} } // the last good copy, like config.json's
     fs.renameSync(tmp, file); // atomic-ish: never leaves a half-written file
-    if (taskCount(raw) > 0) dailyCopy(file, raw);
+    if (count != null) noteGood(file); else good = null;
+    if (count > 0) dailyCopy(file, raw);
     ctx.refreshTrayStatus(raw);
     ctx.scheduleAgentRun(raw);
     ctx.scheduleLocalRun(raw);

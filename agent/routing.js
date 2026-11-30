@@ -185,9 +185,9 @@ function decided(raw) {
   if (deciding) return false;
   if (!decider.usable()) return true;
   let data;
-  try { data = JSON.parse(raw != null ? raw : readTasks()); } catch (e) { return true; }
+  try { data = raw != null ? require('./util').parseDoc(raw) : JSON.parse(readTasks()); } catch (e) { return true; }
   const fresh = (Array.isArray(data.tasks) ? data.tasks : []).filter((t) => t.ws === 'agent' && !t.done && (t.status || 'queued') === 'queued' &&
-    !t.lane && !t.financeSeen && String(t.title || '').trim() && !decider.get(t));
+    !t.lane && !t.financeSeen && String(t.title || '').trim() && !decider.get(t)).map((t) => structuredClone(t)); // its own copies: the parsed save is shared
   if (!fresh.length) return true;
   deciding = true;
   decider.decide(fresh).finally(() => { deciding = false; ctx.scheduleAgentRun(); ctx.scheduleLocalRun(); });

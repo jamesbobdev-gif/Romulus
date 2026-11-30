@@ -27,4 +27,15 @@ const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-module.exports = { pad2, dayKey, monthKey, hostOf, siteOf, escapeRe, escapeHtml };
+/* The saved tasks text → its document, parsed once. A save hands the same text to the tray, both Agent lanes,
+   routing and the buy emails (main/persistence.js), and each used to parse the whole file again. The last
+   text and its document are kept, so the next reader of that text gets the same object: read it, never change
+   it (copy a task first: structuredClone). Text that isn't JSON throws, as JSON.parse does. */
+let docText = null, docParsed = null;
+const parseDoc = (raw) => {
+  if (typeof raw !== 'string') return raw;
+  if (raw !== docText) { docParsed = JSON.parse(raw); docText = raw; }
+  return docParsed;
+};
+
+module.exports = { pad2, dayKey, monthKey, hostOf, siteOf, escapeRe, escapeHtml, parseDoc };
