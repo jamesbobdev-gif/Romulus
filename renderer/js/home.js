@@ -11,6 +11,7 @@
      included, joins the thread from the task's history (homeAdopt).
    - Reply to one message: drag it to the right on a phone (the arrow beside it on a computer) and what you send
      next goes on that message's task, however far back it is (homeReplySet). Agent tasks that are not ticked off.
+   - A hold on a message (right-click on a computer) opens its menu: reactions, Reply, Copy, Select text, Share (home-menu.js).
    - The microphone talks it through: it listens, sends, reads the answer aloud and listens again (homeTalk).
    - The lists: everything open, grouped by who it is waiting on.
    Adding goes through addTask() (task-actions.js), so dates, repeats, tags and groceries work as they do in the add box.
@@ -361,13 +362,13 @@ function homeDrawThread(){
   shown.forEach(function(x,i){
     if(x.e.from!=='task'){
       const me=el('div','home-me'); if(x.e.re)me.appendChild(el('div','home-re',x.e.re));
-      me.appendChild(document.createTextNode(x.e.said)); box.appendChild(mark(me,x.t,x.e.said,true));
+      me.appendChild(document.createTextNode(x.e.said)); homeMsg(box,mark(me,x.t,x.e.said,true),x,'me',x.e.said); // homeMsg (home-menu.js): a hold opens the message's menu
     }
-    if(!x.t){ box.appendChild(homeFrom(x.e.text)); return; }
+    if(!x.t){ homeMsg(box,homeFrom(x.e.text),x,'from',x.e.text); return; }
     // two messages sent before one answer share it: it is written under the later one
     const nx=shown[i+1], ans=homeAnswer(x.t,x.e), mine=ans&&!(nx&&nx.t===x.t&&nx.e.at<=ans.at);
     if(!x.e.reply)box.appendChild(mark(homeCard(x.t,x.e,!!mine),x.t,x.t.title));
-    if(mine){ const says=homeHuman(ans.text); box.appendChild(mark(homeFrom(says,true),x.t,says,true)); if(homeTalk.waitFor===x.e.at)spoken=says; }
+    if(mine){ const says=homeHuman(ans.text); homeMsg(box,mark(homeFrom(says,true),x.t,says,true),x,'from',says); if(homeTalk.waitFor===x.e.at)spoken=says; }
     else if(x.e.reply&&!ans&&!x.t.done&&(x.t.status==='queued'||x.t.status==='working'))box.appendChild(el('div','home-thinking',homeAiMissing()?'I need an AI connected first.':'One sec…'));
   });
   box.scrollTop=atEnd?box.scrollHeight:wasTop;

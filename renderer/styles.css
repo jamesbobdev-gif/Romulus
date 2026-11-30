@@ -1724,6 +1724,27 @@ body.home-mode #syncNudge{display:none} /* Home's first message offers sync itse
 .home-answer-text p{margin:0 0 8px}
 .home-answer-text p:last-child{margin-bottom:0}
 .home-thinking{color:var(--muted);font-size:13px;font-style:italic}
+/* a message's menu (home-menu.js): the message lifts out over a blurred page, reactions above it, the list under it */
+@media (pointer:coarse){.home-msg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
+.home-msg.home-sel{-webkit-user-select:text;user-select:text}
+.home-react{align-self:flex-start;display:grid;place-items:center;min-width:30px;height:26px;margin-top:-6px;padding:0 7px;border:1px solid var(--hairline);border-radius:13px;background:var(--surface);color:var(--accent);font-size:12.5px;font-weight:700;cursor:pointer}
+.home-react.me{align-self:flex-end}
+.home-react svg{width:14px;height:14px}
+.home-mm{position:fixed;inset:0;z-index:1200;background:color-mix(in srgb,var(--bg) 62%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);touch-action:none;overscroll-behavior:contain;animation:homeMmIn .14s ease-out}
+@keyframes homeMmIn{from{opacity:0}to{opacity:1}}
+.home-mm-col{position:absolute;display:flex;flex-direction:column;align-items:flex-start;gap:8px;box-sizing:border-box;max-height:calc(100vh - 24px)}
+.home-mm.me .home-mm-col{align-items:flex-end}
+.home-mm-reacts{display:flex;gap:2px;padding:5px 8px;border:1px solid var(--hairline);border-radius:26px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.home-mm-react{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--ink);font-size:15px;font-weight:700;cursor:pointer}
+.home-mm-react:hover{background:var(--hairline)}
+.home-mm-react.on{background:var(--accent);color:var(--bg)}
+.home-mm-msg{flex:0 1 auto;min-height:44px;max-height:42vh;overflow:hidden;pointer-events:none;transform:none!important}
+.home-mm-msg .home-reply-btn{display:none!important}
+.home-mm-msg.home-from{max-width:min(620px,100%);box-sizing:border-box;padding:10px 14px;border:1px solid var(--hairline);border-radius:16px;background:var(--surface)}
+.home-mm-list{flex:none;display:flex;flex-direction:column;min-width:230px;padding:5px;border:1px solid var(--hairline);border-radius:14px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.home-mm-item{padding:11px 14px;border:0;border-radius:9px;background:none;color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer}
+.home-mm-item:hover{background:var(--hairline)}
+@media (prefers-reduced-motion:reduce){.home-mm{animation:none}}
 /* reply to one message (home.js homeReplySet): drag it to the right on a phone, the arrow beside it on a computer */
 .home-thread [data-rid]{position:relative;touch-action:pan-y;transition:transform .18s ease-out}
 .home-thread [data-rid].home-pull{transition:none}
