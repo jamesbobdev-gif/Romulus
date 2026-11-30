@@ -1,7 +1,7 @@
 // The Home tab's guess at who a message is for (renderer/js/home.js homeWho) and the one-line answer on a card.
 const test = require('node:test');
 const assert = require('node:assert');
-const { homeWho, homePlain, homeFollows, homeAnswer, homeAdopt, homeSwipeTo, HOME_CHAT_MS } = require('../renderer/js/home.js');
+const { homeWho, homePlain, homeHuman, homeFollows, homeAnswer, homeAdopt, homeSwipeTo, HOME_CHAT_MS } = require('../renderer/js/home.js');
 
 test('things only he can do stay on his list', () => {
   ['call the dentist tomorrow at 9', 'Pay rent every month on the 1st', 'study for the biology quiz', 'buy milk',
@@ -24,6 +24,18 @@ test('polite lead-ins are ignored, and "remind me" is always his', () => {
   assert.strictEqual(homeWho('can you call the dentist'), 'me');
   assert.strictEqual(homeWho('remind me to find my passport'), 'me');
   assert.strictEqual(homeWho('I need to order a cake for Saturday'), 'me');
+});
+
+test('homeHuman: stock openers and sign-offs come off, real words stay', () => {
+  assert.strictEqual(homeHuman('Sure! Here’s what I found: the cheapest is $212 on Frontier. I hope this helps!'), 'The cheapest is $212 on Frontier.');
+  assert.strictEqual(homeHuman('Certainly, it opens at 9.\n\nLet me know if you have any other questions.'), 'It opens at 9.');
+  assert.strictEqual(homeHuman('It opens at 9. Feel free to ask if you need more. Is there anything else I can help with?'), 'It opens at 9.');
+  // a question that needs his answer is not filler
+  const ask = 'Ready to order 2 for $18. Let me know if you want me to place it.';
+  assert.strictEqual(homeHuman(ask), ask);
+  assert.strictEqual(homeHuman('Sure thing, done.'), 'Sure thing, done.');
+  assert.strictEqual(homeHuman('I hope this helps!'), 'I hope this helps!'); // nothing else to show
+  assert.strictEqual(homeHuman(null), '');
 });
 
 test('homePlain: no markdown marks, cut at a word', () => {

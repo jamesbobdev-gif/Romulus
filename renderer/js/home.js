@@ -46,6 +46,17 @@ function homePlain(s,n){
   n=n||260;
   return s.length>n?s.slice(0,n-1).replace(/\s+\S*$/,'')+'…':s;
 }
+// the Agent's answer the way a person would say it: the "Sure! Here's what I found:" opener and the
+// "I hope this helps" sign-off come off. Only stock filler goes; a real question at the end stays.
+const HOME_OPENER=/^(?:(?:sure|certainly|absolutely|of course|great question|good question|happy to help)[!.,:]+\s+)?(?:(?:i(?:'|’)d be (?:happy|glad) to help(?: (?:you )?with that)?|here(?:'|’)s what i (?:found|came up with)|here is what i found|here are (?:the|my) (?:results|findings)|i(?:'|’)ve (?:looked into|researched) (?:this|that|it)(?: for you)?)[!.,:]+\s+)?/i;
+const HOME_CLOSER=/(^|[.!?\n])\s*(?:(?:i )?hope (?:this|that) helps|let me know if you (?:have|need) (?:any|anything)[^.!?\n]*|feel free to (?:ask|reach out|let me know)[^.!?\n]*|is there anything else i can (?:help|do)[^.!?\n]*)[.!?]*\s*$/i;
+function homeHuman(text){
+  const was=String(text||'').trim();
+  let s=was.replace(HOME_OPENER,'');
+  for(let i=0;i<2;i++)s=s.replace(HOME_CLOSER,'$1').trim();
+  if(!s)return was;
+  return s===was?s:s.charAt(0).toUpperCase()+s.slice(1);
+}
 /* ── a conversation: what you send next goes on with the Agent task you were just talking about ── */
 const HOME_CHAT_MS=30*60*1000; // how long after the last word a conversation stays open
 // a to-do of his own, said in so many words: never part of the conversation
@@ -95,7 +106,7 @@ function homeSwipeTo(dx,dy,pane){
   if(Math.abs(dx)<60||Math.abs(dy)>Math.abs(dx)*0.6)return null;
   return dx<0&&pane==='chat'?'dash':dx>0&&pane==='dash'?'chat':null;
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { homeWho, homePlain, homeOwn, homeFollows, homeAnswer, homeLastAt, homeAdopt, homeSwipeTo, HOME_CHAT_MS };
+if (typeof module !== 'undefined' && module.exports) module.exports = { homeWho, homePlain, homeHuman, homeOwn, homeFollows, homeAnswer, homeLastAt, homeAdopt, homeSwipeTo, HOME_CHAT_MS };
 
 /* ── the thread: what was sent from here ── */
 const HOME_THREAD_KEY='home.thread.v1';
@@ -209,8 +220,8 @@ async function homeListen(){
   const entry=await homeSend();
   if(!homeTalk.on)return;
   const t=entry&&entry.id?state.tasks.find(function(x){ return x.id===entry.id; }):null;
-  if(t&&taskWs(t)==='agent'&&!homeAnswer(t,entry)){ homeTalk.waitFor=entry.at; inp.placeholder='Romulus is thinking…'; return; } // homeDrawThread speaks the answer when it lands
-  homeSpeak(t?(homeAnswer(t,entry)||{}).text||'It’s on your list.':(entry&&entry.text)||'Done.',homeListen);
+  if(t&&taskWs(t)==='agent'&&!homeAnswer(t,entry)){ homeTalk.waitFor=entry.at; inp.placeholder='One sec…'; return; } // homeDrawThread speaks the answer when it lands
+  homeSpeak(t?homeHuman((homeAnswer(t,entry)||{}).text)||'Got it. It’s on your list.':(entry&&entry.text)||'Done.',homeListen);
 }
 function homeTalkToggle(){
   if(homeTalk.on){ const v=voiceEngine(); homeTalkEnd(); if(v&&voiceOn){ try{ v.stop(); }catch(e){} } return; }
@@ -235,16 +246,17 @@ function homeStatus(t){
   const open=function(){ openTaskById(t.id); };
   if(taskWs(t)!=='agent'){
     if(t.due){ const d=dateInfo(t.due,t.dueTime); out.chip=[d.cls==='late'?'late':'',d.text]; }
-    out.sub=t.done?'Done.':'On your list.'+(t.recur?' It comes back each time you tick it off.':'');
+    out.sub=t.done?'Done.':'Got it. On your list.'+(t.recur?' It’ll come back each time.':'');
     return out;
   }
-  if(t.done){ out.chip=['','done']; out.sub=homePlain(t.note); if(t.note)out.acts.push(['See it',open]); return out; }
-  if(t.status==='needs-you'&&!t.parked){ out.chip=['needs','needs you']; out.need=true; out.sub=homePlain(t.note)||'The Agent needs something from you.'; out.acts.push(['Answer',open,true]); }
-  else if(t.status==='needs-you'){ out.chip=['','set aside']; out.sub=homePlain(t.note); out.acts.push(['See it',open]); }
-  else if(t.status==='working'){ out.chip=['working','working']; out.sub='The Agent is working on it now.'; out.acts.push(['Watch',open]); }
-  else if(t.status==='done'){ out.chip=['ready','finished']; out.sub=homePlain(t.note)||'Finished.'; out.acts.push(['See it',open]); }
-  else if(homeAiMissing()){ out.chip=['','waiting']; out.sub='I can do this once an AI is connected.'; out.acts.push(['Connect an AI',function(){ openSettingsAt('agentGroup','aiSection'); },true]); }
-  else{ out.chip=['','waiting']; out.sub='With the Agent. It asks before anything final.'; }
+  const note=homePlain(homeHuman(t.note));
+  if(t.done){ out.chip=['','done']; out.sub=note; if(t.note)out.acts.push(['See it',open]); return out; }
+  if(t.status==='needs-you'&&!t.parked){ out.chip=['needs','needs you']; out.need=true; out.sub=note||'I need something from you.'; out.acts.push(['Answer',open,true]); }
+  else if(t.status==='needs-you'){ out.chip=['','set aside']; out.sub=note; out.acts.push(['See it',open]); }
+  else if(t.status==='working'){ out.chip=['working','working']; out.sub='On it.'; out.acts.push(['Watch',open]); }
+  else if(t.status==='done'){ out.chip=['ready','finished']; out.sub=note||'All done.'; out.acts.push(['See it',open]); }
+  else if(homeAiMissing()){ out.chip=['','waiting']; out.sub='I need an AI connected first.'; out.acts.push(['Connect an AI',function(){ openSettingsAt('agentGroup','aiSection'); },true]); }
+  else{ out.chip=['','waiting']; out.sub='I’ll take this one. I’ll ask before anything final.'; }
   return out;
 }
 // Romulus's side of the thread: a plain line, or an answer drawn as the text it is (lists, links, bold)
@@ -300,8 +312,8 @@ function homeDrawThread(){
   if(!all.length){
     const intro=el('div','home-from'); intro.appendChild(el('span','mono','Romulus'));
     intro.appendChild(document.createTextNode(agentAvailable()
-      ?'Text me what you need to do. I’ll list it, or do it and ask before anything final.'
-      :'Text me what you need to do. I’ll list it and work out the date.'));
+      ?'Hey. What do you need? I’ll put it on your list or do it myself. I ask before anything final.'
+      :'Hey. What do you need? I’ll put it on your list and sort out the date.'));
     box.appendChild(intro);
     const links=homeSetupLinks(); if(links)box.appendChild(links);
   }
@@ -316,8 +328,8 @@ function homeDrawThread(){
     // two messages sent before one answer share it: it is written under the later one
     const nx=shown[i+1], ans=homeAnswer(x.t,x.e), mine=ans&&!(nx&&nx.t===x.t&&nx.e.at<=ans.at);
     if(!x.e.reply)box.appendChild(homeCard(x.t,x.e,!!mine));
-    if(mine){ box.appendChild(homeFrom(ans.text,true)); if(homeTalk.waitFor===x.e.at)spoken=ans.text; }
-    else if(x.e.reply&&!ans&&!x.t.done&&(x.t.status==='queued'||x.t.status==='working'))box.appendChild(el('div','home-thinking',homeAiMissing()?'Waiting for an AI to be connected.':'Thinking…'));
+    if(mine){ const says=homeHuman(ans.text); box.appendChild(homeFrom(says,true)); if(homeTalk.waitFor===x.e.at)spoken=says; }
+    else if(x.e.reply&&!ans&&!x.t.done&&(x.t.status==='queued'||x.t.status==='working'))box.appendChild(el('div','home-thinking',homeAiMissing()?'I need an AI connected first.':'One sec…'));
   });
   box.scrollTop=atEnd?box.scrollHeight:wasTop;
   // the conversation is open: the box says so, and "New topic" ends it
