@@ -153,7 +153,19 @@ handle('local:status', () => localStatus());
    like the browser's ssh host, is left as it is). */
 const OLLAMA_DEFAULT = 'http://localhost:11434';
 const cleanUrl = (u) => { u = String(u || OLLAMA_DEFAULT).trim().replace(/\/+$/, ''); if (!/^https?:\/\//i.test(u)) u = 'http://' + u; return /^https?:\/\/[a-z0-9._-]+(:\d+)?$/i.test(u) ? u : null; };
-handle('local:get', () => { const c = readConfig().localModel || {}; return { url: c.url || '', model: c.model || '', enabled: c.enabled !== false, configured: !!localCfg(), defaultUrl: OLLAMA_DEFAULT,
+/* Ollama speaks plain HTTP with no password. That is fine on this computer and inside Tailscale (which
+   encrypts between machines: 100.64.0.0/10 and *.ts.net); to any other machine, what the model reads crosses
+   the network in the clear, and Settings says so. */
+function plainHttpRisk(url) {
+  const m = /^http:\/\/([a-z0-9._-]+)(:\d+)?$/i.exec(String(url || '').trim().replace(/\/+$/, ''));
+  if (!m) return false;
+  const h = m[1].toLowerCase();
+  if (h === 'localhost' || h.endsWith('.localhost') || /^127\.\d+\.\d+\.\d+$/.test(h)) return false;
+  if (h.endsWith('.ts.net')) return false;
+  const ip = /^100\.(\d+)\.\d+\.\d+$/.exec(h);
+  return !(ip && +ip[1] >= 64 && +ip[1] <= 127);
+}
+handle('local:get', () => { const c = readConfig().localModel || {}; return { url: c.url || '', model: c.model || '', enabled: c.enabled !== false, configured: !!localCfg(), defaultUrl: OLLAMA_DEFAULT, open: plainHttpRisk(c.url),
   worker: !!c.worker, synced: !!require('./supabase').channel(readConfig()) }; });
 // "This computer runs the local model for all my devices" (agent/worker.js): on, it says so in Supabase right away
 handle('local:worker', async (_e, on) => {
@@ -171,7 +183,7 @@ handle('local:probe', async (_e, url) => {
   try {
     const [tags, ps] = await Promise.all(['tags', 'ps'].map((p) => fetch(u + '/api/' + p, { signal: AbortSignal.timeout(5000) }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })));
     const models = (tags.models || []).map((m) => m.name).sort();
-    return { ok: true, url: u, models, running: (ps.models || []).map((m) => m.name) };
+    return { ok: true, url: u, models, running: (ps.models || []).map((m) => m.name), open: plainHttpRisk(u) };
   } catch (e) { return { ok: false, url: u, error: /abort|timeout/i.test(e.message) ? 'nothing answered at ' + u : e.message }; }
 });
 // → {url, model, enabled} merged into localModel (pure, for tests)
@@ -1117,4 +1129,4 @@ const isBusy = () => localBusy || howtoCompacting;
 let activity = null;
 function doing(a) { activity = a ? Object.assign({ since: Date.now() }, a, a.title ? { title: String(a.title).slice(0, 80) } : {}) : null; }
 const nowDoing = () => activity ? Object.assign({}, activity) : howtoCompacting ? { what: 'tidying how-to notes' } : null;
-module.exports = { init, handlers, runHelperOn, localStatus, workerBeat, mergeLocalModel, OLLAMA_DEFAULT, scheduleLocalRun, compactHowtos, staleMarked, forModel, localApproved, cleanStuck, isBusy, checkSignins, claimableWhileDown, LOCAL_HOLD_MS, WORKER_HOLD_MS };
+module.exports = { init, handlers, runHelperOn, localStatus, workerBeat, mergeLocalModel, plainHttpRisk, OLLAMA_DEFAULT, scheduleLocalRun, compactHowtos, staleMarked, forModel, localApproved, cleanStuck, isBusy, checkSignins, claimableWhileDown, LOCAL_HOLD_MS, WORKER_HOLD_MS };

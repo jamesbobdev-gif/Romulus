@@ -16,6 +16,14 @@ function syncFillForm(){
   const rb=$('syncRotateBtn'); if(rb)rb.hidden=!(syncState.cfg&&validProfile(syncState.cfg.personal));
   const ob=$('syncOneKeyBtn'); if(ob)ob.hidden=!(validProfile(p)&&syncOwnKeyLists(c).length);
   const eb=$('syncV2Btn'); if(eb)eb.hidden=!(validProfile(p)&&!p.v2); // gone once the lists are encrypted
+  const sn=$('syncShortNote');
+  if(sn){ // a key from before keys had to be long (syncKeyShort in sync.js)
+    const own=validProfile(p)?['work','agent','school'].filter(function(ws){ return validProfile(c[ws])&&!c[ws].derived&&syncKeyShort(c[ws].syncKey); }):[];
+    const mine=validProfile(p)&&syncKeyShort(p.syncKey);
+    sn.hidden=!(mine||own.length);
+    sn.textContent=mine?'Your sync key is short enough to be guessed. Press Rotate sync key to move your lists to a long random one; the devices listed under Devices follow by themselves.'
+      :'The key of your '+own.map(function(ws){ return ws[0].toUpperCase()+ws.slice(1); }).join(', ')+' list is short enough to be guessed. Press Use one key for every list to move it under your sync key.';
+  }
   if(typeof devicesDraw==='function')devicesDraw();
   syncShowFirstSteps();
 }
@@ -838,6 +846,8 @@ async function syncMoveToV2(){
   b.title='Make a new sync key and move every list over to it; the devices listed under Devices follow by themselves';
   $('syncGenBtn').insertAdjacentElement('afterend',b);
   b.addEventListener('click',syncRotateKey);
+  const n=el('p','settings-hint',''); n.id='syncShortNote'; n.hidden=true; n.style.cssText='margin:8px 0 0;color:var(--late)'; // filled by syncFillForm
+  $('syncGenBtn').parentElement.insertAdjacentElement('afterend',n);
 })();
 (function(){ // end-to-end encryption (syncMoveToV2): shows while the lists are still plain in the project
   const b=document.createElement('button'); b.id='syncV2Btn'; b.className='ghost mono'; b.textContent='Encrypt my lists end to end'; b.hidden=true;

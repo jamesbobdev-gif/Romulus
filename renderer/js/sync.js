@@ -393,6 +393,9 @@ const SYNC_REFUSED={
   server_full:'sync paused: the sync server is full right now. Your lists are safe on this device.',
   weak_key:'sync couldn’t start: that sync key is too short to be safe. Press Generate key in Settings → Sync.'
 };
+// A key id under 32 characters (typed by hand before November 2026) can be searched for: the database starts
+// no new account on one, and Settings asks the owner of an old one to rotate it.
+function syncKeyShort(key){ return String(key||'').replace(/^tk_(work_|agent_|school_)?/,'').replace(/:.*$/,'').length<32; }
 async function syncRefusal(p){
   try{
     const rk=await syncRowKey(p);
@@ -400,7 +403,7 @@ async function syncRefusal(p){
     if(r&&r.refused)return SYNC_REFUSED[r.refused]||'sync refused ('+r.refused+')';
     // a new account on a key id under 32 characters is refused before it exists, so sync_usage can't say so
     // (sync_guard, supabase/migrations/20261031_sync_key_hardening.sql)
-    if(r&&!Number(r.used_bytes)&&rk.replace(/^tk_(work_|agent_|school_)?/,'').replace(/:.*$/,'').length<32)return SYNC_REFUSED.weak_key;
+    if(r&&!Number(r.used_bytes)&&syncKeyShort(rk))return SYNC_REFUSED.weak_key;
     return '';
   }catch(e){ return ''; } // an older database without sync_usage
 }
