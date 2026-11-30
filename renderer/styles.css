@@ -580,9 +580,10 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
   /* the open tab's icon is the filled one, as phone apps do: its shape goes solid (ti-f), the lines inside it are cut out
      in the pill's colour (ti-d, ti-k); an icon that is only lines gets a solid tile behind them (ti-b) */
   .tab-ico .ti-b{display:none}
-  .tab.active .tab-ico .ti-b{display:block;fill:currentColor;stroke:none}
-  .tab.active .tab-ico .ti-f{fill:currentColor}
-  .tab.active .tab-ico .ti-d,.tab.active .tab-ico .ti-k{stroke:var(--chip)}
+  /* while the bubble is dragged the filled icon goes with it: the tab it is over, not the one still open */
+  .tabs:not(.dragging) .tab.active .tab-ico .ti-b,.tabs.dragging .tab.drag-over .tab-ico .ti-b{display:block;fill:currentColor;stroke:none}
+  .tabs:not(.dragging) .tab.active .tab-ico .ti-f,.tabs.dragging .tab.drag-over .tab-ico .ti-f{fill:currentColor}
+  .tabs:not(.dragging) .tab.active .tab-ico .ti-d,.tabs:not(.dragging) .tab.active .tab-ico .ti-k,.tabs.dragging .tab.drag-over .tab-ico .ti-d,.tabs.dragging .tab.drag-over .tab-ico .ti-k{stroke:var(--chip)}
   .tab.busy{padding-right:6px}
   .tab.busy::after{top:9px;right:calc(50% - 17px);margin-top:0}
   .nav-round{display:flex;align-items:center;justify-content:center;position:fixed;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:6;width:54px;height:60px;padding:0;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);color:var(--muted);box-shadow:0 6px 22px rgba(0,0,0,.16);cursor:pointer}
