@@ -613,50 +613,6 @@ const handlers = {
     log('took the shared passphrase from another device');
     return { ok: true };
   },
-  /* Finance the same on every device (renderer/js/finance-sync.js). rowBox: the shared link's box in the :finance
-     row; remote: the sealed copy of the data next to it, or null. What's there is merged into the vault, and a new
-     sealed copy comes back when the row is missing something this computer has. needKey: the row is locked with a
-     passphrase this computer was never given (finance:adoptShare). */
-  'finance:sync': async (_e, rowBox, remote) => {
-    if (!key) return { ok: false, error: 'locked' };
-    const held = okShareBox(rowBox) && finSync.sameBox(rowBox, vault.shared) ? shareKey() : null;
-    if (!held) return { ok: false, needKey: true };
-    const k = key, sk = Buffer.from(held); // a copy: locking wipes the vault key, which this may be
-    try {
-      const theirs = remote ? await finSync.read(sk, remote) : null;
-      if (key !== k) return { ok: false, error: 'locked' }; // it locked meanwhile: nothing is taken
-      const r = finSync.step(vault, theirs, Date.now());
-      if (r.changed) {
-        await writeVault();
-        await keepBills(); await keepEbt();
-        if (ctx.sendToRenderer) ctx.sendToRenderer('finance:updated', 'ebt');
-        log('took in changes from another device');
-      }
-      return { ok: true, changed: r.changed, box: r.push ? await finSync.seal(sk, r.state) : null };
-    } catch (e) { return { ok: false, error: txt(e.message, 200) }; }
-    finally { sk.fill(0); }
-  },
-  // the passphrase of the device that made the row's box, typed here once: its key is kept in this vault, and
-  // this computer shares under that box from now on (its own SimpleFIN link stays as it is)
-  'finance:adoptShare': async (_e, box, passphrase) => {
-    if (!key) return { ok: false, error: 'locked' };
-    if (Date.now() < waitUntil) return { ok: false, error: 'Too many wrong tries. Wait ' + status().waitSeconds + ' seconds.' };
-    if (!okShareBox(box)) return { ok: false, error: 'The shared Finance copy can’t be read.' };
-    stillHere();
-    const k = key;
-    const sk = await deriveKey(passphrase, Buffer.from(box.salt, 'base64'), box);
-    let inside;
-    try { inside = decrypt(box, sk, SHARE_AAD); }
-    catch (e) { sk.fill(0); wrongTry(); return { ok: false, error: 'Wrong passphrase. Use the Finance passphrase from your other device.' }; }
-    if (!inside || !checkSimplefinUrl(inside.u)) { sk.fill(0); return { ok: false, error: 'The shared Finance copy can’t be read.' }; }
-    wrong = 0; waitUntil = 0;
-    if (key !== k) { sk.fill(0); return { ok: false, error: 'locked' }; }
-    vault.shared = box; vault.shareKey = sk.toString('base64');
-    sk.fill(0);
-    await writeVault();
-    log('took the shared passphrase from another device');
-    return { ok: true };
-  },
   'finance:unlock': async (_e, passphrase) => {
     if (key) { stillHere(); return { ok: true }; }
     if (Date.now() < waitUntil) return { ok: false, error: 'Too many wrong tries. Wait ' + status().waitSeconds + ' seconds.' };
