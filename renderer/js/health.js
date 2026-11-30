@@ -364,6 +364,21 @@ function healthWeekSay(days,today){
   if(now&&then&&now.day!==then.day){ const d=Math.round((hLb(now.value)-hLb(then.value))*10)/10; out.push('Weight '+hLb(now.value)+' lb'+(d===0?', no change':' ('+(d>0?'up ':'down ')+Math.abs(d)+' lb)')); }
   return out;
 }
+/* the same comparison as rows for the Health tab → [{label, value, delta}]; delta is "+3.3 mi", "-14", "same" or '' */
+function healthWeekRows(days,today){
+  const a=healthWeekSum(days,today), b=healthWeekSum(days,healthYmdAdd(today,-7)), out=[];
+  const n=function(v){ return Number(v).toLocaleString('en-US'); };
+  const vs=function(x,y,unit,dec){ if(!y)return ''; const d=Math.round((x-y)*(dec?10:1))/(dec?10:1); return d===0?'same':(d>0?'+':'-')+n(Math.abs(d))+(unit||''); };
+  if(a.workouts||b.workouts)out.push({label:'Workouts',value:String(a.workouts),delta:vs(a.workouts,b.workouts)});
+  if(a.runMi||b.runMi)out.push({label:'Running',value:a.runMi+' mi',delta:vs(a.runMi,b.runMi,' mi',true)});
+  if(a.strength||b.strength)out.push({label:'Strength sessions',value:String(a.strength),delta:vs(a.strength,b.strength)});
+  if(a.kcal)out.push({label:'Active calories',value:n(a.kcal),delta:b.kcal?vs(a.kcal,b.kcal):''});
+  if(a.avgSteps!=null)out.push({label:'Steps a day',value:n(a.avgSteps),delta:b.avgSteps!=null?vs(a.avgSteps,b.avgSteps):''});
+  if(a.avgSleep!=null)out.push({label:'Sleep a night',value:healthFmtMin(a.avgSleep),delta:b.avgSleep!=null?(Math.abs(a.avgSleep-b.avgSleep)>=10?vs(a.avgSleep,b.avgSleep,' min'):'same'):''});
+  const now=healthLatest(days,'weightKg',today,7), then=healthLatest(days,'weightKg',healthYmdAdd(today,-7),14);
+  if(now&&then&&now.day!==then.day)out.push({label:'Weight',value:hLb(now.value)+' lb',delta:vs(hLb(now.value),hLb(then.value),' lb',true)});
+  return out;
+}
 /* today's logged food against the Food plan → "Protein 142 / 170 g · Calories 1,850 / 2,100", or '' */
 function healthFoodSay(day,plan){
   const f=day&&day.food; if(!f)return '';
@@ -429,7 +444,7 @@ if(typeof module!=='undefined'&&module.exports){
     macroPlanClean:macroPlanClean,macroPlanUntil:macroPlanUntil,macroPlanDaysLeft:macroPlanDaysLeft,macroPlanSay:macroPlanSay,macroPlanMerge:macroPlanMerge,
     weightClean:weightClean,weightFromStore:weightFromStore,weightNewer:weightNewer,weightSay:weightSay,macroRowText:macroRowText,
     healthDayClean:healthDayClean,healthLatest:healthLatest,healthShownDay:healthShownDay,healthSeries:healthSeries,healthWorkouts:healthWorkouts,healthWeekSum:healthWeekSum,
-    healthWeekSay:healthWeekSay,healthFoodSay:healthFoodSay,healthTraining:healthTraining,healthWorkoutSay:healthWorkoutSay};
+    healthWeekSay:healthWeekSay,healthWeekRows:healthWeekRows,healthFoodSay:healthFoodSay,healthTraining:healthTraining,healthWorkoutSay:healthWorkoutSay};
 }
 
 /* ── the page: sync row, the phone's reads, ticking tasks off, Settings → Health, the Health tab ── */
@@ -693,7 +708,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
         head.appendChild(btn);
       } else {
         const mng=el('button','ghost mono','Manage'); mng.title=healthIos()?'The Health app: Sharing, Apps, Romulus':'Health Connect’s settings for Romulus';
-        mng.addEventListener('click',function(){ cap.nativePromise('Health','openSettings',{}).catch(function(){}); });
+        mng.addEventListener('click',function(){ cap.nativePromise('Health','openSettings',{}).catch(function(e){ msg=(e&&e.message)||'Couldn’t open '+healthStoreName()+'.'; draw(); }); });
         head.appendChild(mng);
       }
       wrap.appendChild(head);
@@ -854,21 +869,36 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
     wrap.appendChild(ul);
     return wrap;
   };
-  // the last 7 days against the 7 before: workouts, miles, calories, steps, sleep, weight (healthWeekSay)
+  // the last 7 days against the 7 before: workouts, miles, calories, steps, sleep, weight (healthWeekRows),
+  // one row each: what it is, the number, and the change in a small chip
   const drawWeek=function(){
-    const lines=healthWeekSay(state.health.days,today());
-    if(!lines.length)return null;
+    const rows=healthWeekRows(state.health.days,today());
+    if(!rows.length)return null;
     const wrap=el('div','health-goals-sec');
-    wrap.appendChild(el('h3','settings-subhead','Last 7 days'));
-    const ul=el('ul','health-week'); lines.forEach(function(s){ ul.appendChild(el('li',null,s)); });
-    wrap.appendChild(ul);
+    const head=el('div','health-week-head');
+    head.appendChild(el('h3','settings-subhead','Last 7 days'));
+    if(rows.some(function(r){ return r.delta; }))head.appendChild(el('span','mono health-week-vs','vs the week before'));
+    wrap.appendChild(head);
+    const box=el('div','health-week');
+    rows.forEach(function(r){
+      const row=el('div','health-week-row');
+      row.appendChild(el('span','health-week-k',r.label));
+      row.appendChild(el('span','health-week-v',r.value));
+      row.appendChild(el('span','mono health-week-d'+(r.delta[0]==='+'?' up':r.delta[0]==='-'?' down':''),r.delta||''));
+      box.appendChild(row);
+    });
+    wrap.appendChild(box);
     return wrap;
   };
   // every workout from the last two weeks, whichever app or watch recorded it
   const drawWorkouts=function(){
     const list=healthWorkouts(state.health.days,today(),14);
-    const wrap=el('div','health-goals-sec');
-    wrap.appendChild(el('h3','settings-subhead','Workouts'));
+    // folds away under its title; how he left it is kept on this device
+    const wrap=el('details','health-goals-sec settings-collapse health-fold');
+    let shut=false; try{ shut=localStorage.getItem('health_workouts_shut')==='1'; }catch(e){}
+    wrap.open=!shut;
+    wrap.addEventListener('toggle',function(){ try{ localStorage.setItem('health_workouts_shut',wrap.open?'0':'1'); }catch(e){} });
+    wrap.appendChild(el('summary','settings-subhead','Workouts'+(list.length?' ('+list.length+')':'')));
     if(!list.length){ wrap.appendChild(el('p','settings-hint','Workouts from your watch or apps show up here.')); return wrap; }
     const ul=el('div','health-workouts');
     list.slice(0,20).forEach(function(w){

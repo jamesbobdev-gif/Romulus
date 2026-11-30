@@ -1428,7 +1428,16 @@ body.yrs-open{overflow:hidden}
 .health-more{display:block;margin:-4px 0 12px}
 .health-plan-ate{font-family:var(--mono);font-size:12px;color:var(--ink);margin:0 0 10px}
 .health-train-p{grid-column:1/-1;font-size:12px;color:var(--muted)}
-.health-week{margin:6px 0 14px;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.health-week-head{display:flex;align-items:baseline;gap:10px}.health-week-head .settings-subhead{flex:1}
+.health-week-vs{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.health-week{margin:0 0 14px;display:flex;flex-direction:column;border:1px solid var(--hairline);border-radius:12px;background:var(--surface);overflow:hidden}
+.health-week-row{display:grid;grid-template-columns:1fr auto 84px;gap:10px;align-items:baseline;padding:9px 12px;border-top:1px solid var(--hairline)}
+.health-week-row:first-child{border-top:0}
+.health-week-k{min-width:0;font-size:13.5px;color:var(--muted)}
+.health-week-v{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.health-week-d{font-size:11px;color:var(--muted);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.health-week-d.up,.health-week-d.down{color:var(--ink)}
+.health-fold>summary.settings-subhead{margin:0}.health-fold[open]>summary.settings-subhead{margin-bottom:8px}
 .health-workouts{display:flex;flex-direction:column;margin-top:6px;border:1px solid var(--hairline);border-radius:12px;background:var(--surface);overflow:hidden}
 .health-workout{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:baseline;padding:9px 12px;border-top:1px solid var(--hairline)}
 .health-workout:first-child{border-top:0}
