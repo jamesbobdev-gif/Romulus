@@ -1,7 +1,15 @@
 // The sideways move between tabs (renderer/js/tab-slide.js): which tab it lands on, and when a move counts.
 const test = require('node:test');
 const assert = require('node:assert');
-const { tabSlideNext, tabSlideSideways, tabSlideCommits } = require('../renderer/js/tab-slide.js');
+const { tabSlideNext, tabSlideSideways, tabSlideCommits, tabSlideWheel } = require('../renderer/js/tab-slide.js');
+
+test('a wheel goes sideways on a trackpad, or with Shift held on a plain mouse', () => {
+  assert.strictEqual(tabSlideWheel(40, 5, false), 40);
+  assert.strictEqual(tabSlideWheel(5, 100, false), 0); // an ordinary scroll
+  assert.strictEqual(tabSlideWheel(0, 100, true), 100); // Shift, still reported as up and down
+  assert.strictEqual(tabSlideWheel(-100, 0, true), -100); // Shift, already turned sideways
+  assert.strictEqual(tabSlideWheel(0, 0, true), 0);
+});
 
 test('the next tab is the one beside it in the bar, and the ends do not wrap', () => {
   const ids = ['tabHome', 'tabList', 'tabAgent'];
