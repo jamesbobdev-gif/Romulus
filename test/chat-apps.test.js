@@ -221,6 +221,77 @@ test('WhatsApp: the database part is in the migration and in setup.sql alike', (
   assert.ok(/grant execute on function public\.wa_hook\(text\), public\.wa_put\(text, jsonb\) to service_role;/.test(mig), 'only the function may put a message in');
 });
 
+// a message's attributedBody the way newer versions of macOS store it, around the given words
+function imBody(words, lenBytes) {
+  const head = Buffer.from('040b73747265616d747970656481e803840140848484124e5341747472696275746564537472696e67008484084e534f626a656374008592848484084e53537472696e67019484012b', 'hex');
+  return Buffer.concat([head, Buffer.from(lenBytes), Buffer.from(words), Buffer.from('8684026949', 'hex')]).toString('hex').toUpperCase();
+}
+
+test('iMessage: the address is a number with its country code or an email, and numbers match on their last ten digits', () => {
+  assert.strictEqual(api.imAddress(' +1 (555) 123-4567 '), '+15551234567');
+  assert.strictEqual(api.imAddress('Sam@Example.com'), 'sam@example.com');
+  assert.strictEqual(api.imAddress('12345'), '');
+  assert.strictEqual(api.imAddress('call me maybe 5551234567'), '');
+  assert.strictEqual(api.imAddress(''), '');
+  assert.ok(api.imSame('+15551234567', '5551234567') && api.imSame('+15551234567', '+1 555 123 4567'));
+  assert.ok(!api.imSame('+15551234567', '+15551234568') && !api.imSame('sam@example.com', 'pat@example.com') && !api.imSame('sam@example.com', '+15551234567'));
+  assert.ok(api.imSame('Sam@Example.com', 'sam@example.com'));
+});
+
+test('iMessage: the words are found in attributedBody when the text column is empty', () => {
+  assert.strictEqual(api.imBodyText(imBody('find a plumber', [14])), 'find a plumber');
+  const long = 'word '.repeat(60).trim(); // over 127 bytes: the length takes two more bytes
+  assert.strictEqual(api.imBodyText(imBody(long, [0x81, long.length & 255, long.length >> 8])), long);
+  assert.strictEqual(api.imBodyText(imBody('café, naïve', [Buffer.byteLength('café, naïve')])), 'café, naïve');
+  assert.strictEqual(api.imBodyText(''), '');
+  assert.strictEqual(api.imBodyText(Buffer.from('no string in here').toString('hex')), '');
+  assert.strictEqual(api.imBodyText(imBody('cut', [200])), '', 'a length past the end');
+});
+
+test('iMessage: only his address counts, and this Mac’s own answers coming back are skipped once each', () => {
+  const rows = [
+    { id: 11, handle: '+15551234567', text: 'find a plumber', body: '' },
+    { id: 12, handle: '+15559999999', text: 'a stranger', body: '' },
+    { id: 13, handle: '5551234567', text: null, body: imBody('from the body', [13]) },
+    { id: 14, handle: '+15551234567', text: 'On it. I’ll  answer here.', body: '' },
+    { id: 15, handle: '+15551234567', text: 'On it. I’ll answer here.', body: '' },
+    { id: 16, handle: '+15551234567', text: '￼', body: '' },
+    { id: 9, handle: '+15551234567', text: 'older than where it starts', body: '' },
+  ];
+  const r = api.imRead(rows, '+15551234567', 10, ['On it. I’ll answer here.']);
+  assert.deepStrictEqual(r.messages, [
+    { text: 'find a plumber', mid: '11', replyTo: null, other: false },
+    { text: 'from the body', mid: '13', replyTo: null, other: false },
+    { text: 'On it. I’ll answer here.', mid: '15', replyTo: null, other: false }, // he typed the same words himself: the second one is his
+    { text: '', mid: '16', replyTo: null, other: true }, // a photo
+  ]);
+  assert.strictEqual(r.last, 16);
+  assert.deepStrictEqual(r.sent, []);
+  assert.deepStrictEqual(api.imRead([], '+15551234567', 10, ['x']), { last: 10, messages: [], sent: ['x'] });
+});
+
+test('iMessage: nothing he or anyone wrote goes into the query or the script', async () => {
+  assert.match(api.imSql(42), /m\.ROWID > 42 and m\.is_from_me = 0 and m\.associated_message_type = 0/);
+  assert.match(api.imSql('42; drop table message'), /m\.ROWID > 0 and/);
+  assert.match(api.imSql(undefined), /m\.ROWID > 0 and/);
+  const args = api.imSendArgs('+15551234567', 'he said "hi" & left\n`rm -rf`');
+  assert.deepStrictEqual(args.slice(-2), ['+15551234567', 'he said "hi" & left\n`rm -rf`']);
+  assert.ok(!args.slice(0, -2).join(' ').includes('hi'), 'the script itself is the same for every message');
+  // read and sent through the programs that come with macOS, the words as arguments
+  const calls = [];
+  const execFile = (file, a, _o, cb) => { calls.push([file, a]); cb(null, file.includes('sqlite3') ? JSON.stringify([{ id: 7, handle: '+15551234567', text: 'hello', body: '' }]) : '', ''); };
+  const got = await api.imMessages('+15551234567', 5, [], { execFile, home: '/Users/sam' });
+  assert.deepStrictEqual(got.messages.map((m) => m.text), ['hello']);
+  assert.strictEqual(calls[0][0], '/usr/bin/sqlite3');
+  assert.deepStrictEqual(calls[0][1].slice(0, 2), ['-readonly', '-json']);
+  assert.match(calls[0][1][2].replace(/\\/g, '/'), /\/Users\/sam\/Library\/Messages\/chat\.db$/);
+  assert.deepStrictEqual(await api.imSend('+15551234567', 'Booked  for\nTuesday.', { execFile }), ['Booked for Tuesday.']);
+  assert.strictEqual(calls[1][0], '/usr/bin/osascript');
+  // no Full Disk Access reads as that, so Settings can say what to switch on
+  const denied = (_f, _a, _o, cb) => cb(new Error('exit 1'), '', 'Error: unable to open database "chat.db": authorization denied');
+  await assert.rejects(api.imNewest({ execFile: denied }), (e) => e.denied === true);
+});
+
 test('an answer is sent as plain text: lines and links stay, the marks go', () => {
   assert.strictEqual(page.chatAppsPlain('## Options\n\n* **Tuesday** 3pm\n* `Thursday` 10am\n\nSee [the site](https://example.com/a).'),
     'Options\n\n- Tuesday 3pm\n- Thursday 10am\n\nSee the site (https://example.com/a).');

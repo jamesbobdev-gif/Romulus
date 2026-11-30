@@ -253,5 +253,86 @@ async function waSend(token, phoneId, to, text, replyTo, o) {
   return ids.filter(Boolean);
 }
 
-module.exports = { WA_MAX, WA_SALT, waDigits, waKeys, waOpen, waTokens, waHookNew, waRead, waMe, waSend, TG_MAX, DC_MAX, SL_MAX, TG_TOKEN, DC_ID, SL_TOKEN, SL_ID, SLACK_MANIFEST, pairCode, chunks, tgMe, tgRead, tgUpdates, tgSend, dcMe, dcDm, dcRead, dcMessages, dcSend, dcInvite,
+/* ── iMessage (a Mac only) ──
+   Apple has no bot API: only a Mac signed in to iMessage can read and send it. So on a Mac, Romulus reads the
+   Messages app's own database (~/Library/Messages/chat.db, through the sqlite3 that comes with macOS; it needs
+   Full Disk Access) and sends through the Messages app (osascript). Nothing leaves the Mac but the iMessage itself.
+   He names one address (the number or email he texts from) and only messages from it count. Texting yourself
+   works too: the Mac then sees its own answers come back as messages from that address, so what was just sent
+   is remembered and skipped (imRead's `sent`). */
+const IM_MAX = 3000;
+const IM_SQLITE = '/usr/bin/sqlite3', IM_OSASCRIPT = '/usr/bin/osascript';
+// a phone number or an email, as Messages names people: '+15551234567' or 'sam@example.com'; '' when it is neither
+function imAddress(s) {
+  s = String(s || '').trim();
+  if (/^[^@\s<>",;]+@[^@\s<>",;]+\.[a-z]{2,}$/i.test(s)) return s.toLowerCase();
+  const d = s.replace(/\D/g, '');
+  return /^[+\d\s().-]+$/.test(s) && d.length >= 8 && d.length <= 15 ? '+' + d : '';
+}
+// the same person? numbers match on their last ten digits (a database may hold one with or without the country code)
+function imSame(a, b) {
+  a = String(a || '').trim().toLowerCase(); b = String(b || '').trim().toLowerCase();
+  if (a.indexOf('@') >= 0 || b.indexOf('@') >= 0) return a === b;
+  const x = a.replace(/\D/g, ''), y = b.replace(/\D/g, '');
+  return x.length >= 8 && y.length >= 8 && x.slice(-10) === y.slice(-10);
+}
+/* Newer versions of macOS leave message.text empty and keep the words in attributedBody, an archived
+   NSAttributedString. Its first NSString is the text: after the class name come a few marker bytes ending in
+   '+', then the length (one byte, or 0x81 and two bytes, or 0x82 and four, low byte first), then UTF-8. */
+function imBodyText(hexBody) {
+  const b = Buffer.from(String(hexBody || ''), 'hex');
+  let i = b.indexOf('NSString'); if (i < 0) return '';
+  i = b.indexOf(0x2b, i + 8); if (i < 0 || i - (b.indexOf('NSString') + 8) > 8) return '';
+  i++;
+  let len = b[i++];
+  if (len === 0x81) { len = b.readUInt16LE(i); i += 2; } else if (len === 0x82) { len = b.readUInt32LE(i); i += 4; }
+  if (!(len > 0) || i + len > b.length) return '';
+  return b.subarray(i, i + len).toString('utf8');
+}
+const imSquash = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+// the rows after `after` (a row id). No word of his goes into the query: only that number.
+function imSql(after) {
+  return 'select m.ROWID as id, h.id as handle, m.text as text, hex(m.attributedBody) as body from message m ' +
+    'join handle h on h.ROWID = m.handle_id where m.ROWID > ' + (Math.floor(Number(after)) || 0) +
+    ' and m.is_from_me = 0 and m.associated_message_type = 0 order by m.ROWID limit 100';
+}
+// rows → {last, messages, sent}: only from his address, without the answers this Mac just sent itself
+function imRead(rows, address, after, sent) {
+  const left = (sent || []).slice(), messages = []; let last = Number(after) || 0;
+  (Array.isArray(rows) ? rows : []).forEach((r) => {
+    if (!r || !(Number(r.id) > last)) return; last = Number(r.id);
+    if (!imSame(r.handle, address)) return;
+    const text = String(r.text || '').trim() || imBodyText(r.body).trim();
+    const echo = left.indexOf(imSquash(text));
+    if (text && echo >= 0) { left.splice(echo, 1); return; } // his own Mac's answer, come back in a chat with himself
+    messages.push({ text: text.replace(/￼/g, '').trim(), mid: String(r.id), replyTo: null, other: !text.replace(/￼/g, '').trim() });
+  });
+  return { last, messages, sent: left };
+}
+function imRun(file, args, o) {
+  const run = (o && o.execFile) || require('child_process').execFile;
+  return new Promise((resolve, reject) => run(file, args, { timeout: 20000, maxBuffer: 8 * 1024 * 1024 },
+    (err, stdout, stderr) => (err ? reject(Object.assign(new Error(String(stderr || err.message).trim().slice(0, 300)), { denied: /authorization denied|unable to open database|operation not permitted/i.test(String(stderr || err.message)) })) : resolve(String(stdout || '')))));
+}
+const imDb = (home) => require('path').join(home || require('os').homedir(), 'Library', 'Messages', 'chat.db');
+async function imQuery(sql, o) {
+  const out = await imRun(IM_SQLITE, ['-readonly', '-json', imDb(o && o.home), sql], o);
+  return out.trim() ? JSON.parse(out) : [];
+}
+// the newest row there is now: listening starts after it
+async function imNewest(o) { const r = await imQuery('select coalesce(max(ROWID), 0) as id from message', o); return Number(r[0] && r[0].id) || 0; }
+async function imMessages(address, after, sent, o) { return imRead(await imQuery(imSql(after), o), address, after, sent); }
+// what osascript is run with: the address and the words go in as arguments, never into the script's text
+function imSendArgs(address, text) {
+  return ['-e', 'on run argv', '-e', 'tell application "Messages"', '-e', 'set acct to 1st account whose service type = iMessage',
+    '-e', 'send (item 2 of argv) to participant (item 1 of argv) of acct', '-e', 'end tell', '-e', 'end run', String(address), String(text)];
+}
+// → the pieces sent (squashed), to tell his own Mac's answers apart when they come back
+async function imSend(address, text, o) {
+  const parts = [];
+  for (const part of chunks(text, IM_MAX)) { await imRun(IM_OSASCRIPT, imSendArgs(address, part), o); parts.push(imSquash(part)); }
+  return parts;
+}
+
+module.exports = { IM_MAX, imAddress, imSame, imBodyText, imSql, imRead, imNewest, imMessages, imSendArgs, imSend, WA_MAX, WA_SALT, waDigits, waKeys, waOpen, waTokens, waHookNew, waRead, waMe, waSend, TG_MAX, DC_MAX, SL_MAX, TG_TOKEN, DC_ID, SL_TOKEN, SL_ID, SLACK_MANIFEST, pairCode, chunks, tgMe, tgRead, tgUpdates, tgSend, dcMe, dcDm, dcRead, dcMessages, dcSend, dcInvite,
   slIn, slOut, slMe, slDm, slRead, slMessages, slSend };

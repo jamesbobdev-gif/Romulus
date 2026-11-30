@@ -96,7 +96,7 @@ for (const [channel, fn] of Object.entries(allHandlers)) ipcMain.handle(channel,
 const kitchenAi = require('./main/kitchen-ai');
 kitchenAi.init(ctx);
 for (const [channel, fn] of Object.entries(kitchenAi.handlers)) ipcMain.handle(channel, fn);
-// Settings: message Romulus from Telegram, Discord, Slack or WhatsApp (main/chat-apps.js)
+// Settings: message Romulus from Telegram, Discord, Slack, WhatsApp or iMessage (main/chat-apps.js)
 const chatApps = require('./main/chat-apps');
 chatApps.init(ctx);
 for (const [channel, fn] of Object.entries(chatApps.handlers)) ipcMain.handle(channel, fn);

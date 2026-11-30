@@ -1,4 +1,4 @@
-/* Message Romulus from Telegram, Discord, Slack or WhatsApp (Settings → Agent → Chat apps). This keeps each bot's token (in
+/* Message Romulus from Telegram, Discord, Slack, WhatsApp or iMessage (Settings → Agent → Chat apps). This keeps each bot's token (in
    config.json, encrypted like the other keys, never synced), listens for his messages while the app is open or
    in the tray, and hands them to the page (renderer/js/chat-apps.js), which makes the task and sends the answer
    back through here. The calls themselves are in agent/chat-apps.js.
@@ -6,7 +6,8 @@
    in Settings, on Discord and Slack the direct messages of the user id he typed in. Anyone else who finds the bot gets
    no task and no answer. WhatsApp is the odd one: Meta only delivers to a public web address, so its messages
    come in through the sync server, sealed to a key pair made here (agent/chat-apps.js, the WhatsApp part); the
-   page takes the sealed rows and 'chatapps:waOpen' opens them. Sending goes straight to Meta. Listening starts when the page first asks for the status, so no message arrives
+   page takes the sealed rows and 'chatapps:waOpen' opens them. Sending goes straight to Meta. iMessage has no token at all: on a Mac it reads the Messages
+   app's database and sends through the Messages app, for the one address he names. Listening starts when the page first asks for the status, so no message arrives
    before there is a page to take it. */
 const api = require('../agent/chat-apps');
 
@@ -15,7 +16,9 @@ function init(c) { ctx = c; }
 const log = (m) => { try { ctx.agentLog('chat apps: ' + m); } catch (e) {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const live = { started: false, tg: { gen: 0, code: '', wrong: 0, error: '' }, dc: { gen: 0, error: '' }, sl: { gen: 0, error: '' }, wa: { error: '' } };
+const live = { started: false, tg: { gen: 0, code: '', wrong: 0, error: '' }, dc: { gen: 0, error: '' }, sl: { gen: 0, error: '' }, wa: { error: '' }, im: { gen: 0, error: '', sent: [] } };
+const isMac = () => process.platform === 'darwin';
+const IM_ACCESS = 'Romulus can’t read your messages yet. Open System Settings, Privacy & Security, Full Disk Access, switch on Romulus, then quit and open Romulus again.';
 
 const saved = (app) => ((ctx.readConfig().chatApps || {})[app]) || null;
 // change one app's saved settings: fn gets the current ones (or {}) and returns the new ones, or null to forget them
@@ -30,7 +33,10 @@ const toPage = (app, m) => ctx.sendToRenderer('chatapps:message', { app, text: m
 // what Settings shows: never a token
 function view() {
   const t = saved('telegram'), d = saved('discord'), k = saved('slack'), w = saved('whatsapp');
+  const i = saved('imessage');
   return {
+    mac: isMac(), // iMessage is offered on a Mac only
+    imessage: isMac() && i && i.handle ? { bot: 'Messages on this Mac', name: i.handle, linked: true, error: live.im.error } : null,
     telegram: t && t.botToken ? { bot: t.bot || '', linked: !!t.chat, name: t.name || '', code: t.chat ? '' : live.tg.code, error: live.tg.error } : null,
     discord: d && d.botToken ? { bot: d.bot || '', linked: !!d.channel, error: live.dc.error } : null,
     slack: k && k.botToken ? { bot: k.bot || '', name: k.team || '', linked: !!k.channel, error: live.sl.error } : null,
@@ -98,8 +104,31 @@ async function pollLoop(app) {
 }
 const dcLoop = () => pollLoop('discord'), slLoop = () => pollLoop('slack');
 
+/* ── iMessage: the Messages database on this Mac, read every few seconds ── */
+async function imLoop() {
+  const gen = ++live.im.gen; live.im.error = '';
+  while (isMac() && gen === live.im.gen) {
+    const s = saved('imessage'); if (!s || !s.handle) return;
+    let wait = 4000;
+    try {
+      const got = await api.imMessages(s.handle, s.last || 0, live.im.sent);
+      if (gen !== live.im.gen) return;
+      live.im.sent = got.sent.slice(-30); live.im.error = '';
+      got.messages.forEach((m) => toPage('imessage', m));
+      if (got.last !== (s.last || 0)) save('imessage', (x) => (x.handle ? Object.assign(x, { last: got.last }) : null));
+    } catch (e) {
+      if (gen !== live.im.gen) return;
+      const was = live.im.error; live.im.error = e.denied ? IM_ACCESS : '';
+      if (live.im.error !== was) { log('imessage: ' + e.message); ctx.sendToRenderer('chatapps:changed'); }
+      wait = 30000;
+    }
+    await sleep(wait);
+  }
+}
+
 function start() {
   if (live.started) return; live.started = true;
+  imLoop().catch((e) => log('imessage stopped: ' + e.message));
   tgLoop().catch((e) => log('telegram stopped: ' + e.message));
   dcLoop().catch((e) => log('discord stopped: ' + e.message));
   slLoop().catch((e) => log('slack stopped: ' + e.message));
@@ -166,12 +195,24 @@ async function connectWhatsApp(o) {
     { botToken: token, phoneId, number, bot: me.number || me.name || 'your WhatsApp number' }));
   return view();
 }
+async function connectIMessage(o) {
+  if (!isMac()) return { error: 'iMessage only works when Romulus runs on a Mac.' };
+  const handle = api.imAddress(o && o.address);
+  if (!handle) return { error: 'Type the phone number (with its country code) or the email address you send iMessages from.' };
+  let newest;
+  try { newest = await api.imNewest(); } catch (e) { return { error: e.denied ? IM_ACCESS : 'Couldn’t read the Messages app’s messages on this Mac (' + e.message + ').' }; }
+  try { live.im.sent = live.im.sent.concat(await api.imSend(handle, 'Connected. Message me here the way you would on Home: I’ll put it on your list, or do it and answer here.')).slice(-30); }
+  catch (e) { return { error: 'Messages couldn’t send to that address. Check that Messages is signed in on this Mac, that the address uses iMessage, and that you let Romulus control Messages when macOS asked.' }; }
+  save('imessage', () => ({ handle, last: newest }));
+  imLoop().catch((e) => log('imessage stopped: ' + e.message));
+  return view();
+}
 
 module.exports = {
   init, view,
   handlers: {
     'chatapps:status': () => { start(); return view(); },
-    'chatapps:connect': (_e, app, o) => (app === 'telegram' ? connectTelegram(o) : app === 'discord' ? connectDiscord(o) : app === 'slack' ? connectSlack(o) : app === 'whatsapp' ? connectWhatsApp(o) : { error: 'Unknown app' }),
+    'chatapps:connect': (_e, app, o) => (app === 'telegram' ? connectTelegram(o) : app === 'discord' ? connectDiscord(o) : app === 'slack' ? connectSlack(o) : app === 'whatsapp' ? connectWhatsApp(o) : app === 'imessage' ? connectIMessage(o) : { error: 'Unknown app' }),
     // sealed rows the page took from the sync server (wa_take) → opened, and his own messages handed back to the page
     'chatapps:waOpen': (_e, rows) => {
       const s = saved('whatsapp'); if (!s || !s.key) return 0;
@@ -190,11 +231,17 @@ module.exports = {
       if (app === 'discord') { live.dc.gen++; live.dc.error = ''; save('discord', () => null); }
       if (app === 'slack') { live.sl.gen++; live.sl.error = ''; save('slack', () => null); }
       if (app === 'whatsapp') { live.wa.error = ''; save('whatsapp', () => null); }
+      if (app === 'imessage') { live.im.gen++; live.im.error = ''; live.im.sent = []; save('imessage', () => null); }
       return view();
     },
     // text to his linked chat → {ids} (a long answer is several messages) or {error}
     'chatapps:send': async (_e, app, text, replyTo) => {
       const s = saved(app); const body = String(text || '').slice(0, 12000);
+      if (app === 'imessage') {
+        if (!isMac() || !s || !s.handle || !body.trim()) return { error: 'not_linked' };
+        try { live.im.sent = live.im.sent.concat(await api.imSend(s.handle, body)).slice(-30); return { ids: [] }; }
+        catch (e) { log('imessage: send failed: ' + e.message); return { error: e.message }; }
+      }
       if (!s || !s.botToken || !body.trim()) return { error: 'not_linked' };
       try {
         if (app === 'telegram' && s.chat) return { ids: await api.tgSend(s.botToken, s.chat, body, replyTo || null) };

@@ -1,4 +1,4 @@
-/* Chat apps: message Romulus from Telegram, Discord, Slack or WhatsApp, on a computer (Settings → Agent → Chat apps).
+/* Chat apps: message Romulus from Telegram, Discord, Slack, WhatsApp or iMessage (a Mac only), on a computer (Settings → Agent → Chat apps).
    - What he sends there is the same as typing it on Home: it goes through homeSend(), so it becomes a to-do or
      an Agent task by the same rules, joins the Home thread, and the next message carries the conversation on.
      A message that answers a question (a reply to that message in the chat app, or the Agent task from there
@@ -13,7 +13,7 @@
 'use strict';
 
 const CHAT_APPS_KEY='chat.apps.v1';
-const CHAT_APPS_NAMES={telegram:'Telegram',discord:'Discord',slack:'Slack',whatsapp:'WhatsApp'};
+const CHAT_APPS_NAMES={telegram:'Telegram',discord:'Discord',slack:'Slack',whatsapp:'WhatsApp',imessage:'iMessage'};
 const CHAT_APPS_FRESH=24*3600*1000; // an answer older than this is not sent (a device that only now linked the chat)
 
 /* ── pure, for tests ── */
@@ -189,7 +189,8 @@ if(typeof document!=='undefined'&&window.desktop&&window.desktop.chatAppsStatus&
     const note=chatApps.note[app], err=(st&&st.error)||(note&&note.error);
     if(st){
       const who=app==='telegram'?'@'+st.bot:st.bot, wa=chatApps.wa;
-      if(app==='whatsapp'&&st.linked)wrap.appendChild(chatAppsHint(['Connected through '+who+'. Message that number and Romulus answers there while this computer is on. WhatsApp only lets it answer within 24 hours of your last message.']));
+      if(app==='imessage')wrap.appendChild(chatAppsHint(['Connected through the Messages app on this Mac, listening to '+st.name+'. Text this Mac’s iMessage address from there (or text yourself) and Romulus answers while this Mac is on.']));
+      else if(app==='whatsapp'&&st.linked)wrap.appendChild(chatAppsHint(['Connected through '+who+'. Message that number and Romulus answers there while this computer is on. WhatsApp only lets it answer within 24 hours of your last message.']));
       else if(app==='whatsapp'&&!wa.ok)wrap.appendChild(chatAppsHint([wa.why||'Setting up the address WhatsApp will deliver to…']));
       else if(app==='whatsapp'){
         wrap.appendChild(chatAppsHint(['Last step. In your Meta app, open WhatsApp, Configuration. Under Webhook, paste this address as the Callback URL and this token as the Verify token, press Verify and save, then switch on “messages” in the list under it.']));
@@ -213,6 +214,12 @@ if(typeof document!=='undefined'&&window.desktop&&window.desktop.chatAppsStatus&
       go.addEventListener('click',function(){ chatAppsCall(go,function(){ return window.desktop.chatAppsConnect('telegram',{token:tok.value}); },app); });
       tok.addEventListener('keydown',function(e){ if(e.key==='Enter')go.click(); });
       row.appendChild(tok); row.appendChild(go); wrap.appendChild(row);
+    }else if(app==='imessage'){
+      wrap.appendChild(chatAppsHint(['Apple only lets a Mac do this. Romulus reads the Messages app on this Mac and answers through it, so first give it Full Disk Access (System Settings, Privacy & Security). Then type the phone number or email you send iMessages from: only messages from it are read.']));
+      const row=el('div','settings-row'), addr=chatAppsInput('Your number or email',254,260), go=el('button','ghost mono','Connect'); go.type='button';
+      go.addEventListener('click',function(){ chatAppsCall(go,function(){ return window.desktop.chatAppsConnect('imessage',{address:addr.value}); },app); });
+      addr.addEventListener('keydown',function(e){ if(e.key==='Enter')go.click(); });
+      row.appendChild(addr); row.appendChild(go); wrap.appendChild(row);
     }else if(app==='whatsapp'){
       wrap.appendChild(chatAppsHint(['WhatsApp only allows this through Meta’s business tools, so it takes more steps than the others. On ',chatAppsLink('Meta’s developer page','https://developers.facebook.com/apps/'),', make an app, add WhatsApp to it and open API Setup. Add your own number there as a recipient. Then paste the access token and the phone number ID from that page, and type your own WhatsApp number with its country code.']));
       const row=el('div','settings-row'), tok=chatAppsInput('Access token',600,200), pid=chatAppsInput('Phone number ID',20,150), num=chatAppsInput('Your number, e.g. 1 555 123 4567',24,210), go=el('button','ghost mono','Connect'); go.type='button'; tok.type='password'; pid.inputMode='numeric'; num.inputMode='tel';
@@ -238,7 +245,11 @@ if(typeof document!=='undefined'&&window.desktop&&window.desktop.chatAppsStatus&
   };
   const chatAppsDraw=function(){
     list.textContent='';
-    Object.keys(CHAT_APPS_NAMES).forEach(function(app){ list.appendChild(chatAppsRow(app,(chatApps.status||{})[app]||null)); });
+    Object.keys(CHAT_APPS_NAMES).forEach(function(app){
+      if(app==='imessage'&&!(chatApps.status||{}).mac)return;
+      list.appendChild(chatAppsRow(app,(chatApps.status||{})[app]||null));
+    });
+    if(chatApps.status&&chatApps.status.mac===false){ const p=chatAppsHint(['iMessage is here too when Romulus runs on a Mac: Apple doesn’t let other computers send it.']); p.style.marginTop='10px'; list.appendChild(p); }
   };
   const chatAppsRefresh=function(){
     return window.desktop.chatAppsStatus().then(function(s){ chatApps.status=s||{}; chatAppsDraw(); return chatAppsWaRegister().then(chatAppsDraw); },function(){});

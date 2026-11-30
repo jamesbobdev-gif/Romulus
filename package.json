@@ -36,6 +36,9 @@
     ],
     "mac": {
       "category": "public.app-category.productivity",
+      "extendInfo": {
+        "NSAppleEventsUsageDescription": "Romulus sends your iMessage answers through the Messages app."
+      },
       "target": [
         {
           "target": "dmg",
