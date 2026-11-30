@@ -1767,8 +1767,8 @@ body.home-mode #syncNudge{display:none} /* Home's first message offers sync itse
   body.home-dash .home-back{display:inline-block;align-self:flex-start;margin:-10px 0 14px}
 }
 @media(min-width:1000px){ /* a wide window: the chat and the lists side by side */
-  body.home-mode main{max-width:960px}
-  body.home-mode.settings-open main,body.home-mode.review-open main{max-width:620px}
+  main{max-width:960px}
+  body.settings-open main,body.review-open main{max-width:620px}
   body.home-mode:not(.settings-open):not(.review-open) main>.home-view{display:grid;grid-template-columns:minmax(0,1fr) 280px;grid-template-rows:minmax(0,1fr);gap:36px}
   .home-rail{align-self:start;max-height:100%;box-sizing:border-box;background:var(--surface);border:1px solid var(--hairline);border-radius:12px;padding:16px 16px 12px}
 }
