@@ -537,6 +537,9 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
   .day-pop .day-pop-row{padding:11px 0} /* bigger touch targets in the day list */
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* tab-slide.js: a sideways drag on a tab's page belongs to the slide to the next tab; up and down still scrolls */
+main>.composer,main>[id$="View"]{touch-action:pan-y pinch-zoom}
+html.tab-sliding{overflow-x:clip}
 
 /* ── tabs ── */
 /* a rubber band: however many tabs are on, they share the bar in equal widths (two fill it in halves, three in thirds);
