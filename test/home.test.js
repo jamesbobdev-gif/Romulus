@@ -102,3 +102,20 @@ test('homeSwipeTo: left from the chat shows the lists, right comes back; scrolls
   assert.strictEqual(homeSwipeTo(-30, 0, 'chat'), null);
   assert.strictEqual(homeSwipeTo(-100, 90, 'chat'), null);
 });
+
+test('homeReplyable: an Agent task that is not ticked off', () => {
+  const { homeReplyable } = require('../renderer/js/home.js');
+  assert.strictEqual(homeReplyable({ ws: 'agent', status: 'needs-you' }), true);
+  assert.strictEqual(homeReplyable({ ws: 'agent', status: 'done' }), true);
+  assert.strictEqual(homeReplyable({ ws: 'agent', done: true }), false);
+  assert.strictEqual(homeReplyable({ ws: 'personal' }), false);
+  assert.strictEqual(homeReplyable(null), false);
+});
+
+test('homeReplyPull: the message follows the finger to the right, stops, and replies once pulled far enough', () => {
+  const { homeReplyPull, HOME_PULL_MAX } = require('../renderer/js/home.js');
+  assert.deepStrictEqual(homeReplyPull(-40), { x: 0, go: false });
+  assert.strictEqual(homeReplyPull(30).go, false);
+  assert.strictEqual(homeReplyPull(70).go, true);
+  assert.deepStrictEqual(homeReplyPull(400), { x: HOME_PULL_MAX, go: true });
+});

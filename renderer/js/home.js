@@ -9,6 +9,8 @@
      swipe right comes back (homePane). A computer has the same chat under its tabs, sized to the window, with
      the lists behind the Lists button (beside the chat when the window is wide). What he tells the Agent anywhere else, a reply typed into a notification
      included, joins the thread from the task's history (homeAdopt).
+   - Reply to one message: drag it to the right on a phone (the arrow beside it on a computer) and what you send
+     next goes on that message's task, however far back it is (homeReplySet). Agent tasks that are not ticked off.
    - The microphone talks it through: it listens, sends, reads the answer aloud and listens again (homeTalk).
    - The lists: everything open, grouped by who it is waiting on.
    Adding goes through addTask() (task-actions.js), so dates, repeats, tags and groceries work as they do in the add box.
@@ -106,12 +108,32 @@ function homeSwipeTo(dx,dy,pane){
   if(Math.abs(dx)<60||Math.abs(dy)>Math.abs(dx)*0.6)return null;
   return dx<0&&pane==='chat'?'dash':dx>0&&pane==='dash'?'chat':null;
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { homeWho, homePlain, homeHuman, homeOwn, homeFollows, homeAnswer, homeLastAt, homeAdopt, homeSwipeTo, HOME_CHAT_MS };
+// can a reply go on this task? An Agent task that is not ticked off (the rule a notification reply follows, push.js)
+function homeReplyable(t){ return !!t&&t.ws==='agent'&&!t.done; }
+// a message dragged right to reply to it: how far it follows the finger (px), and whether letting go here replies
+const HOME_PULL_MAX=64, HOME_PULL_GO=44;
+function homeReplyPull(dx){
+  const x=Math.max(0,Math.min(HOME_PULL_MAX,(+dx||0)*0.7));
+  return {x:x,go:x>=HOME_PULL_GO};
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { homeReplyable, homeReplyPull, HOME_PULL_MAX, HOME_PULL_GO, homeWho, homePlain, homeHuman, homeOwn, homeFollows, homeAnswer, homeLastAt, homeAdopt, homeSwipeTo, HOME_CHAT_MS };
 
 /* ── the thread: what was sent from here ── */
 const HOME_THREAD_KEY='home.thread.v1';
 const HOME_SHOW=6; // messages showing until "Earlier" is pressed
 let homeShowAll=false, homeBusy=false;
+let homeReplyTo=null; // {id, quote}: the message he chose to reply to, until it is sent or closed
+const HOME_REPLY_ICO='<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6.5 3.5l-4 4 4 4M3 7.5h6.5a4 4 0 0 1 4 4v1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function homeReplyTask(){ const t=homeReplyTo?state.tasks.find(function(x){ return x.id===homeReplyTo.id; }):null; return homeReplyable(t)?t:null; }
+function homeReplyDraw(){
+  if(homeReplyTo&&!homeReplyTask())homeReplyTo=null; // ticked off or gone meanwhile
+  const bar=$('homeReplyBar'); if(!bar)return;
+  bar.hidden=!homeReplyTo; $('homeReplyText').textContent=homeReplyTo?homeReplyTo.quote:'';
+}
+function homeReplySet(id,quote){
+  homeReplyTo={id:id,quote:String(quote||'')}; buzz('tap'); renderHome(); $('homeInput').focus();
+}
+function homeReplyClear(){ if(!homeReplyTo)return; homeReplyTo=null; renderHome(); }
 function homeThreadLoad(){ try{ const l=JSON.parse(localStorage.getItem(HOME_THREAD_KEY)||'[]'); return Array.isArray(l)?l:[]; }catch(e){ return []; } }
 function homeThreadSave(list){ try{ localStorage.setItem(HOME_THREAD_KEY,JSON.stringify(list.slice(-40))); }catch(e){} }
 const HOME_TRY=[['Call the dentist tomorrow at 9','me'],['Pay rent every month on the 1st','me'],['Find 3 easy dinner recipes for tonight','agent'],['Compare prices for AirPods Pro','agent'],['Email my landlord to fix the heater','agent']];
@@ -124,16 +146,18 @@ async function homeSend(){
   if(!said||homeBusy)return;
   // the conversation goes on: this is his next word on the Agent task the thread ends with
   const thread=homeThreadLoad(), lastE=thread[thread.length-1], lastT=lastE&&lastE.id?state.tasks.find(function(t){ return t.id===lastE.id; }):null;
-  if(agentAvailable()&&homeFollows(said,lastE,lastT,Date.now())){
-    const lt=liveTask(lastT), busy=lt.status==='working'||lt.status==='queued';
+  const reT=homeReplyTask(); // he picked the message this answers: it goes on that task, wherever the thread ends
+  if(agentAvailable()&&(reT||homeFollows(said,lastE,lastT,Date.now()))){
+    const lt=liveTask(reT||lastT), busy=lt.status==='working'||lt.status==='queued';
     const entry={said:said,at:Date.now(),id:lt.id,reply:true};
+    if(reT){ if(homeReplyTo.quote)entry.re=homeReplyTo.quote; delete lt.parked; delete lt.askSeen; homeReplyTo=null; }
     lt.reply=(busy&&lt.reply)?lt.reply+'\n'+said:said; // mid-run additions stack onto what he already sent
     agentSay(lt,'you',said); buzz('send'); if(lt.status!=='working')lt.status='queued';
     thread.push(entry); homeThreadSave(thread);
     inp.value=''; touch(); renderHome(); homeToEnd(); inp.focus();
     return entry;
   }
-  homeBusy=true;
+  homeBusy=true; homeReplyTo=null;
   const who=agentAvailable()?homeWho(said):'me';
   const before={}; state.tasks.forEach(function(t){ before[t.id]=1; });
   $('newTitle').value=who==='me'?said.replace(/^\s*remind me (?:to|that|about)\s+/i,''):said;
@@ -175,6 +199,7 @@ function homeSince(){
 // "New topic": the next message starts something new instead of going on with the last task
 function homeNewTopic(){
   const list=homeThreadLoad(); if(!list.length)return;
+  homeReplyTo=null;
   list[list.length-1].closed=true; homeThreadSave(list); renderHome(); $('homeInput').focus();
 }
 
@@ -322,19 +347,34 @@ function homeDrawThread(){
     more.addEventListener('click',function(){ homeShowAll=true; renderHome(); }); box.appendChild(more);
   }
   let spoken=null;
+  // a message he can reply to: it drags to the right on a phone (the touch code below); btn adds the arrow a computer shows beside it
+  const canReply=agentAvailable();
+  const mark=function(n,t,quote,btn){
+    if(!canReply||!homeReplyable(t))return n;
+    n.dataset.rid=t.id; n.dataset.rq=homePlain(quote,120);
+    if(btn){
+      const b=el('button','home-reply-btn'); b.type='button'; b.innerHTML=HOME_REPLY_ICO; b.title='Reply to this'; b.setAttribute('aria-label','Reply to this');
+      b.addEventListener('click',function(ev){ ev.stopPropagation(); homeReplySet(n.dataset.rid,n.dataset.rq); }); n.appendChild(b);
+    }
+    return n;
+  };
   shown.forEach(function(x,i){
-    if(x.e.from!=='task')box.appendChild(el('div','home-me',x.e.said));
+    if(x.e.from!=='task'){
+      const me=el('div','home-me'); if(x.e.re)me.appendChild(el('div','home-re',x.e.re));
+      me.appendChild(document.createTextNode(x.e.said)); box.appendChild(mark(me,x.t,x.e.said,true));
+    }
     if(!x.t){ box.appendChild(homeFrom(x.e.text)); return; }
     // two messages sent before one answer share it: it is written under the later one
     const nx=shown[i+1], ans=homeAnswer(x.t,x.e), mine=ans&&!(nx&&nx.t===x.t&&nx.e.at<=ans.at);
-    if(!x.e.reply)box.appendChild(homeCard(x.t,x.e,!!mine));
-    if(mine){ const says=homeHuman(ans.text); box.appendChild(homeFrom(says,true)); if(homeTalk.waitFor===x.e.at)spoken=says; }
+    if(!x.e.reply)box.appendChild(mark(homeCard(x.t,x.e,!!mine),x.t,x.t.title));
+    if(mine){ const says=homeHuman(ans.text); box.appendChild(mark(homeFrom(says,true),x.t,says,true)); if(homeTalk.waitFor===x.e.at)spoken=says; }
     else if(x.e.reply&&!ans&&!x.t.done&&(x.t.status==='queued'||x.t.status==='working'))box.appendChild(el('div','home-thinking',homeAiMissing()?'I need an AI connected first.':'One sec…'));
   });
   box.scrollTop=atEnd?box.scrollHeight:wasTop;
   // the conversation is open: the box says so, and "New topic" ends it
   const lastX=all[all.length-1], open=!!(lastX&&lastX.t&&agentAvailable()&&homeFollows('x',lastX.e,lastX.t,Date.now()));
-  if(!homeTalk.on)$('homeInput').placeholder=open?'Reply to Romulus':'Message Romulus';
+  homeReplyDraw();
+  if(!homeTalk.on)$('homeInput').placeholder=open||homeReplyTo?'Reply to Romulus':'Message Romulus';
   if($('homeNewTopic'))$('homeNewTopic').hidden=!open;
   if(spoken&&homeTalk.on){ homeTalk.waitFor=0; $('homeInput').placeholder='Message Romulus'; homeSpeak(spoken,homeListen); }
   // things to try, only while the thread is empty
@@ -419,6 +459,31 @@ homeSince();
     if(to){ buzz('tap'); homePane(to); }
   },{passive:true});
 })();
+(function(){ // drag a message to the right to reply to it (touch). In the chat a swipe right does nothing else.
+  const th=$('homeThread'); let n=null, sx=0, sy=0, side=null, go=false;
+  const drop=function(){ if(!n)return; n.classList.remove('home-pull'); n.style.transform=''; n.style.removeProperty('--pull'); n=null; };
+  th.addEventListener('touchstart',function(e){
+    drop();
+    if(e.touches.length!==1||!e.target.closest||e.target.closest('pre,table'))return; // those scroll sideways
+    n=e.target.closest('[data-rid]'); sx=e.touches[0].clientX; sy=e.touches[0].clientY; side=null; go=false;
+  },{passive:true});
+  th.addEventListener('touchmove',function(e){
+    if(!n)return;
+    const dx=e.touches[0].clientX-sx, dy=e.touches[0].clientY-sy;
+    if(side===null){
+      if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
+      side=dx>0&&Math.abs(dx)>Math.abs(dy)*1.3; if(!side){ n=null; return; } // a scroll, or the swipe left to the lists
+      n.classList.add('home-pull');
+    }
+    const p=homeReplyPull(dx);
+    n.style.transform='translateX('+p.x+'px)'; n.style.setProperty('--pull',String(p.x/HOME_PULL_MAX));
+    if(p.go&&!go)buzz('tap'); go=p.go;
+  },{passive:true});
+  const end=function(e){ if(!n)return; const m=n, yes=go&&e.type==='touchend'; drop(); if(yes)homeReplySet(m.dataset.rid,m.dataset.rq); };
+  th.addEventListener('touchend',end,{passive:true}); th.addEventListener('touchcancel',end,{passive:true});
+})();
+$('homeReplyX').addEventListener('click',function(){ homeReplyClear(); $('homeInput').focus(); });
+$('homeInput').addEventListener('keydown',function(e){ if(e.key==='Escape'&&homeReplyTo){ e.stopPropagation(); homeReplyClear(); } });
 $('homeSendBtn').addEventListener('click',homeSend);
 $('homeNewTopic').addEventListener('click',homeNewTopic);
 $('homeMicBtn').addEventListener('click',homeTalkToggle);

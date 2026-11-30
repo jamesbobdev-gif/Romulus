@@ -1715,6 +1715,21 @@ body.home-mode #syncNudge{display:none} /* Home's first message offers sync itse
 .home-answer-text p{margin:0 0 8px}
 .home-answer-text p:last-child{margin-bottom:0}
 .home-thinking{color:var(--muted);font-size:13px;font-style:italic}
+/* reply to one message (home.js homeReplySet): drag it to the right on a phone, the arrow beside it on a computer */
+.home-thread [data-rid]{position:relative;touch-action:pan-y;transition:transform .18s ease-out}
+.home-thread [data-rid].home-pull{transition:none}
+.home-thread [data-rid]::before{content:"";position:absolute;left:-44px;top:50%;width:32px;height:32px;margin-top:-16px;border-radius:50%;pointer-events:none;opacity:var(--pull,0);transform:scale(calc(.6 + .4*var(--pull,0)));background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M6.5 3.5l-4 4 4 4M3 7.5h6.5a4 4 0 0 1 4 4v1' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
+.home-reply-btn{position:absolute;top:-4px;right:0;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:var(--chip);color:var(--muted);cursor:pointer;display:none;align-items:center;justify-content:center}
+.home-me .home-reply-btn{top:50%;margin-top:-13px;right:auto;left:-34px}
+.home-reply-btn:hover{color:var(--ink)}
+@media (hover:hover){.home-thread [data-rid]:hover>.home-reply-btn,.home-reply-btn:focus-visible{display:inline-flex}}
+.home-re{font-size:12px;line-height:1.35;opacity:.7;border-left:2px solid currentColor;padding-left:7px;margin:1px 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-reply{display:flex;align-items:center;gap:9px;margin:0 4px 8px;padding:6px 6px 6px 11px;border-left:3px solid var(--accent);border-radius:8px;background:var(--surface);font-size:13px}
+.home-reply[hidden]{display:none}
+.home-reply .mono{flex:none;color:var(--muted)}
+.home-reply-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-reply-x{flex:none;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:18px;line-height:1;cursor:pointer}
+.home-reply-x:hover{color:var(--ink);background:var(--chip)}
 .home-bar,.home-back{display:none}
 .home-bar-btn{background:none;border:1px solid var(--hairline);border-radius:999px;padding:5px 13px;color:var(--ink);font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;cursor:pointer}
 @media(max-width:520px){ /* a phone: Home opens as a chat that fills the screen, like a Messages thread; a swipe left shows
