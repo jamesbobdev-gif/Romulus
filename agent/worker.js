@@ -119,6 +119,8 @@ function stateNotice(was, doc, now = Date.now()) {
   if (was === 'quiet' && is === 'up') return { is, title: name + ' is back', body: 'It’s taking local tasks again.' };
   return { is, title: null, body: null };
 }
+// when a worker that has gone quiet was last heard: its heartbeat's time, or 0 when it's fresh or there never was one (pure, for tests)
+const quietSince = (doc, now = Date.now()) => (workerState(doc, now) === 'quiet' ? Number(doc.at) || 0 : 0);
 const lastDoc = () => seen.doc;
 const forget = () => { seen = { at: 0, doc: null }; };
 // the next present() reads the row again instead of answering from the last minute's copy (which it keeps meanwhile)
@@ -154,4 +156,4 @@ function standIn(tasks, { isMail = () => false, now = Date.now(), waitMs = STAND
 }
 const standsIn = (cfg) => isWorker(cfg) && ((cfg && cfg.localModel) || {}).cloudStandIn !== false;
 
-module.exports = { SUFFIX, BEAT_MS, FRESH_MS, GRACE_MS, MONEY_WAIT_MS, STANDIN_MS, standIn, standsIn, isWorker, freshWorker, returningWorker, heartbeat, beat, lastBeatError, nextBeatIn, BEAT_RETRY_MS, present, lastSeen, forget, lookAgain, share, workerState, stateNotice, lastDoc, actionsForBeat, mergeActions, ACTIONS_MAX };
+module.exports = { SUFFIX, BEAT_MS, FRESH_MS, GRACE_MS, MONEY_WAIT_MS, STANDIN_MS, standIn, standsIn, isWorker, freshWorker, returningWorker, quietSince, heartbeat, beat, lastBeatError, nextBeatIn, BEAT_RETRY_MS, present, lastSeen, forget, lookAgain, share, workerState, stateNotice, lastDoc, actionsForBeat, mergeActions, ACTIONS_MAX };

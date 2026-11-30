@@ -33,6 +33,14 @@ test('a worker quiet for a few minutes is returning, not gone; what it is doing 
   assert.strictEqual(worker.returningWorker(doc, now + worker.GRACE_MS + 1), null); // too long: it's off
 });
 
+test('quietSince: when a worker that stopped was last heard, 0 while it is fresh or never was', () => {
+  const now = 1_000_000_000;
+  const doc = worker.heartbeat({ name: 'Lupa', model: 'holo4' }, now);
+  assert.strictEqual(worker.quietSince(doc, now), 0);
+  assert.strictEqual(worker.quietSince(doc, now + worker.FRESH_MS + 1), now);
+  assert.strictEqual(worker.quietSince(null, now), 0);
+});
+
 test('share: the worker takes all but money questions, which it answers after a wait', () => {
   const now = 10_000_000;
   const plain = { id: 'p', updatedAt: now }, money = { id: 'm', updatedAt: now, money: true }, oldMoney = { id: 'o', updatedAt: now - worker.MONEY_WAIT_MS - 1, money: true };
