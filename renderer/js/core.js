@@ -142,6 +142,8 @@ function makeDraggable(li,t){
 function liveTask(t){ return state.tasks.find(function(x){ return x.id===t.id; })||t; }
 // a short buzz on the phone for the few moments that matter (nothing on a computer)
 function buzz(kind){
+  // Settings > Vibration turns them all off, on this phone only (wiring.js)
+  try{ if(localStorage.getItem('buzz.off')==='1')return; }catch(e){}
   // no JS bundler in the phone app, so call the native plugin through the bridge directly
   const cap=window.Capacitor;
   if(!cap||typeof cap.nativePromise!=='function')return;

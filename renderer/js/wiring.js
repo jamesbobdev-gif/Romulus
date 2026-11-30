@@ -786,6 +786,18 @@ if(window.desktop&&window.desktop.feedsFetch){
   const feedsTick=function(){ importCourseFeeds().then(function(r){ if(r&&(r.added||r.moved||r.errors.length||(r.tidy&&(r.tidy.merged||r.tidy.removed||r.tidy.labeled||r.tidy.gone))))$('feedsStatus').textContent=feedsSay(r); }).catch(function(){}); };
   setTimeout(feedsTick,20000); setInterval(feedsTick,3*60*60*1000);
 }
+/* Vibration on or off (phone app only): buzz() in core.js reads the same key */
+(function(){
+  const cap=window.Capacitor;
+  if(!(cap&&typeof cap.nativePromise==='function'))return;
+  $('buzzSection').hidden=false;
+  let off=false; try{ off=localStorage.getItem('buzz.off')==='1'; }catch(e){}
+  $('buzzOn').checked=!off;
+  $('buzzOn').addEventListener('change',function(){
+    try{ if(this.checked)localStorage.removeItem('buzz.off'); else localStorage.setItem('buzz.off','1'); }catch(e){}
+    if(this.checked)buzz('tap'); // feel it come back on
+  });
+})();
 /* "Hey Romulus" (phone app only): WakeWordPlugin.java / WakeWordService.java */
 (function(){
   const cap=window.Capacitor;
