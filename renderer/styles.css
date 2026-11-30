@@ -791,6 +791,12 @@ body.settings-open .top-right>*:not(#settingsBtn){display:none!important}
 .tab-pick-group{margin-bottom:12px} /* Settings > Tabs, sorted into groups (tab-picker.js) */
 .tab-pick-head{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
 .tab-pick-row{display:flex;flex-wrap:wrap;gap:8px 22px}
+.tab-order-row{gap:8px} /* Settings > Tabs > Order: each showing tab with an arrow either side */
+.tab-order-item{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--hairline);border-radius:7px;padding:2px 3px;font-size:13px}
+.tab-order-btn{border:0;background:transparent;color:var(--muted);cursor:pointer;padding:5px 8px;font-size:14px;line-height:1;border-radius:5px}
+.tab-order-btn:hover:not(:disabled){color:var(--ink);background:var(--chip)}
+.tab-order-btn:disabled{opacity:.25;cursor:default}
+.tab-order-reset{display:block;border:0;background:transparent;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:12.5px;padding:8px 0 0}
 .switch{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13.5px;color:var(--ink);user-select:none}
 .switch input{position:absolute;opacity:0;width:1px;height:1px}
 .switch .track{flex:none;width:34px;height:20px;border-radius:10px;background:var(--hairline);position:relative;transition:background .15s}

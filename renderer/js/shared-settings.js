@@ -16,12 +16,12 @@
    The top part has no DOM in it, so test/shared-settings.test.js can load it in Node. */
 'use strict';
 
-const SHARED_KEYS=['tasks.themeMode.v1','tasks.theme.v1','tasks.themes.v1','tabsOff','tabsTouched',
+const SHARED_KEYS=['tasks.themeMode.v1','tasks.theme.v1','tasks.themes.v1','tabsOff','tabsTouched','tabsOrder',
   'kitchen.week.v1','kitchen.week.slots.v1','kitchen.aims.v1','ebt.on','tasks.cloudAgent',
   // the EBT low-balance alert amount, and how he left the Finance tab looking (chart range, stock sort, the mix
   // and statement shown): choices, not money. Each is read when its card is drawn, so nothing has to redraw
   'ebt.low','finStockRange','finStockSort','finMixView','finStmt'];
-const SHARED_TAB_KEYS=['tabsOff','tabsTouched']; // left out on a device set to keep its own tabs
+const SHARED_TAB_KEYS=['tabsOff','tabsTouched','tabsOrder']; // left out on a device set to keep its own tabs
 const SHARED_SFX=':settings';
 
 /* stamps: {key: {at, seen}}: when this device last saw the key change, and the text it held then (null = not set).
@@ -121,7 +121,7 @@ if(typeof module!=='undefined'&&module.exports){
         applyThemeMode(themeModeSaved());
         ['drawThemeModes','drawThemeColors','drawThemeSaved'].forEach(function(f){ if(typeof window[f]==='function')window[f](); });
       }
-      if(has(/^tabs/)){ applyTabsOff(); drawTabPicker(); }
+      if(has(/^tabs/)){ applyTabsOrder(); applyTabsOff(); drawTabPicker(); }
       if(has(/^kitchen\./)&&state.activeTab==='kitchen'&&typeof renderKitchen==='function')renderKitchen();
       // a hint or banner put away on another device goes from this screen too
       if(has(/^review\.seen\./)&&typeof reviewBannerCheck==='function')reviewBannerCheck();
