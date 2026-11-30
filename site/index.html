@@ -5,20 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Romulus: open-source to-do list with an AI agent (Windows, Mac, Linux, Android)</title>
 <meta name="description" content="Romulus is a free, open-source to-do list with an AI agent in it. Hand it a task and it does it, and asks before anything final. Any AI, or your own model. Windows, macOS, Linux and Android.">
-<link rel="canonical" href="https://jamesbobdev-gif.github.io/Romulus/">
+<link rel="canonical" href="https://getromulus.app/">
 <meta property="og:site_name" content="Romulus">
 <meta property="og:title" content="Romulus: a to-do list with an agent in it">
 <meta property="og:description" content="Open source, bring your own model, and nothing final happens without your yes.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://jamesbobdev-gif.github.io/Romulus/img/card.png">
+<meta property="og:image" content="https://getromulus.app/img/card.png">
 <meta property="og:image:width" content="1024">
 <meta property="og:image:height" content="500">
 <meta property="og:image:alt" content="Romulus: your tasks, and an agent that does the errands. With your yes.">
-<meta property="og:url" content="https://jamesbobdev-gif.github.io/Romulus/">
+<meta property="og:url" content="https://getromulus.app/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Romulus: a to-do list with an agent in it">
 <meta name="twitter:description" content="Open source, bring your own model, and nothing final happens without your yes.">
-<meta name="twitter:image" content="https://jamesbobdev-gif.github.io/Romulus/img/card.png">
+<meta name="twitter:image" content="https://getromulus.app/img/card.png">
 <link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt">
 <script type="application/ld+json">
 {
@@ -26,14 +26,14 @@
  "@graph": [
   {
    "@type": "SoftwareApplication",
-   "@id": "https://jamesbobdev-gif.github.io/Romulus/#app",
+   "@id": "https://getromulus.app/#app",
    "name": "Romulus",
    "description": "Romulus is a free, open-source to-do list app with an AI agent built in, for Windows, macOS, Linux and Android. You write a task the way you would tell a person and hand it to the Agent. It searches, fills forms, compares prices and builds the cart, and checks in only when it needs a decision.",
-   "url": "https://jamesbobdev-gif.github.io/Romulus/",
-   "image": "https://jamesbobdev-gif.github.io/Romulus/img/card.png",
+   "url": "https://getromulus.app/",
+   "image": "https://getromulus.app/img/card.png",
    "screenshot": [
-    "https://jamesbobdev-gif.github.io/Romulus/img/human.png",
-    "https://jamesbobdev-gif.github.io/Romulus/img/agent.png"
+    "https://getromulus.app/img/human.png",
+    "https://getromulus.app/img/agent.png"
    ],
    "applicationCategory": "ProductivityApplication",
    "applicationSubCategory": "To-do list, AI agent",
@@ -49,6 +49,9 @@
    "featureList": [
     "AI agent that does tasks from plain-language requests",
     "Home: message Romulus as a conversation, by typing or by voice",
+    "Message Romulus from Telegram, Discord, Slack, WhatsApp or iMessage and get the answer there",
+    "The Agent uses apps you connect: Notion, Todoist, Zapier and dozens more",
+    "Command bar (Ctrl+K) to find a tab, task or note, or add a new one",
     "Asks before buying, sending, submitting, booking or deleting",
     "Works with Claude, ChatGPT, Gemini, OpenRouter, Grok, Groq or a local model through Ollama",
     "Learns which AI does each kind of task best",
@@ -75,7 +78,7 @@
   },
   {
    "@type": "FAQPage",
-   "@id": "https://jamesbobdev-gif.github.io/Romulus/#faq",
+   "@id": "https://getromulus.app/#faq",
    "mainEntity": [
     {
      "@type": "Question",
@@ -229,6 +232,7 @@ h3{font-size:17px;letter-spacing:-.01em}
 .novel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--hairline);border:1px solid var(--hairline);border-radius:14px;overflow:hidden}
 @media (max-width:860px){.novel{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.novel{grid-template-columns:1fr}}
+@media (min-width:561px) and (max-width:860px){.novel div:last-child:nth-child(odd){grid-column:span 2}}
 .novel div{background:var(--surface);padding:20px 22px}
 .novel h3{margin-bottom:6px}
 .novel p{color:var(--muted);font-size:14.5px;line-height:1.5}
@@ -299,7 +303,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 <section class="hero wide">
   <div class="eyebrow">
     <span class="mono">Open source · MIT</span>
-    <span class="mono" id="ver">v1.3.78</span>
+    <span class="mono" id="ver">v1.3.108</span>
     <span class="mono">Windows · macOS · Linux · Android</span>
   </div>
   <h1>A to-do list with an agent in it.</h1>
@@ -316,7 +320,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
   </div>
   <p class="others" id="others">Also for <a href="#download">every other platform</a>, or <a href="https://github.com/jamesbobdev-gif/Romulus#install">run it from source</a>.</p>
 
-  <figure class="shot demo"><img src="img/demo.gif" width="680" height="841" alt="A 40-second walkthrough: a grocery order typed on the Agent tab, the Agent building the cart and waiting for a yes, the order placed, then the Finance tab with accounts, net worth, subscriptions and stocks"><figcaption><b>40 seconds</b><span>a task, its yes, and the Finance tab</span></figcaption></figure>
+  <figure class="shot demo"><img src="img/demo.gif" width="680" height="853" alt="A 40-second walkthrough: a to-do and then a grocery order sent as messages on Home, the Agent building the cart and waiting for a yes, the order placed, the To do list, then the Finance tab with accounts, net worth, stocks and subscriptions"><figcaption><b>40 seconds</b><span>a message, its yes, and the Finance tab</span></figcaption></figure>
   <p class="demo-note">Made-up demo data.</p>
 </section>
 
@@ -343,6 +347,9 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
   <p class="sub">Every one of these is in the app today.</p>
   <div class="novel">
     <div><h3>Message it like a person</h3><p>Home is a conversation. Type or talk, and each message becomes a task.</p></div>
+    <div><h3>From your chat apps</h3><p>Message it on Telegram, Discord, Slack, WhatsApp or iMessage (on a Mac). The answer comes back there.</p></div>
+    <div><h3>It uses your other apps</h3><p>Connect Notion, Todoist, Zapier and dozens more. Deleting, sending and paying still wait for your yes.</p></div>
+    <div><h3>One box for everything</h3><p><kbd>Ctrl+K</kbd> finds a tab, a task or a note, or adds what you typed.</p></div>
     <div><h3>Any AI, picked per task</h3><p>Claude, ChatGPT, Gemini, free tiers or your own model. It learns which does each kind of task best.</p></div>
     <div><h3>Your own AI at home</h3><p>A model on a spare computer serves every device. Banking, medical and passwords never leave it.</p></div>
     <div><h3>Research no AI sees whole</h3><p><code>#legion</code> splits a question so no single cloud AI gets all of it.</p></div>
@@ -369,23 +376,23 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
   <div class="dl" id="dl">
     <a data-os="windows" href="https://github.com/jamesbobdev-gif/romulus-releases/releases/latest">
       <span class="os"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 11 4.4v7.1H3zm0 13 8 1.1V12.5H3zM12 4.2 21 3v8.5h-9zm0 8.3h9V21l-9-1.2z"/></svg>Windows<span class="you" hidden>Your device</span></span>
-      <span class="file"><b data-file>Romulus-Setup-1.3.78.exe</b> <span data-size></span></span>
+      <span class="file"><b data-file>Romulus-Setup-1.3.108.exe</b> <span data-size></span></span>
       <span class="note">Windows 10 or 11. Not code-signed yet, so SmartScreen warns: <b>More info → Run anyway</b>.</span>
     </a>
     <a data-os="mac" href="https://github.com/jamesbobdev-gif/romulus-releases/releases/latest">
       <span class="os"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.5-.2-2.8.8-3.6.8-.7 0-1.9-.8-3.1-.8-1.6 0-3.1.9-3.9 2.4-1.7 2.9-.4 7.2 1.2 9.5.8 1.2 1.8 2.4 3 2.4 1.2-.1 1.7-.8 3.1-.8s1.9.8 3.1.8c1.3 0 2.1-1.2 2.9-2.3.9-1.3 1.3-2.6 1.3-2.7 0 0-2.6-1-2.6-3.9zM14.1 5.6c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3z"/></svg>macOS<span class="you" hidden>Your device</span></span>
-      <span class="file"><b data-file>Romulus-1.3.78-arm64.dmg</b> <span data-size></span></span>
-      <span class="note">Apple silicon; an Intel Mac takes <b data-intel>Romulus-1.3.78.dmg</b> from the release page. Unsigned for now: on first open, <b>System Settings → Privacy &amp; Security → Open Anyway</b>.</span>
+      <span class="file"><b data-file>Romulus-1.3.108-arm64.dmg</b> <span data-size></span></span>
+      <span class="note">Apple silicon; an Intel Mac takes <b data-intel>Romulus-1.3.108.dmg</b> from the release page. Unsigned for now: on first open, <b>System Settings → Privacy &amp; Security → Open Anyway</b>.</span>
     </a>
     <a data-os="linux" href="https://github.com/jamesbobdev-gif/romulus-releases/releases/latest">
       <span class="os"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Linux<span class="you" hidden>Your device</span></span>
-      <span class="file"><b data-file>Romulus-1.3.78-amd64.deb</b> <span data-size></span></span>
+      <span class="file"><b data-file>Romulus-1.3.108-amd64.deb</b> <span data-size></span></span>
       <span class="note" data-linux-note hidden>Make it executable (<code>chmod +x</code>) and run it. On Ubuntu 22.04 or newer, install <code>libfuse2t64</code> first.</span>
       <span class="note" data-deb-note>Ubuntu, Debian, Mint: open it to install (or <code>sudo apt install ./</code> the file). Other distributions: the <b>.AppImage</b> on the release page, made executable (<code>chmod +x</code>).</span>
     </a>
     <a data-os="android" href="https://github.com/jamesbobdev-gif/romulus-releases/releases/latest">
       <span class="os"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>Android<span class="you" hidden>Your device</span></span>
-      <span class="file"><b data-file>Romulus-1.3.78.apk</b> <span data-size></span></span>
+      <span class="file"><b data-file>Romulus-1.3.108.apk</b> <span data-size></span></span>
       <span class="note">Open the APK and <b>allow installs from this source</b>. Then pair it from the desktop app in <b>Settings → Device sync</b>.</span>
     </a>
   </div>
@@ -436,7 +443,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
       <a class="btn btn-ghost" href="#download" data-count="plan:group">Turn on in the app</a>
     </div>
   </div>
-  <p class="plans-fine">Turn a plan on in the desktop app under <b>Settings → Device sync</b>. Cancel any time; nothing is deleted.</p>
+  <p class="plans-fine">Turn a plan on in the desktop app under <b>Settings → Device sync</b>. Cancel any time; nothing is deleted. <a href="terms/">Terms</a>.</p>
 </section>
 
 <section class="wrap" id="faq">
@@ -464,6 +471,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 <footer>
   <span>Romulus · MIT · <a href="https://github.com/jamesbobdev-gif/Romulus">Source</a> · <a href="https://github.com/jamesbobdev-gif/romulus-releases/releases">All releases</a></span>
   <span><a href="free-ai-agent/">Free AI agent</a> · <a href="ai-to-do-list/">AI to-do list app</a></span>
+  <span><a href="privacy/">Privacy</a> · <a href="terms/">Terms</a> · <a href="terms/#contact">Contact</a></span>
   <span>Romulus killed Remus. This should kill your need for Meta Muse.</span>
   <p id="supporters" class="supporters" hidden></p>
 </footer>
@@ -606,12 +614,26 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
     } catch (e) {}
   }
   count('view');
+  // A poster's QR code opens this page as ?p=<its name> (scripts/poster-qr.js). The scan is counted under that
+  // name once per tab, and so is a download later in the same visit, so the posters can be told apart. The name
+  // stays in this tab only (sessionStorage), never in a cookie.
+  var poster = (/[?&]p=([a-z0-9-]{1,24})(?:&|$)/.exec(location.search) || [])[1] || '';
+  var seen = '';
+  try { seen = sessionStorage.getItem('poster') || ''; } catch (e) {}
+  if (!/^[a-z0-9-]{1,24}$/.test(seen)) seen = '';
+  if (poster && poster !== seen) {
+    count('poster:' + poster);
+    try { sessionStorage.setItem('poster', poster); } catch (e) {}
+  }
+  if (!poster) poster = seen;
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
     var a = t.closest('a[data-count], #dl a[data-os], a[href^="https://github.com/jamesbobdev-gif/Romulus"]');
     if (!a) return;
-    count(a.getAttribute('data-count') || (a.getAttribute('data-os') ? 'download:' + a.getAttribute('data-os') : 'source'));
+    var event = a.getAttribute('data-count') || (a.getAttribute('data-os') ? 'download:' + a.getAttribute('data-os') : 'source');
+    count(event);
+    if (poster && event.indexOf('download') === 0) count('posterdl:' + poster);
   });
 })();
 </script>

@@ -2,7 +2,7 @@
 
 **Romulus killed Remus. This should kill your need for Meta Muse.**
 
-Romulus is a free, open-source to-do list app with an AI agent built in, for Windows, macOS, Linux and Android. **[Download it free](https://jamesbobdev-gif.github.io/Romulus/)**.
+Romulus is a free, open-source to-do list app with an AI agent built in, for Windows, macOS, Linux and Android. **[Download it free](https://getromulus.app/)**.
 
 **A to-do list with an agent in it.** Write a task the way you'd tell a person ("find the cheapest flight to Denver the weekend of the 14th", "order the groceries", "apply to these three internships", "draft a reply to the landlord"), hand it to the Agent, and it goes and does it: searches the web, reads pages, fills forms, compares prices, builds the cart, drafts the email. It comes back only when it needs a decision, and it **never buys, sends, submits or books anything until you reply "yes"** to the exact thing it described.
 
@@ -12,12 +12,12 @@ Romulus is a free, open-source to-do list app with an AI agent built in, for Win
 
 Plus a Home tab where you message Romulus as a conversation, by typing or by voice, a School list that pulls due dates from course calendars, a Kitchen tab whose pantry fills itself from what the Agent orders, a Health tab that ticks goals off from your phone's health data, a Notes board, an Hours log, Google and Microsoft calendars, and an Android app that stays in sync.
 
-<p align="center"><img src="docs/images/demo.gif" width="560" alt="A 40-second walkthrough: a grocery order typed on the Agent tab, the Agent building the cart and waiting for a yes, the order placed, then the Finance tab with accounts, net worth, subscriptions and stocks"></p>
+<p align="center"><img src="docs/images/demo.gif" width="560" alt="A 40-second walkthrough: a to-do and then a grocery order sent as messages on Home, the Agent building the cart and waiting for a yes, the order placed, the To do list, then the Finance tab with accounts, net worth, stocks and subscriptions"></p>
 <p align="center"><sub>Made-up demo data. <code>npm run demo</code> records this (scripts/demo).</sub></p>
 
 ## Install
 
-**Download page:** [jamesbobdev-gif.github.io/Romulus](https://jamesbobdev-gif.github.io/Romulus/) picks the installer for your platform and shows the current version.
+**Download page:** [getromulus.app](https://getromulus.app/) picks the installer for your platform and shows the current version.
 
 **Windows:** download `Romulus-Setup-<version>.exe` from the [latest release](https://github.com/jamesbobdev-gif/romulus-releases/releases/latest) and run it. The installer isn't code-signed yet, so Windows warns: **More info → Run anyway**. Installed copies update themselves.
 

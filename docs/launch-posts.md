@@ -2,7 +2,7 @@
 
 Drafts for getting Romulus mentioned on the sites AI search tools learn from. Post them yourself, from your own accounts, one or two a day rather than all at once. Answer every comment in the first few hours; that is what keeps a post up.
 
-Links to use: site `https://jamesbobdev-gif.github.io/Romulus/`, source `https://github.com/jamesbobdev-gif/Romulus`.
+Links to use: site `https://getromulus.app/`, source `https://github.com/jamesbobdev-gif/Romulus`.
 
 ## Hacker News (Show HN)
 
@@ -48,7 +48,7 @@ Read each subreddit's self-promotion rule first; some want a flair or only allow
     Blackboard/D2L). On the next tab, an agent does what you hand it: groceries, shopping, flights,
     forms, email drafts. It never buys, sends or books anything until you say yes. Bring your own
     model, including free tiers or Ollama. Desktop + Android, synced, MIT.
-    https://jamesbobdev-gif.github.io/Romulus/
+    https://getromulus.app/
 
 **r/personalfinance** is strict about promotion; skip it. **r/frugal** may accept the Finance tab as a free Rocket Money alternative if posted as a question or a how-to.
 

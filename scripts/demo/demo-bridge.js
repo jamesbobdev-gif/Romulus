@@ -177,17 +177,21 @@
   };
   // no welcome card, a light theme, and no scrollbar in the frames; no sync nudge bar, and no start on the Romulus
   // server (hosted-sync.js hostedAutoStart): the page would wait on the network before showing the lists
-  try { localStorage.setItem('tasks.welcomed.v1', String(now)); localStorage.setItem('tasks.themeMode.v1', 'light'); localStorage.setItem('tasks.syncNudge.later', String(now)); localStorage.setItem('tasks.syncHostedOff', '1'); localStorage.setItem('tabsOff', '["family"]'); } catch (e) {}
-  const css = document.createElement('style'); css.textContent = '::-webkit-scrollbar{display:none}'; document.head.appendChild(css);
+  try { localStorage.setItem('tasks.welcomed.v1', String(now)); localStorage.setItem('tasks.themeMode.v1', 'light'); localStorage.setItem('tasks.syncNudge.later', String(now)); localStorage.setItem('tasks.syncHostedOff', '1'); localStorage.setItem('tabsOff', '["family"]');
+    // Finance opens on the sections the recording walks through (the rest stay folded, as they start)
+    localStorage.setItem('finOpen.accounts', '1'); localStorage.setItem('finOpen.worth', '1'); localStorage.setItem('finStocksOpen', '1'); } catch (e) {}
+  // no toast either: Finance's "discount found" one would sit over the next frames
+  const css = document.createElement('style'); css.textContent = '::-webkit-scrollbar{display:none}#voiceToast{display:none!important}'; document.head.appendChild(css);
 
-  /* ── a caption at the bottom of the page, for the recording ── */
-  window.demoCaption = function (text) {
+  /* ── a caption at the bottom of the page, for the recording (at the top on Home, whose message box is at the bottom) ── */
+  window.demoCaption = function (text, top) {
     let c = document.getElementById('demoCaption');
     if (!c) {
       c = document.createElement('div'); c.id = 'demoCaption';
       c.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:88%;padding:11px 18px;border-radius:999px;background:rgba(28,28,26,.9);color:#fff;font:500 15px/1.35 "Schibsted Grotesk",system-ui,sans-serif;letter-spacing:.01em;box-shadow:0 6px 24px rgba(0,0,0,.18);z-index:9999;text-align:center;pointer-events:none;white-space:nowrap';
       document.body.appendChild(c);
     }
+    c.style.top = top ? '18px' : 'auto'; c.style.bottom = top ? 'auto' : '22px';
     c.textContent = text || ''; c.hidden = !text;
   };
 })();

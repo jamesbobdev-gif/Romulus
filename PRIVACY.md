@@ -73,7 +73,7 @@ including its Limited Use requirements.
 
 ## The website
 
-The download page ([jamesbobdev-gif.github.io/Romulus](https://jamesbobdev-gif.github.io/Romulus/)) keeps a
+The download page ([getromulus.app](https://getromulus.app/)) keeps a
 private tally of what visitors do: how many times a day the page was opened and each button used (a download,
 a plan, the source link). It is a count per day, not a record per person: no cookies, no IP address is kept with
 it (only the same one-day hash of your IP address the Romulus server keeps to limit abuse), and nothing is

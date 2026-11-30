@@ -11,19 +11,22 @@ Key facts:
 - Shopping: Amazon, Walmart, Target, Best Buy and Shopify stores, plus any other store through a one-time Link card for the approved amount. Grocery orders wait at checkout for the user's yes.
 - Tabs: Home (message Romulus as a conversation, typed or spoken; each message becomes a task), To do (your own to-dos, with a streak on repeating ones), Agent (tasks the AI does, with a live view and its questions), School (Blackboard and D2L assignments), Work, Calendar (Google and Microsoft), Notes, Hours, Finance, Health (goals ticked off from Health Connect or Apple Health, and a food plan), Kitchen (a pantry filled by grocery orders, receipts and photos, meal ideas, a shopping list) and Group (on the Group plan). Settings picks which tabs show, and one backup file saves and restores everything.
 - Finance tab: an alternative to Rocket Money. Accounts, bills and subscriptions found automatically (Cancel hands one to the Agent), net worth over time, live stock prices. Bank access costs about $15 a year. No cloud AI sees Finance.
-- Agent abilities: research and writing, shopping and groceries (an order adds up to the food plan and fills the pantry), flights and bookings, forms and job applications, email, a morning look-ahead, tasks triggered by an email or a page change, phone calls to a US business (handed to Google's Gemini by an email the user sends), study plans read from the class site, phone notifications the user can reply in (Android), deep research split across models so no single cloud AI sees the whole question, a Coach me brief for things only the user can do, a browser the user can watch and take over, and on auto a pick of the cloud AI with the most usage left.
+- Agent abilities: research and writing, shopping and groceries (an order adds up to the food plan and fills the pantry), flights and bookings, forms and job applications, email, a morning look-ahead, tasks triggered by an email or a page change, phone calls to a US business (handed to Google's Gemini by an email the user sends), study plans read from the class site, phone notifications the user can reply in (Android), deep research split across models so no single cloud AI sees the whole question, a Coach me brief for things only the user can do, a browser the user can watch and take over, apps the user connects (Notion, Todoist, Zapier and dozens more; deleting, sending and paying there still wait for a yes), and on auto a pick of the cloud AI with the most usage left.
+- Chat apps: the user can message Romulus from Telegram, Discord, Slack, WhatsApp or iMessage (on a Mac), the same as typing on Home, and the answer is sent back there.
+- Command bar: Ctrl+K (Cmd+K on a Mac) finds a tab, setting, task or note, or adds what was typed as a to-do, an Agent task or a note.
 - Romulus cloud: with every computer off, a phone can hand one Agent task to the server, within a monthly allowance. On a paid plan a repeating task can run there too. Finance, the Locked profile and private tasks are never sent.
 - Built with Electron, Node 22 and Capacitor.
 
 ## Links
 
-- [Website and downloads](https://jamesbobdev-gif.github.io/Romulus/)
-- [Free AI agent](https://jamesbobdev-gif.github.io/Romulus/free-ai-agent/)
-- [AI to-do list app](https://jamesbobdev-gif.github.io/Romulus/ai-to-do-list/)
-- [How it works: devices, sync, the Agent and the AIs](https://jamesbobdev-gif.github.io/Romulus/how-it-works/)
+- [Website and downloads](https://getromulus.app/)
+- [Free AI agent](https://getromulus.app/free-ai-agent/)
+- [AI to-do list app](https://getromulus.app/ai-to-do-list/)
+- [How it works: devices, sync, the Agent and the AIs](https://getromulus.app/how-it-works/)
 - [Latest release](https://github.com/jamesbobdev-gif/romulus-releases/releases/latest)
 - [Source code](https://github.com/jamesbobdev-gif/Romulus)
 - [README](https://raw.githubusercontent.com/jamesbobdev-gif/Romulus/main/README.md)
 - [Setup guide](https://raw.githubusercontent.com/jamesbobdev-gif/Romulus/main/docs/SETUP.md)
-- [Privacy](https://raw.githubusercontent.com/jamesbobdev-gif/Romulus/main/PRIVACY.md)
+- [Privacy](https://getromulus.app/privacy/)
+- [Terms and contact](https://getromulus.app/terms/)
 - [Security](https://raw.githubusercontent.com/jamesbobdev-gif/Romulus/main/SECURITY.md)
