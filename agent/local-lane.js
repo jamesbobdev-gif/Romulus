@@ -35,7 +35,7 @@ const { cloudOrder, cloudRoomNow, couldntDo, acctCfg, nameOf } = require('./ai-c
 const accounts = require('./ai-accounts');
 const { AGENT_GRACE_MS } = require('./runner');
 const { calendarForAgent, wantsCalendar, loadSkills, taskLinks, howtos, howtosFor, learnHowto, siteNotesFor, siteNoteDirs, skillText, cartBrief,
-  agentRow, prefLine, claimAgentTasks, howtoFile, cleanDraft } = require('./task-context');
+  agentRow, prefLine, claimAgentTasks, howtoFile, cleanDraft, cleanNotes } = require('./task-context');
 const { macroChanges } = require('./grocery');
 const mailSend = require('./mail-send');
 const { tidyAgentTabs, holdTabs, startTab, ensureQwenBrowser, startBrowserTools, miniPcScreenshot, QWEN_BROWSER_LOCAL_PORT } = require('./qwen-browser');
@@ -91,8 +91,9 @@ function localCfg() {
 const isLocalLane = (t) => laneOf(t) === 'local';
 function queuedLocalTasks(raw) {
   let data;
-  try { data = JSON.parse(raw != null ? raw : readTasks()); } catch (e) { return []; }
-  const queued = (Array.isArray(data.tasks) ? data.tasks : []).filter((t) => t.ws === 'agent' && !t.done && (t.status || 'queued') === 'queued' && isLocalLane(t));
+  try { data = raw != null ? require('./util').parseDoc(raw) : JSON.parse(readTasks()); } catch (e) { return []; }
+  const queued = (Array.isArray(data.tasks) ? data.tasks : []).filter((t) => t.ws === 'agent' && !t.done && (t.status || 'queued') === 'queued' && isLocalLane(t))
+    .map((t) => structuredClone(t)); // its own copies: the parsed save is shared with the other readers (agent/util.js parseDoc)
   // the local model's own computer takes these for every device (agent/worker.js): this one starts only its share
   const here = worker.isWorker(readConfig());
   return worker.share(queued, { worker: here, workerUp: !here && !!worker.lastSeen(), isMoney: (t) => !!t.financeSeen || routing.moneyQuestion(t) });
@@ -1081,6 +1082,7 @@ async function runLocalTask(c, t) {
   sendToRenderer('agent:results', [{ id: t.id, lane: 'local', status: final.status === 'done' ? 'done' : 'needs-you',
     note: (coaching ? coach.noEmoji(final.note) : String(final.note || '')).slice(0, coaching ? 12000 : 6000) || 'Done.', options: opts.length ? opts : null, pref: prefLine(final.pref), stuck, shot, thoughts: live, draft: toPost,
     email: final.status === 'done' ? null : (mailSend.cleanEmail(final.email) || null), // sent only by his Send (agent/mail-send.js)
+    notes: money ? undefined : cleanNotes(final.notes), // what he asked to have kept in his Notes tab (agent-results.js fileAgentNote)
     wanted: want.length ? want : undefined, // sites it needed and couldn't open (renderer/js/local-sites.js)
     school: sweeping && found.length ? found : undefined, // the class sweep's finds, for his School list (renderer/js/wiring.js importClassItems)
     macros: money ? undefined : macroChanges(final.macros), // a meal plan's per-day targets: the app sets his Food plan to them (renderer/js/health.js)
