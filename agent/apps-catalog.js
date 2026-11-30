@@ -61,6 +61,20 @@ const APPS = [
   { id: 'zapier', name: 'Zapier', url: 'https://mcp.zapier.com/api/mcp/mcp', group: 'Other', about: 'Reaches thousands of other apps you turn on at zapier.com', match: word('zapier'), final: true },
 ];
 
+/* Not a company's server: one folder on this computer that he picks (agent/folder-tools.js does the work, inside
+   agent/apps-mcp.js). A task gets it when it says "my folder", "the folder", "my files", #folder, or the folder's
+   own name followed by "folder" ("the School folder"). */
+const FOLDER = { id: 'folder', name: 'Folder on this computer', local: true, group: 'Notes and files',
+  about: 'One folder you pick. The Agent can read, sort and write files in it, and nowhere else on this computer. What it reads there goes to the AI doing the task',
+  match: /#folder\b|\b(my|the|this|that|work|agent) folder\b|\bmy files\b/i };
+// the folder's own name in a task: "<name> folder" or "folder <name>"
+function folderNamed(dir, s) {
+  const name = String(dir || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop().trim();
+  if (name.length < 2) return false;
+  const n = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp('(^|[^A-Za-z0-9])(' + n + '\\s+folder|folder\\s+' + n + ')(?![A-Za-z0-9])', 'i').test(s);
+}
+
 /* No sign-in of their own for a new client yet: with Zapier connected (and the app turned on there), a task that
    names one gets the Zapier tools */
 const VIA_ZAPIER = [
@@ -86,7 +100,7 @@ const VIA_ZAPIER = [
   { name: 'Figma', match: word('figma') },
 ];
 
-const byId = (id) => APPS.find((a) => a.id === id) || null;
+const byId = (id) => id === FOLDER.id ? FOLDER : APPS.find((a) => a.id === id) || null;
 
 /* One he added himself by its address (Settings → Apps → Another app): https only, never this computer or the
    home network. → { id, name, url } or { error } */
@@ -114,7 +128,7 @@ function wanted(t, connected) {
   const have = connected || {}, s = textOf(t), out = [];
   for (const id of Object.keys(have)) {
     const a = byId(id);
-    if (a) { if (a.match.test(s)) out.push(id); continue; }
+    if (a) { if (a.match.test(s) || (a.local && folderNamed((have[id] || {}).dir, s))) out.push(id); continue; }
     const name = String((have[id] || {}).name || '').trim();
     if (name.length >= 3 && new RegExp('\\b' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(s)) out.push(id);
   }
@@ -122,4 +136,4 @@ function wanted(t, connected) {
   return out;
 }
 
-module.exports = { APPS, VIA_ZAPIER, byId, customApp, wanted };
+module.exports = { APPS, VIA_ZAPIER, FOLDER, byId, customApp, wanted, folderNamed };

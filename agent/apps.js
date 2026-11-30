@@ -5,10 +5,15 @@
                   registeredAt, tokenEndpoint, resource, access_token, refresh_token, expiresAt }
    The list of apps is agent/apps-catalog.js, the browser sign-in agent/apps-auth.js, and the tools a run gets
    agent/apps-mcp.js (agent/runner.js hands them over: forRun). The page only ever hears whether an app is
-   connected, never a token. */
+   connected, never a token.
+   One entry is no company's app: the folder on this computer he picked for the Agent
+   (apps.folder = { dir, open: true, changes? }; the tools are agent/folder-tools.js). */
 const catalog = require('./apps-catalog');
 const auth = require('./apps-auth');
 const mcp = require('./apps-mcp');
+const folderTools = require('./folder-tools');
+const path = require('path');
+const os = require('os');
 
 let ctx = null; // { readConfig, writeConfig, agentLog, openExternal, scheduleAgentRun }
 function init(c) { ctx = c; }
@@ -33,16 +38,17 @@ const connected = (c) => Object.fromEntries(Object.entries(saved(c)).filter(([id
 function status() {
   const c = readConfig(), all = saved(c);
   const row = (a) => { const s = all[a.id] || {}; return { id: a.id, name: a.name, group: a.group || 'Yours', about: a.about || '', final: !!a.final, auth: a.auth || (a.custom ? 'either' : 'browser'),
-    tokenHint: a.tokenHint || '', custom: !!a.custom, connected: isOn(s), changes: !!s.changes, problem: s.broken ? 'Its sign-in ran out. Connect it again.' : '' }; };
+    tokenHint: a.tokenHint || '', custom: !!a.custom, connected: isOn(s), changes: !!s.changes, problem: s.broken ? 'Its sign-in ran out. Connect it again.' : '',
+    local: !!a.local, dir: a.local && isOn(s) ? String(s.dir || '') : '' }; };
   const mine = Object.keys(all).filter((id) => !catalog.byId(id) && all[id].custom).map((id) => row(appOf(id, c)));
-  return { apps: catalog.APPS.map(row).concat(mine), viaZapier: catalog.VIA_ZAPIER.map((v) => v.name), zapier: isOn(all.zapier) };
+  return { apps: [catalog.FOLDER].concat(catalog.APPS).map(row).concat(mine), viaZapier: catalog.VIA_ZAPIER.map((v) => v.name), zapier: isOn(all.zapier) };
 }
 const answer = (r) => Object.assign({}, r, { status: status() });
 
 // does it answer with this sign-in? → { ok, tools } | { ok: false, error }
 async function tryOpen(app, token) {
   mcp.state.delete(app.id);
-  const st = await mcp.open({ id: app.id, name: app.name, url: app.url, token });
+  const st = await mcp.open({ id: app.id, name: app.name, url: app.url, token, dir: app.local ? (saved()[app.id] || {}).dir : undefined });
   mcp.state.delete(app.id);
   return st.error ? { ok: false, error: st.error } : { ok: true, tools: st.tools.length };
 }
@@ -63,10 +69,27 @@ async function connectApp(app) {
   return { ok: true };
 }
 
+/* His folder: he picks it in the system's own folder window; one that is a whole drive, his whole home folder,
+   hidden, or that holds this app's data, other apps' settings or Windows is refused (folder-tools.js folderProblem) */
+const closedDirs = () => [ctx.userData && ctx.userData(), process.env.APPDATA, process.env.LOCALAPPDATA, process.env.windir, process.env.ProgramFiles,
+  process.env['ProgramFiles(x86)'], process.env.ProgramData, path.join(os.homedir(), 'Library'), path.join(os.homedir(), 'AppData')];
+async function pickFolder(app) {
+  const dir = ctx.pickFolder ? await ctx.pickFolder('Pick a folder for the Agent') : null;
+  if (!dir) return { ok: false, error: 'no folder picked' };
+  const why = folderTools.folderProblem(dir, { home: os.homedir(), closed: closedDirs() });
+  if (why) return { ok: false, error: why };
+  const before = saved()[app.id];
+  save(app.id, { dir, open: true, broken: false, changes: !!(before && before.changes) });
+  agentLog('apps: the folder for the Agent is ' + path.basename(dir));
+  ctx.scheduleAgentRun && ctx.scheduleAgentRun();
+  return { ok: true };
+}
+
 handle('apps:status', () => status());
 handle('apps:connect', async (_e, id) => {
   const app = appOf(String(id || ''));
   if (!app) return answer({ ok: false, error: 'no such app' });
+  if (app.local) return answer(await pickFolder(app));
   if (app.auth === 'token') return answer({ ok: false, error: app.name + ' takes a token: paste one below' });
   return answer(await connectApp(app));
 });
@@ -91,7 +114,7 @@ handle('apps:add', async (_e, url, name, token) => {
 // a token he made in the app itself (GitHub, or one of his own): kept only when the app answers with it
 handle('apps:token', async (_e, id, token) => {
   const app = appOf(String(id || '')), t = String(token || '').trim();
-  if (!app || !(app.auth === 'token' || app.custom)) return answer({ ok: false, error: 'this app signs in from the browser' });
+  if (!app || app.local || !(app.auth === 'token' || app.custom)) return answer({ ok: false, error: 'this app signs in from the browser' });
   if (!t || t.length > 4000 || /\s/.test(t)) return answer({ ok: false, error: 'paste the token on its own' });
   const r = await tryOpen(app, t);
   if (!r.ok) return answer({ ok: false, error: 'that token did not work' });
@@ -128,6 +151,11 @@ async function forRun(ids) {
     const c = readConfig(), app = appOf(id, c);
     let s = saved(c)[id];
     if (!app || !isOn(s)) continue;
+    if (app.local) { // his folder: no sign-in, only where it is
+      if (s.dir && !folderTools.folderProblem(s.dir, { home: os.homedir(), closed: closedDirs() })) out.push({ id, name: app.name + ' ("' + path.basename(s.dir) + '")', dir: s.dir, changes: !!s.changes, final: false });
+      else agentLog('apps: his folder is gone or no longer allowed');
+      continue;
+    }
     if (auth.stale(s) && s.refresh_token) {
       try { s = save(id, await auth.refresh(Object.assign({ url: app.url }, s))); }
       catch (e) {

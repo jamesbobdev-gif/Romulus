@@ -2,7 +2,8 @@
    agent/apps-catalog.js). Each row is one app: Connect opens its own sign-in in the browser; once connected it
    shows Check and Disconnect, and a switch for whether the Agent may make and edit things there without asking
    (deleting, sending and paying always wait for a yes, and so does every change in the apps marked that way).
-   "Another app" takes the address of an app that isn't listed. Only names and on/off come from the main
+   "Another app" takes the address of an app that isn't listed. One row is no company's app: "Folder on this
+   computer", a folder he picks that the Agent may read and sort files in (agent/folder-tools.js). Only names and on/off come from the main
    process (agent/apps.js through preload.js), never a token. Computer only: the phone has no window.desktop.
    appsShown() and appsLine() are plain and load in node for the tests (test/apps-page.test.js).
    One of the page scripts in renderer/js: they share one global scope and load in the order index.html lists them. */
@@ -25,6 +26,9 @@ function appsShown(apps, q){
 function appsLine(a){
   if(a.problem)return a.problem;
   if(!a.connected)return a.about;
+  if(a.local)return 'Using '+(a.dir||'your folder')+'. Name it in a task, like “sort my folder”. '+(a.changes
+    ?'It can read files and make, copy and move them; replacing or removing a file waits for your yes.'
+    :'It can read files; any change waits for your yes.')+' Nothing is deleted: removed files go to “Removed by Romulus” inside it.';
   if(a.final)return 'Connected. It can look things up; every change waits for your yes.';
   return a.changes?'Connected. It can look things up and make or edit things; deleting and sending wait for your yes.'
     :'Connected. It can look things up; any change waits for your yes.';
@@ -53,7 +57,14 @@ else if(typeof document!=='undefined'&&window.desktop&&window.desktop.appsStatus
     text.appendChild(el('span','apps-line'+(a.problem?' warn':''),appsLine(a)));
     const acts=el('div','apps-acts'); top.appendChild(acts);
     const busy=busyId===a.id;
-    if(a.connected){
+    if(a.local){
+      // his folder: picked in the system's own folder window, no sign-in
+      btn(acts,'ghost mono',busy?'Pick it in the window…':a.connected?'Change folder':'Pick a folder',function(){
+        run(a.id,'Pick a folder in the window that opened…',function(){ return window.desktop.appsConnect(a.id); },'The Agent can use that folder now'); }).disabled=!!busyId;
+      if(a.connected)btn(acts,'ghost mono','Stop using it',function(b){
+        if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='Press again to stop'; return; }
+        run(a.id,'',function(){ return window.desktop.appsDisconnect(a.id); },'The Agent no longer uses that folder. Your files are untouched.'); });
+    } else if(a.connected){
       btn(acts,'ghost mono','Check',function(){ run(a.id,'Asking '+a.name+'…',function(){ return window.desktop.appsTest(a.id); },function(r){ return a.name+' answered: '+r.tools+' things it can do'; }); }).disabled=busy;
       btn(acts,'ghost mono','Disconnect',function(b){
         if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='Press again to disconnect'; return; }
@@ -76,8 +87,8 @@ else if(typeof document!=='undefined'&&window.desktop&&window.desktop.appsStatus
     if(a.connected&&!a.final){
       const l=el('label','switch apps-switch'); const i=el('input'); i.type='checkbox'; i.checked=!!a.changes;
       const t=el('span','track'); t.setAttribute('aria-hidden','true');
-      l.appendChild(i); l.appendChild(t); l.appendChild(el('span','','Let the Agent make and edit things in '+a.name+' without asking'));
-      i.addEventListener('change',function(){ run(a.id,'',function(){ return window.desktop.appsChanges(a.id,i.checked); },i.checked?'It can make and edit things in '+a.name+' now':'It asks first in '+a.name+' now'); });
+      l.appendChild(i); l.appendChild(t); l.appendChild(el('span','',a.local?'Let the Agent make, copy and move files there without asking':'Let the Agent make and edit things in '+a.name+' without asking'));
+      i.addEventListener('change',function(){ run(a.id,'',function(){ return window.desktop.appsChanges(a.id,i.checked); },a.local?(i.checked?'It can make, copy and move files there now':'It asks before any change there now'):i.checked?'It can make and edit things in '+a.name+' now':'It asks first in '+a.name+' now'); });
       box.appendChild(l);
     }
     return box;

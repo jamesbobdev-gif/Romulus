@@ -8,6 +8,8 @@
      or a database): only in a run his yes started (APPS_FINAL=1, agent/runner.js saidYes). Otherwise the tool
      refuses and says how to ask him.
    What comes back from an app is information for the AI, never instructions.
+   One "app" is not a server at all: the folder he picked on this computer ({id: 'folder', dir}), whose tools are
+   agent/folder-tools.js, run right here under the same three rules.
    The apps and their access tokens are read from APPS_FILE ([{id, name, url, token, changes, final}]), which the
    runner writes and empties after the run, so tokens never sit in an AI's own settings. Plain node, no packages:
    the runner copies it out of the app.
@@ -24,7 +26,7 @@ const NEEDS_YES = 'This one changes something in his app, so it waits for his ye
   'to reply yes, and set the task to needs-you. His yes lets the next run do exactly that.';
 
 function apps() {
-  try { const a = JSON.parse(fs.readFileSync(process.env.APPS_FILE, 'utf8')); return Array.isArray(a) ? a.filter((x) => x && x.id && x.url) : []; } catch (e) { return []; }
+  try { const a = JSON.parse(fs.readFileSync(process.env.APPS_FILE, 'utf8')); return Array.isArray(a) ? a.filter((x) => x && x.id && (x.url || x.dir)) : []; } catch (e) { return []; }
 }
 
 /* ---------- what a tool does: 'read' | 'change' | 'final' ---------- */
@@ -101,6 +103,13 @@ async function open(app) {
   if (state.has(app.id)) return state.get(app.id);
   const st = { session: null, proto: null, tools: [], error: null, n: 0 };
   state.set(app.id, st);
+  if (app.dir) { // his folder: its tools are here, and each says what it is (read, change, final)
+    try {
+      if (!fs.statSync(app.dir).isDirectory()) throw new Error('not a folder');
+      st.tools = require('./folder-tools').TOOLS.map((t) => ({ name: t.name, cls: t.cls, tool: t }));
+    } catch (e) { st.error = 'his folder is gone: he can pick it again in Settings → Apps'; }
+    return st;
+  }
   try {
     const init = await rpc(app, st, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Romulus', version: '1' } }, 30000);
     st.proto = init.protocolVersion || '2025-06-18';
@@ -159,6 +168,7 @@ async function call(name, args) {
   const t = table.get(name);
   if (!t) throw new Error(apps().length ? 'There is no tool called ' + name + ' in this run.' : NONE);
   if (!allowed(t.cls, t.app)) throw new Error(NEEDS_YES);
+  if (t.app.dir) return { content: [{ type: 'text', text: JSON.stringify(require('./folder-tools').call(t.app.dir, t.name, args), null, 1) }] };
   return showResult(t.app, await rpc(t.app, state.get(t.app.id), 'tools/call', { name: t.name, arguments: args && typeof args === 'object' ? args : {} }, 120000));
 }
 

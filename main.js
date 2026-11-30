@@ -66,6 +66,8 @@ const ctx = {
   reloadWindow: win.reloadWindow, version: app.getVersion(),
   quit: win.quit, icon: win.ICON, refreshTrayStatus,
   openExternal: (u) => shell.openExternal(u),
+  // the system's own folder window (Settings → Apps → Folder on this computer) → the folder's path, or null
+  pickFolder: async (title) => { const r = await require('electron').dialog.showOpenDialog({ title, properties: ['openDirectory'] }); return r.canceled || !r.filePaths || !r.filePaths[0] ? null : r.filePaths[0]; },
   powerSaveBlocker, powerMonitor,
   scheduleAgentRun: (raw) => runner.scheduleAgentRun(raw),
   scheduleLocalRun: (raw) => localLane.scheduleLocalRun(raw),
