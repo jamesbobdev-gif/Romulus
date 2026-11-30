@@ -150,7 +150,7 @@ function buzz(kind){
   const later=function(ms,f){ setTimeout(function(){ try{ f(); }catch(e){} },ms); };
   try{
     if(kind==='check')H.notification({type:'SUCCESS'});                            // ticked a task off
-    else if(kind==='add')H.impact({style:'MEDIUM'});                              // new task
+    else if(kind==='add'||kind==='grab')H.impact({style:'MEDIUM'});               // new task; the tab bubble picked up (tab-drag.js)
     else if(kind==='tap'||kind==='tick')H.impact({style:'LIGHT'});                // a small pick, mic on
     else if(kind==='tab'){                                                        // changed tabs: the shortest, sharpest one
       // Android: the phone's own tick (TickPlugin.java), the plugin's buzz is too long; iPhone: its picker tick

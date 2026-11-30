@@ -551,7 +551,7 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
 .tab:hover{color:var(--ink)}
 .tab.active{color:var(--ink);border-bottom-color:var(--ink)}
 .tab.tab-off{display:none} /* switched off in Settings > Tabs (tab-picker.js) */
-.tab-ico,.nav-round{display:none}
+.tab-ico,.nav-round,.tab-bubble{display:none}
 @media(max-width:520px){ /* a phone: the tabs float at the bottom as one rounded bar, an icon over each name, the open tab a lighter pill;
     Settings is the round button beside it. More tabs than fit: the bar scrolls sideways. Both step aside while he types. */
   .tabs{position:fixed;left:12px;right:74px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:6;margin:0;gap:2px;padding:5px;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);box-shadow:0 6px 22px rgba(0,0,0,.16)}
@@ -565,6 +565,18 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
   .tabs.more-left::before,.tabs.more-right::after{opacity:1}
   .tab-ico{display:block}
   .tab.active{background:var(--chip);border-color:var(--faint)}
+  /* the pill is its own piece (tab-drag.js): it slides to the tab picked, and held it follows the finger along the bar.
+     Below the tabs (z-index -1 inside the bar), so the names and the edge covers stay on top of it */
+  .tab{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  .tabs.has-bubble .tab-bubble{display:block;position:absolute;left:0;z-index:-1;box-sizing:border-box;border:1px solid var(--faint);border-radius:999px;background:var(--chip);pointer-events:none;transform:translateX(var(--x,0)) scale(var(--s,1));transition:transform .34s cubic-bezier(.3,1.4,.5,1),width .2s,box-shadow .2s;will-change:transform}
+  .tabs.has-bubble .tab.active{background:transparent;border-color:transparent;touch-action:none}
+  .tab-bubble.held{--s:1.06}
+  .tabs.dragging .tab-bubble{--s:1.1;transition:width .15s,box-shadow .2s;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+  .tabs.dragging .tab{color:var(--muted)}
+  .tabs.dragging .tab.drag-over{color:var(--ink)}
+  .tabs.dragging .tab-ico{transition:transform .15s}
+  .tabs.dragging .tab.drag-over .tab-ico{transform:scale(1.12)}
+  @media(prefers-reduced-motion:reduce){.tabs.has-bubble .tab-bubble{transition:none}}
   .tab.busy{padding-right:6px}
   .tab.busy::after{top:9px;right:calc(50% - 17px);margin-top:0}
   .nav-round{display:flex;align-items:center;justify-content:center;position:fixed;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:6;width:54px;height:60px;padding:0;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);color:var(--muted);box-shadow:0 6px 22px rgba(0,0,0,.16);cursor:pointer}
