@@ -68,6 +68,7 @@ let runTimeoutMs = AGENT_TIMEOUT_MS; // this run's limit
 const AGENT_RETRY_MS = 30 * 60 * 1000;  // same queue failing again → back off
 const FROZE_MS = 60 * 1000;              // the clock jumped this far between beats: the computer slept and the run froze
 let agentTimer = null, agentProc = null, agentLastKey = '', agentLastAt = 0;
+let agentStarting = false; // a run is getting ready (claiming, reading his notes, opening the browser): no second one starts beside it
 let runIds = [], runRetried = false; // the tasks the current run has, and whether he pressed Retry on one
 let live = null; // the current run's plan, steps and his mid-run messages (agent/run-live.js)
 
@@ -169,8 +170,15 @@ function failAgentTasks(ids, why) {
   sendToRenderer('agent:results', ids.map((id) => ({ id, status: 'needs-you',
     note: 'Couldn’t finish this one (' + why + '). Reply to try again.', options: undefined, pref: null })));
 }
+// One run at a time. Getting a run ready takes seconds (the claim, his notes, files, the browser), and a second
+// message sent in that time used to start a second run beside it: they share `live` and the lock, so whichever
+// ended first cut the other off and its answer was lost ("Cannot read properties of null (reading 'thoughts')").
 async function startAgentRun() {
-  if (agentProc || ctx.memoryTidying()) { agentLog('skip: a run is already going'); return; } // it re-checks the queue when it exits
+  if (agentProc || agentStarting || ctx.memoryTidying()) { agentLog('skip: a run is already going'); return; } // it re-checks the queue when it exits
+  agentStarting = true;
+  try { await runQueuedTasks(); } finally { agentStarting = false; }
+}
+async function runQueuedTasks() {
   if (!decided()) return; // a task came in after the timer started: d1 looks first, then this is scheduled again
   const cfg = readConfig().agentRunner || {};
   const all = workerMod.isWorker(readConfig()) ? standInQueued(queuedAgentTasks(), false) : queuedAgentTasks();
@@ -400,7 +408,7 @@ async function startAgentRun() {
   let endPageP = null;
   lap('tabs');
   if (Date.now() - t0 >= 3000) agentLog('ready after ' + Math.round((Date.now() - t0) / 1000) + 's' + (took.length ? ' (' + took.join(', ') + ')' : ''));
-  agentProc = 'running'; runIds = ids; runRetried = false;
+  agentProc = 'running'; agentStarting = false; runIds = ids; runRetried = false; // agentProc holds the lock from here
   // a run must not be cut off by this computer idling to sleep. A closed lid (or Modern Standby with the screen
   // off) still freezes it: a beat that comes late tells us, and then the run starts over once it's awake, with
   // the same AI, instead of each AI in turn "failing" on a dead connection (they used to, after hours asleep)
@@ -675,6 +683,6 @@ const handlers = {
   },
 };
 // a run (or the memory tidy's own check) is going or about to start
-const isBusy = () => !!(agentProc || agentTimer);
+const isBusy = () => !!(agentProc || agentStarting || agentTimer);
 
 module.exports = { init, handlers, AGENT_GRACE_MS, queuedAgentTasks, scheduleAgentRun, isBusy };
