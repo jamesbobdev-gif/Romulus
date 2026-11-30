@@ -176,6 +176,17 @@ jobs:
           # the release this run publishes to: the pushed tag, or v<package.json version> when started by hand
           if [ "$GITHUB_REF_TYPE" = tag ]; then TAG="$GITHUB_REF_NAME"; else TAG="v$(node -p "require('../package.json').version")"; fi
           gh release upload --repo jamesbobdev-gif/romulus-releases "$TAG" "$SUMS" --clobber
+          # Anything the build made that isn't on the release yet. electron-builder won't add files to a release
+          # published more than two hours ago, which is what a re-run of this job meets: v1.3.108's Mac build
+          # waited 15 minutes for a Mac machine GitHub never had, was cancelled, and its re-run three hours
+          # later built everything and attached nothing. A normal run finds nothing missing here.
+          have=$(gh release view "$TAG" --repo jamesbobdev-gif/romulus-releases --json assets --jq '.assets[].name')
+          for f in "${files[@]}" *.blockmap latest*.yml; do
+            if ! grep -qxF "$f" <<<"$have"; then
+              echo "::warning::$f was not on release $TAG; attaching it now"
+              gh release upload --repo jamesbobdev-gif/romulus-releases "$TAG" "$f"
+            fi
+          done
       # The Microsoft Store package (.appx), once the app is reserved in Partner Center: its Product identity
       # page gives the three repository variables below. The Store signs the package itself, so it isn't
       # published to the releases page (unsigned, it won't install from there); download it from this run's
