@@ -1052,6 +1052,12 @@ async function runLocalTask(c, t) {
   }
   // still nothing about what happened: the run's own facts instead of a bare "Done." A "done" it can't back
   // up (nothing submitted) comes back to him as a question, not as finished
+  // "Ordered it" after his yes when no final button went through this run: nothing was bought, so it doesn't say
+  // it was (the same check the cloud AIs get in runner.js; helpers.falseOrderClaim)
+  if (helpers.falseOrderClaim(final, { yes: localApproved(t), spent: submittedNow })) {
+    agentLog('local: said ' + t.id + ' was ordered, but no final button was pressed');
+    final.status = 'needs-you'; final.note = helpers.ORDER_NOT_PLACED;
+  }
   if (!coaching && !sweeping && localAnswer.bareNote(final.note)) {
     final.note = localAnswer.whatItDid({ sites: [...visited], submitted: submittedNow, typed });
     if (!submittedNow) final.status = 'needs-you';
