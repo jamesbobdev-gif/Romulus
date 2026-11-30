@@ -21,7 +21,7 @@ that says what it does; read that first, then this for how the pieces fit and th
 | Feature | Page (`renderer/js/`) | Behind it |
 | --- | --- | --- |
 | Lists, task rows, subtasks | `lists.js`, `task-actions.js`, `core.js`, `recur.js`, `quick-add.js`, `swipe.js` | `main/persistence.js`, `main/store.js` |
-| Home (message Romulus: a conversation, each message a task card; full-screen chat on a phone) | `home.js` | `task-actions.js` `addTask`, the Agent's task conversations (`agent-chat.js` `agentSay`) |
+| Home (message Romulus: a conversation, each message a task card; full-screen chat on a phone) | `home.js` | `task-actions.js` `addTask`, the Agent's task conversations (`agent-chat.js` `agentSay`), quick answers about his day with no task made (`main/home-ask.js`, `agent/home-ask.js`) |
 | Buttons, search, keys | `wiring.js`, `command-bar.js` (Ctrl+K), `tab-slide.js` (swipe or scroll sideways to the next tab) | |
 | Start-up | `init.js` (loads last) | `main.js` |
 | Sync, pairing, devices | `sync.js`, `sync-crypto.js`, `hosted-sync.js`, `pair.js`, `devices.js`, `usage-share.js`, `shared-settings.js`, `update-sync.js` | `supabase/`, `agent/supabase.js` |

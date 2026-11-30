@@ -151,6 +151,8 @@ contextBridge.exposeInMainWorld('desktop', {
   // the Kitchen tab's Suggest meals (main/kitchen-ai.js): {pantry, recipes, aim} → {meals, via} or {why};
   // {pantry, follow: {meal, talk, said}} → {reply, meal|null, via}, a question or change on one idea
   kitchenIdeas: (req) => ipcRenderer.invoke('kitchen:ideas', req),
+  // Home's quick answers (main/home-ask.js): {question, tasks, history} → {text, via}, {task: true} or {why}
+  homeAsk: (req) => ipcRenderer.invoke('home:ask', req),
   // while it's asking: the name of the AI it's waiting on now (Lupa, Groq...)
   onKitchenAsking: (cb) => ipcRenderer.on('kitchen:asking', (_event, who) => cb(who)),
   // pantry photos (main/kitchen-ai.js): {mode: 'food'|'meal', image: {mime, b64}, pantry} → {items|meal, used, via} or {why}

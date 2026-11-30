@@ -117,14 +117,15 @@ function capped(p, ms) {
 /* {question, image: {mime, b64} | null, history, lane} → {text, via} or {why}
    deps: {fetch, order: the cloud AIs in his order, notReady: ids turned on but not connected, local: {url, model} | null, claudeCli(text, image) → text,
    stepMs: optional shorter wait for each AI, onStep(name): optional, called as each one is asked} */
-async function ask(cfg, { question, image, history, lane, maxTokens }, deps) {
+async function ask(cfg, { question, image, history, lane, maxTokens, plain }, deps) {
   const steps = plan(cfg, { lane, order: deps.order, local: deps.local, image });
   if (!steps.length) {
     return { why: lane === 'local' ? 'Lupa isn’t set up on this computer (Settings → Local model).'
       : image ? 'None of your AI connections on this computer can read a screenshot. Add a Claude, Gemini, OpenAI or OpenRouter key in Settings → AI connections, or switch to Lupa.'
         : 'No AI is connected on this computer (Settings → AI connections).' };
   }
-  const text = promptText(question, history), tried = [], raw = [];
+  // plain: the caller wrote the whole prompt itself (agent/home-ask.js), so the screen helper's rules stay off it
+  const text = plain ? String(question || '') : promptText(question, history), tried = [], raw = [];
   for (const step of steps) {
     const who = step.id === 'local' ? 'Lupa' : providers.NAMES[step.id] || step.id;
     if (typeof deps.onStep === 'function') { try { deps.onStep(who); } catch (e) {} }

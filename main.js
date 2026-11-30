@@ -99,6 +99,10 @@ for (const [channel, fn] of Object.entries(allHandlers)) ipcMain.handle(channel,
 const kitchenAi = require('./main/kitchen-ai');
 kitchenAi.init(ctx);
 for (const [channel, fn] of Object.entries(kitchenAi.handlers)) ipcMain.handle(channel, fn);
+// Home's quick answers about his own day (main/home-ask.js)
+const homeAskMain = require('./main/home-ask');
+homeAskMain.init(ctx);
+for (const [channel, fn] of Object.entries(homeAskMain.handlers)) ipcMain.handle(channel, fn);
 // Settings: message Romulus from Telegram, Discord, Slack, WhatsApp or iMessage (main/chat-apps.js)
 const chatApps = require('./main/chat-apps');
 chatApps.init(ctx);

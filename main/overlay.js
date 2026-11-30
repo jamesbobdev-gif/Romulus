@@ -337,7 +337,7 @@ async function readPicture(question, image, maxTokens, usable, opts) {
     notReady: providers.settings(cfg).order.filter((o) => o.on && !ai.cloudReady(o.id)).map((o) => o.id),
     claudeCli: overlayAsk.claudeCliRunner({ spawn, exe: claudeExe(cfg), env: claudeEnv(cfg), dir: path.join(ctx.userData(), 'screen-helper'), model: (cfg.ai || {}).claudeModel }),
   };
-  return overlayAsk.askBoth(cfg, { question, image, maxTokens }, deps, { cloudFirst: !!(opts && opts.cloudFirst), usable });
+  return overlayAsk.askBoth(cfg, { question, image, maxTokens, plain: !!opts.plain }, deps, { cloudFirst: !!(opts && opts.cloudFirst), usable });
 }
 
 module.exports = { init, start, stop, toggle, shortcutLabel, readPicture };

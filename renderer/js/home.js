@@ -3,6 +3,8 @@
      the card moves it to the other side when the guess was wrong.
    - The thread is what you sent from this device (kept in localStorage, not synced); each message shows its
      task as a card with its date or the Agent's status and answer.
+   - A question about his own day ("what is next on my agenda today") is answered at once, straight from his tasks
+     and calendar, with no task made (homeQuick, main/home-ask.js). A computer only: a phone makes a task of it.
    - It is a conversation: the Agent's answer is written out under the card, and what you send next (within
      half an hour, until "New topic") is your reply on that same task, so it knows what was said (homeFollows).
    - On a phone the chat fills the screen with the box at the bottom; a swipe left shows the lists and tabs, a
@@ -86,6 +88,45 @@ function homeAnswer(t,entry){
   if(!entry.reply&&t.note&&(t.done||t.status==='needs-you'||t.status==='done'))return {text:t.note,at:entry.at};
   return null;
 }
+/* ── a quick answer: a question about his own day is answered at once from his tasks and calendar, and no task
+   is made of it (main/home-ask.js). Anything it can't answer comes back and goes to the Agent as before. ── */
+const HOME_MINE=/\b(?:my|i|i'm|im|me|we|our)\b/i;
+const HOME_DAY=/\b(?:agenda|schedule|calendar|plans?|today|tonight|tomm?orr?ow|this (?:week|weekend|morning|afternoon|evening)|next week|(?:mon|tues|wednes|thurs|fri|satur|sun)day|due|deadlines?|overdue|to-?dos?|tasks?|plate|free|busy|next|assignments?|homework|class(?:es)?|meetings?|appointments?|events?)\b/i;
+const HOME_DAY_SURE=/\b(?:agenda|due|overdue|deadlines?|to-?dos?)\b/i; // about his own things even without a "my"
+function homeQuick(text){
+  const s=String(text||'').trim().replace(HOME_LEAD,'');
+  if(!s||homeOwn(text)||/\bnear me\b/i.test(s))return false;
+  if(!HOME_ASKS.test(s)&&!/^(?:is|are|am|does|do|did|can|could|should|will|have|has)\b/i.test(s))return false;
+  return HOME_DAY.test(s)&&(HOME_MINE.test(s)||HOME_DAY_SURE.test(s));
+}
+// what he asks next after a quick answer goes on with that chat ("and the day after?"); a to-do or a job for the Agent does not
+function homeQuickFollows(said,entry,now){
+  if(!entry||!entry.quick||!entry.text||entry.failed||entry.closed)return false;
+  if((now||Date.now())-(entry.ansAt||entry.at)>HOME_CHAT_MS)return false;
+  const s=String(said||'').trim().replace(HOME_LEAD,'');
+  if(!s||homeOwn(said)||HOME_AGENT_START.test(s))return false;
+  return /\?\s*$/.test(s)||HOME_ASKS.test(s)||/^(?:and|what about|how about|is|are|am|does|do|did|can|could|should|will|have|has)\b/i.test(s);
+}
+// the quick chat so far, for the AI: the answered questions the thread ends on, oldest first
+function homeQuickTalk(thread){
+  const out=[];
+  for(let i=(thread||[]).length-1;i>=0&&out.length<4;i--){
+    const e=thread[i]; if(!e||!e.quick||!e.text||e.failed||e.closed)break;
+    out.unshift({q:e.said,a:e.text});
+  }
+  return out;
+}
+// what the answer is read from: his open tasks and what he ticked off today, only the parts that matter
+function homeQuickTasks(tasks,dayStart){
+  return (tasks||[]).filter(function(t){ return t&&t.title&&t.status!=='suggested'&&t.ws!=='family'&&(!t.done||(t.doneAt&&t.doneAt>=dayStart)); })
+    .map(function(t){
+      const o={id:t.id,title:t.title,ws:t.ws||'personal'};
+      ['due','dueTime','tag','status','created'].forEach(function(k){ if(t[k])o[k]=t[k]; });
+      if(t.note&&t.ws==='agent')o.note=homePlain(t.note,240);
+      if(t.done)o.done=true; if(t.parked)o.parked=true; if(t.recur)o.recur=true; if(t.financeSeen)o.financeSeen=true;
+      return o;
+    });
+}
 // What he said to the Agent somewhere else (a reply typed into a notification, the task's own reply box,
 // another device) since `since`, as thread messages: → the thread with them in, or null when there are none.
 // A task the thread has not seen yet comes in with its card first (from:'task': no bubble of his own for it).
@@ -117,12 +158,13 @@ function homeReplyPull(dx){
   const x=Math.max(0,Math.min(HOME_PULL_MAX,(+dx||0)*0.7));
   return {x:x,go:x>=HOME_PULL_GO};
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { homeReplyable, homeReplyPull, HOME_PULL_MAX, HOME_PULL_GO, homeWho, homePlain, homeHuman, homeOwn, homeFollows, homeAnswer, homeLastAt, homeAdopt, homeSwipeTo, HOME_CHAT_MS };
+if (typeof module !== 'undefined' && module.exports) module.exports = { homeQuick, homeQuickFollows, homeQuickTalk, homeQuickTasks, homeReplyable, homeReplyPull, HOME_PULL_MAX, HOME_PULL_GO, homeWho, homePlain, homeHuman, homeOwn, homeFollows, homeAnswer, homeLastAt, homeAdopt, homeSwipeTo, HOME_CHAT_MS };
 
 /* ── the thread: what was sent from here ── */
 const HOME_THREAD_KEY='home.thread.v1';
 const HOME_SHOW=6; // messages showing until "Earlier" is pressed
 let homeShowAll=false, homeBusy=false;
+const homeAsking={}; // quick questions waiting on their answer, by the time they were sent
 let homeReplyTo=null; // {id, quote}: the message he chose to reply to, until it is sent or closed
 const HOME_REPLY_ICO='<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6.5 3.5l-4 4 4 4M3 7.5h6.5a4 4 0 0 1 4 4v1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function homeReplyTask(){ const t=homeReplyTo?state.tasks.find(function(x){ return x.id===homeReplyTo.id; }):null; return homeReplyable(t)?t:null; }
@@ -148,6 +190,8 @@ async function homeSend(){
   // the conversation goes on: this is his next word on the Agent task the thread ends with
   const thread=homeThreadLoad(), lastE=thread[thread.length-1], lastT=lastE&&lastE.id?state.tasks.find(function(t){ return t.id===lastE.id; }):null;
   const reT=homeReplyTask(); // he picked the message this answers: it goes on that task, wherever the thread ends
+  // a question about his own day: answered at once, no task
+  if(!reT&&homeQuickOn()&&(homeQuick(said)||homeQuickFollows(said,lastE,Date.now())))return homeQuickSend(said,thread);
   if(agentAvailable()&&(reT||homeFollows(said,lastE,lastT,Date.now()))){
     const lt=liveTask(reT||lastT), busy=lt.status==='working'||lt.status==='queued';
     const entry={said:said,at:Date.now(),id:lt.id,reply:true};
@@ -158,6 +202,31 @@ async function homeSend(){
     inp.value=''; touch(); renderHome(); homeToEnd(); inp.focus();
     return entry;
   }
+  return homeTaskSend(said);
+}
+function homeQuickOn(){ return !!(window.desktop&&window.desktop.homeAsk)&&agentAvailable()&&!homeAiMissing(); }
+async function homeQuickSend(said,thread){
+  const inp=$('homeInput'), entry={said:said,at:Date.now(),quick:true}, talk=homeQuickTalk(thread);
+  thread.push(entry); homeThreadSave(thread); homeAsking[entry.at]=1;
+  inp.value=''; homeWelcomed(); buzz('send'); renderHome(); homeToEnd(); inp.focus();
+  let r=null;
+  try{ r=await window.desktop.homeAsk({question:said,tasks:homeQuickTasks(state.tasks,todayStart().getTime()),history:talk}); }catch(e){}
+  delete homeAsking[entry.at];
+  const list=homeThreadLoad(), i=list.findIndex(function(e){ return e.quick&&e.at===entry.at; });
+  if(r&&r.task){ // not one it can answer from his tasks and calendar: the Agent takes it, as before
+    if(i>=0){ list.splice(i,1); homeThreadSave(list); }
+    return homeTaskSend(said,true);
+  }
+  entry.text=(r&&(r.text||r.why))||'That didn’t go through. Try it again.'; entry.ansAt=Date.now();
+  if(!r||!r.text)entry.failed=true;
+  if(i>=0){ list[i]=entry; homeThreadSave(list); }
+  renderHome(); homeToEnd();
+  return entry;
+}
+// what he sent becomes a task: his own, or the Agent's. keepBox: the box may hold his next message already
+async function homeTaskSend(said,keepBox){
+  const inp=$('homeInput');
+  if(homeBusy)return;
   homeBusy=true; homeReplyTo=null;
   const who=agentAvailable()?homeWho(said):'me';
   const before={}; state.tasks.forEach(function(t){ before[t.id]=1; });
@@ -175,7 +244,8 @@ async function homeSend(){
   // tasks that are gone leave the thread here, once the list is known to be loaded
   const list=homeThreadLoad().filter(function(e){ return !e.id||state.tasks.some(function(t){ return t.id===e.id; }); });
   list.push(entry); homeThreadSave(list);
-  inp.value=''; homeWelcomed(); renderHome();
+  if(!keepBox)inp.value='';
+  homeWelcomed(); renderHome();
   inp.focus(); homeToEnd();
   return entry;
 }
@@ -336,7 +406,7 @@ function homeDrawThread(){
   const wasTop=box.scrollTop, atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<40;
   box.textContent='';
   const all=homeThreadLoad().map(function(e){ return {e:e,t:e.id?state.tasks.find(function(t){ return t.id===e.id; }):null}; })
-    .filter(function(x){ return x.t||(!x.e.id&&x.e.text); });
+    .filter(function(x){ return x.t||(!x.e.id&&(x.e.text||x.e.quick)); });
   const shown=homeShowAll?all:all.slice(-HOME_SHOW);
   if(!all.length){
     const intro=el('div','home-from'); intro.appendChild(el('span','mono','Romulus'));
@@ -367,6 +437,10 @@ function homeDrawThread(){
       const me=el('div','home-me'); if(x.e.re)me.appendChild(el('div','home-re',x.e.re));
       me.appendChild(document.createTextNode(x.e.said)); homeMsg(box,mark(me,x.t,x.e.said,true),x,'me',x.e.said); // homeMsg (home-menu.js): a hold opens the message's menu
     }
+    if(!x.t&&x.e.quick){ // a quick answer, written out the way the Agent's are
+      if(!x.e.text){ box.appendChild(el('div','home-thinking',homeAsking[x.e.at]?'One sec…':'That didn’t go through. Try it again.')); return; }
+      homeMsg(box,homeFrom(x.e.text,!x.e.failed),x,'from',x.e.text,x.e.ansAt); return;
+    }
     if(!x.t){ homeMsg(box,homeFrom(x.e.text),x,'from',x.e.text); return; }
     // two messages sent before one answer share it: it is written under the later one
     const nx=shown[i+1], ans=homeAnswer(x.t,x.e), mine=ans&&!(nx&&nx.t===x.t&&nx.e.at<=ans.at);
@@ -376,7 +450,7 @@ function homeDrawThread(){
   });
   box.scrollTop=atEnd?box.scrollHeight:wasTop;
   // the conversation is open: the box says so, and "New topic" ends it
-  const lastX=all[all.length-1], open=!!(lastX&&lastX.t&&agentAvailable()&&homeFollows('x',lastX.e,lastX.t,Date.now()));
+  const lastX=all[all.length-1], open=!!(lastX&&agentAvailable()&&(lastX.t?homeFollows('x',lastX.e,lastX.t,Date.now()):homeQuickFollows('x?',lastX.e,Date.now())));
   homeReplyDraw();
   if(!homeTalk.on)$('homeInput').placeholder=open||homeReplyTo?'Reply to Romulus':'Message Romulus';
   if($('homeNewTopic'))$('homeNewTopic').hidden=!open;
