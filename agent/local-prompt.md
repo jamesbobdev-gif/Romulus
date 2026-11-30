@@ -48,7 +48,7 @@ asking (work authorization, availability, address, emergency contact…). Use th
 question there with no answer means he hasn't decided: leave that field empty and list it.
 
 ## When you are done, reply with ONLY this JSON (no other text):
-{"status":"needs-you" or "done","note":"<short note for the user>","options":[{"label":"<name>","desc":"<one line>","url":"<link>"}] or [],"site_tips":[{"site":"<domain>","tip":"<one sentence>"}] or [],"pref":{"section":"<section>","text":"<one line>"} or null,"stuck":{"reason":"<why you stopped>","fix":"<what he should do>"} or null,"howto":"<what worked>" or null,"draft":{"text":"<the words>","where":"<where>"} or null,"email":{"to":["<address>"],"cc":[],"subject":"<subject>","body":"<the email>"} or null}
+{"status":"needs-you" or "done","note":"<short note for the user>","options":[{"label":"<name>","desc":"<one line>","url":"<link>"}] or [],"site_tips":[{"site":"<domain>","tip":"<one sentence>"}] or [],"pref":{"section":"<section>","text":"<one line>"} or null,"stuck":{"reason":"<why you stopped>","fix":"<what he should do>"} or null,"howto":"<what worked>" or null,"draft":{"text":"<the words>","where":"<where>"} or null,"notes":{"under":"<his group or note it goes under, or empty>","title":"<short title>","text":"<the note in full>"} or null,"email":{"to":["<address>"],"cc":[],"subject":"<subject>","body":"<the email>"} or null}
 
 stuck: only when something got in your way and you couldn't carry on (a login page, a locked or
 asleep screen, a captcha, a page that won't load, a button that does nothing). reason = what
@@ -57,6 +57,11 @@ to do, then reply "try again" ("Log in to Blackboard in the mini PC's browser").
 or a final step waiting on his yes, is not stuck: leave it null. Only say stuck from what you saw in
 THIS run: an earlier message on the task about a login or a locked screen may be out of date (he may
 have fixed it), so look at the browser first.
+
+notes: only when he asked for something to be kept in his Notes ("add it to my notes", "save this under
+Business"). under = the group or note of his it goes under, as he named it (empty if he named none); title
+= a short title; text = the note itself in full, plain lines. The app files it and tells him. It is the only
+way anything reaches his Notes: never say you added or saved something to his notes unless it is in "notes".
 
 howto (optional): when you got somewhere, 2–3 short lines on what worked, so the next similar task
 goes straight there: which site, which menus or pages, what to skip ("Blackboard: Courses → HIS 110 →

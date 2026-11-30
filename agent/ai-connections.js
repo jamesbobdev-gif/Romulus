@@ -208,7 +208,8 @@ handle('ai:usage', async (_e, refresh) => {
   const s = providers.settings(readConfig());
   const on = (id) => s.order.some((p) => p.id === id && p.on);
   const waits = [];
-  if (on('claude') && (refresh || Date.now() - meter.claudeCheckedAt() > 20 * 60 * 1000)) waits.push(probeClaude());
+  // on an Anthropic API key there are no plan limits to read, and the check would be billed to the key
+  if (on('claude') && !String((readConfig().ai || {}).anthropicKey || '').trim() && (refresh ||Date.now() - meter.claudeCheckedAt() > 20 * 60 * 1000)) waits.push(probeClaude());
   if (s.openrouterKey && (refresh || Date.now() - creditAt > 10 * 60 * 1000)) { creditAt = Date.now(); waits.push(providers.openRouterCheck(s.openrouterKey)); }
   if (on('openai') && s.openaiVia === 'chatgpt' && (refresh || Date.now() - meter.codexCheckedAt() > 10 * 60 * 1000))
     waits.push(providers.codexLimits().then((r) => meter.noteCodex(r)));
@@ -268,12 +269,17 @@ const cloudRoomNow = () => {
    first, then the rest of his order. order = cloudOrder(), ready = cloudReady */
 /* the cloud AI a task is on: the one he picked (the pill), else whoever answered it last. It is asked
    first; when it fails, the next AI in his order takes over (and the pill moves with it). null = new.
-   saveClaude ("Save Claude for last"): Claude having answered last doesn't keep the task on Claude; only his pick on the pill does */
+   saveClaude ("Save Claude for last"): Claude having answered last doesn't keep the task on Claude; only his pick on the pill does.
+   The exception: the others already gave up on this very task and Claude took over (agent/runner.js ends that
+   answer with "(X couldn't do this, so Claude took over.)"). His next reply stays with Claude then: sent round
+   the others again, one of them changed nothing in a grocery cart Claude had built and answered as if it had */
+const TOOK_OVER = /couldn['’]t do this, so [^()]{1,60} took over\.\)\s*$/;
 function homeCloud(t, saveClaude) {
   if (PINNED_CLOUDS.includes(t.cloud) || t.cloud === 'claude') return t.cloud; // 'claude' = he switched it back to Claude
   const last = (Array.isArray(t.history) ? t.history : []).filter((h) => h.who === 'claude').slice(-1)[0];
   if (!last || last.lane === 'local') return null;
-  return PINNED_CLOUDS.includes(last.via) ? last.via : saveClaude ? null : 'claude';
+  if (PINNED_CLOUDS.includes(last.via)) return last.via;
+  return saveClaude && !TOOK_OVER.test(String(last.text || '')) ? null : 'claude';
 }
 // a try that failed because that AI has no usage left
 const outOfUsage = (r) => !!(r && (r.limit || r.resetAt));
@@ -283,9 +289,26 @@ const outOfUsage = (r) => !!(r && (r.limit || r.resetAt));
 const CANT = /\b(i )?(couldn['’]t|could not|can['’]t|cannot|wasn['’]t able|was not able|unable to|didn['’]t find|did not find|no way to)\b/i;
 // "handing over to Claude", "needs browser access": it passed the task on in its note instead of leaving it out
 const HANDOFF = /\b(hand(s|ing|ed)?|pass(es|ing|ed)?)\b[^.]{0,20}\b(over|off|on|it)\b[^.]{0,20}\bclaude\b|\bneeds? (browser access|a browser)\b/i;
-function couldntDo(u) {
+/* A cart counts as an answer ("I couldn't find the salmon, so I left it out" is a good one), with one exception:
+   his reply asked for the store cart to be changed (the Done / Place order button in renderer/js/grocery-list.js
+   writes "update the cart", "without: A", "swap: A → B") and the note says the changes weren't made. The cart it
+   sent is then only his picks read back, not what is in the store, so the next AI gets a go. reply = his latest reply */
+const CART_ASK = /update the cart|\bwithout: |\bswap: |take out the ideas/i;
+const CART_SAME = new RegExp(CANT.source.replace(/\\b$/, '') + "\\b[^.]{0,40}\\b(sync|updat\\w*|chang\\w*|remov\\w*|edit\\w*|appl(y|ied)|sav\\w*|take (it|them|those|these|the items?) out)\\b" +
+  "|\\bcart\\b[^.]{0,40}\\b(is|was|stays?|stayed) (unchanged|not changed|the same)\\b|\\bstill (shows|has|lists)\\b[^.]{0,30}\\b(original|same|all)\\b", 'i');
+/* "Added it to your notes" with no `notes` in the answer: nothing was saved (the app files a note only from
+   `notes`, renderer/js/agent-results.js fileAgentNote), so the next AI gets a go, also when it said done */
+const NOTED = /\b(added|saved|put|filed|stored|placed|wrote|created|kept)\b[^.!?\n]{0,80}\b(to|in|into|under)\b[^.!?\n]{0,40}\b(your|his|the) notes\b/i;
+function saidNotedButDidnt(u) {
+  if (!u || !NOTED.test(String(u.note || ''))) return false;
+  const n = u.notes;
+  return !(Array.isArray(n) ? n.some((x) => x && (typeof x === 'string' ? x.trim() : x.title || x.text)) : n && (typeof n === 'string' ? n.trim() : n.title || n.text));
+}
+function couldntDo(u, reply) {
+  if (saidNotedButDidnt(u)) return true;
   if (!u || u.status === 'done') return false;
   const some = (x) => Array.isArray(x) ? x.length > 0 : !!(x && typeof x === 'object');
+  if (some(u.cart) && !some(u.ask) && CART_ASK.test(String(reply || '')) && CART_SAME.test(String(u.note || ''))) return true;
   if (some(u.ask) || some(u.cart) || some(u.draft) || some(u.cards) || some(u.options) || some(u.seats) || some(u.showtimes) || some(u.theaters)) return false;
   if (typeof u.cant === 'string' && u.cant.trim()) return true;
   return CANT.test(String(u.note || '')) || HANDOFF.test(String(u.note || ''));
@@ -300,4 +323,4 @@ function runOrder({ order, pinned, ready }) {
   return (ready(pinned) ? [pinned] : []).concat(mine, order.filter((id) => id !== pinned && !mine.includes(id)));
 }
 
-module.exports = { init, handlers, aiStatus, acctCfg, nameOf, claudeLast, cloudOrder, cloudRoom, cloudRoomNow, cloudReady, runOrder, homeCloud, outOfUsage, couldntDo, PINNED_CLOUDS };
+module.exports = { init, handlers, aiStatus, acctCfg, nameOf, claudeLast, cloudOrder, cloudRoom, cloudRoomNow, cloudReady, runOrder, homeCloud, outOfUsage, couldntDo, saidNotedButDidnt, PINNED_CLOUDS };

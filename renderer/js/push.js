@@ -27,6 +27,7 @@ function pushWants(t,u){
   if(!t||!u||u.handoff||t.ws!=='agent'||t.done||t.parked)return false;
   if(u.status!=='needs-you'&&u.status!=='done')return false;
   if(t.status!=='needs-you'&&t.status!=='done')return false;
+  if(t.orderLook&&t.status!=='needs-you')return false; // a look at his orders runs unseen (order-match.js quietLook)
   return (t.note||'')===(u.note||''); // the page took this answer (it drops one for a task he moved or finished)
 }
 // the task a reply from a notification goes on, or null (finished, deleted or moved meanwhile: the reply is dropped)

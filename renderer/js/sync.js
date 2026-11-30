@@ -97,7 +97,21 @@ function applyThemeMode(mode){
    --faint is ~2.7:1, so deliberately quiet text is left alone) gets the theme's --ink or --surface,
    whichever reads, else black/white; rechecked as the screen changes, undone when Custom goes off. */
 let themeGuardObs=null, themeGuardTimer=0;
-function themeGuardRgba(s){ const m=String(s).match(/[\d.]+/g); if(!m||m.length<3)return null; return [+m[0],+m[1],+m[2],m.length>3?+m[3]:1]; }
+// reads rgb()/rgba() and also color(srgb r g b / a), which is what a color-mix() background computes to
+// (its channels run 0 to 1: read as 0 to 255 they look black, and dark text on it got turned white)
+function themeGuardRgba(s){
+  s=String(s);
+  const hex=s.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i); // a variable read raw, like --bg
+  if(hex){ const h=hex[1].length===3?hex[1].replace(/./g,'$&$&'):hex[1]; return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16),1]; }
+  const m=s.match(/[\d.]+%?/g); if(!m||m.length<3)return null;
+  const num=function(v,full){ return v.slice(-1)==='%'?parseFloat(v)/100*full:+v; };
+  if(/^\s*color\(/.test(s)){
+    if(!/^\s*color\(\s*srgb\s/.test(s))return null; // another colour space: not guessed at
+    return [num(m[0],1)*255,num(m[1],1)*255,num(m[2],1)*255,m.length>3?num(m[3],1):1];
+  }
+  if(!/^\s*rgba?\(/.test(s))return null;
+  return [num(m[0],255),num(m[1],255),num(m[2],255),m.length>3?num(m[3],1):1];
+}
 function themeGuardLum(c){ const f=function(v){ v/=255; return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4); }; return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2]); }
 function themeGuardOver(top,bot){ const a=top[3]; return [top[0]*a+bot[0]*(1-a),top[1]*a+bot[1]*(1-a),top[2]*a+bot[2]*(1-a),1]; }
 function themeGuardRatio(a,b){ const x=themeGuardLum(a), y=themeGuardLum(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); }
@@ -243,7 +257,7 @@ function schoolSurfaced(t){ const f=schoolShowFrom(t); return !f||todayStart()>=
 // which tasks a list tab shows ('list' = Human)
 function inTab(t,tab){
   const ws=taskWs(t);
-  if(tab==='agent')return ws==='agent'&&t.status!=='suggested'; // a suggestion waits on the Human tab for Accept / Deny
+  if(tab==='agent')return ws==='agent'&&t.status!=='suggested'&&!(typeof quietLook==='function'&&quietLook(t)); // a suggestion waits on the Human tab for Accept / Deny; a look at his orders runs unseen (order-match.js)
   if(tab==='school')return ws==='school';
   if(tab==='work')return ws==='work';
   if(tab==='family')return ws==='family'; // the family's list stays on its own tab
@@ -478,7 +492,7 @@ function mergeRemoteWs(remoteDoc,ws,base){
     .map(function(id){ return {id:id,deletedAt:tombs[id]}; });
   if(ws==='agent'){ // a task just turned "needs you" / "done" on another device: Claude answered
     const before={}; localWs.forEach(function(t){ before[t.id]=t.status; });
-    if(merged.some(function(t){ return before[t.id]&&before[t.id]!==t.status&&(t.status==='needs-you'||t.status==='done'); }))buzz('answer');
+    if(merged.some(function(t){ return before[t.id]&&before[t.id]!==t.status&&(t.status==='needs-you'||t.status==='done')&&!(typeof quietLook==='function'&&quietLook(t)); }))buzz('answer');
   }
   const changedLocal=canonTasks(merged)!==canonTasks(localWs)||Object.keys(movedOut).length>0;
   const upTombs=ws==='family'&&typeof familyTombs==='function'?familyTombs(mergedTombs,remoteDoc):mergedTombs; // what wsDoc sends
@@ -488,6 +502,7 @@ function mergeRemoteWs(remoteDoc,ws,base){
   state.tasks=others.concat(merged);
   state.tombstones=mergedTombs;
   if(changedLocal&&typeof billAlerts==='function')billAlerts(); // a bill to-do came from the computer (bill-reminders.js)
+  if(ws==='agent'&&changedLocal&&typeof cardStepSync==='function')cardStepSync(); // an answer that stops at a card or PIN step: his to-do (card-step.js)
   return {changedLocal:changedLocal,changedRemote:changedRemote};
 }
 

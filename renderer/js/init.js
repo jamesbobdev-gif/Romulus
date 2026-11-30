@@ -9,6 +9,14 @@ function claimIsMine(t,host){
   if(String(t.claimedBy).split('@').slice(1).join('@')===host)return true;
   return !!t.claimedAt&&Date.now()-t.claimedAt>3*60*60*1000;
 }
+// its own run cut off by a restart: back in the queue, and the claim goes with it. The new time is what makes this
+// copy win over the online one (still "working"), so it is saved and sent, and the runner can claim it again.
+// Without it the screen said "waiting" while the saved task still said "working", and nothing ever started it.
+function requeueCutOff(t,host,now){
+  if(t.status!=='working'||!claimIsMine(t,host))return false;
+  t.status='queued'; delete t.claimedBy; delete t.claimedAt; t.updatedAt=now;
+  return true;
+}
 $('stamp').textContent=new Date().toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short'});
 $('stamp').addEventListener('click',function(){ switchTab('calendar'); });
 store.load().then(async function(data){
@@ -18,6 +26,7 @@ store.load().then(async function(data){
   if(typeof hostedAutoStart==='function'){ try{ await hostedAutoStart(); }catch(e){} }
   // this computer's name: a run another computer claimed ('relay@lupa-…') isn't this one's to put back in the queue
   let host=null; if(window.desktop&&window.desktop.hostName){ try{ host=await window.desktop.hostName(); }catch(e){} }
+  let cutOff=false; // a run the restart cut off went back in the queue: saved below, which starts it again
   if(data&&Array.isArray(data.tasks)){
     state.tasks=data.tasks.map(function(t){
       const out={
@@ -71,7 +80,7 @@ store.load().then(async function(data){
         // this computer runs the Claude lane: its own run cut off by a restart goes back in the queue
         // (the desktop also coordinates the mini PC lane, so its interrupted runs go back too)
         // only its own runs, or one nobody has touched for 3 hours: a computer opening at 19:53 put the mini PC's six running tasks back to queued
-        if(window.desktop&&out.status==='working'&&(out.lane!=='local'||window.desktop.localStatus)&&claimIsMine(out,host))out.status='queued'; }
+        if(window.desktop&&(out.lane!=='local'||window.desktop.localStatus)&&requeueCutOff(out,host,Date.now()))cutOff=true; }
       return carryTaskFields(out,t); // fields this loader doesn't handle are kept as they were saved (task-fields.js)
     });
     state.tombstones=Array.isArray(data.tombstones)?data.tombstones:[];
@@ -82,7 +91,8 @@ store.load().then(async function(data){
   state.health=normHealth(data&&data.health); // daily health totals (health.js)
   state.kitchen=normKitchen(data&&data.kitchen); // the Kitchen tab (kitchen.js)
   rebuildSnap();
-  if(spawnMissedRecurs())persist();
+  const spawned=spawnMissedRecurs();
+  if(spawned||cutOff)persist();
   if(sweepSchool())persist(); // assignments two days past their deadline come off (school-overdue.js)
   // a first launch shows To do, Agent and Notes only; a tasks file with work in it means this install isn't new (tab-picker.js)
   if(typeof tabsKeepAllIfExisting==='function')tabsKeepAllIfExisting(state.tasks.length>0||(state.ideas.cards||[]).length>0||(state.hours.entries||[]).length>0);

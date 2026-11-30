@@ -440,6 +440,7 @@ function groceryOrderBox(){
   return box;
 }
 function cartPrice(p){ const m=String(p||'').replace(/,/g,'').match(/\d+(\.\d+)?/); return m?Number(m[0]):0; }
+const cartScrollAt={}; // task id → how far down he had scrolled its cards
 function cartStrip(t){
   const box=el('div','cart-box');
   const items=t.cart.slice(0,100).filter(function(it){ return !it.suggested; }).concat(t.cart.slice(0,100).filter(function(it){ return it.suggested; })); // ideas for the week go last
@@ -452,6 +453,9 @@ function cartStrip(t){
   };
   const head=el('div','cart-head'); box.appendChild(head);
   const strip=el('div','cart-strip'); box.appendChild(strip);
+  // the page redraws for other reasons too (a sync, the Agent's progress): keep his place in the strip
+  strip.addEventListener('scroll',function(){ cartScrollAt[t.id]=strip.scrollTop; },{passive:true});
+  if(cartScrollAt[t.id])requestAnimationFrame(function(){ if(strip.isConnected)strip.scrollTop=cartScrollAt[t.id]; });
   const foot=el('div','cart-foot'); box.appendChild(foot);
   const all=el('button','cart-all','Reset'); foot.appendChild(all);
   const go=el('button','btn-accent agent-yes'); foot.appendChild(go);
@@ -502,7 +506,7 @@ function cartStrip(t){
         e.stopPropagation();
         const lt=liveTask(t), p=Object.assign({},picks());
         if(sel.value)p[it.name]=sel.value; else delete p[it.name];
-        lt.cartPick=p; buzz('tap'); draw(c,it); sync(); touch();
+        lt.cartPick=p; buzz('tap'); draw(c,it); sync(); persist();
       });
       c.appendChild(el('div','cart-opt-n',it.options.length+' other option'+(it.options.length>1?'s':'')));
       c.appendChild(sel);
@@ -517,7 +521,7 @@ function cartStrip(t){
       e.stopPropagation();
       const lt=liveTask(t), o=off().slice(), i=o.indexOf(it.name);
       if(i===-1)o.push(it.name); else o.splice(i,1);
-      lt.cartOff=o; buzz('tap'); sync(); touch();
+      lt.cartOff=o; buzz('tap'); sync(); persist(); // sync() already redrew the cards; a full redraw would jump the strip back to the top
     };
     c.addEventListener('click',toggle);
     c.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); toggle(e); } });
@@ -526,7 +530,7 @@ function cartStrip(t){
   const startOff=function(){ return items.filter(function(it){ return it.suggested; }).map(function(it){ return it.name; }); };
   all.addEventListener('click',function(e){ e.stopPropagation(); const lt=liveTask(t); lt.cartOff=startOff(); delete lt.cartPick;
     strip.querySelectorAll('.cart-card').forEach(function(c){ const it=items.find(function(x){ return x.name===c.dataset.name; }); if(it)draw(c,it); });
-    sync(); touch(); });
+    sync(); persist(); });
   go.addEventListener('click',function(e){
     e.stopPropagation();
     const lt=liveTask(t), o=off().filter(function(n){ return items.some(function(it){ return it.name===n; }); });
@@ -542,7 +546,7 @@ function cartStrip(t){
     if(added.length)parts.push('keeping the ideas: '+added.join('; '));
     if(swaps.length)parts.push('swap: '+swaps.join('; '));
     const changed=o.length||added.length||swaps.length;
-    const count=' ('+kept+' items'+(total?', about $'+total.toFixed(2):'')+')';
+    const count=cartCountText(kept,total,!!changed); // cart-keep.js
     const msg=!asksYes(t)?'done, '+(changed?'and update the cart, '+parts.join(', '):'keep the cart as it is')+count
       :changed?'yes, place it '+parts.join(', ')+count:'yes';
     lt.reply=msg; agentSay(lt,'you',msg); lt.status='queued';

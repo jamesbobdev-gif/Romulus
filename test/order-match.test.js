@@ -105,6 +105,10 @@ test('once he uses Instacart, its orders get a look every 3 days', () => {
   // a line the app wrote itself doesn't
   assert.deepStrictEqual(regularLooks([{ ws: 'agent', title: 'Eggs', history: [{ who: 'sys', text: 'Instacart' }] }], now), []);
   const look = { ws: 'agent', title: 'Check my Instacart orders for the pantry', orderLook: 'instacart', done: false };
+  // a look stays off the lists while it runs and once it's finished; only one that needs him shows
+  const { quietLook } = require('../renderer/js/order-match.js');
+  assert.ok(quietLook({ ...look, status: 'working' }) && quietLook({ ...look, status: 'done' }));
+  assert.ok(!quietLook({ ...look, status: 'needs-you' }) && !quietLook({ ws: 'agent', title: 'Order eggs' }));
   assert.deepStrictEqual(regularLooks([{ ...look, created: now - 2 * DAY, status: 'done' }], now), []);
   assert.deepStrictEqual(regularLooks([{ ...look, created: now - 4 * DAY, status: 'done' }], now), ['instacart']);
   assert.deepStrictEqual(regularLooks([{ ...look, created: now - 9 * DAY, lookAt: now - DAY, status: 'done' }], now), []);
