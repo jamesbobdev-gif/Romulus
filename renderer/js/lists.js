@@ -173,7 +173,7 @@ function agentBusyState(t){
   const local=t.lane==='local'||isLegionTask(t);
   const offline=local&&localStat&&localStat.configured&&!localStat.online;
   if(offline||outOfUsage)return null;
-  return { phase:t.status==='working'?'working':(local||t.lane)?'routing':'picking', who:local?'The local model':cloudNameOf(t) };
+  return { phase:t.status==='working'?'working':(local||(t.lane&&cloudKnown(t)))?'routing':'picking', who:local?'The local model':cloudNameOf(t) };
 }
 // the live log without the runner's "-- Gemini is on it" line: the status card above it already says that
 // a queued local task while the local model's own computer is busy or restarting: why it hasn't started yet
@@ -249,7 +249,7 @@ function buildPanel(t){
     // going (working, or being handed over): the one moving line, Claude-style (busy-line.js). Stalled: a plain heading
     if((t.status==='working'||routing)&&!offline){
       const who=local?'The local model':cloudName;
-      sb.appendChild(busyLine(t,t.status==='working'?'working':(local||t.lane)?'routing':'picking',who));
+      sb.appendChild(busyLine(t,t.status==='working'?'working':(local||(t.lane&&cloudKnown(t)))?'routing':'picking',who));
     } else sb.appendChild(el('b',null,offline?'The local model isn’t reachable':cloudName+' is out of usage'));
     sb.appendChild(document.createTextNode(local
       ?(offline?'It doesn’t answer at '+(localStat.address||'its address')+'. Is it on and on Wi-Fi? '+(isLegionTask(t)?'Your cloud AIs run the legion without it after about 15 minutes.':'Or switch this task to Claude below.')
@@ -828,6 +828,8 @@ function buildPanel(t){
 let renderWaiting=false; // a phone, mid-answer: the redraw is held until the box is left
 // the filter menu under the three-line button: open or not; a tap anywhere else, or Escape, closes it
 let fmenuOpen=false;
+let fmenuSubs={}; // which of the tag groups (Classes, Other) he opened or shut since the menu opened
+function fmenuIsClass(tg){ return /^[A-Za-z]{2,5}[ -]?\d{3,4}[A-Za-z]?$/.test(String(tg).trim()); } // "ECN 322", "HIST 1700"
 document.addEventListener('click',function(e){
   if(fmenuOpen&&!(e.target.closest&&e.target.closest('.fmenu-wrap'))){ fmenuOpen=false; render(); }
 });
@@ -844,7 +846,7 @@ function fmenuDraw(box,tags,wsOn){
   mb.appendChild(el('span','fmenu-lines'));
   if(now.length)mb.appendChild(el('span','fmenu-now',now.join(' · '))); // what is filtered now, so a short list is no surprise
   // render() swaps this button for a new one, so the tap must not reach the close-on-tap-elsewhere check
-  mb.addEventListener('click',function(e){ e.stopPropagation(); fmenuOpen=!fmenuOpen; render(); });
+  mb.addEventListener('click',function(e){ e.stopPropagation(); fmenuOpen=!fmenuOpen; fmenuSubs={}; render(); });
   wrap.appendChild(mb);
   if(fmenuOpen){
     const menu=el('div','fmenu'); menu.setAttribute('role','menu');
@@ -860,9 +862,22 @@ function fmenuDraw(box,tags,wsOn){
       });
     }
     if(tags.length){
-      if(wsOn)menu.appendChild(el('div','fmenu-head','Tag'));
+      if(wsOn){ menu.appendChild(el('div','fmenu-rule')); menu.appendChild(el('div','fmenu-head','Tags')); }
       item('All tags',state.filter===null,function(){ state.filter=null; });
-      tags.forEach(function(tg){ item(tg,state.filter===tg,function(){ state.filter=tg; }); });
+      const tagItem=function(tg,sub){ item(tg,state.filter===tg,function(){ state.filter=tg; }); if(sub)menu.lastChild.classList.add('sub'); };
+      // class codes ("ECN 322") and the rest each fold under their own line, so the menu stays short;
+      // the one holding the tag in use starts open
+      const classes=tags.filter(fmenuIsClass), other=tags.filter(function(tg){ return !fmenuIsClass(tg); });
+      if(classes.length&&other.length){
+        [['Classes',classes],['Other',other]].forEach(function(g){
+          const open=fmenuSubs[g[0]]!==undefined?fmenuSubs[g[0]]:g[1].indexOf(state.filter)!==-1;
+          const sb=el('button','fmenu-sub',g[0]); sb.type='button'; sb.setAttribute('aria-expanded',open?'true':'false');
+          sb.appendChild(el('span','fmenu-count',String(g[1].length)));
+          sb.addEventListener('click',function(e){ e.stopPropagation(); fmenuSubs[g[0]]=!open; render(); });
+          menu.appendChild(sb);
+          if(open)g[1].forEach(function(tg){ tagItem(tg,true); });
+        });
+      } else tags.forEach(function(tg){ tagItem(tg,false); });
     }
     wrap.appendChild(menu);
   }
@@ -891,7 +906,7 @@ function render(){
     });
   }
   // a pulsing dot on the Agent tab while any task is running, so you see it from other tabs
-  const anyWorking=state.tasks.some(function(t){ return taskWs(t)==='agent'&&!t.done&&t.status==='working'; });
+  const anyWorking=state.tasks.some(function(t){ return taskWs(t)==='agent'&&!t.done&&t.status==='working'&&!quietLook(t); });
   const ta=$('tabAgent'); if(ta){ ta.classList.toggle('busy',anyWorking); ta.title=anyWorking?'The Agent is working on a task':''; }
   const onAgent=state.activeTab==='agent', onSchool=state.activeTab==='school', onWork=state.activeTab==='work', onFamily=state.activeTab==='family';
   const tab=onAgent?'agent':onSchool?'school':onWork?'work':onFamily?'family':'list';

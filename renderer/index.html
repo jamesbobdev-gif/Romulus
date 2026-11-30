@@ -216,6 +216,23 @@
       </div>
       <div class="settings-sub" id="aiPhoneSection" hidden></div>
       <div class="settings-sub" id="cloudAgSection" hidden></div>
+      <!-- apps.js: the apps the Agent may use; each row signs in to that app in the browser -->
+      <div class="settings-sub" id="appsSection" hidden>
+        <h3 class="settings-subhead">Apps</h3>
+        <p class="settings-hint">Connect the apps you use, then name one in a task: “add this to Notion”, “what’s due in Todoist”. The Agent can look things up in a connected app. It asks before it changes anything, unless you let it for that app, and it always asks before it deletes, sends or pays.</p>
+        <input id="appsSearch" class="settings-inp" type="search" placeholder="Find an app" autocomplete="off">
+        <div id="appsList"></div>
+        <p class="settings-hint" id="appsZapier" style="margin-top:12px"></p>
+        <details class="apps-other">
+          <summary>Another app</summary>
+          <p class="settings-hint">An app that isn’t listed may have its own address for AI assistants (often called an MCP server). Paste it here.</p>
+          <input id="appsAddUrl" class="settings-inp" placeholder="https://…" autocomplete="off">
+          <input id="appsAddName" class="settings-inp" placeholder="What to call it, e.g. Acme" maxlength="40" autocomplete="off">
+          <input id="appsAddToken" class="settings-inp" type="password" placeholder="A token, only if the app gave you one" autocomplete="off">
+          <div class="settings-row"><button id="appsAddBtn" class="ghost mono">Add and sign in</button></div>
+        </details>
+        <span id="appsStatusLine" class="mono" style="font-size:11px;color:var(--muted)"></span>
+      </div>
       <div class="settings-sub" id="agentBrowserSection" hidden>
         <h3 class="settings-subhead">The Agent’s browser</h3>
         <p class="settings-hint">Watch it work, or log in to sites.</p>
@@ -780,6 +797,7 @@
 <script src="js/bill-reminders.js"></script>
 <script src="js/calendars.js"></script>
 <script src="js/connect-accounts.js"></script>
+<script src="js/apps.js"></script>
 <script src="js/health.js"></script>
 <script src="js/backup.js"></script>
 <script src="js/tab-route.js"></script>
@@ -788,8 +806,10 @@
 <script src="js/standing.js"></script>
 <script src="js/goals.js"></script>
 <script src="js/local-sites.js"></script>
+<script src="js/card-step.js"></script>
 <script src="js/update-sync.js"></script>
 <script src="js/update-desktop.js"></script>
+<script src="js/command-bar.js"></script>
 <script src="js/init.js"></script>
 </body>
 </html>

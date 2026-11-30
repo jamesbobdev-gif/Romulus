@@ -349,11 +349,15 @@ if(window.desktop&&window.desktop.aiStatus){
         return; }
       if(id==='claude'){
         const c=u.claude;
+        // an API key is pay as you go: there's no plan limit to measure against
+        if(ai.claude&&ai.claude.hasKey){ row('Claude',null,'on your API key · pay as you go, no plan limit to show'); return; }
         // sign-ins and keys stay on each computer, so one that was never signed in has nothing to read
         if(ai.claude&&!ai.claude.installed){ row('Claude',null,'Claude Code isn’t installed on this computer'); return; }
         if(ai.claude&&!ai.claude.signedIn){ row('Claude',null,'not signed in on this computer · sign in under AI connections below'); return; }
         if(!c){ row('Claude · 5h',null,use?'no reading yet':'checking…'); return; }
         if(c.out){ row('Claude',1,'out until '+(c.out===true?'it resets':fmtWhen(c.out)),true,c.out); return; }
+        // no live window and an old reading: the check didn't come back, so don't call that 0% used
+        if(!c.fiveReset&&!c.weekReset&&Date.now()-(c.at||0)>30*60*1000){ row('Claude',null,'couldn’t read it just now · press ↻ to try again'); return; }
         row('Claude · 5h',c.pct,pctTxt(c.pct)+' used'+(c.fiveReset?' · resets '+atTime(c.fiveReset):''),false,c.fiveReset||true);
         row('Claude · week',c.week,pctTxt(c.week)+' used'+(c.weekReset?' · resets '+fmtWhen(c.weekReset):''),false,c.weekReset||true);
       } else if(id==='gemini'){
@@ -427,16 +431,24 @@ if(window.desktop&&window.desktop.aiStatus){
   }
   // what this computer reads goes up with its entry in the devices list (devices.js deviceMe), for the ones that can't
   function usageShare(){ if(ai)window.usageShared=usageShareMine(usageRows(),Date.now()); }
-  function usageLoad(refresh){
+  // quiet: a background re-read, so the button doesn't flip to "checking…" and back each time
+  function usageLoad(refresh,quiet){
     if(!window.desktop.aiUsage||useBusy)return;
-    useBusy=true; usageDraw();
+    useBusy=true; if(!quiet)usageDraw();
     window.desktop.aiUsage(refresh).then(function(u){ use=u; return window.desktop.aiStatus(); })
       .then(function(s){ if(ai&&s&&s.claude)ai.claude=s.claude; }) // the sign-in check finishes a few seconds after start
       .catch(function(){}).then(function(){ useBusy=false; usageShare(); usageDraw(); });
   }
-  // a look at the readings as they stand (no AI is asked anything) keeps what's shared with his other devices current
+  /* the bars were read once when the app started and then never again, so an app left running showed
+     hours-old numbers. Read them again each time Settings opens, and every minute while it stays open
+     (the main process only asks Claude or ChatGPT again once its last reading is old enough) */
+  const usageShown=function(){ return !!ai&&!$('settingsPanel').hidden&&!document.hidden; };
+  new MutationObserver(function(){ if(usageShown())usageLoad(false); }).observe($('settingsPanel'),{attributes:true,attributeFilter:['hidden']});
+  document.addEventListener('visibilitychange',function(){ if(usageShown())usageLoad(false,true); });
+  setInterval(function(){ if(usageShown())usageLoad(false,true); },60*1000);
+  // with Settings shut, a look at the readings as they stand (no AI is asked anything) keeps what's shared current
   setInterval(function(){
-    if(!ai||useBusy||!window.desktop.aiUsagePeek)return;
+    if(!ai||useBusy||usageShown()||!window.desktop.aiUsagePeek)return;
     window.desktop.aiUsagePeek().then(function(u){ if(u){ use=u; usageShare(); } }).catch(function(){});
   },5*60*1000);
   window.desktop.aiStatus().then(function(s){ ai=s; aiDraw(); usageLoad(false); }).catch(function(){ $('aiSection').hidden=true; $('aiUsage').hidden=true; });
