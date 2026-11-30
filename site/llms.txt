@@ -8,6 +8,8 @@ Key facts:
 - Price: the app is free. Device sync is free up to 50 MB on the Romulus server, $5 a month for 600 MB and 30 days of history, or bring your own Supabase project. A few hundred to-dos take well under 1 MB. Photos and files attached to tasks count toward the 50 MB too.
 - AI models: Claude, ChatGPT, Gemini, OpenRouter, free tiers like Grok and Groq, or a local model through Ollama. Several can be connected and are tried in the user's order.
 - Privacy: no telemetry. Banking, medical records, passwords and the Locked form-filling profile go only to the local model. Sync on the Romulus server is end-to-end encrypted, and photos and files are encrypted on the device before they upload. API keys never sync. The AI never sees a card number.
+- Safety: the Agent's browser refuses buy, pay, send, submit, book, delete and the Enter key until the user's yes on that task. No cloud AI gets a shell or can change files, and the Agent uses its own browser profile, not the user's everyday one. It never types a password, a PIN or a card number. Not done yet: no outside security audit, and the desktop installers are not code-signed (each release has SHA-256 checksums).
+- Compared with others: Open Interpreter runs code on the computer (better for technical work); n8n runs workflows the user builds (better for fixed repeating jobs); Claude Cowork is Claude only and needs a paid plan; AnythingLLM is private chat over documents. Romulus is the one built around a to-do list and a phone for everyday errands.
 - Shopping: Amazon, Walmart, Target, Best Buy and Shopify stores, plus any other store through a one-time Link card for the approved amount. Grocery orders wait at checkout for the user's yes.
 - Tabs: Home (message Romulus as a conversation, typed or spoken; each message becomes a task), To do (your own to-dos, with a streak on repeating ones), Agent (tasks the AI does, with a live view and its questions), School (Blackboard and D2L assignments), Work, Calendar (Google and Microsoft), Notes, Hours, Finance, Health (goals ticked off from Health Connect or Apple Health, and a food plan), Kitchen (a pantry filled by grocery orders, receipts and photos, meal ideas, a shopping list) and Group (on the Group plan). Settings picks which tabs show, and one backup file saves and restores everything.
 - Finance tab: an alternative to Rocket Money. Accounts, bills and subscriptions found automatically (Cancel hands one to the Agent), net worth over time, live stock prices. Bank access costs about $15 a year. No cloud AI sees Finance.
@@ -22,6 +24,9 @@ Key facts:
 - [Website and downloads](https://getromulus.app/)
 - [Free AI agent](https://getromulus.app/free-ai-agent/)
 - [AI to-do list app](https://getromulus.app/ai-to-do-list/)
+- [Is Romulus safe? What the Agent can and cannot do](https://getromulus.app/is-romulus-safe/)
+- [Romulus compared with Open Interpreter, n8n, Claude Cowork and AnythingLLM](https://getromulus.app/compare/)
+- [Open Interpreter alternative](https://getromulus.app/open-interpreter-alternative/)
 - [How it works: devices, sync, the Agent and the AIs](https://getromulus.app/how-it-works/)
 - [Latest release](https://github.com/jamesbobdev-gif/romulus-releases/releases/latest)
 - [Source code](https://github.com/jamesbobdev-gif/Romulus)

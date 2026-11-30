@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Is Romulus safe? What the AI agent can and cannot do</title>
+<meta name="description" content="Romulus cannot buy, send, submit, book or delete anything without your yes, and that rule is enforced in code. It is open source with no telemetry. It has not had an outside audit and the desktop installers are not code-signed yet. Here is what it can reach, what it cannot, and a careful way to start.">
+<link rel="canonical" href="https://getromulus.app/is-romulus-safe/">
+<meta property="og:site_name" content="Romulus">
+<meta property="og:title" content="Is Romulus safe? What the AI agent can and cannot do">
+<meta property="og:description" content="Romulus cannot buy, send, submit, book or delete anything without your yes, and that rule is enforced in code. It is open source with no telemetry. It has not had an outside audit and the desktop installers are not code-signed yet. Here is what it can reach, what it cannot, and a careful way to start.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://getromulus.app/is-romulus-safe/">
+<meta property="og:image" content="https://getromulus.app/img/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getromulus.app/img/card.png">
+<link rel="icon" href="../img/icon.png">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../styles.css">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebPage",
+   "@id": "https://getromulus.app/is-romulus-safe/",
+   "url": "https://getromulus.app/is-romulus-safe/",
+   "name": "Is Romulus safe? What the AI agent can and cannot do",
+   "description": "Romulus cannot buy, send, submit, book or delete anything without your yes, and that rule is enforced in code. It is open source with no telemetry. It has not had an outside audit and the desktop installers are not code-signed yet. Here is what it can reach, what it cannot, and a careful way to start.",
+   "dateModified": "2026-11-30",
+   "about": {
+    "@id": "https://getromulus.app/#app"
+   },
+   "isPartOf": {
+    "@type": "WebSite",
+    "url": "https://getromulus.app/",
+    "name": "Romulus"
+   }
+  },
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://getromulus.app/#app",
+   "name": "Romulus",
+   "url": "https://getromulus.app/",
+   "applicationCategory": "ProductivityApplication",
+   "operatingSystem": "Windows 10, Windows 11, macOS, Linux, Android",
+   "downloadUrl": "https://github.com/jamesbobdev-gif/romulus-releases/releases/latest",
+   "license": "https://opensource.org/licenses/MIT",
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   }
+  },
+  {
+   "@type": "FAQPage",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Is Romulus safe to install?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "The source is public under the MIT license and every installer is built from it by a public workflow, with SHA-256 checksums on each release. The desktop installers are not code-signed yet, so Windows and macOS show an unknown-publisher warning. Download only from the official releases page and check the checksum."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can Romulus spend money without asking me?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. Buying, paying, booking, sending, submitting and deleting are refused by the Agent's browser until you say yes in that task to the exact thing it described. The rule is in code, so a web page or an email cannot talk the AI past it."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does the AI see my passwords or card number?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. The Agent never types a password, a PIN or a card number; you type those yourself in the live view. Stores use the card they already have on file, or a one-time card for the amount you approved, which the AI never sees."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Has Romulus had an independent security audit?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Not yet. The reviews so far were done by the author with AI help. The known limits are published in SECURITY.md, and security problems can be reported privately on GitHub."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does Romulus send my data to its developers?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. There are no accounts, no analytics and no telemetry. Synced lists are end-to-end encrypted, so the server cannot read them."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I use Romulus without any cloud AI?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Connect a model through Ollama and tasks run on your own machine. Finance and the Locked profile are only ever read by a local model."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "How much of my computer can the Agent reach?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "A browser with its own profile, and one work folder. No cloud AI gets a shell or can change files. One optional Windows feature, the screen helper's \"Do it\", uses your mouse and keyboard, only when you press it and while you watch."
+     }
+    }
+   ]
+  },
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Romulus",
+     "item": "https://getromulus.app/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Is Romulus safe?",
+     "item": "https://getromulus.app/is-romulus-safe/"
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+
+<header class="bar">
+  <a class="brand" href="../"><img src="../img/icon.png" alt="" width="28" height="28">Romulus</a>
+  <nav class="nav">
+    <a href="../#download">Download</a>
+    <a href="../#faq">Questions</a>
+    <a href="https://github.com/jamesbobdev-gif/Romulus">GitHub</a>
+  </nav>
+</header>
+
+<main>
+<section class="hero wrap">
+  <div class="eyebrow"><span class="mono">Last updated 30 November 2026</span></div>
+  <h1>Is Romulus safe?</h1>
+  <p class="lede">Short answer: the AI in Romulus cannot buy, send, submit, book or delete anything until you say yes to that exact thing, and the rule is enforced in code, not left to the model. The app is open source and has no telemetry. Two things are not done yet: it has not been audited by an outside firm, and the desktop installers are not code-signed. This page says what it can reach, what it cannot, and how to try it carefully.</p>
+  <div class="cta">
+    <a class="btn btn-primary" href="../#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Download Romulus free</a>
+    <a class="btn btn-ghost" href="https://github.com/jamesbobdev-gif/Romulus">View the source</a>
+  </div>
+</section>
+
+<section class="wrap">
+  <h2>What the Agent cannot do</h2>
+  <ul class="steps">
+    <li><b>Finish anything without your yes.</b> Placing an order, submitting a form, sending mail, booking, paying and deleting are refused by the Agent's browser until you have said yes in that task to the exact thing it described. The Enter key is refused too. A page or an email cannot talk it past this.</li>
+    <li><b>Type a password, a PIN or a card number.</b> You type those yourself in the live view. The AI never sees a card number.</li>
+    <li><b>Run commands or change files.</b> No cloud AI gets a shell, and it cannot write files or read outside one work folder.</li>
+    <li><b>Use your everyday browser.</b> The Agent has its own Chrome profile. It is signed in only to the sites you signed in to there.</li>
+    <li><b>Open local addresses.</b> Files on the computer, the router and your home network are refused, so a web page cannot send it there.</li>
+    <li><b>See Finance or the Locked profile from the cloud.</b> Bank data and the profile used to fill forms (address, resume, IDs) are read only by a model running on your own machine.</li>
+  </ul>
+</section>
+
+<section class="wrap">
+  <h2>What stays on your computer</h2>
+  <ul class="steps">
+    <li><b>API keys and sign-in tokens.</b> Encrypted with the operating system's own encryption (DPAPI on Windows, Keychain on macOS, the keyring on Linux). Never synced.</li>
+    <li><b>Your tasks.</b> Encrypted on disk with AES-256-GCM. Synced only end-to-end encrypted, so the server holds text it cannot read.</li>
+    <li><b>Finance.</b> A vault under AES-256-GCM and a passphrase that is never saved. It locks after 30 minutes, on screen lock and on sleep.</li>
+    <li><b>Nothing goes to the people who make Romulus.</b> No accounts, no analytics, no telemetry.</li>
+  </ul>
+</section>
+
+<section class="wrap">
+  <h2>What does leave it</h2>
+  <p class="sub">A task's text, its conversation and the pages the Agent reads go to the AI you connected and sent that task to: Claude, ChatGPT, Gemini, a free tier, or a local model through Ollama. Tasks that contain your private words (bank, medical, password, and any you add) go only to the local model. With only a local model connected, no task text reaches a cloud AI.</p>
+</section>
+
+<section class="wrap">
+  <h2>What is not done yet</h2>
+  <ul class="steps">
+    <li><b>No outside audit.</b> The security reviews so far were done by the author with AI help, not by a security firm. The code is public so any claim here can be checked.</li>
+    <li><b>The desktop installers are not code-signed.</b> Windows and macOS warn about an unknown publisher. Every release has SHA-256 checksums written by the build itself, so you can check a download.</li>
+    <li><b>The screen helper's "Do it" (Windows) uses your real mouse and keyboard.</b> It runs only when you press it, for at most 40 steps, and Stop ends it at once. Leave it alone until you trust the rest.</li>
+  </ul>
+  <p class="sub" style="margin-top:18px">Every known limit is listed in <a href="https://github.com/jamesbobdev-gif/Romulus/blob/main/SECURITY.md">SECURITY.md</a>, and <a href="https://github.com/jamesbobdev-gif/Romulus/blob/main/docs/TRUST.md">TRUST.md</a> names the file where each rule above is enforced.</p>
+</section>
+
+<section class="wrap">
+  <h2>A careful way to start</h2>
+  <ul class="steps">
+    <li><b>Download from the <a href="https://github.com/jamesbobdev-gif/romulus-releases/releases/latest">releases page</a> only,</b> and compare the SHA-256 of the file with the line in <code>SHA256SUMS</code>.</li>
+    <li><b>Start with a local model through Ollama,</b> or a free cloud tier with nothing private in the task.</li>
+    <li><b>Hand it harmless tasks first:</b> a price comparison, a write-up, a flight search.</li>
+    <li><b>Watch the live browser.</b> You can take over or stop a task at any point.</li>
+    <li><b>Leave email, the bank and "Do it" unconnected</b> until you have seen how it asks before anything final.</li>
+    <li><b>Keep the sync key long.</b> New ones are 32 random characters, and Settings warns about a short one.</li>
+  </ul>
+</section>
+
+<section class="wrap" id="faq">
+  <h2>Questions</h2>
+  <div class="faq">
+    <div><h3>Is Romulus safe to install?</h3><p>The source is public under the MIT license and every installer is built from it by a public workflow, with SHA-256 checksums on each release. The desktop installers are not code-signed yet, so Windows and macOS show an unknown-publisher warning. Download only from the official releases page and check the checksum.</p></div>
+    <div><h3>Can Romulus spend money without asking me?</h3><p>No. Buying, paying, booking, sending, submitting and deleting are refused by the Agent's browser until you say yes in that task to the exact thing it described. The rule is in code, so a web page or an email cannot talk the AI past it.</p></div>
+    <div><h3>Does the AI see my passwords or card number?</h3><p>No. The Agent never types a password, a PIN or a card number; you type those yourself in the live view. Stores use the card they already have on file, or a one-time card for the amount you approved, which the AI never sees.</p></div>
+    <div><h3>Has Romulus had an independent security audit?</h3><p>Not yet. The reviews so far were done by the author with AI help. The known limits are published in SECURITY.md, and security problems can be reported privately on GitHub.</p></div>
+    <div><h3>Does Romulus send my data to its developers?</h3><p>No. There are no accounts, no analytics and no telemetry. Synced lists are end-to-end encrypted, so the server cannot read them.</p></div>
+    <div><h3>Can I use Romulus without any cloud AI?</h3><p>Yes. Connect a model through Ollama and tasks run on your own machine. Finance and the Locked profile are only ever read by a local model.</p></div>
+    <div><h3>How much of my computer can the Agent reach?</h3><p>A browser with its own profile, and one work folder. No cloud AI gets a shell or can change files. One optional Windows feature, the screen helper's &quot;Do it&quot;, uses your mouse and keyboard, only when you press it and while you watch.</p></div>
+  </div>
+</section>
+
+<section class="wrap">
+  <h2>Get it</h2>
+  <p class="sub">Free for Windows, macOS, Linux and Android. MIT licensed, and it updates itself.</p>
+  <div class="cta">
+    <a class="btn btn-primary" href="../#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Download Romulus free</a>
+    <a class="btn btn-ghost" href="https://github.com/jamesbobdev-gif/Romulus">View the source</a>
+  </div>
+  <p class="related" style="margin-top:28px">Also: <a href="../compare/">Romulus compared with other AI agents</a> <a href="../privacy/">Privacy policy</a> <a href="../how-it-works/">How it works</a></p>
+</section>
+</main>
+
+<footer>
+  <span>Romulus · MIT · <a href="https://github.com/jamesbobdev-gif/Romulus">Source</a> · <a href="https://github.com/jamesbobdev-gif/romulus-releases/releases">All releases</a></span>
+</footer>
+</body>
+</html>

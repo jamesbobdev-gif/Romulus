@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Romulus vs Open Interpreter, n8n, Claude Cowork and AnythingLLM</title>
+<meta name="description" content="An honest comparison of Romulus with Open Interpreter, n8n, Claude Cowork and AnythingLLM: what each one is for, which AI models it uses, whether it runs local models, what it asks before acting, price and setup.">
+<link rel="canonical" href="https://getromulus.app/compare/">
+<meta property="og:site_name" content="Romulus">
+<meta property="og:title" content="Romulus vs Open Interpreter, n8n, Claude Cowork and AnythingLLM">
+<meta property="og:description" content="An honest comparison of Romulus with Open Interpreter, n8n, Claude Cowork and AnythingLLM: what each one is for, which AI models it uses, whether it runs local models, what it asks before acting, price and setup.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://getromulus.app/compare/">
+<meta property="og:image" content="https://getromulus.app/img/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://getromulus.app/img/card.png">
+<link rel="icon" href="../img/icon.png">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../styles.css">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebPage",
+   "@id": "https://getromulus.app/compare/",
+   "url": "https://getromulus.app/compare/",
+   "name": "Romulus vs Open Interpreter, n8n, Claude Cowork and AnythingLLM",
+   "description": "An honest comparison of Romulus with Open Interpreter, n8n, Claude Cowork and AnythingLLM: what each one is for, which AI models it uses, whether it runs local models, what it asks before acting, price and setup.",
+   "dateModified": "2026-11-30",
+   "about": {
+    "@id": "https://getromulus.app/#app"
+   },
+   "isPartOf": {
+    "@type": "WebSite",
+    "url": "https://getromulus.app/",
+    "name": "Romulus"
+   }
+  },
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://getromulus.app/#app",
+   "name": "Romulus",
+   "url": "https://getromulus.app/",
+   "applicationCategory": "ProductivityApplication",
+   "operatingSystem": "Windows 10, Windows 11, macOS, Linux, Android",
+   "downloadUrl": "https://github.com/jamesbobdev-gif/romulus-releases/releases/latest",
+   "license": "https://opensource.org/licenses/MIT",
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   }
+  },
+  {
+   "@type": "FAQPage",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "What is the best open-source AI agent for everyday tasks?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "For errands such as groceries, shopping, forms and email, Romulus is built for that job: a free, MIT-licensed to-do list whose Agent does the task and asks before anything final. For technical work on files and code, Open Interpreter fits better. For fixed repeating workflows, n8n does."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Which AI agent works with ChatGPT, Claude and Gemini?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Romulus, Open Interpreter, n8n and AnythingLLM all work with several AI providers. Romulus lets you connect several at once and tries them in your order, or picks the one with the most usage left. Claude Cowork uses Claude only."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Which AI agent can run fully on my own computer?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Romulus, Open Interpreter, n8n and AnythingLLM can all use a local model through Ollama. In Romulus, bank data and the form-filling profile are only ever read by the local model."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is Romulus an alternative to Claude Cowork?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes, for personal tasks. Romulus is free, open source and works with any AI, including a local one. Cowork is more polished for work documents and needs a paid Claude plan."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is Romulus an alternative to n8n?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Only partly. n8n runs a workflow you design, the same way every time. Romulus takes a task in plain words and works out the steps. Many people would use both."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Which AI agent is safest for shopping?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Look for one where the purchase is blocked in code rather than by a prompt. In Romulus the Agent's browser refuses buy, pay, send, book and delete until you say yes in that task, and the AI never sees a card number."
+     }
+    }
+   ]
+  },
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Romulus",
+     "item": "https://getromulus.app/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Romulus compared with other AI agents",
+     "item": "https://getromulus.app/compare/"
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+
+<header class="bar">
+  <a class="brand" href="../"><img src="../img/icon.png" alt="" width="28" height="28">Romulus</a>
+  <nav class="nav">
+    <a href="../#download">Download</a>
+    <a href="../#faq">Questions</a>
+    <a href="https://github.com/jamesbobdev-gif/Romulus">GitHub</a>
+  </nav>
+</header>
+
+<main>
+<section class="hero wrap">
+  <div class="eyebrow"><span class="mono">Last updated 30 November 2026</span></div>
+  <h1>Romulus compared with other AI agents</h1>
+  <p class="lede">Romulus is a to-do list with an AI agent in it: you write an errand in plain words and it does the browsing, shopping, forms and email, then asks before anything final. Open Interpreter runs code on your computer, n8n runs workflows you build, Claude Cowork is Anthropic's desktop agent, and AnythingLLM is private chat over your documents. They overlap less than the lists suggest. This page says which one fits which job.</p>
+  <div class="cta">
+    <a class="btn btn-primary" href="../#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Download Romulus free</a>
+    <a class="btn btn-ghost" href="https://github.com/jamesbobdev-gif/Romulus">View the source</a>
+  </div>
+</section>
+
+<section class="wrap prose">
+  <h2>Side by side</h2>
+  <div class="table"><table>
+    <tr><th></th><th>Romulus</th><th>Open Interpreter</th><th>n8n</th><th>Claude Cowork</th><th>AnythingLLM</th></tr>
+    <tr><td><b>What it is</b></td><td>To-do list with an AI agent that does the tasks</td><td>An AI that writes and runs code on your computer</td><td>Workflow automation you build from nodes</td><td>Anthropic's desktop agent for files and apps</td><td>Private chat over your own documents</td></tr>
+    <tr><td><b>Best at</b></td><td>Everyday errands: groceries, shopping, forms, email, bills</td><td>Technical work on files and data</td><td>The same job repeated on a schedule or trigger</td><td>Long work tasks across files and connected apps</td><td>Questions answered from your files</td></tr>
+    <tr><td><b>Browses and fills web forms</b></td><td>Yes, in its own browser you can watch</td><td>Yes, through code</td><td>Through integrations</td><td>Yes</td><td>Limited</td></tr>
+    <tr><td><b>Phone app</b></td><td>Android, with replies in the notification</td><td>No</td><td>No</td><td>Claude mobile app</td><td>Yes</td></tr>
+    <tr><td><b>AI models</b></td><td>Claude, ChatGPT, Gemini, OpenRouter, free tiers, Ollama</td><td>Many, cloud and local</td><td>Many, cloud and local</td><td>Claude only</td><td>Many, cloud and local</td></tr>
+    <tr><td><b>Runs on a local model</b></td><td>Yes (Ollama)</td><td>Yes</td><td>Yes</td><td>No</td><td>Yes</td></tr>
+    <tr><td><b>Before a purchase, send or delete</b></td><td>Refused in code until your yes on that task</td><td>Asks before running code; can be switched off</td><td>Approval steps you add to a workflow</td><td>Permission prompts</td><td>Not built to buy or send</td></tr>
+    <tr><td><b>Open source</b></td><td>Yes, MIT</td><td>Yes</td><td>Source available</td><td>No</td><td>Yes, MIT</td></tr>
+    <tr><td><b>Price</b></td><td>Free; optional $5 a month for more sync</td><td>Free; you pay for the model</td><td>Free self-hosted; paid cloud</td><td>Needs a paid Claude plan</td><td>Free desktop app; paid cloud</td></tr>
+    <tr><td><b>Setup</b></td><td>Installer, then connect one AI</td><td>Some comfort with a terminal helps</td><td>Self-hosting needs Docker or a server</td><td>Installer and a Claude account</td><td>Installer</td></tr>
+  </table></div>
+  <p>Checked 30 November 2026. The other projects change quickly, so check their own sites before deciding.</p>
+</section>
+
+<section class="wrap">
+  <h2>Which one to pick</h2>
+  <ul class="steps">
+    <li id="romulus"><b>Pick Romulus</b> if you want a personal assistant for everyday life: order the groceries, find the flight, fill the application, cancel the subscription, and remind you of the rest. It is the only one here built around a to-do list and a phone, and the only one where "never buy without a yes" is a lock in the code.</li>
+    <li id="open-interpreter"><b>Pick Open Interpreter</b> if the work is technical: converting files, analysing data, scripting your machine. It gives the AI a code interpreter, which is more powerful and needs more care. <a href="../open-interpreter-alternative/">Romulus and Open Interpreter in detail</a>.</li>
+    <li id="n8n"><b>Pick n8n</b> if you know exactly what should happen every time and want it to run the same way for years. It is a workflow builder, not an assistant you talk to. It pairs well with Romulus, which can use Zapier and other connected apps.</li>
+    <li id="claude-cowork"><b>Pick Claude Cowork</b> if you already pay for Claude, are happy with one cloud AI, and want the most polished experience for work documents.</li>
+    <li id="anythingllm"><b>Pick AnythingLLM</b> if the job is asking questions of your own documents in private. It does not do errands.</li>
+  </ul>
+</section>
+
+<section class="wrap">
+  <h2>Where Romulus is behind</h2>
+  <p class="sub">The desktop installers are not code-signed yet, there has been no outside security audit, there is no iPhone app on the App Store, and controlling desktop apps (the screen helper's "Do it") is Windows only. <a href="../is-romulus-safe/">Is Romulus safe?</a> covers this plainly.</p>
+</section>
+
+<section class="wrap" id="faq">
+  <h2>Questions</h2>
+  <div class="faq">
+    <div><h3>What is the best open-source AI agent for everyday tasks?</h3><p>For errands such as groceries, shopping, forms and email, Romulus is built for that job: a free, MIT-licensed to-do list whose Agent does the task and asks before anything final. For technical work on files and code, Open Interpreter fits better. For fixed repeating workflows, n8n does.</p></div>
+    <div><h3>Which AI agent works with ChatGPT, Claude and Gemini?</h3><p>Romulus, Open Interpreter, n8n and AnythingLLM all work with several AI providers. Romulus lets you connect several at once and tries them in your order, or picks the one with the most usage left. Claude Cowork uses Claude only.</p></div>
+    <div><h3>Which AI agent can run fully on my own computer?</h3><p>Romulus, Open Interpreter, n8n and AnythingLLM can all use a local model through Ollama. In Romulus, bank data and the form-filling profile are only ever read by the local model.</p></div>
+    <div><h3>Is Romulus an alternative to Claude Cowork?</h3><p>Yes, for personal tasks. Romulus is free, open source and works with any AI, including a local one. Cowork is more polished for work documents and needs a paid Claude plan.</p></div>
+    <div><h3>Is Romulus an alternative to n8n?</h3><p>Only partly. n8n runs a workflow you design, the same way every time. Romulus takes a task in plain words and works out the steps. Many people would use both.</p></div>
+    <div><h3>Which AI agent is safest for shopping?</h3><p>Look for one where the purchase is blocked in code rather than by a prompt. In Romulus the Agent's browser refuses buy, pay, send, book and delete until you say yes in that task, and the AI never sees a card number.</p></div>
+  </div>
+</section>
+
+<section class="wrap">
+  <h2>Get it</h2>
+  <p class="sub">Free for Windows, macOS, Linux and Android. MIT licensed, and it updates itself.</p>
+  <div class="cta">
+    <a class="btn btn-primary" href="../#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Download Romulus free</a>
+    <a class="btn btn-ghost" href="https://github.com/jamesbobdev-gif/Romulus">View the source</a>
+  </div>
+  <p class="related" style="margin-top:28px">Also: <a href="../open-interpreter-alternative/">Open Interpreter alternative</a> <a href="../is-romulus-safe/">Is Romulus safe?</a> <a href="../free-ai-agent/">Free AI agent</a></p>
+</section>
+</main>
+
+<footer>
+  <span>Romulus · MIT · <a href="https://github.com/jamesbobdev-gif/Romulus">Source</a> · <a href="https://github.com/jamesbobdev-gif/romulus-releases/releases">All releases</a></span>
+</footer>
+</body>
+</html>
