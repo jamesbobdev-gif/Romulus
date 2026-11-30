@@ -1555,7 +1555,7 @@ function drawFinMain(v){
   const reviewYear=reviewYearFor(Date.now());
   if(reviewYear){ const yb=el('button','ghost mono','your '+reviewYear); yb.addEventListener('click',function(){ openReview({year:reviewYear}); }); bar.insertBefore(yb,refresh); }
   v.appendChild(bar);
-  if(fin.reviewAfterUnlock){ const y=fin.reviewAfterUnlock; fin.reviewAfterUnlock=null; setTimeout(function(){ if(fin.data)openReview({year:y}); },0); } // he unlocked from the review's money card
+  if(fin.reviewAfterUnlock){ const y=fin.reviewAfterUnlock; fin.reviewAfterUnlock=null; setTimeout(function(){ if(fin.data)openReview({year:y,noStory:true}); },0); } // he unlocked from the review's money card
   v.appendChild(finMsgEl());
   (d.errors||[]).forEach(function(m){ v.appendChild(el('p','fin-msg err','From your bank: '+m)); });
   if(fin.syncNeed&&!d.csv&&finApi.financeAdoptShare)v.appendChild(finSyncKeyFold());
