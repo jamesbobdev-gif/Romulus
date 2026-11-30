@@ -532,7 +532,6 @@ async function syncOnce(){
           setSyncStatus('your lists moved to another Supabase project; following them there');
           setTimeout(startSyncLoop,0); return;
         }
-        if(row.doc&&typeof markWelcomed==='function')markWelcomed(); // the account already has lists, so it was welcomed on another device
         const r=mergeRemoteWs(row.doc,ws,state.syncBase);
         // this list as it stands right now is what goes up (or already matches): once that is settled below, it is
         // the agreed state the next merge compares against. Taken here, before any wait, so an edit he makes while
