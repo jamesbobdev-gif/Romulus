@@ -27,7 +27,10 @@ const mailAllowed = () => !!calendars.gmailAccount();
 // one structured answer from the first of his AIs that gives one: messages = [system, user], schema = what
 // the answer must look like (opts: {model, effort} for Claude — the look-ahead thinks a bit harder than the date check)
 function aiJson(messages, schema, opts = {}) {
-  return aiJsonAsk.askJson(readConfig(), messages, schema, { fetch, order: aiConnections.cloudOrder(), claudeJson }, opts);
+  const cfg = readConfig();
+  // his own model first, so the email stays home; opts.localOnly (Finance receipts) and "Keep email on my own computer" never go further
+  return aiJsonAsk.askJson(cfg, messages, schema, { fetch, order: aiConnections.cloudOrder(), local: aiJsonAsk.localOf(cfg), claudeJson,
+    onAnswer: (name) => agentLog('mail: read by ' + name) }, opts);
 }
 // Claude's turn at it: the claude CLI with --json-schema
 function claudeJson(messages, schema, opts = {}) {
@@ -67,7 +70,13 @@ handle('mail:status', () => {
   const acct = calendars.gmailAccount();
   // expired: Google stopped taking its sign-in; Settings shows a Renew button for that address
   return { connected: (cfg.calAccounts || []).some((a) => a.provider === 'google'), allowed: !!acct, enabled: !(cfg.mailEvents && cfg.mailEvents.enabled === false),
-    last: (cfg.mailEvents && cfg.mailEvents.last) || null, expired: !!(acct && acct.broken), email: (acct && acct.email) || null };
+    last: (cfg.mailEvents && cfg.mailEvents.last) || null, expired: !!(acct && acct.broken), email: (acct && acct.email) || null,
+    localOnly: aiJsonAsk.localOnly(cfg), hasLocal: !!aiJsonAsk.localOf(cfg) };
+});
+// "Keep email on my own computer": the app's own mail reading (dates, look-ahead, email triggers) never asks a cloud AI
+handle('mail:set-local-only', (_e, on) => {
+  const cfg = readConfig(); cfg.mailEvents = Object.assign({}, cfg.mailEvents, { localOnly: !!on }); writeConfig(cfg);
+  return true;
 });
 handle('mail:set-enabled', (_e, on) => {
   const cfg = readConfig(); cfg.mailEvents = Object.assign({}, cfg.mailEvents, { enabled: !!on }); writeConfig(cfg);

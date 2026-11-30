@@ -216,7 +216,7 @@ function lookAtMail(force) {
     let checked = 0;
     for (const a of accts) {
       try {
-        const r = await financeMail.lookForReceipts({ gmail: (sub) => gd.gmail(sub, a.id), ask: gd.aiJson, seen: seenBy[a.id] });
+        const r = await financeMail.lookForReceipts({ gmail: (sub) => gd.gmail(sub, a.id), ask: (m, s) => gd.aiJson(m, s, { localOnly: true }), seen: seenBy[a.id] }); // his own model only: what he bought never goes to a cloud AI
         seenBy[a.id] = r.seen; got.push(...r.receipts); checked += r.checked;
       } catch (e) { errors.push((accts.length > 1 && a.email ? a.email + ': ' : '') + e.message); }
     }
