@@ -18,6 +18,17 @@ function fakeFetch(answers) {
   f.calls = calls; return f;
 }
 
+// the same for Slack, which is sent a form and may answer with a Retry-After header
+function fakeFetchForm(answers) {
+  const calls = [];
+  const f = async (url, opts) => {
+    calls.push({ url, form: new URLSearchParams(opts.body), headers: opts.headers });
+    const a = answers.shift();
+    return { ok: a.status >= 200 && a.status < 300, status: a.status, json: async () => a.body, headers: { get: (h) => (h === 'retry-after' ? a.retryAfter || null : null) } };
+  };
+  f.calls = calls; return f;
+}
+
 test('a bot token is kept encrypted like the other keys', () => {
   assert.ok(store.SECRET_KEYS.has('botToken'));
 });
@@ -88,6 +99,126 @@ test('Discord: the direct-message channel is opened and written to with the bot 
   assert.match(f.calls[1].url, /\/channels\/chan1\/messages$/);
   assert.deepStrictEqual(f.calls[1].body.allowed_mentions, { parse: [] });
   await assert.rejects(api.dcSend('TOKEN', 'chan1', 'hi', null, { fetch: fakeFetch([{ status: 403, body: { code: 50007, message: 'Cannot send messages to this user' } }]) }), (e) => e.code === 50007);
+});
+
+test('Slack: only what he wrote after the last message read, with links and codes as he typed them', () => {
+  const r = api.slRead([
+    { type: 'message', user: 'U012AB3CD', ts: '1800000003.000200', text: 'in a thread', thread_ts: '1800000001.000100' },
+    { type: 'message', user: 'U012AB3CD', ts: '1800000002.000100', text: 'see <https://example.com/a|the site> &amp; tell me if 2 &lt; 3' },
+    { type: 'message', bot_id: 'B1', user: 'U0BOT', ts: '1800000001.000100', text: 'the bot' },
+    { type: 'message', user: 'U012AB3CD', ts: '1800000000.000100', text: 'old' },
+    { type: 'message', user: 'U0OTHER', ts: '1800000004.000100', text: 'someone else' },
+    { type: 'message', user: 'U012AB3CD', ts: '1800000005.000100', text: '', subtype: 'file_share' },
+    { type: 'message', user: 'U012AB3CD', ts: '1800000006.000100', text: 'joined', subtype: 'channel_join' },
+  ], 'U012AB3CD', '1800000000.000100');
+  assert.strictEqual(r.last, '1800000006.000100');
+  assert.deepStrictEqual(r.messages, [
+    { text: 'see https://example.com/a & tell me if 2 < 3', mid: '1800000002.000100', replyTo: null, other: false },
+    { text: 'in a thread', mid: '1800000003.000200', replyTo: '1800000001.000100', other: false },
+    { text: '', mid: '1800000005.000100', replyTo: null, other: true },
+  ]);
+  assert.deepStrictEqual(api.slRead(undefined, 'U012AB3CD', '5'), { last: '5', messages: [] });
+});
+
+test('Slack: the direct message is opened and written to with the bot token, as plain text', async () => {
+  const f = fakeFetchForm([{ status: 200, body: { ok: true, channel: { id: 'D1' } } }, { status: 200, body: { ok: true, ts: '1800000009.000100' } }]);
+  assert.strictEqual(await api.slDm('xoxb-TOKEN', 'U012AB3CD', { fetch: f }), 'D1');
+  assert.deepStrictEqual(await api.slSend('xoxb-TOKEN', 'D1', 'if a < b & c', null, { fetch: f }), ['1800000009.000100']);
+  assert.strictEqual(f.calls[0].url, 'https://slack.com/api/conversations.open');
+  assert.strictEqual(f.calls[0].headers.Authorization, 'Bearer xoxb-TOKEN');
+  assert.strictEqual(f.calls[0].form.get('users'), 'U012AB3CD');
+  assert.strictEqual(f.calls[1].form.get('text'), 'if a &lt; b &amp; c');
+  assert.strictEqual(f.calls[1].form.get('mrkdwn'), 'false');
+  // Slack answers 200 with ok:false: a dead token reads as one, a missing permission keeps its name
+  await assert.rejects(api.slMe('xoxb-TOKEN', { fetch: fakeFetchForm([{ status: 200, body: { ok: false, error: 'invalid_auth' } }]) }), (e) => e.status === 401);
+  await assert.rejects(api.slDm('xoxb-TOKEN', 'U012AB3CD', { fetch: fakeFetchForm([{ status: 200, body: { ok: false, error: 'missing_scope' } }]) }), (e) => e.code === 'missing_scope' && e.status !== 401);
+  await assert.rejects(api.slMe('xoxb-TOKEN', { fetch: fakeFetchForm([{ status: 429, body: { ok: false, error: 'ratelimited' }, retryAfter: '7' }]) }), (e) => e.status === 429 && e.retryAfter === '7');
+});
+
+test('Slack: the setup text asks only for what a bot he messages needs', () => {
+  const m = JSON.parse(api.SLACK_MANIFEST);
+  assert.deepStrictEqual(m.oauth_config.scopes.bot.slice().sort(), ['chat:write', 'im:history', 'im:write']);
+  assert.strictEqual(m.features.app_home.messages_tab_enabled, true);
+  assert.strictEqual(m.features.app_home.messages_tab_read_only_enabled, false);
+  const made = 'EXAMPLE-not-a-real-token-0000'; // put together here so no line looks like a real token
+  assert.ok(api.SL_TOKEN.test('xoxb-' + made) && !api.SL_TOKEN.test('xoxp-' + made));
+  assert.ok(api.SL_ID.test('U012AB3CD') && !api.SL_ID.test('u012ab3cd') && !api.SL_ID.test('C012AB3CD'));
+});
+
+// what supabase/functions/whatsapp does to a message as it arrives, with the same WebCrypto calls
+async function waSeal(pubkey, obj) {
+  const subtle = require('crypto').webcrypto.subtle, enc = new TextEncoder();
+  const theirs = await subtle.importKey('raw', Buffer.from(pubkey, 'base64'), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const mine = await subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const shared = await subtle.deriveBits({ name: 'ECDH', public: theirs }, mine.privateKey, 256);
+  const hk = await subtle.importKey('raw', shared, 'HKDF', false, ['deriveKey']);
+  const aes = await subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('romulus-wa-v1'), info: enc.encode('wa') }, hk, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+  const iv = require('crypto').randomBytes(12);
+  const ct = Buffer.from(await subtle.encrypt({ name: 'AES-GCM', iv }, aes, enc.encode(JSON.stringify(obj))));
+  return { epk: Buffer.from(await subtle.exportKey('raw', mine.publicKey)).toString('base64'), iv: iv.toString('base64'), ct: ct.toString('base64') };
+}
+
+test('WhatsApp: a message sealed on the server opens only with this computer’s key', async () => {
+  const mine = api.waKeys(), other = api.waKeys();
+  assert.match(mine.pub, /^[A-Za-z0-9+/=]{80,100}$/, 'what wa_register accepts as a public key');
+  const msg = { from: '15551234567', id: 'wamid.A1', text: 'find a plumber', ctx: null, at: 1800000000 };
+  const env = await waSeal(mine.pub, msg);
+  assert.deepStrictEqual(Object.keys(env).sort(), ['ct', 'epk', 'iv']);
+  assert.ok(!JSON.stringify(env).includes('plumber'));
+  assert.deepStrictEqual(api.waOpen(mine.key, env), msg);
+  assert.throws(() => api.waOpen(other.key, env));
+  assert.throws(() => api.waOpen(mine.key, Object.assign({}, env, { ct: Buffer.from('tampered with, and long enough').toString('base64') })));
+  // the function file seals with the same salt and curve this opens with
+  const fn = require('fs').readFileSync(require('path').join(__dirname, '../supabase/functions/whatsapp/index.ts'), 'utf8');
+  assert.ok(fn.includes('"' + api.WA_SALT + '"') && fn.includes('"P-256"') && fn.includes('enc.encode("wa")'));
+});
+
+test('WhatsApp: the server is given hashes, never the tokens; a new address has a new secret', () => {
+  const a = api.waHookNew(), b = api.waHookNew();
+  assert.match(a.hook, /^[A-Za-z0-9_-]{20,64}$/, 'what wa_register accepts as a hook id');
+  assert.notStrictEqual(a.hook, b.hook); assert.notStrictEqual(a.hookSecret, b.hookSecret);
+  const t = api.waTokens(a.hookSecret);
+  assert.notStrictEqual(t.verify, t.take);
+  assert.match(t.verifyHash, /^[0-9a-f]{64}$/); assert.match(t.takeHash, /^[0-9a-f]{64}$/);
+  assert.strictEqual(t.takeHash, require('crypto').createHash('sha256').update(t.take).digest('hex'));
+  assert.deepStrictEqual(api.waTokens(a.hookSecret), t);
+  assert.notStrictEqual(api.waTokens(b.hookSecret).take, t.take);
+  assert.ok(store.SECRET_KEYS.has('hookSecret') && store.SECRET_KEYS.has('key'), 'the secret and the private key are kept encrypted');
+});
+
+test('WhatsApp: only his own number counts, and a message Meta sends twice is taken once', () => {
+  const rows = [
+    { from: '15551234567', id: 'wamid.A1', text: ' find a plumber ', ctx: null },
+    { from: '15559999999', id: 'wamid.B1', text: 'a stranger', ctx: null },
+    { from: '15551234567', id: 'wamid.A1', text: 'find a plumber', ctx: null },
+    { from: '15551234567', id: 'wamid.A2', text: '', ctx: 'wamid.BOT' },
+    { from: '15551234567', id: 'wamid.OLD', text: 'seen before', ctx: null },
+    null,
+  ];
+  const r = api.waRead(rows, '+1 (555) 123-4567', ['wamid.OLD']);
+  assert.deepStrictEqual(r.messages, [
+    { text: 'find a plumber', mid: 'wamid.A1', replyTo: null, other: false },
+    { text: '', mid: 'wamid.A2', replyTo: 'wamid.BOT', other: true },
+  ]);
+  assert.deepStrictEqual(r.seen, ['wamid.OLD', 'wamid.A1', 'wamid.A2']);
+  assert.ok(api.waRead(rows, '15551234567', Array.from({ length: 80 }, (_x, i) => 'w' + i)).seen.length <= 50);
+});
+
+test('WhatsApp: an answer goes to his number through Meta; a closed 24-hour window is told apart', async () => {
+  const f = fakeFetch([{ status: 200, body: { messages: [{ id: 'wamid.OUT1' }] } }]);
+  assert.deepStrictEqual(await api.waSend('TOKEN', '106540352242922', '+1 555 123 4567', 'Booked.', 'wamid.A1', { fetch: f }), ['wamid.OUT1']);
+  assert.match(f.calls[0].url, /^https:\/\/graph\.facebook\.com\/v\d+\.\d\/106540352242922\/messages$/);
+  assert.strictEqual(f.calls[0].headers.Authorization, 'Bearer TOKEN');
+  assert.deepStrictEqual(f.calls[0].body, { messaging_product: 'whatsapp', recipient_type: 'individual', to: '15551234567', type: 'text', text: { body: 'Booked.', preview_url: false }, context: { message_id: 'wamid.A1' } });
+  await assert.rejects(api.waSend('TOKEN', '1065403522', '15551234567', 'hi', null, { fetch: fakeFetch([{ status: 400, body: { error: { code: 131047, message: 'Re-engagement message' } } }]) }), (e) => e.closed === true);
+  await assert.rejects(api.waSend('TOKEN', '1065403522', '15551234567', 'hi', null, { fetch: fakeFetch([{ status: 401, body: { error: { code: 190, message: 'expired' } } }]) }), (e) => e.status === 401 && !e.closed);
+});
+
+test('WhatsApp: the database part is in the migration and in setup.sql alike', () => {
+  const read = (f) => require('fs').readFileSync(require('path').join(__dirname, '../supabase', f), 'utf8').replace(/\r\n/g, '\n');
+  const mig = read('migrations/20261201_whatsapp.sql'), body = mig.slice(mig.indexOf('create table if not exists public.wa_hooks'));
+  assert.ok(read('setup.sql').includes(body.trim()));
+  assert.ok(/grant execute on function public\.wa_hook\(text\), public\.wa_put\(text, jsonb\) to service_role;/.test(mig), 'only the function may put a message in');
 });
 
 test('an answer is sent as plain text: lines and links stay, the marks go', () => {

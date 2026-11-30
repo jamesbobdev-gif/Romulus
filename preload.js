@@ -179,6 +179,8 @@ contextBridge.exposeInMainWorld('desktop', {
   // Chat apps (main/chat-apps.js): message Romulus from Telegram or Discord; the tokens stay in the main process
   chatAppsStatus: () => ipcRenderer.invoke('chatapps:status'),
   chatAppsConnect: (app, o) => ipcRenderer.invoke('chatapps:connect', app, o),
+  chatAppsWaOpen: (rows) => ipcRenderer.invoke('chatapps:waOpen', rows),
+  chatAppsSlackManifest: () => ipcRenderer.invoke('chatapps:slackManifest'),
   chatAppsDisconnect: (app) => ipcRenderer.invoke('chatapps:disconnect', app),
   chatAppsSend: (app, text, replyTo) => ipcRenderer.invoke('chatapps:send', app, text, replyTo),
   onChatAppsMessage: (cb) => ipcRenderer.on('chatapps:message', (_event, msg) => cb(msg)),

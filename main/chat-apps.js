@@ -1,10 +1,12 @@
-/* Message Romulus from Telegram or Discord (Settings → Agent → Chat apps). This keeps each bot's token (in
+/* Message Romulus from Telegram, Discord, Slack or WhatsApp (Settings → Agent → Chat apps). This keeps each bot's token (in
    config.json, encrypted like the other keys, never synced), listens for his messages while the app is open or
    in the tray, and hands them to the page (renderer/js/chat-apps.js), which makes the task and sends the answer
    back through here. The calls themselves are in agent/chat-apps.js.
    Only one chat is ever listened or written to: on Telegram the private chat that sent the 6-digit code shown
-   in Settings, on Discord the direct messages of the user id he typed in. Anyone else who finds the bot gets
-   no task and no answer. Listening starts when the page first asks for the status, so no message arrives
+   in Settings, on Discord and Slack the direct messages of the user id he typed in. Anyone else who finds the bot gets
+   no task and no answer. WhatsApp is the odd one: Meta only delivers to a public web address, so its messages
+   come in through the sync server, sealed to a key pair made here (agent/chat-apps.js, the WhatsApp part); the
+   page takes the sealed rows and 'chatapps:waOpen' opens them. Sending goes straight to Meta. Listening starts when the page first asks for the status, so no message arrives
    before there is a page to take it. */
 const api = require('../agent/chat-apps');
 
@@ -13,7 +15,7 @@ function init(c) { ctx = c; }
 const log = (m) => { try { ctx.agentLog('chat apps: ' + m); } catch (e) {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const live = { started: false, tg: { gen: 0, code: '', wrong: 0, error: '' }, dc: { gen: 0, error: '', invite: '' } };
+const live = { started: false, tg: { gen: 0, code: '', wrong: 0, error: '' }, dc: { gen: 0, error: '' }, sl: { gen: 0, error: '' }, wa: { error: '' } };
 
 const saved = (app) => ((ctx.readConfig().chatApps || {})[app]) || null;
 // change one app's saved settings: fn gets the current ones (or {}) and returns the new ones, or null to forget them
@@ -27,10 +29,14 @@ const toPage = (app, m) => ctx.sendToRenderer('chatapps:message', { app, text: m
 
 // what Settings shows: never a token
 function view() {
-  const t = saved('telegram'), d = saved('discord');
+  const t = saved('telegram'), d = saved('discord'), k = saved('slack'), w = saved('whatsapp');
   return {
     telegram: t && t.botToken ? { bot: t.bot || '', linked: !!t.chat, name: t.name || '', code: t.chat ? '' : live.tg.code, error: live.tg.error } : null,
     discord: d && d.botToken ? { bot: d.bot || '', linked: !!d.channel, error: live.dc.error } : null,
+    slack: k && k.botToken ? { bot: k.bot || '', name: k.team || '', linked: !!k.channel, error: live.sl.error } : null,
+    // for WhatsApp the page registers the address with the sync server and takes the sealed messages, so it
+    // gets the hook id, the public key and the two tokens (never Meta's access token or the private key)
+    whatsapp: w && w.botToken && w.hookSecret ? Object.assign({ bot: w.bot || '', linked: !!w.linked, error: live.wa.error, hook: w.hook, pub: w.pub }, api.waTokens(w.hookSecret)) : null,
   };
 }
 
@@ -67,30 +73,36 @@ async function tgLoop() {
   }
 }
 
-/* ── Discord: his direct messages, read every few seconds ── */
-async function dcLoop() {
-  const gen = ++live.dc.gen; live.dc.error = '';
-  while (gen === live.dc.gen) {
-    const s = saved('discord'); if (!s || !s.botToken || !s.channel) return;
+/* ── Discord and Slack: his direct messages, read every few seconds ── */
+const POLLED = {
+  discord: { st: live.dc, name: 'Discord', read: api.dcMessages },
+  slack: { st: live.sl, name: 'Slack', read: api.slMessages },
+};
+async function pollLoop(app) {
+  const p = POLLED[app], gen = ++p.st.gen; p.st.error = '';
+  while (gen === p.st.gen) {
+    const s = saved(app); if (!s || !s.botToken || !s.channel) return;
     let wait = 5000;
     try {
-      const got = await api.dcMessages(s.botToken, s.channel, s.userId, s.last || null);
-      if (gen !== live.dc.gen) return;
-      got.messages.forEach((m) => toPage('discord', m));
-      if (got.last && got.last !== s.last) save('discord', (x) => (x.botToken ? Object.assign(x, { last: got.last }) : null));
+      const got = await p.read(s.botToken, s.channel, s.userId, s.last || null);
+      if (gen !== p.st.gen) return;
+      got.messages.forEach((m) => toPage(app, m));
+      if (got.last && got.last !== s.last) save(app, (x) => (x.botToken ? Object.assign(x, { last: got.last }) : null));
     } catch (e) {
-      if (gen !== live.dc.gen) return;
-      if (e.status === 401) { live.dc.error = 'Discord no longer accepts this bot’s token. Disconnect and paste a new one.'; log('discord: token refused'); return; }
+      if (gen !== p.st.gen) return;
+      if (e.status === 401) { p.st.error = p.name + ' no longer accepts this bot’s token. Disconnect and paste a new one.'; log(app + ': token refused'); return; }
       wait = e.status === 429 ? Math.min(60000, Math.ceil((Number(e.retryAfter) || 5) * 1000) + 500) : 15000;
     }
     await sleep(wait);
   }
 }
+const dcLoop = () => pollLoop('discord'), slLoop = () => pollLoop('slack');
 
 function start() {
   if (live.started) return; live.started = true;
   tgLoop().catch((e) => log('telegram stopped: ' + e.message));
   dcLoop().catch((e) => log('discord stopped: ' + e.message));
+  slLoop().catch((e) => log('slack stopped: ' + e.message));
 }
 
 async function connectTelegram(o) {
@@ -121,15 +133,63 @@ async function connectDiscord(o) {
   dcLoop().catch((e) => log('discord stopped: ' + e.message));
   return view();
 }
+async function connectSlack(o) {
+  const token = String((o && o.token) || '').trim(), userId = String((o && o.userId) || '').trim().toUpperCase();
+  if (!api.SL_TOKEN.test(token)) return { error: 'That doesn’t look like the bot token. It starts with xoxb- and is on the app’s Install App page.' };
+  if (!api.SL_ID.test(userId)) return { error: 'Your member ID starts with U and looks like U012AB3CD.' };
+  let me, channel, hello;
+  try { me = await api.slMe(token); } catch (e) { return { error: e.status === 401 ? 'Slack doesn’t know that token. Copy the Bot User OAuth Token again.' : 'Couldn’t reach Slack. Check the connection and try again.' }; }
+  try {
+    channel = await api.slDm(token, userId);
+    hello = await api.slSend(token, channel, 'Connected. Message me here the way you would on Home: I’ll put it on your list, or do it and answer here.');
+  } catch (e) {
+    return { error: e.code === 'missing_scope' ? 'The Slack app is missing a permission. Make it again from the setup text, install it, and paste the new token.'
+      : e.code === 'user_not_found' || e.code === 'users_not_found' ? 'Slack doesn’t know that member ID in this workspace. Copy it again from your profile.'
+      : 'Slack wouldn’t let the bot message you (' + (e.code || e.message) + ').' };
+  }
+  save('slack', () => ({ botToken: token, bot: me.bot, team: me.team, userId, channel, last: hello[hello.length - 1] }));
+  slLoop().catch((e) => log('slack stopped: ' + e.message));
+  return view();
+}
+async function connectWhatsApp(o) {
+  const was = (o && o.again && saved('whatsapp')) || {}; // again: only a new access token, the rest as it was
+  const token = String((o && o.token) || '').trim(), phoneId = String((o && o.phoneId) || was.phoneId || '').trim(), number = api.waDigits((o && o.number) || was.number);
+  if (token.length < 50 || /\s/.test(token)) return { error: 'That doesn’t look like the access token. It is the long line on the API Setup page.' };
+  if (!/^\d{8,20}$/.test(phoneId)) return { error: 'The phone number ID is a long number on the API Setup page (not the phone number itself).' };
+  if (number.length < 8 || number.length > 15) return { error: 'Type your own WhatsApp number with its country code, like 1 555 123 4567.' };
+  let me;
+  try { me = await api.waMe(token, phoneId); }
+  catch (e) { return { error: e.status === 401 ? 'Meta doesn’t accept that access token. Copy it again from the API Setup page.' : e.status ? 'Meta doesn’t know that phone number ID with this token.' : 'Couldn’t reach Meta. Check the connection and try again.' }; }
+  live.wa.error = '';
+  // a new token for the same setup (Meta's first one lasts a day) keeps the address he already gave Meta
+  save('whatsapp', (x) => Object.assign(x.hook && x.hookSecret && x.key ? x : Object.assign(x, api.waHookNew(), api.waKeys()),
+    { botToken: token, phoneId, number, bot: me.number || me.name || 'your WhatsApp number' }));
+  return view();
+}
 
 module.exports = {
   init, view,
   handlers: {
     'chatapps:status': () => { start(); return view(); },
-    'chatapps:connect': (_e, app, o) => (app === 'telegram' ? connectTelegram(o) : app === 'discord' ? connectDiscord(o) : { error: 'Unknown app' }),
+    'chatapps:connect': (_e, app, o) => (app === 'telegram' ? connectTelegram(o) : app === 'discord' ? connectDiscord(o) : app === 'slack' ? connectSlack(o) : app === 'whatsapp' ? connectWhatsApp(o) : { error: 'Unknown app' }),
+    // sealed rows the page took from the sync server (wa_take) → opened, and his own messages handed back to the page
+    'chatapps:waOpen': (_e, rows) => {
+      const s = saved('whatsapp'); if (!s || !s.key) return 0;
+      const opened = [];
+      (Array.isArray(rows) ? rows : []).slice(0, 200).forEach((env) => { try { opened.push(api.waOpen(s.key, env)); } catch (e) {} }); // sealed to another key: not ours
+      const got = api.waRead(opened, s.number, s.seen);
+      if (got.messages.length) save('whatsapp', (x) => (x.botToken ? Object.assign(x, { seen: got.seen, linked: true }) : null));
+      got.messages.forEach((m) => toPage('whatsapp', m));
+      if (got.messages.length && !s.linked) ctx.sendToRenderer('chatapps:changed');
+      return got.messages.length;
+    },
+    // the setup text he pastes into Slack when he makes the app
+    'chatapps:slackManifest': () => api.SLACK_MANIFEST,
     'chatapps:disconnect': (_e, app) => {
       if (app === 'telegram') { live.tg.gen++; live.tg.code = ''; live.tg.error = ''; save('telegram', () => null); }
       if (app === 'discord') { live.dc.gen++; live.dc.error = ''; save('discord', () => null); }
+      if (app === 'slack') { live.sl.gen++; live.sl.error = ''; save('slack', () => null); }
+      if (app === 'whatsapp') { live.wa.error = ''; save('whatsapp', () => null); }
       return view();
     },
     // text to his linked chat → {ids} (a long answer is several messages) or {error}
@@ -139,7 +199,14 @@ module.exports = {
       try {
         if (app === 'telegram' && s.chat) return { ids: await api.tgSend(s.botToken, s.chat, body, replyTo || null) };
         if (app === 'discord' && s.channel) return { ids: await api.dcSend(s.botToken, s.channel, body, replyTo || null) };
-      } catch (e) { log(app + ': send failed: ' + e.message); return { error: e.message }; }
+        if (app === 'slack' && s.channel) return { ids: await api.slSend(s.botToken, s.channel, body) };
+        if (app === 'whatsapp' && s.linked) return { ids: await api.waSend(s.botToken, s.phoneId, s.number, body, replyTo || null) };
+      } catch (e) {
+        log(app + ': send failed: ' + e.message);
+        if (app === 'whatsapp' && e.status === 401) { live.wa.error = 'Meta no longer accepts the access token (the first one it gives lasts a day). Paste a new one below.'; ctx.sendToRenderer('chatapps:changed'); }
+        // gone: WhatsApp only lets a business number write within 24 hours of his last message, so trying again won't help
+        return { error: e.message, gone: !!e.closed };
+      }
       return { error: 'not_linked' };
     },
   },

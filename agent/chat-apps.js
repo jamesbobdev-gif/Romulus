@@ -1,10 +1,12 @@
-/* Message Romulus from Telegram or Discord: the calls to each service's bot API and what comes back, with no
+/* Message Romulus from Telegram, Discord or Slack: the calls to each service's bot API and what comes back, with no
    Electron in it (main/chat-apps.js keeps the tokens and does the polling; renderer/js/chat-apps.js turns a
    message into a task and sends the answer).
    - Telegram: a bot he makes with @BotFather. getUpdates is long-polled; only a private chat counts, and only
      the one chat that sent the pairing code is ever listened or written to.
    - Discord: a bot he makes on Discord's developer page. Its direct-message channel with his user id is read
      over plain HTTPS every few seconds (no gateway connection, so no extra library).
+   - Slack: an app he makes in his own workspace from the setup text Settings copies for him (SLACK_MANIFEST).
+     Its direct messages with his member id are read the same way.
    Both run from this computer straight to the service: the Romulus server is not involved. */
 'use strict';
 
@@ -12,6 +14,9 @@ const TG_MAX = 4096;   // Telegram's longest message
 const DC_MAX = 2000;   // Discord's
 const TG_TOKEN = /^\d{5,}:[A-Za-z0-9_-]{30,}$/;
 const DC_ID = /^\d{15,22}$/;
+const SL_MAX = 3500;   // Slack takes far more, but shows long messages cut off
+const SL_TOKEN = /^xoxb-[A-Za-z0-9-]{20,}$/;
+const SL_ID = /^[UW][A-Z0-9]{6,14}$/;
 
 // a 6-digit code he sends to the bot so only his chat is linked
 function pairCode(rand) {
@@ -35,7 +40,7 @@ function chunks(text, max) {
 async function call(fetchFn, url, opts, timeoutMs) {
   const res = await fetchFn(url, Object.assign({ signal: AbortSignal.timeout(timeoutMs || 20000) }, opts));
   let body = null; try { body = await res.json(); } catch (e) {}
-  return { ok: res.ok, status: res.status, body };
+  return { ok: res.ok, status: res.status, body, retryAfter: res.headers && res.headers.get ? res.headers.get('retry-after') : null };
 }
 
 /* ── Telegram ── */
@@ -120,4 +125,133 @@ async function dcSend(token, channel, text, replyTo, o) {
 // the page where he adds his bot to a server (a bot can only message someone it shares a server with)
 const dcInvite = (botId) => 'https://discord.com/oauth2/authorize?client_id=' + botId + '&scope=bot&permissions=0';
 
-module.exports = { TG_MAX, DC_MAX, TG_TOKEN, DC_ID, pairCode, chunks, tgMe, tgRead, tgUpdates, tgSend, dcMe, dcDm, dcRead, dcMessages, dcSend, dcInvite };
+/* ── Slack ── */
+// what he pastes on api.slack.com/apps → Create New App → From a manifest: a bot he can message, and only that
+const SLACK_MANIFEST = JSON.stringify({
+  display_information: { name: 'Romulus' },
+  features: { app_home: { messages_tab_enabled: true, messages_tab_read_only_enabled: false }, bot_user: { display_name: 'Romulus', always_online: true } },
+  oauth_config: { scopes: { bot: ['chat:write', 'im:history', 'im:write'] } },
+  settings: { org_deploy_enabled: false, socket_mode_enabled: false, token_rotation_enabled: false },
+}, null, 2);
+const SL_DEAD = ['invalid_auth', 'not_authed', 'token_revoked', 'token_expired', 'account_inactive'];
+async function slCall(token, method, params, o) {
+  const r = await call((o && o.fetch) || fetch, 'https://slack.com/api/' + method,
+    { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8' },
+      body: new URLSearchParams(params || {}).toString() }, o && o.timeout);
+  if (!r.ok || !r.body || !r.body.ok) {
+    const code = (r.body && r.body.error) || '';
+    const e = new Error(code || 'Slack answered ' + r.status);
+    e.code = code; e.status = SL_DEAD.indexOf(code) >= 0 ? 401 : r.status === 429 || code === 'ratelimited' ? 429 : r.status; e.retryAfter = r.retryAfter; throw e;
+  }
+  return r.body;
+}
+// Slack sends &, < and > as codes and wraps links in <...>, and wants the codes back
+const slIn = (s) => String(s || '').replace(/<(?:mailto:)?((?:https?:)?[^|>\s]+)(?:\|[^>]*)?>/g, '$1')
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const slOut = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// → {bot, team}
+async function slMe(token, o) { const m = await slCall(token, 'auth.test', {}, o); return { bot: m.user || '', team: m.team || '' }; }
+// his direct-message channel with the bot → its id
+async function slDm(token, userId, o) { return (await slCall(token, 'conversations.open', { users: String(userId) }, o)).channel.id; }
+// newer than `after` (a message's ts), oldest first, only what he wrote → {last, messages}
+function slRead(list, userId, after) {
+  const rows = (Array.isArray(list) ? list : []).filter((m) => m && typeof m.ts === 'string' && (!after || m.ts > String(after))).sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0));
+  const messages = [];
+  rows.forEach((m) => {
+    if (m.bot_id || m.user !== userId || (m.subtype && m.subtype !== 'file_share')) return;
+    const text = slIn(m.text).trim();
+    messages.push({ text, mid: m.ts, replyTo: m.thread_ts && m.thread_ts !== m.ts ? m.thread_ts : null, other: !text });
+  });
+  return { last: rows.length ? rows[rows.length - 1].ts : (after || null), messages };
+}
+async function slMessages(token, channel, userId, after, o) {
+  const p = { channel, limit: '50' }; if (after) p.oldest = String(after);
+  return slRead((await slCall(token, 'conversations.history', p, o)).messages, userId, after);
+}
+// (no reply-to: in a direct message that would start a thread he has to open)
+async function slSend(token, channel, text, _replyTo, o) {
+  const ids = [];
+  for (const part of chunks(text, SL_MAX)) ids.push((await slCall(token, 'chat.postMessage', { channel, text: slOut(part), mrkdwn: 'false', unfurl_links: 'false', unfurl_media: 'false' }, o)).ts);
+  return ids;
+}
+
+/* ── WhatsApp (Meta's Cloud API) ──
+   Sending is a call from this computer straight to Meta, like the others. Receiving is not: Meta only delivers
+   to a public web address, so his messages arrive at the sync server's `whatsapp` function
+   (supabase/functions/whatsapp), which seals each one to this computer's public key before it is stored. The
+   page takes the sealed rows (wa_take) and they are opened here with the private key, which never leaves
+   config.json. Sealing: an ECDH P-256 key made for that one message, HKDF-SHA256 (salt 'romulus-wa-v1',
+   info 'wa') over the shared secret, AES-256-GCM; {epk, iv, ct} in base64, the tag at the end of ct. */
+const WA_MAX = 4096;
+const WA_SALT = 'romulus-wa-v1';
+const WA_GRAPH = 'https://graph.facebook.com/v23.0/';
+const waDigits = (s) => String(s || '').replace(/\D/g, '');
+// a new key pair for this computer → {pub, key} in base64 (pub: the 65-byte point; key: the private number)
+function waKeys() {
+  const e = require('crypto').createECDH('prime256v1'); e.generateKeys();
+  return { pub: e.getPublicKey('base64'), key: e.getPrivateKey('base64') };
+}
+// one sealed row from the server → what was sealed (throws when it was sealed to another key)
+function waOpen(key, env) {
+  const crypto = require('crypto');
+  const e = crypto.createECDH('prime256v1'); e.setPrivateKey(Buffer.from(key, 'base64'));
+  const shared = e.computeSecret(Buffer.from(String(env.epk), 'base64'));
+  const aes = Buffer.from(crypto.hkdfSync('sha256', shared, Buffer.from(WA_SALT), Buffer.from('wa'), 32));
+  const ct = Buffer.from(String(env.ct), 'base64');
+  const d = crypto.createDecipheriv('aes-256-gcm', aes, Buffer.from(String(env.iv), 'base64'));
+  d.setAuthTag(ct.subarray(ct.length - 16));
+  return JSON.parse(Buffer.concat([d.update(ct.subarray(0, ct.length - 16)), d.final()]).toString('utf8'));
+}
+// From one secret kept here: the token Meta is given to prove the address is his (verify), the one this
+// computer shows to take its messages (take), and the hashes of both, which are all the server keeps.
+function waTokens(secret) {
+  const crypto = require('crypto');
+  const mac = (what) => crypto.createHmac('sha256', String(secret)).update(what).digest('hex').slice(0, 40);
+  const hash = (s) => crypto.createHash('sha256').update(s).digest('hex');
+  const verify = mac('verify'), take = mac('take');
+  return { verify, take, verifyHash: hash(verify), takeHash: hash(take) };
+}
+// the id his address on the server goes by (in the web address Meta calls), and the secret behind the tokens
+function waHookNew() { const crypto = require('crypto'); return { hook: crypto.randomBytes(18).toString('base64url'), hookSecret: crypto.randomBytes(32).toString('base64url') }; }
+// opened rows → messages, only from his own number, each once. seen: ids already taken (Meta sends some twice)
+function waRead(rows, number, seen) {
+  const mine = waDigits(number), messages = [], ids = (seen || []).slice();
+  (rows || []).forEach((m) => {
+    if (!m || typeof m.id !== 'string' || waDigits(m.from) !== mine || ids.indexOf(m.id) >= 0) return;
+    ids.push(m.id);
+    const text = typeof m.text === 'string' ? m.text.trim() : '';
+    messages.push({ text, mid: m.id, replyTo: m.ctx || null, other: !text });
+  });
+  return { messages, seen: ids.slice(-50) };
+}
+async function waCall(token, method, path, body, o) {
+  const r = await call((o && o.fetch) || fetch, WA_GRAPH + path,
+    { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }, o && o.timeout);
+  if (!r.ok || !r.body || r.body.error) {
+    const err = (r.body && r.body.error) || {};
+    const e = new Error(err.message || 'WhatsApp answered ' + r.status);
+    e.code = err.code; e.status = err.code === 190 ? 401 : r.status; // 190: the access token is no longer good
+    // 131047: more than 24 hours since his last message; 131026/131030: that number can't be written to
+    e.closed = err.code === 131047 || (err.error_data && /24 hours|re-engage/i.test(String(err.error_data.details || '')));
+    throw e;
+  }
+  return r.body;
+}
+// the business number this token writes from → {number, name}
+async function waMe(token, phoneId, o) {
+  const m = await waCall(token, 'GET', encodeURIComponent(phoneId) + '?fields=display_phone_number,verified_name', null, o);
+  return { number: m.display_phone_number || '', name: m.verified_name || '' };
+}
+async function waSend(token, phoneId, to, text, replyTo, o) {
+  const ids = [];
+  for (const part of chunks(text, WA_MAX)) {
+    const p = { messaging_product: 'whatsapp', recipient_type: 'individual', to: waDigits(to), type: 'text', text: { body: part, preview_url: false } };
+    if (replyTo && !ids.length) p.context = { message_id: String(replyTo) };
+    const out = await waCall(token, 'POST', encodeURIComponent(phoneId) + '/messages', p, o);
+    ids.push((out.messages && out.messages[0] && out.messages[0].id) || '');
+  }
+  return ids.filter(Boolean);
+}
+
+module.exports = { WA_MAX, WA_SALT, waDigits, waKeys, waOpen, waTokens, waHookNew, waRead, waMe, waSend, TG_MAX, DC_MAX, SL_MAX, TG_TOKEN, DC_ID, SL_TOKEN, SL_ID, SLACK_MANIFEST, pairCode, chunks, tgMe, tgRead, tgUpdates, tgSend, dcMe, dcDm, dcRead, dcMessages, dcSend, dcInvite,
+  slIn, slOut, slMe, slDm, slRead, slMessages, slSend };
