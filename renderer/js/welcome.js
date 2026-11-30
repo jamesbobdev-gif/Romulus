@@ -1,5 +1,6 @@
 /* First launch, and the Agent tab before anything is connected.
-   - The welcome card (once, ever): what to set up.
+   - No welcome card: a new install opens on Home, and an empty To do list offers examples or an import.
+   - The "turn on sync" bar, once there is something to lose.
    - The Agent tab on this computer works without device sync (the agent runs here); what it does need
      is an AI. With none connected its empty state becomes "Pick an AI", and once tasks are waiting a
      nudge says they can't run yet. Sync is offered as "also on your phone".
@@ -17,45 +18,46 @@ function openSettingsAt(groupId,panelId){
   requestAnimationFrame(function(){ const n=p||g; if(n)n.scrollIntoView({block:'start',behavior:'smooth'}); });
 }
 
-/* ── welcome card ── */
-// sync.js calls this once it finds lists already online: a device joining an account skips the card
+/* ── a new install: nothing to answer first ──
+   The app opens on Home, ready for a message. All that is left of the old welcome card is two links under an
+   empty To do list (examples to try things on: demo.js; tasks from another app: task-import.js), until the
+   first task is there. An AI, the phone and calendars are asked for when something needs them, and are listed
+   in Settings → Get set up (setup-list.js). */
+function welcomedYet(){ try{ return !!localStorage.getItem(WELCOME_KEY); }catch(e){ return true; } }
+// a device joining an account gets here too, once its tasks arrive (drawFirstLinks). A new install's own empty
+// list going online is not that: sync used to mark it welcomed on the first round, and the links were gone in seconds
 function markWelcomed(){
   try{ if(!localStorage.getItem(WELCOME_KEY))localStorage.setItem(WELCOME_KEY,String(Date.now())); }catch(e){}
-  const card=$('welcomeCard'); if(card)card.hidden=true;
+  const row=$('welcomeCard'); if(row)row.hidden=true;
 }
-(function(){
-  let seen=true; try{ seen=!!localStorage.getItem(WELCOME_KEY); }catch(e){}
-  const card=$('welcomeCard'); if(!card)return;
-  if(seen)return;
-  if(!isDesktopApp){ // phone: the AI lives on the computer
-    $('welcomeAiBtn').hidden=true; $('welcomeSyncBtn').textContent='Sync with my computer';
-  }
-  card.hidden=false;
-  const done=function(){ try{ localStorage.setItem(WELCOME_KEY,String(Date.now())); }catch(e){} card.hidden=true; };
-  $('welcomeTasksBtn').addEventListener('click',done);
-  $('welcomeDemoBtn').addEventListener('click',done); // demo.js puts the example to-dos on the list
-  // the Agent tab, where "Pick an AI" leads with the free OpenRouter start (or, with an AI already
-  // connected, the example tasks); the full list of AIs is a link away from there
-  $('welcomeAiBtn').addEventListener('click',function(){ done(); switchTab('agent'); window.scrollTo(0,0); });
-  $('welcomeSyncBtn').addEventListener('click',function(){ done(); openSettingsAt(null,'syncSection'); });
-  // the Calendars & email picker (connect-accounts.js); a plain browser has no calendar accounts
-  if(!(window.desktop&&window.desktop.calOverview)&&!window.phoneCal)$('welcomeCalBtn').hidden=true;
-  $('welcomeCalBtn').addEventListener('click',function(){ done(); if(window.openConnect)window.openConnect(); else openSettingsAt('calGroup','gcalSection'); });
-})();
+// lists.js render() gets here through drawSyncNudge
+function drawFirstLinks(){
+  const row=$('welcomeCard'); if(!row)return;
+  if(state.tasks.length&&!welcomedYet())markWelcomed();
+  const importing=$('importCard')&&!$('importCard').hidden;
+  row.hidden=welcomedYet()||state.activeTab!=='list'||state.tasks.length>0||!!state.search||importing;
+}
 
 /* ── no sync yet: recommend it ──
    A new user's tasks live only on this device. Until device sync is on, a bar under the add box (on every
-   tab, Calendar included) says so and opens the sync steps. "Not now" puts it off for a week. It waits while
-   the welcome card is up (that card has its own sync button) and until the saved sync config has loaded. */
+   tab, Calendar included) says so and opens the sync steps. "Not now" puts it off for a week. It waits until
+   there is something to lose (five tasks of their own, or a day since the first start: syncNudgeDue) and until
+   the saved sync config has loaded. */
 const SYNC_NUDGE_KEY='tasks.syncNudge.later';
 const SYNC_NUDGE_SNOOZE=7*86400000;
+const FIRST_RUN_KEY='tasks.firstRun.v1'; // when this device first ran a version that keeps it
+const SYNC_NUDGE_TASKS=5, SYNC_NUDGE_AFTER=86400000;
+let firstRunAt=0;
+try{ firstRunAt=+localStorage.getItem(FIRST_RUN_KEY)||0; if(!firstRunAt){ firstRunAt=Date.now(); localStorage.setItem(FIRST_RUN_KEY,String(firstRunAt)); } }catch(e){}
+function syncNudgeDue(count,firstAt,now){ return count>=SYNC_NUDGE_TASKS||now-firstAt>=SYNC_NUDGE_AFTER; }
 let syncNudgeLoaded=!(syncState&&syncState.ready); // desktop: config.json is read async
 if(!syncNudgeLoaded)syncState.ready.then(function(){ syncNudgeLoaded=true; drawSyncNudge(); },function(){ syncNudgeLoaded=true; drawSyncNudge(); });
 function drawSyncNudge(){
+  drawFirstLinks();
   const bar=$('syncNudge'); if(!bar)return;
   let later=0; try{ later=+localStorage.getItem(SYNC_NUDGE_KEY)||0; }catch(e){}
-  const welcoming=$('welcomeCard')&&!$('welcomeCard').hidden;
-  const show=syncNudgeLoaded&&!syncEnabled()&&!welcoming&&Date.now()-later>SYNC_NUDGE_SNOOZE;
+  const own=state.tasks.filter(function(t){ return typeof isDemoTask!=='function'||!isDemoTask(t); }).length; // demo.js: examples aren't theirs
+  const show=syncNudgeLoaded&&!syncEnabled()&&syncNudgeDue(own,firstRunAt,Date.now())&&Date.now()-later>SYNC_NUDGE_SNOOZE;
   if(show&&!bar.dataset.drawn){
     bar.dataset.drawn='1';
     $('syncNudgeText').textContent=isDesktopApp
@@ -66,8 +68,6 @@ function drawSyncNudge(){
 }
 $('syncNudgeBtn').addEventListener('click',function(){ openSettingsAt(null,'syncSection'); });
 $('syncNudgeLater').addEventListener('click',function(){ try{ localStorage.setItem(SYNC_NUDGE_KEY,String(Date.now())); }catch(e){} drawSyncNudge(); });
-// the welcome card's choices close it: the bar can show from then on
-['welcomeTasksBtn','welcomeAiBtn'].forEach(function(id){ const b=$(id); if(b)b.addEventListener('click',drawSyncNudge); });
 
 /* ── Agent tab: an AI, or not yet ── */
 // wiring.js keeps window.agentAiReady current (any cloud AI switched on and able to run); the local model counts too
