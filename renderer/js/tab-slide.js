@@ -1,5 +1,9 @@
 /* Sideways between tabs: drag a finger left or right on a phone, or scroll sideways on a trackpad, and the tab
-   follows the move, then glides out while the one beside it glides in. Let go early and it settles back.
+   follows the move with the one beside it riding in right behind it, the two moving as one strip. Let go early
+   and they settle back. Tapping a tab, or dropping the bar's pill on one, slides the same way.
+   How: the page leaving is kept as a picture (a view transition) while the tab really changes underneath, so
+   both can be on screen at once; a drag that is let go early changes the tab back. Where the app can't do
+   that, or leaving Finance (which closes behind you), the page slides out and the next one glides in after.
    The tabs go in the order the bar shows them, skipping any switched off in Settings > Tabs; nothing wraps
    round at either end. Things that scroll sideways themselves (a table, the option cards, the tab bar) and
    boxes you type in keep their own drag. On a phone, Home's chat keeps its own swipe to the lists (home.js);
@@ -28,7 +32,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { tabSlide
 
 if (typeof document !== 'undefined') (function(){
   const GLIDE='cubic-bezier(.22,1,.36,1)';
+  const VT=typeof document.startViewTransition==='function', root=document.documentElement;
   let busy=false, anims=[], at=0; // at: where the page sits now, in px off its place
+  let s=null, passing=false;      // s: the two-page slide under way; passing: a tab click of our own, let through
   function calm(){ return typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion:reduce)').matches; }
   function shown(){ return [].filter.call(document.querySelectorAll(TAB_SLIDE_PAGES),function(n){ return !n.hidden; }); }
   function tabBtns(){ return [].filter.call(document.querySelectorAll('.tabs .tab'),function(b){ return !b.hidden&&!b.classList.contains('tab-off'); }); }
@@ -54,12 +60,13 @@ if (typeof document !== 'undefined') (function(){
     return true;
   }
   function stopAnims(){ anims.forEach(function(a){ try{ a.cancel(); }catch(e){} }); anims=[]; }
-  function place(x){
+  // dim: fade as it goes (only where there is no tab that way; a page with a neighbour stays solid)
+  function place(x,dim){
     at=x;
-    shown().forEach(function(n){ n.style.transform=x?'translate3d('+x+'px,0,0)':''; n.style.opacity=x?String(fade(x)):''; n.style.willChange=x?'transform,opacity':''; });
-    document.documentElement.classList.toggle('tab-sliding',!!x);
+    shown().forEach(function(n){ n.style.transform=x?'translate3d('+x+'px,0,0)':''; n.style.opacity=x&&dim?String(fade(x)):''; n.style.willChange=x?'transform,opacity':''; });
+    if(!s)root.classList.toggle('tab-sliding',!!x);
   }
-  function rest(){ if(!at)document.documentElement.classList.remove('tab-sliding'); }
+  function rest(){ if(!at&&!s)root.classList.remove('tab-sliding'); }
   // run fn once these have played; the timer is for a window that isn't showing, where nothing plays to its end
   function after(list,ms,fn){
     let done=false; const go=function(){ if(done)return; done=true; fn(); };
@@ -67,24 +74,105 @@ if (typeof document !== 'undefined') (function(){
     list[list.length-1].onfinish=go; list[list.length-1].oncancel=function(){ done=true; }; setTimeout(go,ms+80);
   }
   function open(btn){
-    // on a phone the Home tab's button opens the chat; coming in sideways lands on its lists, the pane beside the tabs
-    if(btn.id==='tabHome'&&homePhone()){ document.body.classList.add('home-dash'); switchTab('home'); window.scrollTo(0,0); }
-    else btn.click();
+    passing=true;
+    try{
+      // on a phone the Home tab's button opens the chat; coming in sideways lands on its lists, the pane beside the tabs
+      if(btn.id==='tabHome'&&homePhone()){ document.body.classList.add('home-dash'); switchTab('home'); window.scrollTo(0,0); }
+      else btn.click();
+    }finally{ passing=false; }
   }
   // not far enough: back to where it was
   function back(){
-    const x=at; place(0); if(!x||calm())return;
+    const x=at, dim=shown().some(function(n){ return n.style.opacity!==''; }); place(0); if(!x||calm())return;
     document.documentElement.classList.add('tab-sliding');
-    anims=shown().map(function(n){ return n.animate([{transform:'translate3d('+x+'px,0,0)',opacity:fade(x)},{transform:'translate3d(0,0,0)',opacity:1}],{duration:260,easing:GLIDE}); });
+    anims=shown().map(function(n){ return n.animate([{transform:'translate3d('+x+'px,0,0)',opacity:dim?fade(x):1},{transform:'translate3d(0,0,0)',opacity:1}],{duration:260,easing:GLIDE}); });
     after(anims,260,rest);
   }
-  // the rest of the way out, the other tab, and that one in from the far side
+
+  /* the two pages as one strip */
+  function unname(){ [].forEach.call(document.querySelectorAll(TAB_SLIDE_PAGES),function(n){ n.style.viewTransitionName=''; }); }
+  function name(kind){ const l=shown(); l.forEach(function(n,i){ n.style.viewTransitionName='tab-'+kind+'-'+i; }); return l.length; }
+  function px(x){ return 'translate3d('+x+'px,0,0)'; }
+  // move one side's pictures from a to b; held still (to follow a finger) when hold is set
+  function run(me,side,a,b,ms,ease,hold){
+    const out=[], n=side==='out'?me.nOut:me.nIn;
+    for(let i=0;i<n;i++){
+      const an=root.animate([{transform:px(a)},{transform:px(b)}],{duration:ms,easing:ease,fill:'both',pseudoElement:'::view-transition-'+(side==='out'?'old':'new')+'(tab-'+side+'-'+i+')'});
+      if(hold)an.pause();
+      out.push(an);
+    }
+    return out;
+  }
+  function scrub(me){ me.anims.forEach(function(a){ try{ a.currentTime=me.p*1000; }catch(e){} }); }
+  // a drag let go early: the tab it came from is the tab again
+  function revert(me){
+    if(me.reverted)return; me.reverted=true;
+    unname(); open(me.from); window.scrollTo(0,me.y0);
+  }
+  // let go: the rest of the way across, or back to where it started
+  function settle(me){
+    const W=me.W, d=me.dir, yes=me.end.commit, held=me.anims;
+    const a=run(me,'out',-d*W*me.p,yes?-d*W:0,yes?280:240,GLIDE), b=run(me,'in',d*W*(1-me.p),yes?0:d*W,yes?280:240,GLIDE);
+    me.anims=a.concat(b); held.forEach(function(h){ try{ h.cancel(); }catch(e){} });
+    if(!yes)after(me.anims,240,function(){ revert(me); try{ me.vt.skipTransition(); }catch(e){} });
+  }
+  // start it. follow: a finger is on it, so the pages wait where the finger is; tap: the tab's own button was pressed
+  function begin(dir,btn,follow,tap){
+    const b=tabBtns(), from=b.filter(function(x){ return x.classList.contains('active'); })[0];
+    stopAnims();
+    const me=s={dir:dir,btn:btn,from:from,y0:window.scrollY,W:innerWidth,x0:at,p:0,follow:follow,ready:false,dead:false,end:null,reverted:false,anims:[],nOut:name('out'),nIn:0};
+    busy=true; root.classList.add('tab-sliding');
+    me.vt=document.startViewTransition(function(){
+      me.called=true; place(0); unname();
+      if(tap){ passing=true; try{ btn.click(); }finally{ passing=false; } } else open(btn);
+      me.nIn=name('in');
+    });
+    me.vt.ready.then(function(){
+      const W=me.W, d=dir;
+      // the page leaving was caught wherever the drag had left it (x0), so both start from there
+      me.anims=follow?run(me,'out',0,-d*W,1000,'linear',true).concat(run(me,'in',d*W,0,1000,'linear',true))
+                     :run(me,'out',0,-d*W-me.x0,320,GLIDE).concat(run(me,'in',d*W+me.x0,0,320,GLIDE));
+      me.ready=true;
+      if(follow){ scrub(me); if(me.end)settle(me); }
+    }).catch(function(){});
+    const done=function(){
+      me.dead=true; unname();
+      me.anims.forEach(function(a){ try{ a.cancel(); }catch(e){} });
+      if(me.end&&!me.end.commit)revert(me);
+      if(s===me){ s=null; busy=false; root.classList.remove('tab-sliding'); }
+    };
+    me.vt.finished.then(done,done);
+    // a window that isn't being drawn never gets as far as changing the tab: change it without the slide
+    setTimeout(function(){ if(!me.called){ try{ me.vt.skipTransition(); }catch(e){} } },300);
+    return me;
+  }
+  function release(me,commit){
+    me.end={commit:commit};
+    if(me.dead){ if(!commit)revert(me); return; }
+    if(me.ready)settle(me);
+  }
+  function smooth(){ return VT&&!calm()&&!document.hidden; }
+  // a tab's button (a tap, or the pill dropped on it): the same slide, towards the side that tab is on
+  const bar=document.querySelector('.tabs');
+  if(bar)bar.addEventListener('click',function(e){
+    if(passing)return;
+    const btn=e.target.closest&&e.target.closest('.tab'); if(!btn)return;
+    if(s&&s.end&&!s.end.commit){ e.stopImmediatePropagation(); e.preventDefault(); return; } // settling back to its own tab
+    if(busy||!smooth()||btn.classList.contains('active'))return;
+    const b=tabBtns(), i=b.indexOf(btn), a=b.indexOf(b.filter(function(x){ return x.classList.contains('active'); })[0]);
+    if(i<0||a<0)return;
+    e.stopImmediatePropagation();
+    begin(i>a?1:-1,btn,false,true);
+  },true);
+
+  // let go far enough with no second page on screen: the rest of the way out, the other tab, and that one in from the far side
   function slide(dir,btn){
+    if(smooth()){ begin(dir,btn,false); return; }
     const x=at, off=Math.min(96,innerWidth*0.24);
     place(0);
     if(calm()){ open(btn); return; }
     busy=true; document.documentElement.classList.add('tab-sliding');
-    const out=shown().map(function(n){ return n.animate([{transform:'translate3d('+x+'px,0,0)',opacity:fade(x)},{transform:'translate3d('+(x-dir*off)+'px,0,0)',opacity:0}],{duration:110,easing:'ease-in',fill:'forwards'}); });
+    const out=shown().map(function(n){ return n.animate([{transform:'translate3d('+x+'px,0,0)',opacity:1},{transform:'translate3d('+(x-dir*off)+'px,0,0)',opacity:0}],{duration:110,easing:'ease-in',fill:'forwards'}); });
     const then=function(){
       out.forEach(function(a){ a.cancel(); });
       busy=false; open(btn);
@@ -95,32 +183,45 @@ if (typeof document !== 'undefined') (function(){
   }
   // where the page sits for a move of dx: with it, or dragging its feet where there is no tab that way
   function pull(dx){ return target(dx<0?1:-1)?dx:dx*0.22; }
+  function drag(dx){ place(pull(dx),!target(dx<0?1:-1)); }
 
-  /* a finger */
+  /* a finger. The move and the lift are listened for on the thing touched: changing the tab mid-drag can redraw
+     it off the page, and a touch only keeps reporting to where it began. */
   let t=null;
-  document.addEventListener('touchstart',function(e){
-    t=null;
-    if(e.touches.length!==1||!mayStart(e.target))return;
-    t={x:e.touches[0].clientX,y:e.touches[0].clientY,at:e.timeStamp,on:false};
-  },{passive:true});
-  document.addEventListener('touchmove',function(e){
+  const EV=['touchmove','touchend','touchcancel'];
+  function drop(){ if(t&&t.el)EV.forEach(function(k){ t.el.removeEventListener(k,onTouch); }); t=null; }
+  function giveUp(){ if(t&&t.s)release(t.s,false); else if(t&&t.on)back(); drop(); }
+  function onTouch(e){
     if(!t)return;
-    if(e.touches.length!==1){ if(t.on)back(); t=null; return; }
-    const dx=e.touches[0].clientX-t.x, dy=e.touches[0].clientY-t.y;
-    if(!t.on){
-      const s=tabSlideSideways(dx,dy); if(s===null)return;
-      const noteDrag=typeof ideaUI!=='undefined'&&ideaUI&&ideaUI.drag;
-      if(!s||noteDrag||(homeLists()&&dx>0)){ t=null; return; } // up and down scrolls; from Home's lists a swipe right is home.js's, back to the chat
-      t.on=true; stopAnims();
+    if(e.type==='touchcancel'){ giveUp(); return; }
+    if(e.type==='touchmove'){
+      if(e.touches.length!==1){ giveUp(); return; }
+      const dx=e.touches[0].clientX-t.x, dy=e.touches[0].clientY-t.y;
+      if(!t.on){
+        const sw=tabSlideSideways(dx,dy); if(sw===null)return;
+        const noteDrag=typeof ideaUI!=='undefined'&&ideaUI&&ideaUI.drag;
+        if(!sw||noteDrag||(homeLists()&&dx>0)||busy){ drop(); return; } // up and down scrolls; from Home's lists a swipe right is home.js's, back to the chat
+        t.on=true; t.dir=dx<0?1:-1; stopAnims();
+        const btn=target(t.dir);
+        if(btn&&smooth()&&state.activeTab!=='finance')t.s=begin(t.dir,btn,true); // leaving Finance closes it, so that waits for the finger to lift
+      }
+      if(t.s){ t.s.p=Math.max(0,Math.min(1,-dx*t.dir/t.s.W)); if(t.s.ready&&!t.s.dead)scrub(t.s); }
+      else drag(dx);
+      return;
     }
-    place(pull(dx));
+    if(!t.on){ drop(); return; }
+    const dx=e.changedTouches[0].clientX-t.x, ms=e.timeStamp-t.at, me=t.s, dir=me?t.dir:(dx<0?1:-1), btn=me?me.btn:target(dir);
+    drop();
+    const yes=!!btn&&tabSlideCommits(dx,ms,innerWidth)&&(dx<0?1:-1)===dir;
+    if(yes&&typeof buzz==='function')buzz('tap');
+    if(me)release(me,yes); else if(yes)slide(dir,btn); else back();
+  }
+  document.addEventListener('touchstart',function(e){
+    drop();
+    if(e.touches.length!==1||!mayStart(e.target))return;
+    t={x:e.touches[0].clientX,y:e.touches[0].clientY,at:e.timeStamp,on:false,el:e.target,s:null,dir:0};
+    EV.forEach(function(k){ t.el.addEventListener(k,onTouch,{passive:true}); });
   },{passive:true});
-  document.addEventListener('touchend',function(e){
-    if(!t||!t.on){ t=null; return; }
-    const dx=e.changedTouches[0].clientX-t.x, dir=dx<0?1:-1, btn=target(dir), ms=e.timeStamp-t.at; t=null;
-    if(btn&&tabSlideCommits(dx,ms,innerWidth)){ if(typeof buzz==='function')buzz('tap'); slide(dir,btn); } else back();
-  },{passive:true});
-  document.addEventListener('touchcancel',function(){ if(t&&t.on)back(); t=null; },{passive:true});
 
   /* two fingers on a trackpad (or a sideways wheel) */
   let acc=0, idle=null, lock=false, lockT=null;
@@ -133,7 +234,7 @@ if (typeof document !== 'undefined') (function(){
     acc+=e.deltaX*(e.deltaMode===1?40:1);
     clearTimeout(idle);
     const dir=acc>0?1:-1, btn=target(dir);
-    place(pull(-acc));
+    if(!(btn&&smooth()))drag(-acc); // with a tab that way the page waits, then both slide across together
     if(btn&&Math.abs(acc)>=90){ acc=0; lock=true; relock(); slide(dir,btn); return; }
     idle=setTimeout(function(){ acc=0; back(); },130);
   },{passive:true});
