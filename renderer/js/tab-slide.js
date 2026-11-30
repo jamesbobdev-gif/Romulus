@@ -28,7 +28,14 @@ function tabSlideCommits(dx,ms,width){
   const ax=Math.abs(dx);
   return ax>=Math.min(110,width*0.28)||(ax>=28&&ms>0&&ax/ms>=0.45);
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { tabSlideNext, tabSlideSideways, tabSlideCommits };
+// how far sideways a wheel move goes (0: it is an up and down scroll). Holding Shift turns a plain mouse
+// wheel sideways; some browsers hand that over as a sideways move already, some still as up and down.
+function tabSlideWheel(dx,dy,shift){
+  dx=+dx||0; dy=+dy||0;
+  if(shift)return Math.abs(dx)>=Math.abs(dy)?dx:dy;
+  return Math.abs(dx)>Math.abs(dy)?dx:0;
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { tabSlideNext, tabSlideSideways, tabSlideCommits, tabSlideWheel };
 
 if (typeof document !== 'undefined') (function(){
   const GLIDE='cubic-bezier(.22,1,.36,1)';
@@ -223,15 +230,16 @@ if (typeof document !== 'undefined') (function(){
     EV.forEach(function(k){ t.el.addEventListener(k,onTouch,{passive:true}); });
   },{passive:true});
 
-  /* two fingers on a trackpad (or a sideways wheel) */
+  /* two fingers on a trackpad, a sideways wheel, or Shift and a plain mouse wheel */
   let acc=0, idle=null, lock=false, lockT=null;
   function relock(){ clearTimeout(lockT); lockT=setTimeout(function(){ lock=false; },180); }
   document.addEventListener('wheel',function(e){
-    if(e.ctrlKey||e.shiftKey||e.metaKey||e.defaultPrevented||Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;
+    const wx=tabSlideWheel(e.deltaX,e.deltaY,e.shiftKey);
+    if(e.ctrlKey||e.metaKey||e.defaultPrevented||!wx)return;
     if(lock){ relock(); return; } // the tail of the scroll that just changed the tab
     if(!mayStart(e.target))return;
     if(!acc)stopAnims();
-    acc+=e.deltaX*(e.deltaMode===1?40:1);
+    acc+=wx*(e.deltaMode===1?40:1);
     clearTimeout(idle);
     const dir=acc>0?1:-1, btn=target(dir);
     if(!(btn&&smooth()))drag(-acc); // with a tab that way the page waits, then both slide across together
