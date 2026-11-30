@@ -590,11 +590,12 @@ html.tab-sliding{overflow-x:clip}
   .tabs:not(.dragging) .tab.active .tab-ico .ti-d,.tabs:not(.dragging) .tab.active .tab-ico .ti-k,.tabs.dragging .tab.drag-over .tab-ico .ti-d,.tabs.dragging .tab.drag-over .tab-ico .ti-k{stroke:var(--chip)}
   .tab.busy{padding-right:6px}
   .tab.busy::after{top:9px;right:calc(50% - 17px);margin-top:0}
-  .nav-round{display:flex;align-items:center;justify-content:center;position:fixed;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:7;width:48px;height:48px;padding:0;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);color:var(--muted);box-shadow:0 6px 22px rgba(0,0,0,.16);cursor:pointer}
-  main{padding-top:calc(68px + env(safe-area-inset-top));padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+  .nav-round{display:flex;align-items:center;justify-content:center;position:fixed;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:7;width:38px;height:38px;padding:0;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);color:var(--muted);box-shadow:0 6px 22px rgba(0,0,0,.16);cursor:pointer}
+  .nav-round svg{width:17px;height:17px}
+  main{padding-top:calc(58px + env(safe-area-inset-top));padding-bottom:calc(120px + env(safe-area-inset-bottom))}
   main>.top{display:none}
   body.settings-open main{padding-top:calc(20px + env(safe-area-inset-top))} /* the round button is away while Settings is open */
-  body::before{content:'';position:fixed;left:0;right:0;top:0;z-index:5;height:calc(84px + env(safe-area-inset-top));background:linear-gradient(var(--bg) 30%,transparent);pointer-events:none}
+  body::before{content:'';position:fixed;left:0;right:0;top:0;z-index:5;height:calc(72px + env(safe-area-inset-top));background:linear-gradient(var(--bg) 30%,transparent);pointer-events:none}
   body:has(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):focus,textarea:focus,[contenteditable]:focus) .tabs{display:none}
   .wake-bubble,body .idea-note{bottom:calc(92px + env(safe-area-inset-bottom))}
 }
