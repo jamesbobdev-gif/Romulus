@@ -1,7 +1,8 @@
 /* One structured answer about his email: the mail work that isn't an Agent task (dates from Gmail, Finance
    receipts, the morning look-ahead, mail triggers).
-   His own model (deps.local, Ollama) is asked first when it is set up and answers, so the email stays on his
-   machines. Only when it isn't there, or gives nothing usable, do his cloud AIs get it, in his order
+   His own model is asked first, so the email stays on his machines: straight at its address (deps.local,
+   Ollama) when that answers, else through its own computer when that one is the worker (deps.relay,
+   agent/ask-relay.js). Only when it isn't there, or gives nothing usable, do his cloud AIs get it, in his order
    (Settings → AI connections); the first that gives back JSON wins. Two things stop that hand-over:
    - cfg.mailEvents.localOnly ("Keep email on my own computer"): no email text goes to a cloud AI at all
    - opts.localOnly: this one call never does (Finance receipts)
@@ -38,31 +39,30 @@ async function localUp(local, fetch) {
 }
 
 /* messages = [system, user], schema = what the answer must look like → the answer as a JSON string.
-   deps: {fetch, order: cloud AIs in his order, local: {url, model} | null, claudeJson(messages, schema, opts) → JSON string,
-   onAnswer(name): optional, told who answered}. opts.localOnly: never a cloud AI. Throws when none answered */
+   deps: {fetch, order: cloud AIs in his order, local: {url, model} | null, relay({text, format}) → text, or null when no
+   worker is up, claudeJson(messages, schema, opts) → JSON string, onAnswer(name): optional, told who answered}. opts.localOnly: never a cloud AI. Throws when none answered */
 async function askJson(cfg, messages, schema, deps, opts = {}) {
   const home = !!opts.localOnly || localOnly(cfg);
   const told = (name) => { if (typeof deps.onAnswer === 'function') { try { deps.onAnswer(name); } catch (e) {} } };
-  const tried = [];
-  if (deps.local) {
-    if (!(await localUp(deps.local, deps.fetch))) tried.push('Lupa: couldn’t be reached');
-    else {
-      try {
-        const raw = await overlayAsk.callOne({ id: 'local', how: 'ollama' }, cfg, { text: promptText(messages, schema), format: schema }, deps);
-        const j = pickJson(raw);
-        if (j) { told('Lupa'); return JSON.stringify(j); }
-        tried.push('Lupa: no JSON in its answer');
-      } catch (e) { tried.push('Lupa: ' + String(e && e.message || e).slice(0, 160)); }
-    }
-  }
-  if (home) throw new Error(deps.local ? tried.join(' · ') + ' (email is kept on your own computer, so no cloud AI was asked)' : NO_LOCAL);
+  const tried = [], text = promptText(messages, schema);
+  const direct = !!deps.local && await localUp(deps.local, deps.fetch);
+  if (direct || deps.relay) {
+    try {
+      const raw = direct ? await overlayAsk.callOne({ id: 'local', how: 'ollama' }, cfg, { text, format: schema }, deps)
+        : await deps.relay({ text, format: schema });
+      const j = pickJson(raw);
+      if (j) { told('Lupa'); return JSON.stringify(j); }
+      tried.push('Lupa: no JSON in its answer');
+    } catch (e) { tried.push('Lupa: ' + String(e && e.message || e).slice(0, 160)); }
+  } else if (deps.local) tried.push('Lupa: couldn’t be reached');
+  if (home) throw new Error(tried.length ? tried.join(' · ') + ' (email is kept on your own computer, so no cloud AI was asked)' : NO_LOCAL);
   const steps = overlayAsk.plan(cfg, { lane: 'cloud', order: deps.order || [] });
   if (!steps.length && !tried.length) throw new Error('no AI is connected: turn one on in Settings → AI connections');
   for (const step of steps) {
     const name = providers.NAMES[step.id] || step.id;
     try {
       const raw = step.how === 'claude-cli' ? await deps.claudeJson(messages, schema, opts)
-        : await overlayAsk.callOne(step, cfg, { text: promptText(messages, schema), maxTokens: 8000 }, deps);
+        : await overlayAsk.callOne(step, cfg, { text, maxTokens: 8000 }, deps);
       const j = pickJson(raw);
       if (j) { told(name); return JSON.stringify(j); }
       tried.push(name + ': no JSON in its answer');

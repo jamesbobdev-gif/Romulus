@@ -30,6 +30,7 @@ function freshWorker(doc, now = Date.now(), within = FRESH_MS) {
   const d = doc.doing && typeof doc.doing === 'object' ? doc.doing : null;
   return { name: String(doc.name || doc.host || 'the local model').slice(0, 60), model: String(doc.model || '').slice(0, 80),
     host: String(doc.host || '').slice(0, 60), busy: !!doc.busy, at: Number(doc.at),
+    ...(doc.asks ? { asks: true } : {}), // it answers questions left for its model (agent/ask-relay.js)
     ...(d ? { doing: { what: String(d.what || '').slice(0, 60), title: String(d.title || '').slice(0, 80) } } : {}) };
 }
 // quiet, but heard from within GRACE_MS: {…the worker, quiet: true}, else null (pure, for tests)
@@ -41,7 +42,7 @@ function returningWorker(doc, now = Date.now()) {
 // stats: how its runs went lately (agent/run-log.js summary), so his other computers can see it
 // doing: what it's on right now (agent/local-lane.js nowDoing); version: the app it runs
 const heartbeat = ({ name, model, busy, stats, doing, version, actions }, now = Date.now()) =>
-  ({ v: 1, at: now, name: String(name || os.hostname()).slice(0, 60), model: String(model || '').slice(0, 80), host: os.hostname().slice(0, 60), busy: !!busy,
+  ({ v: 1, at: now, name: String(name || os.hostname()).slice(0, 60), model: String(model || '').slice(0, 80), host: os.hostname().slice(0, 60), busy: !!busy, asks: 1,
     ...(doing ? { doing } : {}), ...(version ? { version: String(version).slice(0, 20) } : {}), ...(stats ? { stats } : {}),
     ...(actions && actions.length ? { actions: actionsForBeat(actions) } : {}) });
 

@@ -200,6 +200,14 @@ if (!gotLock) {
       beatTimer = setTimeout(beat, workerMod.nextBeatIn(ok, beatFails));
     };
     setTimeout(beat, 5 * 1000);
+    // and it answers the questions his other computers leave for its model (agent/ask-relay.js: his email, read at home)
+    const askRelay = require('./agent/ask-relay'), aiJsonAsk = require('./agent/ai-json'), overlayAsk = require('./agent/overlay-ask');
+    setInterval(() => {
+      const cfg = readConfig(), local = aiJsonAsk.localOf(cfg);
+      if (!workerMod.isWorker(cfg) || !local) return;
+      askRelay.serve(require('./agent/supabase').channel(cfg), (q) => overlayAsk.callOne({ id: 'local', how: 'ollama' }, cfg, { text: q.text, format: q.format || undefined }, { fetch, local }), { log: agentLog })
+        .then((n) => { if (n) agentLog('asks: answered ' + n + ' for another computer'); });
+    }, askRelay.SERVE_MS);
     // waking from sleep: say it's there now (the local model's computer), or look for it now (the others),
     // rather than up to two minutes later
     powerMonitor.on('resume', () => { setTimeout(() => { beat(); workerMod.lookAgain(); refreshSituation(); }, 3000); });

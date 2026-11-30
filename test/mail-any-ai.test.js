@@ -186,3 +186,16 @@ test('localOf: a model that is set up and on', () => {
   assert.strictEqual(localOf({ localModel: { url: 'http://x:1', model: 'm', enabled: false } }), null);
   assert.strictEqual(localOf({}), null);
 });
+
+test('a local model on another computer is asked through the relay, before any cloud AI', async () => {
+  const cfg = { ai: { geminiKey: 'g' } }, asked = [];
+  const cloud = async () => { throw new Error('a cloud AI was asked'); };
+  const relay = async (q) => { asked.push(q); return '{"events":[]}'; };
+  assert.strictEqual(await askJson(cfg, messages, schema, { fetch: cloud, order: ['gemini'], local: null, relay }, { localOnly: true }), '{"events":[]}');
+  assert.deepStrictEqual(asked[0].format, schema);
+  // an address that no longer answers: the relay, not the cloud
+  const down = async (url) => { if (url.startsWith(local.url)) throw new Error('fetch failed'); throw new Error('a cloud AI was asked'); };
+  assert.strictEqual(await askJson(cfg, messages, schema, { fetch: down, order: ['gemini'], local, relay }), '{"events":[]}');
+  // the relay failing with email kept home: nobody else is asked
+  await assert.rejects(askJson(cfg, messages, schema, { fetch: cloud, order: ['gemini'], relay: async () => { throw new Error('no answer in 6 minutes'); } }, { localOnly: true }), /no answer in 6 minutes.*no cloud AI was asked/);
+});
