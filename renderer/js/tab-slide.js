@@ -263,7 +263,7 @@ if (typeof document !== 'undefined') (function(){
     if(me)release(me,yes); else if(yes)slide(dir,btn); else back();
   }
   document.addEventListener('touchstart',function(e){
-    drop();
+    giveUp(); // a second finger landing mid-drag: let the slide go back, or it waits for ever and no swipe starts again
     if(e.touches.length!==1||!mayStart(e.target))return;
     t={x:e.touches[0].clientX,y:e.touches[0].clientY,at:e.timeStamp,on:false,el:e.target,s:null,dir:0};
     EV.forEach(function(k){ t.el.addEventListener(k,onTouch,{passive:true}); });
