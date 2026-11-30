@@ -3,7 +3,7 @@
      human.png  the To do tab, the whole list
      agent.png  the Agent tab, one task opened to the Agent's question
    Each is the full page at the app's width, saved to docs/images/ and site/img/.
-   `node scripts/demo/build.js && npx electron scripts/demo/shots.js` (npm run demo:shots). */
+   `node scripts/demo/build.js && npx electron scripts/demo/shots.js` (npm run demo:shots). The window is drawn off screen. */
 'use strict';
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs');
@@ -21,9 +21,8 @@ const W = 660, MAX_H = 1500;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
-  const win = new BrowserWindow({ width: W, height: 900, useContentSize: true, resizable: false, show: true, backgroundColor: '#FBFBFA', title: 'Romulus shots', webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false /* keeps painting behind other windows */ } });
+  const win = new BrowserWindow({ width: W, height: 900, useContentSize: true, resizable: false, show: false, backgroundColor: '#FBFBFA', title: 'Romulus shots', webPreferences: { contextIsolation: true, sandbox: true, offscreen: true /* a capture works with no display */, backgroundThrottling: false } });
   await win.loadFile(path.join(BUILD, 'index.html'));
-  win.moveTop(); win.focus();
   win.webContents.on('console-message', (_e, level, msg, line, src) => { if (level >= 2) console.error('[page] ' + msg + ' (' + path.basename(src || '') + ':' + line + ')'); });
   const js = (code) => win.webContents.executeJavaScript(code, true).catch((e) => { throw new Error('in the page: ' + code.slice(0, 120) + ' → ' + e.message); });
   const waitFor = async (expr, ms) => {
@@ -50,6 +49,7 @@ async function main() {
 
   await js('document.fonts.ready.then(function(){ return true; })');
   await waitFor('state.tasks.length > 0', 15000); // init.js applies the lists after its start-up checks
+  await js('switchTab("personal")'); // the app opens on Home
   await sleep(800);
   await shot('human.png');
 
