@@ -176,6 +176,13 @@ contextBridge.exposeInMainWorld('desktop', {
   updateGetEarly: () => ipcRenderer.invoke('update:get-early'),
   updateSetEarly: (on) => ipcRenderer.invoke('update:set-early', !!on),
   onUpdateState: (cb) => ipcRenderer.on('update:state', (_event, s) => cb(s)),
+  // Chat apps (main/chat-apps.js): message Romulus from Telegram or Discord; the tokens stay in the main process
+  chatAppsStatus: () => ipcRenderer.invoke('chatapps:status'),
+  chatAppsConnect: (app, o) => ipcRenderer.invoke('chatapps:connect', app, o),
+  chatAppsDisconnect: (app) => ipcRenderer.invoke('chatapps:disconnect', app),
+  chatAppsSend: (app, text, replyTo) => ipcRenderer.invoke('chatapps:send', app, text, replyTo),
+  onChatAppsMessage: (cb) => ipcRenderer.on('chatapps:message', (_event, msg) => cb(msg)),
+  onChatAppsChanged: (cb) => ipcRenderer.on('chatapps:changed', () => cb()),
   // Speak on desktop: Windows dictation; partials stream in while listening
   voiceListen: () => ipcRenderer.invoke('voice:listen'),
   voiceStop: () => ipcRenderer.invoke('voice:stop'),

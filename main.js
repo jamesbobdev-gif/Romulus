@@ -96,6 +96,10 @@ for (const [channel, fn] of Object.entries(allHandlers)) ipcMain.handle(channel,
 const kitchenAi = require('./main/kitchen-ai');
 kitchenAi.init(ctx);
 for (const [channel, fn] of Object.entries(kitchenAi.handlers)) ipcMain.handle(channel, fn);
+// Settings: message Romulus from Telegram or Discord (main/chat-apps.js)
+const chatApps = require('./main/chat-apps');
+chatApps.init(ctx);
+for (const [channel, fn] of Object.entries(chatApps.handlers)) ipcMain.handle(channel, fn);
 // Settings: the QR code that copies his AI keys to the phone (main/phone-ai-code.js)
 const phoneAiCode = require('./main/phone-ai-code');
 phoneAiCode.init(ctx);
