@@ -1,6 +1,8 @@
 /* Sideways between tabs: drag a finger left or right on a phone, or scroll sideways on a trackpad, and the tab
    follows the move with the one beside it riding in right behind it, the two moving as one strip. Let go early
-   and they settle back. Tapping a tab, or dropping the bar's pill on one, slides the same way.
+   and they settle back, at a pace that fits how far is left to go. Tapping a tab, dropping the bar's pill on
+   one, or scrolling sideways does not send the page across the screen: a whole screen moving at once makes
+   some people feel sick. The page leaving fades as it moves a little way, and the next fades in after it.
    How: the page leaving is kept as a picture (a view transition) while the tab really changes underneath, so
    both can be on screen at once; a drag that is let go early changes the tab back. Where the app can't do
    that, or leaving Finance (which closes behind you), the page slides out and the next one glides in after.
@@ -36,11 +38,18 @@ function tabSlideWheel(dx,dy,shift){
   if(shift)return Math.abs(dx)>=Math.abs(dy)?dx:dy;
   return Math.abs(dx)>Math.abs(dy)?dx:0;
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { tabSlideNext, tabSlideSideways, tabSlideCommits, tabSlideWheel };
+// how long the pages take to settle once the finger lifts, by the share of the width still to go (0 to 1):
+// a short way is quick, a long way is given the time to cross without a lurch
+function tabSlideSettleMs(left){
+  return Math.round(200+180*Math.max(0,Math.min(1,+left||0)));
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { tabSlideNext, tabSlideSideways, tabSlideCommits, tabSlideWheel, tabSlideSettleMs };
 
 if (typeof document !== 'undefined') (function(){
   const GLIDE='cubic-bezier(.22,1,.36,1)';
-  const MS_ACROSS=190, MS_BACK=170; // how long the slide takes once let go: across to the next tab, or back to this one
+  const MS_ACROSS=190, MS_BACK=170; // where the two pages can't ride together: across to the next tab, or back to this one
+  const SETTLE='cubic-bezier(.33,1,.68,1)'; // after a finger: sets off at the finger's pace and slows evenly, no jump at the start
+  const SOFT='cubic-bezier(.2,0,0,1)', MS_SWAP=260, SWAP_PX=32; // a tap or a scroll: a short move with a fade, starting and ending gently
   const VT=typeof document.startViewTransition==='function', root=document.documentElement;
   let busy=false, anims=[], at=0; // at: where the page sits now, in px off its place
   let s=null, passing=false;      // s: the two-page slide under way; passing: a tab click of our own, let through
@@ -94,7 +103,7 @@ if (typeof document !== 'undefined') (function(){
   function back(){
     const x=at, dim=shown().some(function(n){ return n.style.opacity!==''; }); place(0); if(!x||calm())return;
     document.documentElement.classList.add('tab-sliding');
-    anims=shown().map(function(n){ return n.animate([{transform:'translate3d('+x+'px,0,0)',opacity:dim?fade(x):1},{transform:'translate3d(0,0,0)',opacity:1}],{duration:MS_BACK,easing:GLIDE}); });
+    anims=shown().map(function(n){ return n.animate([{transform:'translate3d('+x+'px,0,0)',opacity:dim?fade(x):1},{transform:'translate3d(0,0,0)',opacity:1}],{duration:MS_BACK,easing:SETTLE}); });
     after(anims,MS_BACK,rest);
   }
 
@@ -117,6 +126,16 @@ if (typeof document !== 'undefined') (function(){
       if(hold)an.pause();
       out.push(an);
     }
+    return out;
+  }
+  // a tap or a sideways scroll: neither page crosses the screen. The one leaving fades out as it moves a little way,
+  // then the next fades in over the last of that way
+  function swap(me){
+    const d=me.dir, off=Math.min(SWAP_PX,me.W*0.08), out=[];
+    [['out','old',me.nOut,[{transform:px(0),opacity:1},{opacity:0,offset:.35},{transform:px(-d*off),opacity:0}]],
+     ['in','new',me.nIn,[{transform:px(d*off),opacity:0},{opacity:0,offset:.3},{transform:px(0),opacity:1}]]].forEach(function(k){
+      for(let i=0;i<k[2];i++)out.push(root.animate(k[3],{duration:MS_SWAP,easing:SOFT,fill:'both',pseudoElement:'::view-transition-'+k[1]+'(tab-'+k[0]+'-'+i+')'}));
+    });
     return out;
   }
   // the message box: gone by the time the chat is halfway out, back once it is halfway in (q: how far across, 0 to 1)
@@ -146,12 +165,12 @@ if (typeof document !== 'undefined') (function(){
   }
   // let go: the rest of the way across, or back to where it started
   function settle(me){
-    const W=me.W, d=me.dir, yes=me.end.commit, held=me.anims;
-    const a=run(me,'out',-d*W*me.p,yes?-d*W:0,yes?MS_ACROSS:MS_BACK,GLIDE), b=run(me,'in',d*W*(1-me.p),yes?0:d*W,yes?MS_ACROSS:MS_BACK,GLIDE);
+    const W=me.W, d=me.dir, yes=me.end.commit, held=me.anims, ms=tabSlideSettleMs(yes?1-me.p:me.p);
+    const a=run(me,'out',-d*W*me.p,yes?-d*W:0,ms,SETTLE), b=run(me,'in',d*W*(1-me.p),yes?0:d*W,ms,SETTLE);
     me.anims=a.concat(b); held.forEach(function(h){ try{ h.cancel(); }catch(e){} });
-    me.anims=runBox(me,me.p,yes?1:0,yes?MS_ACROSS:MS_BACK,GLIDE).concat(me.anims); // the pages last: after() waits on the last one
+    me.anims=runBox(me,me.p,yes?1:0,ms,SETTLE).concat(me.anims); // the pages last: after() waits on the last one
     if(yes)pillFree(); else pill(me,0,true);
-    if(!yes)after(me.anims,MS_BACK,function(){ revert(me); try{ me.vt.skipTransition(); }catch(e){} });
+    if(!yes)after(me.anims,ms,function(){ revert(me); try{ me.vt.skipTransition(); }catch(e){} });
   }
   // start it. follow: a finger is on it, so the pages wait where the finger is; tap: the tab's own button was pressed;
   // pane: no other tab, the other side of Home on a phone ('dash' its lists, 'chat' its chat)
@@ -170,10 +189,9 @@ if (typeof document !== 'undefined') (function(){
     });
     me.vt.ready.then(function(){
       const W=me.W, d=dir;
-      // the page leaving was caught wherever the drag had left it (x0), so both start from there
-      me.anims=follow?run(me,'out',0,-d*W,1000,'linear',true).concat(run(me,'in',d*W,0,1000,'linear',true))
-                     :run(me,'out',0,-d*W-me.x0,MS_ACROSS+20,GLIDE).concat(run(me,'in',d*W+me.x0,0,MS_ACROSS+20,GLIDE));
-      me.anims=me.anims.concat(follow?runBox(me,0,1,1000,'linear',true):runBox(me,0,1,MS_ACROSS+20,GLIDE));
+      // under a finger the two ride across with it; with no finger on them they change over where they are
+      me.anims=follow?run(me,'out',0,-d*W,1000,'linear',true).concat(run(me,'in',d*W,0,1000,'linear',true)):swap(me);
+      me.anims=me.anims.concat(follow?runBox(me,0,1,1000,'linear',true):runBox(me,0,1,MS_SWAP,SOFT));
       me.ready=true;
       if(follow){ scrub(me); if(me.end)settle(me); }
     }).catch(function(){});
@@ -281,7 +299,7 @@ if (typeof document !== 'undefined') (function(){
     acc+=wx*(e.deltaMode===1?40:1);
     clearTimeout(idle);
     const dir=acc>0?1:-1, btn=target(dir);
-    if(!(btn&&smooth()))drag(-acc); // with a tab that way the page waits, then both slide across together
+    if(!(btn&&smooth()))drag(-acc); // with a tab that way the page waits, then the two change over where they sit
     if(btn&&Math.abs(acc)>=50){ acc=0; lock=true; relock(); slide(dir,btn); return; }
     idle=setTimeout(function(){ acc=0; back(); },130);
   },{passive:true});

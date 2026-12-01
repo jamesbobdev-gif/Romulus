@@ -1,7 +1,16 @@
 // The sideways move between tabs (renderer/js/tab-slide.js): which tab it lands on, and when a move counts.
 const test = require('node:test');
 const assert = require('node:assert');
-const { tabSlideNext, tabSlideSideways, tabSlideCommits, tabSlideWheel } = require('../renderer/js/tab-slide.js');
+const { tabSlideNext, tabSlideSideways, tabSlideCommits, tabSlideWheel, tabSlideSettleMs } = require('../renderer/js/tab-slide.js');
+
+test('the pages take longer to settle the further they have left to go, and never whip across', () => {
+  assert.strictEqual(tabSlideSettleMs(0), 200);
+  assert.strictEqual(tabSlideSettleMs(1), 380);
+  assert.ok(tabSlideSettleMs(0.8) > tabSlideSettleMs(0.2));
+  assert.strictEqual(tabSlideSettleMs(5), 380); // never more than the whole width
+  assert.strictEqual(tabSlideSettleMs(-1), 200);
+  assert.strictEqual(tabSlideSettleMs(undefined), 200);
+});
 
 test('a wheel goes sideways on a trackpad, or with Shift held on a plain mouse', () => {
   assert.strictEqual(tabSlideWheel(40, 5, false), 40);
