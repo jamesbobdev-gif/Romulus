@@ -39,7 +39,7 @@ function status() {
   const c = readConfig(), all = saved(c);
   const row = (a) => { const s = all[a.id] || {}; return { id: a.id, name: a.name, group: a.group || 'Yours', about: a.about || '', final: !!a.final, auth: a.auth || (a.custom ? 'either' : 'browser'),
     tokenHint: a.tokenHint || '', custom: !!a.custom, connected: isOn(s), changes: !!s.changes, problem: s.broken ? 'Its sign-in ran out. Connect it again.' : '',
-    local: !!a.local, dir: a.local && isOn(s) ? String(s.dir || '') : '' }; };
+    local: !!a.local, dir: a.local && isOn(s) ? String(s.dir || '') : '', code: !!(a.local && s.code) }; };
   const mine = Object.keys(all).filter((id) => !catalog.byId(id) && all[id].custom).map((id) => row(appOf(id, c)));
   return { apps: [catalog.FOLDER].concat(catalog.APPS).map(row).concat(mine), viaZapier: catalog.VIA_ZAPIER.map((v) => v.name), zapier: isOn(all.zapier) };
 }
@@ -79,7 +79,7 @@ async function pickFolder(app) {
   const why = folderTools.folderProblem(dir, { home: os.homedir(), closed: closedDirs() });
   if (why) return { ok: false, error: why };
   const before = saved()[app.id];
-  save(app.id, { dir, open: true, broken: false, changes: !!(before && before.changes) });
+  save(app.id, { dir, open: true, broken: false, changes: !!(before && before.changes), code: !!(before && before.code && before.dir === dir) }); // another folder: scripts are off again until he turns them on
   agentLog('apps: the folder for the Agent is ' + path.basename(dir));
   ctx.scheduleAgentRun && ctx.scheduleAgentRun();
   return { ok: true };
@@ -134,6 +134,14 @@ handle('apps:changes', (_e, id, on) => {
   save(app.id, { changes: !!on });
   return answer({ ok: true });
 });
+// may the Agent run scripts it writes in his folder? (each one still waits for his yes: agent/folder-code.js)
+handle('apps:code', (_e, id, on) => {
+  const app = appOf(String(id || ''));
+  if (!app || !app.local || !isOn(saved()[app.id])) return answer({ ok: false });
+  save(app.id, { code: !!on });
+  agentLog('apps: scripts in his folder ' + (on ? 'on' : 'off'));
+  return answer({ ok: true });
+});
 handle('apps:test', async (_e, id) => {
   const app = appOf(String(id || ''));
   if (!app) return { ok: false, error: 'no such app' };
@@ -152,7 +160,7 @@ async function forRun(ids) {
     let s = saved(c)[id];
     if (!app || !isOn(s)) continue;
     if (app.local) { // his folder: no sign-in, only where it is
-      if (s.dir && !folderTools.folderProblem(s.dir, { home: os.homedir(), closed: closedDirs() })) out.push({ id, name: app.name + ' ("' + path.basename(s.dir) + '")', dir: s.dir, changes: !!s.changes, final: false });
+      if (s.dir && !folderTools.folderProblem(s.dir, { home: os.homedir(), closed: closedDirs() })) out.push({ id, name: app.name + ' ("' + path.basename(s.dir) + '")', dir: s.dir, changes: !!s.changes, code: !!s.code, final: false });
       else agentLog('apps: his folder is gone or no longer allowed');
       continue;
     }

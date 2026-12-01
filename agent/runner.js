@@ -37,6 +37,7 @@ const linkWallet = require('./link-wallet');
 const sitOut = require('./sit-out');
 const calendars = require('./calendars');
 const apps = require('./apps');
+const folderCode = require('./folder-code'); // scripts for his folder: the ones waiting for his yes
 
 // Claude comes after the AI being asked: what it can't do goes to Claude, rather than back to him as needs-you
 // (his inbox isn't Claude's: inbox tasks run on their own, and every AI gets the same Gmail tools there)
@@ -106,18 +107,19 @@ const clearMailTools = () => { try { fs.writeFileSync(path.join(mailDir(), 'acco
    token in a file of its own that is emptied when the run ends. Reading goes through; changes follow what he set
    for that app; deleting, sending and paying only in a run his yes unlocked (agent/apps-mcp.js). */
 const appsDir = () => path.join(ctx.userData(), 'agent-apps');
-async function prepareAppTools(ids, final) {
+const codeFile = () => path.join(appsDir(), 'pending-code.json'); // scripts for his folder that wait for his yes (agent/folder-code.js)
+async function prepareAppTools(ids, final, taskIds) {
   const dir = appsDir();
   fs.mkdirSync(dir, { recursive: true });
   const script = path.join(dir, 'apps-mcp.js'), appsFile = path.join(dir, 'apps.json'), cfgFile = path.join(dir, 'mcp.json');
   fs.writeFileSync(script, fs.readFileSync(path.join(__dirname, 'apps-mcp.js')));
   // his folder's tools run inside it (agent/folder-tools.js, with the Office reader it uses)
-  for (const f of ['folder-tools.js', 'office-text.js']) fs.writeFileSync(path.join(dir, f), fs.readFileSync(path.join(__dirname, f)));
+  for (const f of ['folder-tools.js', 'office-text.js', 'folder-code.js']) fs.writeFileSync(path.join(dir, f), fs.readFileSync(path.join(__dirname, f)));
   const list = await apps.forRun(ids);
   agentLog(list.length ? 'app tools: ' + list.map((a) => a.name).join(', ') + (final ? ', changes unlocked by his yes' : '')
     : 'apps: none of the apps this task names could be reached (Settings → Apps): the run will say so');
   fs.writeFileSync(appsFile, JSON.stringify(list), { mode: 0o600 });
-  const node = findNode(), env = { APPS_FILE: appsFile, APPS_FINAL: final ? '1' : '0' };
+  const node = findNode(), env = { APPS_FILE: appsFile, APPS_FINAL: final ? '1' : '0', APPS_CODE_FILE: codeFile(), APPS_TASKS: JSON.stringify(taskIds || []), APPS_RUN_AT: String(Date.now()) };
   if (!node) env.ELECTRON_RUN_AS_NODE = '1';
   fs.writeFileSync(cfgFile, JSON.stringify({ mcpServers: { apps: { command: node || process.execPath, args: [script], env } } }));
   return cfgFile;
@@ -587,6 +589,9 @@ async function runQueuedTasks() {
     u.status = u.status === 'done' ? 'done' : 'needs-you';
     u.page = !sawMail && u.status === 'needs-you' ? endPage : null; // ◉ Watch opens this page for him
     u.note =u.note ? String(u.note).slice(0, 1500) : null;
+    // a script it wrote for his folder this run: it waits on him, and the note shows the saved script itself, not the AI's telling of it
+    const script = appsCfg ? folderCode.waitingFor(codeFile(), u.id, t0) : null;
+    if (script) { u.status = 'needs-you'; u.note = folderCode.askNote(u.note, script); agentLog('folder: a ' + script.language + ' script waits for his yes on ' + u.id); }
     // an inbox run's answer may carry words from an email: nothing from it is remembered for later runs
     // (which can reach the web), and the app doesn't open its links for previews
     u.pref = sawMail ? null : prefLine(u.pref);

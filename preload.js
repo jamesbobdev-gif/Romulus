@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld('desktop', {
   appsToken: (id, token) => ipcRenderer.invoke('apps:token', String(id || ''), String(token || '')),
   appsDisconnect: (id) => ipcRenderer.invoke('apps:disconnect', String(id || '')),
   appsChanges: (id, on) => ipcRenderer.invoke('apps:changes', String(id || ''), !!on),
+  appsCode: (id, on) => ipcRenderer.invoke('apps:code', String(id || ''), !!on),
   appsTest: (id) => ipcRenderer.invoke('apps:test', String(id || '')),
   // Claude Code on this computer: install it, sign in, look again, prove it works
   aiClaudeInstall: () => ipcRenderer.invoke('ai:claude-install'),

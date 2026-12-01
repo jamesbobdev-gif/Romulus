@@ -106,8 +106,8 @@ async function open(app) {
   if (app.dir) { // his folder: its tools are here, and each says what it is (read, change, final)
     try {
       if (!fs.statSync(app.dir).isDirectory()) throw new Error('not a folder');
-      st.tools = require('./folder-tools').TOOLS.map((t) => ({ name: t.name, cls: t.cls, tool: t }));
-    } catch (e) { st.error = 'his folder is gone: he can pick it again in Settings → Apps'; }
+      st.tools = require('./folder-tools').TOOLS.concat(app.code ? [require('./folder-code').tool()] : []).map((t) => ({ name: t.name, cls: t.cls, tool: t }));
+    } catch (e) { st.error = 'his folder is gone: he can pick it again with the Apps button on Home'; }
     return st;
   }
   try {
@@ -156,6 +156,19 @@ function showResult(app, r) {
   if (text.length > RESULT_MAX) text = text.slice(0, RESULT_MAX) + '\n[… cut off here: ask for less at a time]';
   return { isError: !!r.isError, content: [{ type: 'text', text: text || '(done)' }] };
 }
+/* A script for his folder (agent/folder-code.js): it never runs in the run that wrote it. In a run his yes
+   started, the script waiting for that task runs once if this is exactly it; anything else is saved as waiting
+   and refused. APPS_CODE_FILE: the waiting scripts; APPS_TASKS: the run's task ids; APPS_RUN_AT: when the run
+   began, so a script written during it can't be the one his yes was for (all from the runner) */
+async function runCode(app, args) {
+  const fc = require('./folder-code');
+  let tasks = []; try { tasks = JSON.parse(process.env.APPS_TASKS || '[]'); } catch (e) {}
+  const o = { pendingFile: process.env.APPS_CODE_FILE, root: app.dir, tasks, before: Number(process.env.APPS_RUN_AT) || 0 };
+  if (!app.code || !o.pendingFile) throw new Error('Running scripts is off for his folder: he can turn it on in the Apps page.');
+  const rec = finalOk() ? fc.approved(args, o) : null;
+  if (!rec) throw new Error(fc.propose(args, o));
+  return { content: [{ type: 'text', text: JSON.stringify(await fc.run(rec, o), null, 1) }] };
+}
 async function call(name, args) {
   if (name === 'list_apps') {
     const all = apps();
@@ -167,6 +180,7 @@ async function call(name, args) {
   if (!table) await listTools();
   const t = table.get(name);
   if (!t) throw new Error(apps().length ? 'There is no tool called ' + name + ' in this run.' : NONE);
+  if (t.app.dir && t.name === 'run_code') return runCode(t.app, args);
   if (!allowed(t.cls, t.app)) throw new Error(NEEDS_YES);
   if (t.app.dir) return { content: [{ type: 'text', text: JSON.stringify(require('./folder-tools').call(t.app.dir, t.name, args), null, 1) }] };
   return showResult(t.app, await rpc(t.app, state.get(t.app.id), 'tools/call', { name: t.name, arguments: args && typeof args === 'object' ? args : {} }, 120000));

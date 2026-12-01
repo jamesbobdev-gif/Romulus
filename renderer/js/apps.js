@@ -28,7 +28,8 @@ function appsLine(a){
   if(!a.connected)return a.about;
   if(a.local)return 'Using '+(a.dir||'your folder')+'. Name it in a task, like “sort my folder”. '+(a.changes
     ?'It can read files and make, copy and move them; replacing or removing a file waits for your yes.'
-    :'It can read files; any change waits for your yes.')+' Nothing is deleted: removed files go to “Removed by Romulus” inside it.';
+    :'It can read files; any change waits for your yes.')+' Nothing is deleted: removed files go to “Removed by Romulus” inside it.'
+    +(a.code?' Scripts are on: a script can do anything you can on this computer, so each one is shown to you and runs only after your yes.':'');
   if(a.final)return 'Connected. It can look things up; every change waits for your yes.';
   return a.changes?'Connected. It can look things up and make or edit things; deleting and sending wait for your yes.'
     :'Connected. It can look things up; any change waits for your yes.';
@@ -89,6 +90,14 @@ else if(typeof document!=='undefined'&&window.desktop&&window.desktop.appsStatus
       const t=el('span','track'); t.setAttribute('aria-hidden','true');
       l.appendChild(i); l.appendChild(t); l.appendChild(el('span','',a.local?'Let the Agent make, copy and move files there without asking':'Let the Agent make and edit things in '+a.name+' without asking'));
       i.addEventListener('change',function(){ run(a.id,'',function(){ return window.desktop.appsChanges(a.id,i.checked); },a.local?(i.checked?'It can make, copy and move files there now':'It asks before any change there now'):i.checked?'It can make and edit things in '+a.name+' now':'It asks first in '+a.name+' now'); });
+      box.appendChild(l);
+    }
+    if(a.connected&&a.local&&window.desktop.appsCode){
+      // scripts: a program the Agent writes and runs there (agent/folder-code.js); each one waits for his yes
+      const l=el('label','switch apps-switch'); const i=el('input'); i.type='checkbox'; i.checked=!!a.code;
+      const t=el('span','track'); t.setAttribute('aria-hidden','true');
+      l.appendChild(i); l.appendChild(t); l.appendChild(el('span','','Let the Agent write and run scripts there. It shows you each script and waits for your yes'));
+      i.addEventListener('change',function(){ run(a.id,'',function(){ return window.desktop.appsCode(a.id,i.checked); },i.checked?'It can offer scripts now. None runs without your yes':'It no longer runs scripts'); });
       box.appendChild(l);
     }
     return box;
