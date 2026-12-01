@@ -37,7 +37,8 @@
         encodeURIComponent(from.toISOString()) + '&timeMax=' + encodeURIComponent(to.toISOString()));
       return (r.items || []).filter(function (e) { return e.status !== 'cancelled'; }).map(function (e) {
         return { id: e.id, title: e.summary || '', recurring: !!e.recurringEventId, ours: !!(e.extendedProperties && e.extendedProperties.private && e.extendedProperties.private.tasksApp),
-          allDay: !e.start.dateTime, start: e.start.dateTime ? new Date(e.start.dateTime) : e.start.date, where: e.location || '', notes: e.description || '' };
+          allDay: !e.start.dateTime, start: e.start.dateTime ? new Date(e.start.dateTime) : e.start.date,
+          end: e.end && e.end.dateTime ? new Date(e.end.dateTime) : null, where: e.location || '', notes: e.description || '' };
       });
     }
   };
@@ -56,7 +57,7 @@
         (r.value || []).forEach(function (e) {
           if (e.isCancelled) return;
           out.push({ id: e.id, title: e.subject || '', recurring: e.type === 'occurrence' || e.type === 'exception', ours: (e.categories || []).indexOf('Tasks') >= 0,
-            allDay: !!e.isAllDay, start: e.isAllDay ? String(e.start.dateTime).slice(0, 10) : utc(e.start),
+            allDay: !!e.isAllDay, start: e.isAllDay ? String(e.start.dateTime).slice(0, 10) : utc(e.start), end: e.isAllDay || !e.end ? null : utc(e.end),
             where: (e.location && e.location.displayName) || '', notes: e.bodyPreview || '' });
         });
         url = r['@odata.nextLink'] || null;
@@ -85,6 +86,7 @@
         if (ev && ev.UID && st && !(ev.STATUS && /CANCELLED/i.test(ev.STATUS.value))) {
           out.push({ id: un(ev.UID.value) + (ev['RECURRENCE-ID'] ? '@' + ev['RECURRENCE-ID'].value : ''), title: un(ev.SUMMARY && ev.SUMMARY.value),
             recurring: !!(ev.RRULE || ev['RECURRENCE-ID']), ours: false, allDay: typeof st === 'string', start: st,
+            end: typeof st === 'string' ? null : (function (en) { return en instanceof Date ? en : null; })(when(ev.DTEND)),
             where: un(ev.LOCATION && ev.LOCATION.value), notes: un(ev.DESCRIPTION && ev.DESCRIPTION.value).slice(0, 1000) });
         }
         ev = null; return;
@@ -206,9 +208,38 @@
     return { items: items, errors: errors };
   }
 
+  /* every event on the calendars switched on, `back` days ago through `days` days on, classes and other repeating
+     ones included: what Home's quick answers are read from (renderer/js/home.js homePhoneAsk). Nothing is made a
+     to-do here. → [{start, end, title, where}] (ISO times; an all-day one runs midnight to midnight), or null
+     with no calendar switched on */
+  async function calEvents(back, days) {
+    var p = prefs(), refs = Object.keys(p.pull || {});
+    if (!refs.length) return null;
+    var from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - (back || 0));
+    var to = new Date(from); to.setDate(to.getDate() + (days || 9));
+    var list = await accounts(), out = [];
+    for (var n = 0; n < refs.length; n++) {
+      var r = splitRef(refs[n]);
+      var a = r && list.find(function (x) { return x.id === r.acct; });
+      if (!a) continue;
+      try {
+        (await PROVIDERS[a.provider].events(a, r.cal, from, to)).forEach(function (e) {
+          var title = String(e.title || '').replace(/\s+/g, ' ').trim();
+          if (e.ours || !title) return;
+          var s, en;
+          if (e.allDay) { var m = String(e.start).match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return; s = new Date(+m[1], m[2] - 1, +m[3]); en = new Date(+m[1], m[2] - 1, +m[3] + 1); }
+          else { s = new Date(e.start); en = e.end ? new Date(e.end) : null; }
+          if (isNaN(s)) return;
+          out.push({ start: s.toISOString(), end: en && !isNaN(en) ? en.toISOString() : null, title: title.slice(0, 150), where: String(e.where || '').slice(0, 100) || undefined });
+        });
+      } catch (e) { /* one calendar out of reach: the others still answer */ }
+    }
+    return out.sort(function (x, y) { return x.start < y.start ? -1 : x.start > y.start ? 1 : 0; });
+  }
+
   // a sign-in that finished after Android had closed the app (the plugin tells the page once it's back)
   function onConnected(cb) { try { cap.addListener('CalAccounts', 'connected', cb); } catch (e) {} }
 
   window.phoneCal = { calOverview: calOverview, calConnect: calConnect, calAddLink: calAddLink, calRemove: calRemove,
-    calSetPrefs: calSetPrefs, calPull: calPull, onConnected: onConnected };
+    calSetPrefs: calSetPrefs, calPull: calPull, calEvents: calEvents, onConnected: onConnected };
 })();

@@ -5,7 +5,8 @@
      devices' on every sync: home-sync.js); each message shows its task as a card with its date or the Agent's
      status and answer.
    - A question about his own day ("what is next on my agenda today") is answered at once, straight from his tasks
-     and calendar, with no task made (homeQuick, main/home-ask.js). A computer only: a phone makes a task of it.
+     and calendar, with no task made (homeQuick). A computer asks through main/home-ask.js; a phone asks with its own AI keys
+     (homePhoneAsk), and with none on it makes a task as before.
    - It is a conversation: the Agent's answer is written out under the card, and what you send next (within
      half an hour, until "New topic") is your reply on that same task, so it knows what was said (homeFollows).
    - On a phone the chat fills the screen with the box at the bottom; a swipe left shows the lists and tabs, a
@@ -220,13 +221,42 @@ async function homeSend(){
   }
   return homeTaskSend(said);
 }
-function homeQuickOn(){ return !!(window.desktop&&window.desktop.homeAsk)&&agentAvailable()&&!homeAiMissing(); }
+function homeQuickOn(){
+  if(window.desktop&&window.desktop.homeAsk)return agentAvailable()&&!homeAiMissing();
+  return !!(window.phoneAi&&window.phoneAi.ready())&&typeof homeAskPrompt==='function'; // a phone with his AI keys on it
+}
+/* a phone: the same ask with the AI keys on the phone (phone-ai.js), its own calendars (mobile/cal-phone.js) and
+   the prompt the computer uses (home-ask.js). A question with his private words or about his money becomes a task. */
+let homePhoneEv=null; // {at, days, events}: his calendar, kept a few minutes so the next question is quick
+async function homePhoneEvents(days){
+  if(!(window.phoneCal&&window.phoneCal.calEvents))return null;
+  if(homePhoneEv&&homePhoneEv.days>=days&&Date.now()-homePhoneEv.at<3*60*1000)return homePhoneEv.events;
+  try{ homePhoneEv={at:Date.now(),days:days,events:await window.phoneCal.calEvents(1,days)}; }catch(e){ if(!homePhoneEv)return null; }
+  return homePhoneEv.events;
+}
+async function homePhoneAsk(said,talk){
+  const words=typeof window.cloudAgPrivateWords==='function'?window.cloudAgPrivateWords():null;
+  const priv=function(text){ return typeof cloudAgPrivateIn!=='function'||!!cloudAgPrivateIn(text,words); }; // can't check: treat as private
+  const his=[said].concat(talk.map(function(h){ return h.q; })).join('\n');
+  if(priv(his)||(typeof CLOUD_AG_MONEY!=='undefined'&&CLOUD_AG_MONEY.test(his)))return {task:true};
+  const s=homeAskSendable(homeQuickTasks(state.tasks,todayStart().getTime()),function(t){ return !priv(t.title); });
+  // a week of calendar, or as far as the question reaches ("in December": to the end of December)
+  const now=new Date(), ahead=homeAskDaysAhead([said].concat(talk.map(function(h){ return h.q; })),now), events=await homePhoneEvents(ahead+2);
+  let zone=''; try{ zone=Intl.DateTimeFormat().resolvedOptions().timeZone; }catch(e){}
+  const r=await window.phoneAi.ask(homeAskPrompt({question:said,now:now,timeZone:zone,tasks:s.tasks,events:events,history:talk,held:s.held,ahead:ahead}),null,1500);
+  if(!r||!r.text)return {why:(r&&r.why)||'No answer.'};
+  const out=homeAskAnswer(r.text);
+  return out.task?out:{text:out.text,via:r.via};
+}
 async function homeQuickSend(said,thread){
   const inp=$('homeInput'), entry={said:said,at:Date.now(),quick:true}, talk=homeQuickTalk(thread);
   thread.push(entry); homeThreadSave(thread); homeAsking[entry.at]=1;
   inp.value=''; homeWelcomed(); buzz('send'); renderHome(); homeToEnd(); inp.focus();
   let r=null;
-  try{ r=await window.desktop.homeAsk({question:said,tasks:homeQuickTasks(state.tasks,todayStart().getTime()),history:talk}); }catch(e){}
+  try{
+    r=window.desktop&&window.desktop.homeAsk?await window.desktop.homeAsk({question:said,tasks:homeQuickTasks(state.tasks,todayStart().getTime()),history:talk})
+      :await homePhoneAsk(said,talk);
+  }catch(e){}
   delete homeAsking[entry.at];
   const list=homeThreadLoad(), i=list.findIndex(function(e){ return e.quick&&e.at===entry.at; });
   if(r&&r.task){ // not one it can answer from his tasks and calendar: the Agent takes it, as before

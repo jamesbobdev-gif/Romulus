@@ -412,6 +412,7 @@ if(typeof document!=='undefined'){
     box.appendChild(o);
   }
   window.cloudAgOffer=cloudAgOffer;
+  window.cloudAgPrivateWords=function(){ return cloudAgUI.privateWords; }; // home.js homePhoneAsk: null until they are read, then the built-in list stands in
 
   /* Settings → Agent: the choice, and this month's use */
   async function cloudAgDraw(){
