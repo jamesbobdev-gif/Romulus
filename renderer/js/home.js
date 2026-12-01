@@ -396,8 +396,8 @@ function homeSetupLinks(){
   const desktop=!!(window.desktop&&window.desktop.aiStatus);
   if(homeAiMissing())add('Connect an AI',function(){ switchTab('agent'); window.scrollTo(0,0); });
   if(!syncEnabled())add(desktop?'Sync with my phone':'Sync with my computer',function(){ openSettingsAt(null,'syncSection'); });
-  if((window.desktop&&window.desktop.calOverview)||window.phoneCal)add('Connect my calendar and email',function(){ if(window.openConnect)window.openConnect(); else openSettingsAt('calGroup','gcalSection'); });
-  if(!state.tasks.length&&$('welcomeImportBtn'))add('Bring tasks from another app',function(){ switchTab('list'); $('welcomeImportBtn').click(); });
+  if(window.openAppOnboard)add('Connect the apps I use',function(){ window.openAppOnboard(); });
+  if(!state.tasks.length&&window.openImport)add('Bring tasks from another app',function(){ window.openImport(); });
   return row.childNodes.length?row:null;
 }
 function homeDrawThread(){

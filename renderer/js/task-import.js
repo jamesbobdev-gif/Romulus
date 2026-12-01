@@ -491,14 +491,15 @@ if(typeof document!=='undefined'&&document.getElementById('importCard'))(functio
       touch();
     }
   });
-  function openImport(){
+  // source: the name of one of SOURCES to show its steps straight away (app-onboard.js)
+  function openImport(source){
     if(typeof setSettingsOpen==='function')setSettingsOpen(false);
     if($('listView').hidden||state.activeTab==='agent')switchTab('list');
     card.hidden=false; status(''); lists();
+    if(typeof source==='string')box.querySelectorAll('.import-src').forEach(function(b){ if(b.textContent===source)b.click(); });
     requestAnimationFrame(function(){ card.scrollIntoView({block:'start',behavior:'smooth'}); });
   }
   window.openImport=openImport;
   $('importClose').addEventListener('click',function(e){ e.preventDefault(); card.hidden=true; if(typeof drawSyncNudge==='function')drawSyncNudge(); });
-  $('importOpenBtn').addEventListener('click',openImport);
-  $('welcomeImportBtn').addEventListener('click',function(){ if(typeof markWelcomed==='function')markWelcomed(); openImport(); });
+  $('importOpenBtn').addEventListener('click',function(){ openImport(); });
 })();

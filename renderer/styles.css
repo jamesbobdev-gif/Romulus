@@ -59,6 +59,40 @@ h1{font-size:26px;font-weight:650;letter-spacing:-.02em;margin:0}
 .welcome-choices .ghost:hover{background:var(--accent);color:#fff}
 .connect-card.welcome>.welcome-choices:last-child{margin-bottom:0}
 .welcome-foot{font-size:12px;margin:12px 0 0 !important;color:var(--faint)}
+/* the apps he uses (app-onboard.js): tiles to tap, then one app at a time */
+.connect-card.welcome>p.welcome-or{margin:16px 0 8px;font-size:12px;color:var(--faint)}
+.onb-pick[hidden]{display:none}
+.onb-head{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);margin:12px 0 6px}
+.onb-head:first-child{margin-top:0}
+.onb-tiles{display:flex;flex-wrap:wrap;gap:6px}
+.onb-tile{margin:0;padding:6px 12px;border:1.5px solid var(--hairline);border-radius:999px;background:transparent;color:var(--ink);font-size:12.5px;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+.onb-tile:hover{border-color:var(--accent)}
+.onb-tile[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.onb-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
+.onb-foot button{margin:0}
+.onb-foot .onb-later{margin-left:auto}
+.onb-go:disabled{opacity:.55;cursor:default}
+.onb-progress{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:11px;color:var(--muted)}
+.onb-dots{display:flex;gap:4px}
+.onb-dots i{width:6px;height:6px;border-radius:50%;background:var(--hairline)}
+.onb-dots i.past{background:var(--accent-dim);opacity:.6}
+.onb-dots i.now{background:var(--accent)}
+.onb-act{padding:12px 0;border-top:1px solid var(--hairline)}
+.onb-act:first-of-type{border-top:0}
+.connect-card .onb-act p{margin:0 0 10px;color:var(--ink)}
+.onb-act-btns{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.onb-act-btns button,.onb-act-btns .settings-inp,.onb-act-btns .btn-accent{margin:0}
+.onb-act-btns .settings-inp{flex:1;min-width:180px}
+.onb-link{display:inline-block;text-decoration:none}
+.onb-st{font-size:11px;color:var(--muted)}
+.onb-st.bad{color:var(--late)}
+.onb-act.done .onb-st::before{content:'\2713  ';color:var(--accent)}
+.connect-card p.onb-end{margin:0 0 8px}
+.onb-settings{align-items:center;gap:10px;margin:0 0 14px}
+.onb-settings .settings-hint{margin:0}
+.onb-return{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;border:1px solid var(--hairline);border-radius:12px;background:var(--surface);box-shadow:0 6px 24px rgba(0,0,0,.16);font-size:13px;max-width:calc(100vw - 32px)}
+.onb-return[hidden]{display:none}
+.onb-return button{margin:0;white-space:nowrap}
 /* bringing tasks over (task-import.js) */
 .import-card.drop{border-color:var(--accent);border-style:solid}
 .import-sources{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}

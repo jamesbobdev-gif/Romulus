@@ -1,5 +1,5 @@
 /* First launch, and the Agent tab before anything is connected.
-   - The welcome card (once, ever): what to set up.
+   - The welcome card (once, ever): the apps he uses (app-onboard.js draws that part), or another way to start.
    - The Agent tab on this computer works without device sync (the agent runs here); what it does need
      is an AI. With none connected its empty state becomes "Pick an AI", and once tasks are waiting a
      nudge says they can't run yet. Sync is offered as "also on your phone".
@@ -38,9 +38,7 @@ function markWelcomed(){
   // connected, the example tasks); the full list of AIs is a link away from there
   $('welcomeAiBtn').addEventListener('click',function(){ done(); switchTab('agent'); window.scrollTo(0,0); });
   $('welcomeSyncBtn').addEventListener('click',function(){ done(); openSettingsAt(null,'syncSection'); });
-  // the Calendars & email picker (connect-accounts.js); a plain browser has no calendar accounts
-  if(!(window.desktop&&window.desktop.calOverview)&&!window.phoneCal)$('welcomeCalBtn').hidden=true;
-  $('welcomeCalBtn').addEventListener('click',function(){ done(); if(window.openConnect)window.openConnect(); else openSettingsAt('calGroup','gcalSection'); });
+  // calendars, email and other task apps are picked above these, in #welcomeApps (app-onboard.js)
 })();
 
 /* ── no sync yet: recommend it ──
