@@ -6,12 +6,13 @@ import Anthropic from "npm:@anthropic-ai/sdk@1.10.0";
 // their computers answered (renderer/js/home.js homeCloudAsk, renderer/js/cloud-agent.js cloudAgQuick), and only
 // after they chose "Always use it" for Romulus cloud on that device.
 //
-// It is its own small function so it can be quick: the AI gets no tools and no web search, is asked for little
-// effort, and the answer comes back in this same call (cloud-agent's 'start' queues a job the phone then polls).
+// It is its own small function so it can be quick: the small fast model (QUICK_MODEL), no tools and no web search,
+// little effort, and the answer comes back in this same call (cloud-agent's 'start' queues a job the phone then polls).
 //
 // POST {syncKey, pub, question, notes, today} → {ok: true, sealed, used, limit} | {ok: false, why, say?}
 // - syncKey names the account exactly as it does for cloud-agent (tk_acct_ + hash); the same monthly allowance,
-//   limits, model and on/off switch apply (the cloud_agent_* tables), and one question counts as one task.
+//   limits and on/off switch apply (the cloud_agent_* tables), and one question counts as one task. The model is
+//   this function's own, not the plan's: reading an answer off a list does not need the large one.
 // - The AI key is the same function secret (ANTHROPIC_API_KEY). It is not in this file.
 // - The question and the lists are held only in memory while it is answered: never written to a table, never logged.
 // - The answer is sealed to the one-time public key that came with the question (ECDH P-256 + AES-GCM, as in
@@ -38,6 +39,7 @@ const PRICES: Record<string, { in: number; out: number; read: number }> = {
   "claude-sonnet-5-5": { in: 2, out: 10, read: 0.05 },
   "claude-haiku-5-5": { in: 0.1, out: 0.5, read: 0.1 },
 };
+const QUICK_MODEL = "claude-haiku-5-5";
 const ASK_MS = 45 * 1000; // a quick answer or none: the phone makes a task of it instead
 
 async function rpc(fn: string, args: Record<string, unknown>) {
@@ -114,21 +116,18 @@ function whyOf(e: unknown): string {
 }
 
 // one question → the answer's text; spent.cents counts what it cost, also when it throws
-// deno-lint-ignore no-explicit-any
-async function ask(question: string, notes: string, today: string, cfg: any, spent: { cents: number }): Promise<string> {
+async function ask(question: string, notes: string, today: string, spent: { cents: number }): Promise<string> {
   const client = new Anthropic({ apiKey: AI_KEY_CLEAN, timeout: ASK_MS, maxRetries: 0 });
-  const model = String(cfg.model || "claude-opus-5-5"); // the model the account's plan is set to (cloud_agent_settings)
-  const price = PRICES[model] || PRICES["claude-opus-5-5"];
+  const price = PRICES[QUICK_MODEL];
   // deno-lint-ignore no-explicit-any
   const params: any = {
-    model, max_tokens: 2000,
+    model: QUICK_MODEL, max_tokens: 2000,
     system: PROMPT,
     messages: [{ role: "user", content: `It is ${today}.\n\n${notes}\n\n## The question\n${question}` }],
     output_config: { effort: "low" }, // a short answer read off a list: the least thinking the model offers
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default", // a request one model declines is retried on the one Anthropic picks for it
   };
-  const msg = await client.beta.messages.stream(params).finalMessage();
+  // no fallbacks here: this model has no server-side fallback, and a declined question is told to the person below
+  const msg = await client.messages.stream(params).finalMessage();
   // deno-lint-ignore no-explicit-any
   const u: any = msg.usage || {};
   spent.cents = ((u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) * 1.25 + (u.cache_read_input_tokens || 0) * price.read) * price.in / 1e4
@@ -159,7 +158,7 @@ Deno.serve(async (req: Request) => {
     const spent = { cents: 0 };
     let sealed: unknown = null, say = "";
     try {
-      const note = await ask(question, notes, clip(b.today, 80) || new Date().toUTCString(), r, spent);
+      const note = await ask(question, notes, clip(b.today, 80) || new Date().toUTCString(), spent);
       sealed = await seal(b.pub, { note });
     } catch (e) { say = whyOf(e); }
     // counted and closed the way a task is, then taken at once: nothing waits here for a later call
