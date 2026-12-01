@@ -3,13 +3,13 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { tabSlideNext, tabSlideSideways, tabSlideCommits, tabSlideWheel, tabSlideSettleMs } = require('../renderer/js/tab-slide.js');
 
-test('the pages take longer to settle the further they have left to go, and never whip across', () => {
-  assert.strictEqual(tabSlideSettleMs(0), 200);
-  assert.strictEqual(tabSlideSettleMs(1), 380);
+test('the pages settle quickly once let go, a little longer the further they have left to go', () => {
+  assert.strictEqual(tabSlideSettleMs(0), 90);
+  assert.strictEqual(tabSlideSettleMs(1), 160);
   assert.ok(tabSlideSettleMs(0.8) > tabSlideSettleMs(0.2));
-  assert.strictEqual(tabSlideSettleMs(5), 380); // never more than the whole width
-  assert.strictEqual(tabSlideSettleMs(-1), 200);
-  assert.strictEqual(tabSlideSettleMs(undefined), 200);
+  assert.strictEqual(tabSlideSettleMs(5), 160); // never more than the whole width
+  assert.strictEqual(tabSlideSettleMs(-1), 90);
+  assert.strictEqual(tabSlideSettleMs(undefined), 90);
 });
 
 test('a wheel goes sideways on a trackpad, or with Shift held on a plain mouse', () => {

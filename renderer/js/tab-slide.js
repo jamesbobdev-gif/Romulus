@@ -39,9 +39,9 @@ function tabSlideWheel(dx,dy,shift){
   return Math.abs(dx)>Math.abs(dy)?dx:0;
 }
 // how long the pages take to settle once the finger lifts, by the share of the width still to go (0 to 1):
-// a short way is quick, a long way is given the time to cross without a lurch
+// quick, the way a page follows a flick: a tenth of a second for a short way, a little more for a long one
 function tabSlideSettleMs(left){
-  return Math.round(200+180*Math.max(0,Math.min(1,+left||0)));
+  return Math.round(90+70*Math.max(0,Math.min(1,+left||0)));
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = { tabSlideNext, tabSlideSideways, tabSlideCommits, tabSlideWheel, tabSlideSettleMs };
 
@@ -66,7 +66,7 @@ if (typeof document !== 'undefined') (function(){
   }
   // may a sideways move that starts on this element change the tab
   function mayStart(el){
-    if(busy||!el||!el.closest)return false;
+    if((busy&&!landing())||!el||!el.closest)return false; // a slide still landing on its tab doesn't hold up the next swipe
     // the empty space under a short page counts too: there the touch lands on main or the page behind it
     const bare=el===document.documentElement||el===document.body||el.tagName==='MAIN';
     if(!el.closest(TAB_SLIDE_PAGES)&&!(bare&&shown().length&&!document.body.classList.contains('settings-open')&&!document.body.classList.contains('review-open')))return false;
@@ -170,7 +170,16 @@ if (typeof document !== 'undefined') (function(){
     me.anims=a.concat(b); held.forEach(function(h){ try{ h.cancel(); }catch(e){} });
     me.anims=runBox(me,me.p,yes?1:0,ms,SETTLE).concat(me.anims); // the pages last: after() waits on the last one
     if(yes)pillFree(); else pill(me,0,true);
-    if(!yes)after(me.anims,ms,function(){ revert(me); try{ me.vt.skipTransition(); }catch(e){} });
+    // over as soon as the pages are there: left to itself the slide is held a moment longer, and nothing else can start
+    after(me.anims,ms,function(){ if(!yes)revert(me); try{ me.vt.skipTransition(); }catch(e){} });
+  }
+  // is the slide under way only landing: let go, far enough, and the tab already changed
+  function landing(){ return !!(s&&s.end&&s.end.commit&&s.called); }
+  // a new swipe while the last is landing: that one is put where it was going, at once. False if it can't be yet
+  function cut(){
+    const me=s; if(!landing())return false;
+    try{ me.vt.skipTransition(); }catch(e){}
+    me.done(); return true;
   }
   // start it. follow: a finger is on it, so the pages wait where the finger is; tap: the tab's own button was pressed;
   // pane: no other tab, the other side of Home on a phone ('dash' its lists, 'chat' its chat)
@@ -195,7 +204,8 @@ if (typeof document !== 'undefined') (function(){
       me.ready=true;
       if(follow){ scrub(me); if(me.end)settle(me); }
     }).catch(function(){});
-    const done=function(){
+    const done=me.done=function(){
+      if(me.dead)return;
       me.dead=true; unname(); pillFree();
       me.anims.forEach(function(a){ try{ a.cancel(); }catch(e){} });
       if(me.end&&!me.end.commit)revert(me);
@@ -263,7 +273,7 @@ if (typeof document !== 'undefined') (function(){
         const dir=dx<0?1:-1, chat=homeChat(), pane=chat?(dir===1?'dash':''):(homeLists()&&dir===-1?'chat':''); // the other side of Home, when that is what lies this way
         // up and down scrolls; in the chat a drag to the right is a reply to that message (home.js); and where the two
         // sides of Home can't ride together, home.js changes them over itself when the finger lifts
-        if(!sw||noteDrag||busy||(chat&&!pane)||(pane&&!smooth())){ drop(); return; }
+        if(!sw||noteDrag||(chat&&!pane)||(pane&&!smooth())||(busy&&!cut())){ drop(); return; }
         t.on=true; t.dir=dir; stopAnims();
         const btn=pane?null:target(dir);
         if(pane)t.s=begin(dir,null,true,false,pane);
@@ -294,7 +304,7 @@ if (typeof document !== 'undefined') (function(){
     const wx=tabSlideWheel(e.deltaX,e.deltaY,e.shiftKey);
     if(e.ctrlKey||e.metaKey||e.defaultPrevented||!wx)return;
     if(lock){ relock(); return; } // the tail of the scroll that just changed the tab
-    if(homeChat()||!mayStart(e.target))return;
+    if(busy||homeChat()||!mayStart(e.target))return;
     if(!acc)stopAnims();
     acc+=wx*(e.deltaMode===1?40:1);
     clearTimeout(idle);
