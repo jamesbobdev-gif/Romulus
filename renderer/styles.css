@@ -111,10 +111,15 @@ h1{font-size:26px;font-weight:650;letter-spacing:-.02em;margin:0}
 .lupa-stuck-why{margin-top:4px;color:var(--muted);font-size:12.5px}
 .lupa-stuck-shot img{max-height:420px}
 .lupa-stuck-live:has(.live-view:not([hidden]))~.lupa-stuck-shot{display:none}
-/* on Home it shares the column with the chat: shorter, and ⤢ makes it big */
-.home-stuck{flex:none;margin:0 0 12px}
-.home-stuck .live-embed .live-stage{aspect-ratio:auto;height:min(40vh,380px)}
-.home-stuck .lupa-stuck-shot img{max-height:220px}
+/* on Home it shares the column with the chat: a couple of small lines, the browser only when he asks for it (⤢ makes it big) */
+.home-stuck{flex:none;margin:0 0 8px;padding:6px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}
+.home-stuck>*{flex:1 1 100%;min-width:0}
+.home-stuck .lupa-stuck-head{font-size:12.5px}
+.home-stuck .lupa-stuck-why{margin-top:1px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-stuck .yes-btns,.home-stuck .lupa-stuck-live:not(:has(.live-view)){flex:none;margin-top:5px}
+.home-stuck .yes-btns .btn-accent,.home-stuck .agent-watch{margin-top:0;padding:3px 10px;font-size:12px}
+.home-stuck .live-embed .live-stage{aspect-ratio:auto;height:min(28vh,240px)}
+.home-stuck .lupa-stuck-shot img{max-height:72px}
 .howto{border-top:1px solid var(--hairline)}
 .howto:first-child{border-top:0}
 .howto-head{display:flex;align-items:center;gap:10px;padding:5px 0;cursor:pointer}
