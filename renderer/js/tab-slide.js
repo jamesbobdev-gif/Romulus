@@ -10,7 +10,10 @@
    round at either end. Things that scroll sideways themselves (a table, the option cards, the tab bar) and
    boxes you type in keep their own drag. On a phone, Home's chat and its lists are two pages of the same strip:
    left from the chat is the lists, left again the next tab. The chat's message box doesn't ride along; it fades
-   where it sits. The bar's pill moves between the two tabs as far as the finger has gone. */
+   where it sits. The bar's pill moves between the two tabs as far as the finger has gone.
+   Drawing the next page takes a moment, and nothing can move until it is there. So a page is copied as it is left
+   (tab-ghost.js), and a drag back towards it brings the copy in at once, the real page taking its place when it
+   lands. A page not yet left since the app opened has no copy, and waits that moment the first time. */
 'use strict';
 
 const TAB_SLIDE_PAGES='main>.composer,main>[id$="View"]'; // what changes from tab to tab, so what moves
@@ -53,6 +56,7 @@ if (typeof document !== 'undefined') (function(){
   const VT=typeof document.startViewTransition==='function', root=document.documentElement;
   let busy=false, anims=[], at=0; // at: where the page sits now, in px off its place
   let s=null, passing=false;      // s: the two-page slide under way; passing: a tab click of our own, let through
+  let gh=null;                    // the slide under way that a copy of the next page is riding in on
   function calm(){ return typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion:reduce)').matches; }
   function shown(){ return [].filter.call(document.querySelectorAll(TAB_SLIDE_PAGES),function(n){ return !n.hidden; }); }
   function tabBtns(){ return [].filter.call(document.querySelectorAll('.tabs .tab'),function(b){ return !b.hidden&&!b.classList.contains('tab-off'); }); }
@@ -66,7 +70,7 @@ if (typeof document !== 'undefined') (function(){
   }
   // may a sideways move that starts on this element change the tab
   function mayStart(el){
-    if((busy&&!landing())||!el||!el.closest)return false; // a slide still landing on its tab doesn't hold up the next swipe
+    if((busy&&!landing()&&!ghLanding())||!el||!el.closest)return false; // a slide still landing on its tab doesn't hold up the next swipe
     // the empty space under a short page counts too: there the touch lands on main or the page behind it
     const bare=el===document.documentElement||el===document.body||el.tagName==='MAIN';
     if(!el.closest(TAB_SLIDE_PAGES)&&!(bare&&shown().length&&!document.body.classList.contains('settings-open')&&!document.body.classList.contains('review-open')))return false;
@@ -177,6 +181,7 @@ if (typeof document !== 'undefined') (function(){
   function landing(){ return !!(s&&s.end&&s.end.commit&&s.called); }
   // a new swipe while the last is landing: that one is put where it was going, at once. False if it can't be yet
   function cut(){
+    if(gh){ if(!ghLanding())return false; ghDone(gh); return true; }
     const me=s; if(!landing())return false;
     try{ me.vt.skipTransition(); }catch(e){}
     me.done(); return true;
@@ -185,7 +190,7 @@ if (typeof document !== 'undefined') (function(){
   // pane: no other tab, the other side of Home on a phone ('dash' its lists, 'chat' its chat)
   function begin(dir,btn,follow,tap,pane){
     const b=tabBtns(), from=b.filter(function(x){ return x.classList.contains('active'); })[0];
-    stopAnims();
+    stopAnims(); keepNow();
     const o=name('out',pane);
     const me=s={dir:dir,btn:btn||from,from:from,pane:pane||'',y0:window.scrollY,W:innerWidth,x0:at,p:0,follow:follow,ready:false,dead:false,end:null,reverted:false,anims:[],nOut:o.n,boxOut:o.box,nIn:0,boxIn:false};
     busy=true; root.classList.add('tab-sliding');
@@ -216,7 +221,72 @@ if (typeof document !== 'undefined') (function(){
     setTimeout(function(){ if(!me.called){ try{ me.vt.skipTransition(); }catch(e){} } },300);
     return me;
   }
+  /* a copy of the next page rides in (tab-ghost.js): nothing has to be drawn first, so it moves with the first touch.
+     The page leaving is the real one, pushed aside; the tab only changes once the copy has landed, underneath it */
+  function activeBtn(){ return tabBtns().filter(function(x){ return x.classList.contains('active'); })[0]||null; }
+  // the name a page's copy is kept under: its tab, and on a phone which side of Home
+  function keyOf(btn,pane){ return btn.id+(btn.id==='tabHome'&&homePhone()?':'+(pane||'dash'):''); }
+  function keepNow(){
+    const a=activeBtn(); if(!a||state.activeTab==='finance'||typeof tabGhostKeep!=='function')return; // Finance closes behind you: no copy of it
+    tabGhostKeep(keyOf(a,a.id==='tabHome'?homePaneNow():''));
+  }
+  // what of the page showing is pushed aside: all of it but the heading the tabs share (between the two sides of
+  // Home that goes too). The chat's message box is fixed to the screen, so there it is the parts around the box
+  // that move, never one that holds it
+  function stays(pane){ return pane?'':PANE_EXTRA.slice(1); }
+  function movers(pane){
+    const stay=stays(pane), chat=homeChat(), v=$('homeView'), m=chat&&v.querySelector('.home-main');
+    let l=[].filter.call(document.querySelector('main').children,function(n){ return !(stay&&n.matches(stay)); });
+    if(m)l=l.filter(function(n){ return n!==v; }).concat([].filter.call(v.children,function(n){ return n!==m; }),[].filter.call(m.children,function(n){ return !n.classList.contains('home-foot'); }));
+    // not what is fixed to the screen either: on a phone the tab bar and the round button are in main too
+    return l.filter(function(n){ return !n.hidden&&n.getClientRects().length&&getComputedStyle(n).position!=='fixed'; });
+  }
+  function ghPut(me){
+    const x=-me.dir*me.W*me.p;
+    me.els.forEach(function(n){ n.style.transform=px(x); });
+    me.frame.style.transform=px(me.dir*me.W+x);
+    if(me.foot)me.foot.style.opacity=String(boxAt('out',me.p));
+    pill(me,me.p);
+  }
+  // start it, if there is a copy of the page that way. Null when there isn't: the two pictures are made instead
+  function ghBegin(dir,btn,pane){
+    const from=activeBtn(), to=btn||from;
+    if(!from||calm()||typeof tabGhostShow!=='function'||state.activeTab==='finance'||to.id==='tabFinance')return null;
+    const key=keyOf(to,pane), g=tabGhostShow(key,stays(pane)); if(!g)return null;
+    const me=gh={ghost:true,dir:dir,btn:to,from:from,pane:pane||'',key:key,frame:g.frame,y:g.y,W:innerWidth,p:0,end:null,dead:false,anims:[],
+      els:movers(pane),foot:homeChat()?document.querySelector('.home-foot'):null};
+    busy=true; root.classList.add('tab-sliding');
+    me.els.forEach(function(n){ n.style.willChange='transform'; });
+    ghPut(me);
+    return me;
+  }
+  function ghLanding(){ return !!(gh&&gh.end&&gh.end.commit); }
+  // let go: the rest of the way, then the real tab under the copy; or back, and nothing has changed
+  function ghRelease(me,yes){
+    me.end={commit:yes};
+    const W=me.W, d=me.dir, ms=tabSlideSettleMs(yes?1-me.p:me.p), a=-d*W*me.p, b=yes?-d*W:0, o={duration:ms,easing:SETTLE,fill:'forwards'};
+    me.anims=me.foot?[me.foot.animate([{opacity:boxAt('out',me.p)},{opacity:boxAt('out',yes?1:0)}],o)]:[];
+    me.els.forEach(function(n){ me.anims.push(n.animate([{transform:px(a)},{transform:px(b)}],o)); });
+    me.anims.push(me.frame.animate([{transform:px(d*W+a)},{transform:px(d*W+b)}],o));
+    pill(me,yes?1:0,true);
+    after(me.anims,ms,function(){ ghDone(me); });
+  }
+  function ghDone(me){
+    if(me.dead)return; me.dead=true;
+    me.anims.forEach(function(a){ try{ a.cancel(); }catch(e){} });
+    me.els.forEach(function(n){ n.style.transform=''; n.style.willChange=''; });
+    if(me.foot)me.foot.style.opacity='';
+    if(me.end&&me.end.commit){
+      keepNow(); // the page being left, for the way back (back in its place first, or the copy would be of it pushed aside)
+      if(me.pane)homePane(me.pane); else open(me.btn);
+      if(homeChat()){ const f=document.querySelector('.home-foot'); if(f)f.animate([{opacity:0},{opacity:1}],{duration:140,easing:'ease-out'}); } // its message box wasn't on the copy
+      else window.scrollTo(0,me.y); // as far down as the copy shows it; the chat keeps to its newest message
+    }
+    tabGhostHide(me.key); pillFree();
+    if(gh===me){ gh=null; busy=false; root.classList.remove('tab-sliding'); }
+  }
   function release(me,commit){
+    if(me.ghost){ ghRelease(me,commit); return; }
     me.end={commit:commit};
     if(me.dead){ if(!commit)revert(me); return; }
     if(me.ready)settle(me);
@@ -227,7 +297,7 @@ if (typeof document !== 'undefined') (function(){
   if(bar)bar.addEventListener('click',function(e){
     if(passing)return;
     const btn=e.target.closest&&e.target.closest('.tab'); if(!btn)return;
-    if(s&&s.end&&!s.end.commit){ e.stopImmediatePropagation(); e.preventDefault(); return; } // settling back to its own tab
+    if(gh||(s&&s.end&&!s.end.commit)){ e.stopImmediatePropagation(); e.preventDefault(); return; } // still settling: this tap would cut across it
     if(busy||!smooth()||btn.classList.contains('active'))return;
     const b=tabBtns(), i=b.indexOf(btn), a=b.indexOf(b.filter(function(x){ return x.classList.contains('active'); })[0]);
     if(i<0||a<0)return;
@@ -270,16 +340,17 @@ if (typeof document !== 'undefined') (function(){
       if(!t.on){
         const sw=tabSlideSideways(dx,dy); if(sw===null)return;
         const noteDrag=typeof ideaUI!=='undefined'&&ideaUI&&ideaUI.drag;
+        if(!sw||noteDrag||(busy&&!cut())){ drop(); return; } // the slide before this one is put where it was going first, so what follows reads the page it landed on
         const dir=dx<0?1:-1, chat=homeChat(), pane=chat?(dir===1?'dash':''):(homeLists()&&dir===-1?'chat':''); // the other side of Home, when that is what lies this way
         // up and down scrolls; in the chat a drag to the right is a reply to that message (home.js); and where the two
         // sides of Home can't ride together, home.js changes them over itself when the finger lifts
-        if(!sw||noteDrag||(chat&&!pane)||(pane&&!smooth())||(busy&&!cut())){ drop(); return; }
+        if((chat&&!pane)||(pane&&!smooth())){ drop(); return; }
         t.on=true; t.dir=dir; stopAnims();
         const btn=pane?null:target(dir);
-        if(pane)t.s=begin(dir,null,true,false,pane);
-        else if(btn&&smooth()&&state.activeTab!=='finance')t.s=begin(dir,btn,true); // leaving Finance closes it, so that waits for the finger to lift
+        if(pane)t.s=ghBegin(dir,null,pane)||begin(dir,null,true,false,pane);
+        else if(btn&&smooth()&&state.activeTab!=='finance')t.s=ghBegin(dir,btn,'')||begin(dir,btn,true); // leaving Finance closes it, so that waits for the finger to lift
       }
-      if(t.s){ t.s.p=Math.max(0,Math.min(1,-dx*t.dir/t.s.W)); if(t.s.ready&&!t.s.dead)scrub(t.s); }
+      if(t.s){ t.s.p=Math.max(0,Math.min(1,-dx*t.dir/t.s.W)); if(t.s.ghost){ if(!t.s.dead)ghPut(t.s); } else if(t.s.ready&&!t.s.dead)scrub(t.s); }
       else drag(dx);
       return;
     }

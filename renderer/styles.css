@@ -551,7 +551,18 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* tab-slide.js: a sideways drag on a tab's page belongs to the slide to the next tab; up and down still scrolls */
 main>.composer,main>[id$="View"]{touch-action:pan-y pinch-zoom}
+/* the empty space around a short page starts that slide too: without this the browser takes a sideways drag there
+   for a scroll of its own, and hands the page its moves late and out of step */
+html,body,main{touch-action:pan-y pinch-zoom}
 html.tab-sliding{overflow-x:clip}
+html.tab-sliding body{overflow-x:clip} /* a page pushed off to the right must not make the screen any wider */
+/* tab-ghost.js: the copy of a page that rides in ahead of the real one. A frame over the page, under the tab bar;
+   inside it nothing is painted behind the page, and the parts that stay where they are in this slide are unseen */
+.tab-ghost{position:fixed;left:0;top:0;width:100%;height:100%;border:0;margin:0;padding:0;background:transparent;pointer-events:none;visibility:hidden;z-index:1}
+.tab-ghost.on{visibility:visible;will-change:transform}
+html.tab-ghost-doc,html.tab-ghost-doc body{background:transparent!important}
+html.tab-ghost-doc body::before{display:none!important}
+.tab-ghost-off{visibility:hidden!important}
 /* the two pages moving as one strip: tab-slide.js moves the pictures itself, so the stock cross-fade is off, and
    what floats over the page on a phone (the bar, the round button, the fade at the top) stays over both pages */
 html.tab-sliding .tabs{view-transition-name:tab-bar}
