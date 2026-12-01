@@ -1,8 +1,9 @@
 /* The Home tab: message Romulus the way you'd text a person.
    - What you send becomes a task: yours (To do) or the Agent's, decided by homeWho() from the words. A link on
      the card moves it to the other side when the guess was wrong.
-   - The thread is what you sent from this device (kept in localStorage, not synced); each message shows its
-     task as a card with its date or the Agent's status and answer.
+   - The thread is what you sent, from any of your devices (kept in localStorage, and joined with the other
+     devices' on every sync: home-sync.js); each message shows its task as a card with its date or the Agent's
+     status and answer.
    - A question about his own day ("what is next on my agenda today") is answered at once, straight from his tasks
      and calendar, with no task made (homeQuick, main/home-ask.js). A computer only: a phone makes a task of it.
    - It is a conversation: the Agent's answer is written out under the card, and what you send next (within
@@ -178,7 +179,22 @@ function homeReplySet(id,quote){
 }
 function homeReplyClear(){ if(!homeReplyTo)return; homeReplyTo=null; renderHome(); }
 function homeThreadLoad(){ try{ const l=JSON.parse(localStorage.getItem(HOME_THREAD_KEY)||'[]'); return Array.isArray(l)?l:[]; }catch(e){ return []; } }
-function homeThreadSave(list){ try{ localStorage.setItem(HOME_THREAD_KEY,JSON.stringify(list.slice(-40))); }catch(e){} }
+function homeThreadPut(list){ try{ localStorage.setItem(HOME_THREAD_KEY,JSON.stringify(list.slice(-40))); }catch(e){} }
+// a change made here: each message that changed is marked now, and the other devices get it on the next sync (home-sync.js)
+function homeThreadSave(list){
+  const was=homeThreadLoad(), now=homeSyncStamp(was,list,Date.now()).slice(-40);
+  if(JSON.stringify(now)===JSON.stringify(was))return;
+  homeThreadPut(now); if(typeof schedulePush==='function')schedulePush();
+}
+// called on every sync (shared-settings.js sharedSync) with the shared record: this device's thread and the shared
+// one are joined. → the record to upload when the shared thread has to change, else null
+function homeThreadSync(doc){
+  const s=(doc&&doc.s)||{}, r=homeSyncMerge(homeThreadLoad(),homeSyncRead(s[HOME_SYNC_NAME]));
+  if(r.changedLocal){ homeThreadPut(r.list); renderHome(); }
+  if(!r.changedRemote||(!r.send.length&&!s[HOME_SYNC_NAME]))return null;
+  const up=Object.assign({},s); up[HOME_SYNC_NAME]={v:JSON.stringify(r.send),at:Date.now()};
+  return Object.assign({v:1},doc,{s:up});
+}
 const HOME_TRY=[['Call the dentist tomorrow at 9','me'],['Pay rent every month on the 1st','me'],['Find 3 easy dinner recipes for tonight','agent'],['Compare prices for AirPods Pro','agent'],['Email my landlord to fix the heater','agent']];
 
 function homeAiMissing(){ return !!(window.desktop&&window.desktop.aiStatus)&&window.agentAiReady!==undefined&&!anyAiReady(); }
@@ -450,7 +466,7 @@ function homeDrawThread(){
   });
   box.scrollTop=atEnd?box.scrollHeight:wasTop;
   // the conversation is open: the box says so, and "New topic" ends it
-  const lastX=all[all.length-1], open=!!(lastX&&agentAvailable()&&(lastX.t?homeFollows('x',lastX.e,lastX.t,Date.now()):homeQuickFollows('x?',lastX.e,Date.now())));
+  const lastX=all[all.length-1], open=!!(lastX&&agentAvailable()&&(lastX.t?homeFollows('x',lastX.e,lastX.t,Date.now()):homeQuickOn()&&homeQuickFollows('x?',lastX.e,Date.now())));
   homeReplyDraw();
   if(!homeTalk.on)$('homeInput').placeholder=open||homeReplyTo?'Reply to Romulus':'Message Romulus';
   if($('homeNewTopic'))$('homeNewTopic').hidden=!open;

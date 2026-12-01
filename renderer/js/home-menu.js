@@ -1,6 +1,6 @@
 /* The Home tab's message menu: hold a message (right-click on a computer) and it lifts out of the thread with
    a row of reactions above it and Reply, Copy, Select text and Share under it.
-   - A reaction is a mark on that message, kept with the thread on this device (home.js homeThreadSave). It is
+   - A reaction is a mark on that message, kept with the thread, so it shows on his other devices too (home.js homeThreadSave). It is
      never read as an answer: a yes to the Agent is still given in words.
    - Reply is the same reply a drag to the right gives (home.js homeReplySet): what he sends next goes on that
      message's task, however far up the thread it is.

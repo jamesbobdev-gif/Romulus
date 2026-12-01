@@ -12,6 +12,8 @@
    A reply to the Agent he has started and not sent (core.js replyDrafts) rides along too, one name per task
    ('draft:<task id>'), so half a reply typed on the phone is in the box on the computer, and goes everywhere
    once it is sent. A sent or cleared one is forgotten after a month.
+   The Home conversation rides along as well ('home.thread.v1'), joined message by message by home-sync.js
+   instead of newest-wins, so what was sent from two devices is all there.
    Keys and sign-ins are not here and never will be (main/store.js).
    The top part has no DOM in it, so test/shared-settings.test.js can load it in Node. */
 'use strict';
@@ -166,6 +168,9 @@ if(typeof module!=='undefined'&&module.exports){
         const all=keys.concat(draftKeys);
         const r=sharedMerge(sharedNote(old.stamps,values,all,Date.now()),old.doc,all);
         if(old.changed)r.changedRemote=true;
+        // the Home conversation rides along under its own name, joined message by message (home-sync.js, home.js)
+        const homeUp=typeof homeThreadSync==='function'?homeThreadSync(r.doc):null;
+        if(homeUp){ r.doc=homeUp; r.changedRemote=true; }
         const got=Object.keys(r.set).filter(function(k){ return k.indexOf(SHARED_DRAFT)!==0; });
         got.forEach(function(k){ try{ if(r.set[k]==null)localStorage.removeItem(k); else localStorage.setItem(k,r.set[k]); }catch(e){} });
         const gotDrafts=Object.keys(r.set).filter(function(k){ return k.indexOf(SHARED_DRAFT)===0; });
