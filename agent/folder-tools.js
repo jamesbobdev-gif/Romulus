@@ -228,7 +228,9 @@ function folderProblem(dir, { home, closed = [] } = {}) {
   let real;
   try { real = fs.realpathSync(String(dir || '')); if (!fs.statSync(real).isDirectory()) return 'That is a file. Pick a folder.'; }
   catch (e) { return 'That folder could not be opened.'; }
-  const norm = (p) => { const r = path.resolve(String(p)).replace(/[\\/]+$/, ''); return process.platform === 'win32' ? r.toLowerCase() : r; };
+  // each place is followed to where it really is, as the folder was: on a Mac a temp or home path can be a link (/var → /private/var)
+  const there = (p) => { try { return fs.realpathSync(String(p)); } catch (e) { return String(p); } };
+  const norm = (p) => { const r = path.resolve(there(p)).replace(/[\\/]+$/, ''); return process.platform === 'win32' ? r.toLowerCase() : r; };
   const within = (a, b) => a === b || a.startsWith(b + path.sep);
   const r = norm(real);
   if (path.dirname(real) === real) return 'That is a whole drive. Pick one folder on it.';
