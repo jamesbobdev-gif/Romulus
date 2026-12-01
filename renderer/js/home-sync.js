@@ -10,7 +10,8 @@
    - A message that reached a device twice is one message: once from here, and once read off the task's history
      (home.js homeAdopt). The earlier of the two stays, and a card made from the history gives way to the
      message that made the task.
-   - A quick question still waiting for its answer stays on the device that asked it.
+   - A quick question still waiting for its answer stays on the device that asked it, unless it was asked of
+     one of his computers (ask, home.js homeRelayAsk): that one travels, so a computer can answer it.
    - Only the newest 40 are kept, the same on every device.
    No DOM in here, so test/home-sync.test.js can load it in Node.
    One of the page scripts in renderer/js: they share one global scope and load in the order index.html lists them. */
@@ -21,8 +22,8 @@ const HOME_SYNC_MAX=40;
 const HOME_SYNC_SAME_MS=15000; // the same words on the same task this close together are one message (homeAdopt's rule)
 
 function homeSyncMod(e){ return (e&&(e.mod||e.at))||0; }
-// a message another device can show: a quick question with no answer yet is not one
-function homeSyncReady(e){ return !(e.quick&&!e.text); }
+// a message another device can show: a quick question with no answer yet is not one, unless it asks a computer for it
+function homeSyncReady(e){ return !(e.quick&&!e.text&&!e.ask&&!e.pass); }
 // the thread about to be saved against the one saved before → the same thread, each message that changed marked now
 function homeSyncStamp(prev,next,now){
   const was={}; (prev||[]).forEach(function(e){ if(e&&e.at)was[e.at]=JSON.stringify(e); });

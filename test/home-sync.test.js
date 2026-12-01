@@ -114,3 +114,15 @@ test('what the record holds is read safely', () => {
   // things that are not messages are left out of the thread
   assert.deepStrictEqual(homeSyncMerge([], [null, 'x', { said: 'no time' }, { at: T }, said('ok', T)]).list, [said('ok', T)]);
 });
+
+test('a question asked of a computer travels before it has its answer, and the answer comes back', () => {
+  const asked = said('what is due today', T, { quick: true, ask: T });
+  const up = homeSyncMerge([asked], []);
+  assert.deepStrictEqual(up.send, [asked]);
+  // the computer's answer is the later change: it wins on the phone
+  const answered = Object.assign({}, asked, { text: 'An essay, at 11:59 PM.', ansAt: T + 4000, mod: T + 4000 });
+  assert.deepStrictEqual(homeSyncMerge([asked], [answered]).list, [answered]);
+  // one the computer passed on (a job for the Agent) travels too, so the phone stops waiting
+  const passed = Object.assign({}, asked, { pass: 1, mod: T + 4000 });
+  assert.deepStrictEqual(homeSyncMerge([passed], [asked]).send, [passed]);
+});

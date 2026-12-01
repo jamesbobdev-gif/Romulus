@@ -697,6 +697,7 @@ function liveTargets(){
   if(typeof healthProfile==='function')add(healthProfile());
   if(typeof kitchenProfile==='function')add(kitchenProfile());
   if(typeof familyProfile==='function')add(familyProfile());
+  if(typeof window.sharedProfile==='function')add(window.sharedProfile()); // the Home conversation: a question asked on the phone reaches a computer now
   Object.keys(out).forEach(function(id){ if(!out[id].topics.length)delete out[id]; });
   return out;
 }

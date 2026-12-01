@@ -99,3 +99,16 @@ test('overdue and far dates read plainly', () => {
   assert.strictEqual(homeAsk.dueWords('2026-12-04', '09:05', NOW), 'Friday, Dec 4 at 9:05 AM (in 4 days)');
   assert.strictEqual(homeAsk.dueWords('', '', NOW), '');
 });
+
+test('for Romulus cloud the lists ride as a task\'s notes: short rules, no question, and never past what the server keeps', () => {
+  const few = homeAsk.notes({ question: 'what is due today', now: NOW, tasks: [{ title: 'Essay', due: '2026-11-30' }], events: [] });
+  assert.match(few, /^This is a quick question about my own day\./);
+  assert.match(few, /- Essay \| due Monday, Nov 30 \(today\)/);
+  assert.doesNotMatch(few, /## His question|You are Romulus/);
+  const many = [];
+  for (let i = 0; i < 300; i++) many.push({ title: 'Task number ' + i + ' with a fairly long name to fill the page', due: '2026-12-' + String(1 + (i % 28)).padStart(2, '0') });
+  many.push({ title: 'Due first', due: '2026-11-30' });
+  const long = homeAsk.notes({ question: 'x', now: NOW, tasks: many, events: [] });
+  assert.ok(long.length <= homeAsk.NOTES_MAX, String(long.length));
+  assert.match(long, /- Due first \|/); // the soonest stay; the latest are the ones left off
+});

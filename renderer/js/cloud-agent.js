@@ -402,7 +402,7 @@ if(typeof document!=='undefined'){
     cloudAgUI.shown=cloudAgUI.shown||{}; cloudAgUI.shown[t.id]=true;
     const o=el('div','cloud-offer');
     o.appendChild(el('b',null,'None of your computers has picked this up'));
-    o.appendChild(el('p',null,'Romulus cloud can answer it now, with web search. The AI and the Romulus server see this one task and your notes about yourself; your lists stay encrypted, and nothing private is sent. Your plan includes a number of these each month.'));
+    o.appendChild(el('p',null,'Romulus cloud can answer it now, with web search. The AI and the Romulus server see this one task and your notes about yourself (for a question about your day on Home, your open tasks and calendar for those days instead); your lists stay encrypted, and nothing private is sent. Your plan includes a number of these each month.'));
     const row=el('div','cloud-offer-row');
     const add=function(label,cls,fn){ const b=el('button',cls,label); b.addEventListener('click',function(e){ e.stopPropagation(); fn(); }); row.appendChild(b); };
     add('Always use it','btn-accent',function(){ cloudAgSetPref('always'); cloudAgSend(t); });
@@ -412,6 +412,31 @@ if(typeof document!=='undefined'){
     box.appendChild(o);
   }
   window.cloudAgOffer=cloudAgOffer;
+  /* Home's quick answers on a device with no AI of its own, when none of his computers answered (home.js
+     homeCloudAsk). The question goes the way a task does (start, then take), its notes holding what the answer is
+     read from, and no task is made here. Only once he has said "Always use it". → {text, via} or {why} */
+  window.cloudAgQuick={
+    ready:function(){ return !!cloudAgProfile()&&cloudAgPref()==='always'; },
+    ask:async function(title,notes,waitMs){
+      const p=cloudAgProfile(); if(!p)return {why:cloudAgWhyText('no_account')};
+      try{
+        const keys=await cloudAgKeyPair(false), key=await cloudAgId(p);
+        const today=new Date().toLocaleString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+        const r=await cloudAgCall(p,{action:'start',syncKey:key,pub:keys.pub,task:{title:String(title||'').slice(0,500),notes:String(notes||'').slice(0,4000),reply:'',history:[]},prefs:'',today:today});
+        if(!r||!r.ok)return {why:cloudAgWhyText(r&&r.why,r)};
+        cloudAgUI.status=null;
+        const until=Date.now()+(waitMs||90000);
+        while(Date.now()<until){
+          await new Promise(function(ok){ setTimeout(ok,2500); });
+          let t; try{ t=await cloudAgCall(p,{action:'take',syncKey:key,job:r.job}); }catch(e){ continue; }
+          if(t.state==='working')continue;
+          if(t.state==='done'&&t.sealed){ const a=await cloudAgOpen(keys.priv,t.sealed); if(a&&typeof a.note==='string'&&a.note.trim())return {text:a.note.trim().slice(0,6000),via:CLOUD_AG_NAME}; }
+          return {why:CLOUD_AG_NAME+' couldn\u2019t answer'+(t.why?': '+String(t.why).slice(0,160):'.')};
+        }
+        return {why:CLOUD_AG_NAME+' took too long.'};
+      }catch(e){ return {why:'Couldn\u2019t reach '+CLOUD_AG_NAME+'.'}; }
+    }
+  };
   window.cloudAgPrivateWords=function(){ return cloudAgUI.privateWords; }; // home.js homePhoneAsk: null until they are read, then the built-in list stands in
 
   /* Settings → Agent: the choice, and this month's use */

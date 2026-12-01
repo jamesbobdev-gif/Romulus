@@ -100,6 +100,10 @@ With a paid plan it also keeps:
 If none of your computers is on to take an Agent task, your phone can offer to send it to Romulus cloud. Nothing
 goes until you say yes, on that device ("Always", "Just this once" or "No thanks"; Settings, Agent changes it).
 
+- **A question about your day on Home** ("what is on my agenda today") can go there too, on a phone with no AI of
+  its own, when none of your computers answers it in a few seconds and you have chosen "Always". What is sent then
+  is the question, your open tasks' names and dates, and your calendar for the days it asks about, with the same
+  private checks. No task is made of it and nothing of it is kept.
 - **What is sent**: that one task (its title, your notes and the conversation on it) and your "What Claude knows
   about you" notes, leaving out any line with one of your private words, a card number or an ID number. The app
   won't send your other lists, Finance, the Locked profile, photos, or a task with a private word, a card number or

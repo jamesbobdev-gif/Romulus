@@ -188,4 +188,5 @@ if(typeof module!=='undefined'&&module.exports){
     return changed;
   }
   window.sharedSync=sharedSync;
+  window.sharedProfile=sharedProfile; // sync.js liveTargets: this row's live channel
 }

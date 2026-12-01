@@ -15,6 +15,12 @@
 const homeAskDayKey = typeof dayKey === 'function' ? dayKey : require('./util').dayKey;
 const homeAskPad = (n) => String(n).padStart(2, '0');
 
+// the rules in short, for Romulus cloud: the question is the task's title and this is its notes
+const HOME_ASK_BRIEF = 'This is a quick question about my own day. Answer it only from the lists below, which are my real calendar and ' +
+  'tasks right now: do not search the web, and never invent an event, a task or a time. Times are already in my time zone. ' +
+  'Leave out what is marked over. Say what matters first in a sentence or two, then a short numbered list with each name in **bold** ' +
+  'and its time. No greeting, no sign-off, no emoji.';
+
 const HOME_ASK_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const HOME_ASK_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const HOME_ASK_MAX_TASKS = 150, HOME_ASK_MAX_EVENTS = 400;
@@ -114,14 +120,15 @@ function homeAskSendable(tasks, keep) {
 }
 
 /* {question, now: Date, timeZone, tasks, events: array | null (no calendar connected), history: [{q, a}], held,
-   ahead: how many days on the calendar was read for (homeAskDaysAhead), so the AI knows where it stops} → the text sent */
-function homeAskPrompt({ question, now, timeZone, tasks, events, history, held, ahead }) {
+   ahead: how many days on the calendar was read for (homeAskDaysAhead), so the AI knows where it stops,
+   brief: for Romulus cloud, where it rides as a task's notes (homeAskNotes): short rules, no question} → the text sent */
+function homeAskPrompt({ question, now, timeZone, tasks, events, history, held, ahead, brief }) {
   now = now || new Date();
   const last = ahead > 0 ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead) : null;
   const t = homeAskTaskLines(tasks, now);
   const turns = (Array.isArray(history) ? history : []).slice(-4)
     .map((h) => 'He asked: ' + homeAskLine(h.q, 500) + '\nYou answered: ' + String(h.a || '').slice(0, 1500));
-  return HOME_ASK_RULES +
+  return (brief ? HOME_ASK_BRIEF : HOME_ASK_RULES) +
     '\n\n## Now\nIt is ' + homeAskDayName(now) + ', ' + now.getFullYear() + ', ' + homeAskClock(now) + (timeZone ? ' (' + timeZone + ')' : '') + '.' +
     '\n\n## His calendar' + (last ? ' (yesterday through ' + homeAskDayName(last) + ')' : '') + '\n' +
     (events ? homeAskEventLines(events, now) || (last ? 'Nothing on it in those days.' : 'Nothing on it from yesterday through the next week.') : 'No calendar is connected, so you only know his tasks. Say so if he asks about his calendar.') +
@@ -129,7 +136,20 @@ function homeAskPrompt({ question, now, timeZone, tasks, events, history, held, 
     (held ? '\n(' + held + ' private ' + (held === 1 ? 'task is' : 'tasks are') + ' not shown to you. If it matters, tell him some private ones are left out.)' : '') +
     (t.done ? '\n\n## Ticked off today\n' + t.done : '') +
     (turns.length ? '\n\n## Earlier in this chat\n' + turns.join('\n\n') : '') +
-    '\n\n## His question\n' + homeAskLine(question, 2000);
+    (brief ? '' : '\n\n## His question\n' + homeAskLine(question, 2000));
+}
+
+/* the same, as the notes of a Romulus cloud task whose title is the question: the server keeps 4,000 characters of
+   notes, so the latest-dated tasks are left off until it fits (they are the ones a question about his day needs least) */
+const HOME_ASK_NOTES_MAX = 3900;
+function homeAskNotes(q) {
+  let tasks = (q.tasks || []).slice().sort((a, b) => ((a.due || '9999') < (b.due || '9999') ? -1 : (a.due || '9999') > (b.due || '9999') ? 1 : 0));
+  let text = homeAskPrompt(Object.assign({}, q, { tasks, brief: true }));
+  while (text.length > HOME_ASK_NOTES_MAX && tasks.length) {
+    tasks = tasks.slice(0, Math.max(0, tasks.length - Math.max(1, Math.ceil(tasks.length / 8))));
+    text = homeAskPrompt(Object.assign({}, q, { tasks, brief: true }));
+  }
+  return text.slice(0, HOME_ASK_NOTES_MAX);
 }
 
 /* the AI's words → {text} to show, or {task: true} when it said this one needs the Agent */
@@ -141,5 +161,5 @@ function homeAskAnswer(text) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { prompt: homeAskPrompt, answer: homeAskAnswer, sendable: homeAskSendable, eventLines: homeAskEventLines,
-    taskLines: homeAskTaskLines, dueWords: homeAskDueWords, daysAhead: homeAskDaysAhead, RULES: HOME_ASK_RULES };
+    taskLines: homeAskTaskLines, dueWords: homeAskDueWords, daysAhead: homeAskDaysAhead, notes: homeAskNotes, RULES: HOME_ASK_RULES, NOTES_MAX: HOME_ASK_NOTES_MAX };
 }

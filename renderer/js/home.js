@@ -6,7 +6,9 @@
      status and answer.
    - A question about his own day ("what is next on my agenda today") is answered at once, straight from his tasks
      and calendar, with no task made (homeQuick). A computer asks through main/home-ask.js; a phone asks with its own AI keys
-     (homePhoneAsk), and with none on it makes a task as before.
+     (homePhoneAsk). A phone with none passes the question to one of his computers through the synced conversation
+     (homeRelayAsk; the computer answers in homeServe), and when none answers in a few seconds, to Romulus cloud if
+     he has said it may always be used (homeCloudAsk). Failing all of those it makes a task as before.
    - It is a conversation: the Agent's answer is written out under the card, and what you send next (within
      half an hour, until "New topic") is your reply on that same task, so it knows what was said (homeFollows).
    - On a phone the chat fills the screen with the box at the bottom; a swipe left shows the lists and tabs, a
@@ -192,6 +194,7 @@ function homeThreadSave(list){
 function homeThreadSync(doc){
   const s=(doc&&doc.s)||{}, r=homeSyncMerge(homeThreadLoad(),homeSyncRead(s[HOME_SYNC_NAME]));
   if(r.changedLocal){ homeThreadPut(r.list); renderHome(); }
+  homeServe(); // a computer: a question a phone asked may just have arrived
   if(!r.changedRemote||(!r.send.length&&!s[HOME_SYNC_NAME]))return null;
   const up=Object.assign({},s); up[HOME_SYNC_NAME]={v:JSON.stringify(r.send),at:Date.now()};
   return Object.assign({v:1},doc,{s:up});
@@ -223,8 +226,12 @@ async function homeSend(){
 }
 function homeQuickOn(){
   if(window.desktop&&window.desktop.homeAsk)return agentAvailable()&&!homeAiMissing();
-  return !!(window.phoneAi&&window.phoneAi.ready())&&typeof homeAskPrompt==='function'; // a phone with his AI keys on it
+  if(homePhoneOwn())return true; // a phone with his AI keys on it
+  return homeRelayOn()||homeCloudOn(); // a phone with none: one of his computers, then Romulus cloud
 }
+function homePhoneOwn(){ return !!(window.phoneAi&&window.phoneAi.ready())&&typeof homeAskPrompt==='function'; }
+function homeRelayOn(){ return typeof syncEnabled==='function'&&syncEnabled()&&typeof window.sharedSync==='function'&&agentAvailable(); }
+function homeCloudOn(){ return !!(window.cloudAgQuick&&window.cloudAgQuick.ready())&&typeof homeAskNotes==='function'; }
 /* a phone: the same ask with the AI keys on the phone (phone-ai.js), its own calendars (mobile/cal-phone.js) and
    the prompt the computer uses (home-ask.js). A question with his private words or about his money becomes a task. */
 let homePhoneEv=null; // {at, days, events}: his calendar, kept a few minutes so the next question is quick
@@ -234,7 +241,8 @@ async function homePhoneEvents(days){
   try{ homePhoneEv={at:Date.now(),days:days,events:await window.phoneCal.calEvents(1,days)}; }catch(e){ if(!homePhoneEv)return null; }
   return homePhoneEv.events;
 }
-async function homePhoneAsk(said,talk){
+// what a phone may send to an AI for this question: {task: true} when it is private, else what homeAskPrompt takes
+async function homePhonePack(said,talk){
   const words=typeof window.cloudAgPrivateWords==='function'?window.cloudAgPrivateWords():null;
   const priv=function(text){ return typeof cloudAgPrivateIn!=='function'||!!cloudAgPrivateIn(text,words); }; // can't check: treat as private
   const his=[said].concat(talk.map(function(h){ return h.q; })).join('\n');
@@ -243,24 +251,78 @@ async function homePhoneAsk(said,talk){
   // a week of calendar, or as far as the question reaches ("in December": to the end of December)
   const now=new Date(), ahead=homeAskDaysAhead([said].concat(talk.map(function(h){ return h.q; })),now), events=await homePhoneEvents(ahead+2);
   let zone=''; try{ zone=Intl.DateTimeFormat().resolvedOptions().timeZone; }catch(e){}
-  const r=await window.phoneAi.ask(homeAskPrompt({question:said,now:now,timeZone:zone,tasks:s.tasks,events:events,history:talk,held:s.held,ahead:ahead}),null,1500);
+  return {question:said,now:now,timeZone:zone,tasks:s.tasks,events:events,history:talk,held:s.held,ahead:ahead};
+}
+async function homePhoneAsk(said,talk){
+  const q=await homePhonePack(said,talk); if(q.task)return q;
+  const r=await window.phoneAi.ask(homeAskPrompt(q),null,1500);
   if(!r||!r.text)return {why:(r&&r.why)||'No answer.'};
   const out=homeAskAnswer(r.text);
   return out.task?out:{text:out.text,via:r.via};
 }
+/* a phone with no AI of its own. First one of his computers: the question is already in the synced conversation,
+   marked as asked (entry.ask), and a computer that sees it writes the answer onto it (homeServe). This waits for
+   that, looking at the shared record every couple of seconds. → {text} | {task: true} | null when nobody answered */
+const HOME_RELAY_KEY='home.relayHit.v1'; // when a computer last answered: it is worth waiting longer for one that has
+function homeRelayWait(){ let hit=0; try{ hit=+localStorage.getItem(HOME_RELAY_KEY)||0; }catch(e){} return hit?14000:7000; }
+async function homeRelayAsk(entry){
+  const until=Date.now()+homeRelayWait();
+  if(typeof schedulePush==='function')schedulePush();
+  while(Date.now()<until){
+    await new Promise(function(ok){ setTimeout(ok,1500); });
+    try{ await window.sharedSync(); }catch(e){}
+    const e=homeThreadLoad().find(function(x){ return x.quick&&x.at===entry.at; });
+    if(!e)return null;
+    if(e.text||e.pass){ try{ localStorage.setItem(HOME_RELAY_KEY,String(Date.now())); }catch(x){} return e.text?{text:e.text,via:'your computer'}:{task:true}; }
+  }
+  return null;
+}
+// then Romulus cloud, the way a task goes there, when he has said it may always be used
+async function homeCloudAsk(said,talk,entry){
+  const q=await homePhonePack(said,talk); if(q.task)return q;
+  homeAsking[entry.at]='cloud'; renderHome();
+  const r=await window.cloudAgQuick.ask(said,homeAskNotes(q),90000);
+  return r&&r.text?{text:homeHuman(r.text),via:r.via}:{why:(r&&r.why)||'No answer.'};
+}
+async function homeQuickAsk(said,talk,entry){
+  if(window.desktop&&window.desktop.homeAsk)return window.desktop.homeAsk({question:said,tasks:homeQuickTasks(state.tasks,todayStart().getTime()),history:talk});
+  if(homePhoneOwn())return homePhoneAsk(said,talk);
+  let r=entry.ask?await homeRelayAsk(entry):null;
+  if(!r&&homeCloudOn())r=await homeCloudAsk(said,talk,entry);
+  return r||{task:true};
+}
+/* a computer: answer what a phone asked (entry.ask), once. The answer, or a pass when it is one for the Agent,
+   is written onto the message and travels back with the conversation. */
+const homeServing={};
+const HOME_SERVE_MS=3*60*1000; // older than this, the phone has stopped waiting
+function homeServe(){
+  if(!(window.desktop&&window.desktop.homeAsk)||!agentAvailable()||homeAiMissing())return;
+  const list=homeThreadLoad(), now=Date.now();
+  list.forEach(function(e,n){
+    if(!e||!e.quick||!e.ask||e.text||e.pass||homeServing[e.at]||Math.abs(now-e.ask)>HOME_SERVE_MS)return;
+    homeServing[e.at]=1;
+    (async function(){
+      let r=null;
+      try{ r=await window.desktop.homeAsk({question:e.said,tasks:homeQuickTasks(state.tasks,todayStart().getTime()),history:homeQuickTalk(list.slice(0,n))}); }catch(x){}
+      const cur=homeThreadLoad(), i=cur.findIndex(function(x){ return x.quick&&x.at===e.at; });
+      if(i<0||cur[i].text||cur[i].pass)return; // another computer got there first, or the phone gave up
+      cur[i]=r&&r.text?Object.assign({},cur[i],{text:r.text,ansAt:Date.now()}):Object.assign({},cur[i],{pass:1});
+      homeThreadSave(cur); renderHome();
+    })();
+  });
+}
 async function homeQuickSend(said,thread){
   const inp=$('homeInput'), entry={said:said,at:Date.now(),quick:true}, talk=homeQuickTalk(thread);
+  if(!(window.desktop&&window.desktop.homeAsk)&&!homePhoneOwn()&&homeRelayOn())entry.ask=entry.at; // asked of one of his computers
   thread.push(entry); homeThreadSave(thread); homeAsking[entry.at]=1;
   inp.value=''; homeWelcomed(); buzz('send'); renderHome(); homeToEnd(); inp.focus();
   let r=null;
-  try{
-    r=window.desktop&&window.desktop.homeAsk?await window.desktop.homeAsk({question:said,tasks:homeQuickTasks(state.tasks,todayStart().getTime()),history:talk})
-      :await homePhoneAsk(said,talk);
-  }catch(e){}
+  try{ r=await homeQuickAsk(said,talk,entry); }catch(e){}
   delete homeAsking[entry.at];
   const list=homeThreadLoad(), i=list.findIndex(function(e){ return e.quick&&e.at===entry.at; });
   if(r&&r.task){ // not one it can answer from his tasks and calendar: the Agent takes it, as before
-    if(i>=0){ list.splice(i,1); homeThreadSave(list); }
+    // one that was asked of a computer is in the shared conversation already: it is marked passed and no longer drawn
+    if(i>=0){ if(list[i].ask)list[i]=Object.assign({},list[i],{pass:1}); else list.splice(i,1); homeThreadSave(list); }
     return homeTaskSend(said,true);
   }
   entry.text=(r&&(r.text||r.why))||'That didn’t go through. Try it again.'; entry.ansAt=Date.now();
@@ -452,7 +514,7 @@ function homeDrawThread(){
   const wasTop=box.scrollTop, atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<40;
   box.textContent='';
   const all=homeThreadLoad().map(function(e){ return {e:e,t:e.id?state.tasks.find(function(t){ return t.id===e.id; }):null}; })
-    .filter(function(x){ return x.t||(!x.e.id&&(x.e.text||x.e.quick)); });
+    .filter(function(x){ return x.t||(!x.e.id&&(x.e.text||(x.e.quick&&!x.e.pass))); });
   const shown=homeShowAll?all:all.slice(-HOME_SHOW);
   if(!all.length){
     const intro=el('div','home-from'); intro.appendChild(el('span','mono','Romulus'));
@@ -484,7 +546,7 @@ function homeDrawThread(){
       me.appendChild(document.createTextNode(x.e.said)); homeMsg(box,mark(me,x.t,x.e.said,true),x,'me',x.e.said); // homeMsg (home-menu.js): a hold opens the message's menu
     }
     if(!x.t&&x.e.quick){ // a quick answer, written out the way the Agent's are
-      if(!x.e.text){ box.appendChild(el('div','home-thinking',homeAsking[x.e.at]?'One sec…':'That didn’t go through. Try it again.')); return; }
+      if(!x.e.text){ box.appendChild(el('div','home-thinking',homeAsking[x.e.at]==='cloud'?'Asking Romulus cloud…':homeAsking[x.e.at]||(x.e.ask&&Math.abs(Date.now()-x.e.ask)<HOME_SERVE_MS)?'One sec…':'That didn’t go through. Try it again.')); return; }
       homeMsg(box,homeFrom(x.e.text,!x.e.failed),x,'from',x.e.text,x.e.ansAt); return;
     }
     if(!x.t){ homeMsg(box,homeFrom(x.e.text),x,'from',x.e.text); return; }
