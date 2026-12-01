@@ -57,3 +57,6 @@ supabase/.temp/
 # the demo recording (scripts/demo): the built page and its frames
 scripts/demo/build/
 scripts/demo/frames/
+
+# the QR codes scripts/poster-qr.js makes (made again any time from the poster names)
+posters/

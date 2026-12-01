@@ -12,3 +12,12 @@ select day, event, n
   from public.site_counts
  where day >= current_date - 30
  order by day desc, n desc;
+
+-- The posters (scripts/poster-qr.js): scans and downloads per poster, the most scanned first.
+select split_part(event, ':', 2) as poster,
+       sum(n) filter (where event like 'poster:%')   as scans,
+       sum(n) filter (where event like 'posterdl:%') as downloads
+  from public.site_counts
+ where day >= current_date - 30 and (event like 'poster:%' or event like 'posterdl:%')
+ group by 1
+ order by scans desc nulls last;
