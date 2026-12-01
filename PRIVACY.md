@@ -103,7 +103,8 @@ goes until you say yes, on that device ("Always", "Just this once" or "No thanks
 - **A question about your day on Home** ("what is on my agenda today") can go there too, on a phone with no AI of
   its own, when none of your computers answers it in a few seconds and you have chosen "Always". What is sent then
   is the question, your open tasks' names and dates, and your calendar for the days it asks about, with the same
-  private checks. No task is made of it and nothing of it is kept.
+  private checks. No task is made of it and nothing of it is kept: the answer comes back in the same call, sealed to
+  a key made on your phone for that one question, and the AI gets no web search for it.
 - **What is sent**: that one task (its title, your notes and the conversation on it) and your "What Claude knows
   about you" notes, leaving out any line with one of your private words, a card number or an ID number. The app
   won't send your other lists, Finance, the Locked profile, photos, or a task with a private word, a card number or

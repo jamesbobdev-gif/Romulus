@@ -264,7 +264,8 @@ async function homePhoneAsk(said,talk){
    marked as asked (entry.ask), and a computer that sees it writes the answer onto it (homeServe). This waits for
    that, looking at the shared record every couple of seconds. → {text} | {task: true} | null when nobody answered */
 const HOME_RELAY_KEY='home.relayHit.v1'; // when a computer last answered: it is worth waiting longer for one that has
-function homeRelayWait(){ let hit=0; try{ hit=+localStorage.getItem(HOME_RELAY_KEY)||0; }catch(e){} return hit?14000:7000; }
+// with Romulus cloud to fall back on, a computer gets less time to answer first
+function homeRelayWait(){ let hit=0; try{ hit=+localStorage.getItem(HOME_RELAY_KEY)||0; }catch(e){} return homeCloudOn()?(hit?8000:4000):(hit?14000:7000); }
 async function homeRelayAsk(entry){
   const until=Date.now()+homeRelayWait();
   if(typeof schedulePush==='function')schedulePush();
@@ -281,8 +282,10 @@ async function homeRelayAsk(entry){
 async function homeCloudAsk(said,talk,entry){
   const q=await homePhonePack(said,talk); if(q.task)return q;
   homeAsking[entry.at]='cloud'; renderHome();
-  const r=await window.cloudAgQuick.ask(said,homeAskNotes(q),90000);
-  return r&&r.text?{text:homeHuman(r.text),via:r.via}:{why:(r&&r.why)||'No answer.'};
+  const r=await window.cloudAgQuick.ask(said,homeAskNotes(q,HOME_ASK_NOTES_QUICK),90000);
+  if(!r||!r.text)return {why:(r&&r.why)||'No answer.'};
+  const out=homeAskAnswer(r.text); // TASK: not one for the lists, so the Agent takes it
+  return out.task?out:{text:homeHuman(out.text),via:r.via};
 }
 async function homeQuickAsk(said,talk,entry){
   if(window.desktop&&window.desktop.homeAsk)return window.desktop.homeAsk({question:said,tasks:homeQuickTasks(state.tasks,todayStart().getTime()),history:talk});

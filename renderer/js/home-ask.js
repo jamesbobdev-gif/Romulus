@@ -142,14 +142,16 @@ function homeAskPrompt({ question, now, timeZone, tasks, events, history, held, 
 /* the same, as the notes of a Romulus cloud task whose title is the question: the server keeps 4,000 characters of
    notes, so the latest-dated tasks are left off until it fits (they are the ones a question about his day needs least) */
 const HOME_ASK_NOTES_MAX = 3900;
-function homeAskNotes(q) {
+const HOME_ASK_NOTES_QUICK = 12000; // what supabase/functions/home-ask takes
+function homeAskNotes(q, max) {
+  max = max || HOME_ASK_NOTES_MAX;
   let tasks = (q.tasks || []).slice().sort((a, b) => ((a.due || '9999') < (b.due || '9999') ? -1 : (a.due || '9999') > (b.due || '9999') ? 1 : 0));
   let text = homeAskPrompt(Object.assign({}, q, { tasks, brief: true }));
-  while (text.length > HOME_ASK_NOTES_MAX && tasks.length) {
+  while (text.length > max && tasks.length) {
     tasks = tasks.slice(0, Math.max(0, tasks.length - Math.max(1, Math.ceil(tasks.length / 8))));
     text = homeAskPrompt(Object.assign({}, q, { tasks, brief: true }));
   }
-  return text.slice(0, HOME_ASK_NOTES_MAX);
+  return text.slice(0, max);
 }
 
 /* the AI's words → {text} to show, or {task: true} when it said this one needs the Agent */
@@ -161,5 +163,5 @@ function homeAskAnswer(text) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { prompt: homeAskPrompt, answer: homeAskAnswer, sendable: homeAskSendable, eventLines: homeAskEventLines,
-    taskLines: homeAskTaskLines, dueWords: homeAskDueWords, daysAhead: homeAskDaysAhead, notes: homeAskNotes, RULES: HOME_ASK_RULES, NOTES_MAX: HOME_ASK_NOTES_MAX };
+    taskLines: homeAskTaskLines, dueWords: homeAskDueWords, daysAhead: homeAskDaysAhead, notes: homeAskNotes, RULES: HOME_ASK_RULES, NOTES_MAX: HOME_ASK_NOTES_MAX, NOTES_QUICK: HOME_ASK_NOTES_QUICK };
 }

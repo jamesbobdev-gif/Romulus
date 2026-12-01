@@ -112,3 +112,13 @@ test('for Romulus cloud the lists ride as a task\'s notes: short rules, no quest
   assert.ok(long.length <= homeAsk.NOTES_MAX, String(long.length));
   assert.match(long, /- Due first \|/); // the soonest stay; the latest are the ones left off
 });
+
+test('the quick door on Romulus cloud takes longer notes, so fewer tasks are left off', () => {
+  const many = [];
+  for (let i = 0; i < 120; i++) many.push({ title: 'Task number ' + i + ' with a fairly long name to fill the page', due: '2026-12-' + String(1 + (i % 28)).padStart(2, '0') });
+  const short = homeAsk.notes({ question: 'x', now: NOW, tasks: many, events: [] });
+  const long = homeAsk.notes({ question: 'x', now: NOW, tasks: many, events: [] }, homeAsk.NOTES_QUICK);
+  assert.ok(short.length <= homeAsk.NOTES_MAX && long.length <= homeAsk.NOTES_QUICK);
+  assert.ok((long.match(/^- Task number/gm) || []).length > (short.match(/^- Task number/gm) || []).length);
+  assert.strictEqual((long.match(/^- Task number/gm) || []).length, 120);
+});

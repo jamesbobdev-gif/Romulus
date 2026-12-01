@@ -413,8 +413,17 @@ if(typeof document!=='undefined'){
   }
   window.cloudAgOffer=cloudAgOffer;
   /* Home's quick answers on a device with no AI of its own, when none of his computers answered (home.js
-     homeCloudAsk). The question goes the way a task does (start, then take), its notes holding what the answer is
-     read from, and no task is made here. Only once he has said "Always use it". → {text, via} or {why} */
+     homeCloudAsk). It goes to the server's quick door (supabase/functions/home-ask): no web search, and the answer
+     comes back sealed in the same call. A server without that function gets it the way a task goes (start, then
+     take), which is slower. Its notes hold what the answer is read from, and no task is made here. Only once he
+     has said "Always use it". → {text, via} or {why} */
+  // supabase/functions/home-ask → its answer, or null when the server has no such function (an older or self-hosted one)
+  async function cloudAgQuickCall(p,body){
+    const res=await fetch(p.url.replace(/\/+$/,'')+'/functions/v1/home-ask',{method:'POST',headers:syncHeaders(p),body:JSON.stringify(body)});
+    if(res.status===404)return null;
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    return res.json();
+  }
   window.cloudAgQuick={
     ready:function(){ return !!cloudAgProfile()&&cloudAgPref()==='always'; },
     ask:async function(title,notes,waitMs){
@@ -422,6 +431,14 @@ if(typeof document!=='undefined'){
       try{
         const keys=await cloudAgKeyPair(false), key=await cloudAgId(p);
         const today=new Date().toLocaleString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+        // the quick door first; null when this server doesn't have it
+        const q=await cloudAgQuickCall(p,{syncKey:key,pub:keys.pub,question:String(title||'').slice(0,500),notes:String(notes||'').slice(0,12000),today:today});
+        if(q&&!(q.ok===false&&q.why==='failed')){ // one the quick door couldn't answer goes the slower way below
+          cloudAgUI.status=null;
+          if(!q.ok)return {why:cloudAgWhyText(q.why,q)};
+          const a=await cloudAgOpen(keys.priv,q.sealed);
+          return a&&typeof a.note==='string'&&a.note.trim()?{text:a.note.trim().slice(0,6000),via:CLOUD_AG_NAME}:{why:CLOUD_AG_NAME+' couldn\u2019t answer.'};
+        }
         const r=await cloudAgCall(p,{action:'start',syncKey:key,pub:keys.pub,task:{title:String(title||'').slice(0,500),notes:String(notes||'').slice(0,4000),reply:'',history:[]},prefs:'',today:today});
         if(!r||!r.ok)return {why:cloudAgWhyText(r&&r.why,r)};
         cloudAgUI.status=null;
