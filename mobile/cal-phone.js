@@ -208,16 +208,24 @@
     return { items: items, errors: errors };
   }
 
-  /* every event on the calendars switched on, `back` days ago through `days` days on, classes and other repeating
-     ones included: what Home's quick answers are read from (renderer/js/home.js homePhoneAsk). Nothing is made a
-     to-do here. → [{start, end, title, where}] (ISO times; an all-day one runs midnight to midnight), or null
-     with no calendar switched on */
+  /* every event on each connected account's main calendar and on the calendars switched on as to-dos, `back` days
+     ago through `days` days on, classes and other repeating ones included: what the Calendar tab
+     (renderer/js/cal-data.js) and Home's quick answers (renderer/js/home.js homePhoneAsk) are read from. Nothing is
+     made a to-do here. → [{start, end, title, where}] (ISO times; an all-day one runs midnight to midnight), or null
+     with no calendar connected */
   async function calEvents(back, days) {
-    var p = prefs(), refs = Object.keys(p.pull || {});
-    if (!refs.length) return null;
+    var p = prefs(), list = await accounts();
+    if (!list.length) return null;
+    var refs = Object.keys(p.pull || {});
+    // each account's main calendar too, so a calendar shows here without any of it becoming to-dos
+    for (var i = 0; i < list.length; i++) {
+      var a0 = list[i], main = a0.provider === 'google' ? 'primary' : a0.provider === 'ics' ? 'feed' : null;
+      if (!main && PROVIDERS[a0.provider]) { try { var c0 = (await calendarsOf(a0)).find(function (c) { return c.primary; }); if (c0) main = c0.id; } catch (e) {} }
+      if (main && refs.indexOf(a0.id + '|' + main) < 0) refs.push(a0.id + '|' + main);
+    }
     var from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - (back || 0));
     var to = new Date(from); to.setDate(to.getDate() + (days || 9));
-    var list = await accounts(), out = [];
+    var out = [];
     for (var n = 0; n < refs.length; n++) {
       var r = splitRef(refs[n]);
       var a = r && list.find(function (x) { return x.id === r.acct; });
