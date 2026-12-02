@@ -1,6 +1,12 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.157",
+  "notes": [
+   "Apps: Spotify, through its own Web API"
+  ]
+ },
+ {
   "version": "1.3.156",
   "notes": [
    "Demo: food photos on the cart, 30 fps video, the yes said on Home"
