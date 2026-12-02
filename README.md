@@ -12,7 +12,7 @@ Romulus is a free, open-source to-do list app with an AI agent built in, for Win
 
 Plus a Home tab where you message Romulus as a conversation, by typing or by voice, a School list that pulls due dates from course calendars, a Kitchen tab whose pantry fills itself from what the Agent orders, a Health tab that ticks goals off from your phone's health data, a Notes board, an Hours log, Google and Microsoft calendars, and an Android app that stays in sync.
 
-<p align="center"><img src="docs/images/demo.gif" width="560" alt="A 40-second walkthrough: a to-do and then a grocery order sent as messages on Home, the Agent building the cart and waiting for a yes, the order placed, the To do list, then the Finance tab with accounts, net worth, stocks and subscriptions"></p>
+<p align="center"><img src="docs/images/demo.gif" width="560" alt="A one-minute walkthrough: a to-do and then a grocery order sent as messages on Home, the cart with a picture of each item, the yes typed on Home and the Agent tab placing the order, the To do list, then the Finance tab with accounts, net worth, stocks and subscriptions"></p>
 <p align="center"><sub>Made-up demo data. <code>npm run demo</code> records this (scripts/demo).</sub></p>
 
 ## Install

@@ -120,14 +120,17 @@
   const on = function (name) { return function (cb) { (listeners[name] = listeners[name] || []).push(cb); }; };
   const emit = function (name, p) { (listeners[name] || []).forEach(function (cb) { try { cb(p); } catch (e) { console.error(e); } }); };
   const staged = {};
+  // the pictures: free photos from Wikimedia Commons, loaded from there (milk, eggs: public domain; bananas: CC0;
+  // chicken, spinach: CC BY 3.0; rice: CC BY-SA 3.0; coffee: CC BY 4.0; each file's page names its author)
+  const pic = function (file) { return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + file + '?width=330'; };
   const cart = [
-    { name: 'Great Value Whole Milk, 1 gal', qty: 1, price: '$3.48', url: 'https://www.walmart.com/ip/10450114' },
-    { name: 'Large White Eggs, 18 ct', qty: 1, price: '$4.12', url: 'https://www.walmart.com/ip/172844767' },
-    { name: 'Bananas, about 3 lb', qty: 1, price: '$1.62', unit: '$0.54/lb', url: 'https://www.walmart.com/ip/44390948' },
-    { name: 'Chicken Thighs, bone-in, 2.3 lb', qty: 1, price: '$7.59', url: 'https://www.walmart.com/ip/27935840' },
-    { name: 'Jasmine Rice, 5 lb', qty: 1, price: '$6.98', url: 'https://www.walmart.com/ip/10315695' },
-    { name: 'Baby Spinach, 10 oz', qty: 1, price: '$3.24', url: 'https://www.walmart.com/ip/44391185' },
-    { name: 'Café Bustelo Ground Coffee, 10 oz', qty: 1, price: '$5.48', url: 'https://www.walmart.com/ip/10291331' }
+    { name: 'Great Value Whole Milk, 1 gal', qty: 1, price: '$3.48', url: 'https://www.walmart.com/ip/10450114', image: pic('Square_milk_jug_side.JPG') },
+    { name: 'Large Grade A Eggs, 18 ct', qty: 1, price: '$4.12', url: 'https://www.walmart.com/ip/172844767', image: pic('6-Pack-Chicken-Eggs.jpg') },
+    { name: 'Bananas, about 3 lb', qty: 1, price: '$1.62', unit: '$0.54/lb', url: 'https://www.walmart.com/ip/44390948', image: pic('Bunch_of_bananas_on_sale.jpg') },
+    { name: 'Chicken Thighs, bone-in, 2.3 lb', qty: 1, price: '$7.59', url: 'https://www.walmart.com/ip/27935840', image: pic('Raw_chicken_thighs.jpg') },
+    { name: 'Jasmine Rice, 5 lb', qty: 1, price: '$6.98', url: 'https://www.walmart.com/ip/10315695', image: pic('Thai_jasmine_rice_uncooked.jpg') },
+    { name: 'Baby Spinach, 10 oz', qty: 1, price: '$3.24', url: 'https://www.walmart.com/ip/44391185', image: pic('Spinach_leaves.jpg') },
+    { name: 'Café Bustelo Ground Coffee, 10 oz', qty: 1, price: '$5.48', url: 'https://www.walmart.com/ip/10291331', image: pic('Grounded_coffee_beans_in_white_bowl.png') }
   ];
   const stage = function (t) {
     if (!/grocer/i.test(t.title)) return;
