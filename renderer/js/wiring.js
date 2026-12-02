@@ -968,7 +968,7 @@ document.addEventListener('keydown',function(e){
 });
 // a phone: the round button beside the floating tab bar opens Settings (styles.css .nav-round)
 $('navSettings').addEventListener('click',function(){ $('settingsBtn').click(); });
-// Home only (styles.css): the button at the top left opens the apps the Agent may use, Settings > Agent > Apps.
+// every tab (styles.css): the button at the top left opens the apps the Agent may use, Settings > Agent > Apps.
 // A phone has no apps of its own, so there it opens what a phone can connect: calendars and email.
 (function(){
   const hasApps=!!(window.desktop&&window.desktop.appsStatus);
