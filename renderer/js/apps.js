@@ -75,7 +75,13 @@ else if(typeof document!=='undefined'&&window.desktop&&window.desktop.appsStatus
     const box=el('div','apps-row'+(a.connected?' on':'')+(open?' open':''));
     const top=el('div','apps-top'); box.appendChild(top);
     const ico=el('span','apps-ico'); ico.setAttribute('aria-hidden','true');
+    const logo=typeof APP_LOGOS!=='undefined'&&APP_LOGOS[a.id], look=logo&&appLogoLook(logo[0],logo[2]);
     if(a.local){ ico.innerHTML=FOLDER; ico.style.background='var(--accent)'; }
+    else if(look){
+      // its own mark (app-logos.js)
+      ico.classList.add('logo'); ico.style.background=look.bg; ico.style.color=look.fg;
+      ico.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="'+logo[1]+'"/></svg>';
+    }
     else { ico.textContent=String(a.name||'?').charAt(0).toUpperCase(); ico.style.background='hsl('+appsHue(a.name)+' 45% 42%)'; }
     top.appendChild(ico);
     const text=el('div','apps-text'); top.appendChild(text);
