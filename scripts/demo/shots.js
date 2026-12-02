@@ -1,4 +1,4 @@
-/* Takes the seven still pictures on the website and in the README, from the same demo page as the walkthrough
+/* Takes the nine still pictures on the website and in the README, from the same demo page as the walkthrough
    (scripts/demo/build, from build.js, with scripts/demo/demo-bridge.js's made-up data):
      home.png   the Home tab: a to-do sent as a message, and the 2-week grocery order with its cart
      human.png  the To do tab, the whole list
@@ -7,6 +7,8 @@
      finance.png   the Finance tab's first page: accounts and what's coming up
      health.png    the Health tab: today's numbers from the phone, the goals and the Food plan
      notes.png     the Notes tab: a board of cards in groups
+     calendar.png  the Calendar tab: this week from two made-up calendars
+     hours.png     the Hours tab: the week's total, a bar per day and the entries
    Each is the full page at the app's width, saved to docs/images/ and site/img/.
    `node scripts/demo/build.js && npx electron scripts/demo/shots.js` (npm run demo:shots). The window is drawn off screen. */
 'use strict';
@@ -98,6 +100,14 @@ async function main() {
   await js('switchTab("ideas")');
   await sleep(800);
   await shot('notes.png');
+
+  await js('switchTab("calendar")');
+  await sleep(1500); // its events come through calRange
+  await shot('calendar.png', 1170, '(function(){ var g=document.querySelector(".cv-scroll"); if(g) g.scrollTop=7*g.scrollHeight/24; return true; })()'); // from 7 AM, the first events
+
+  await js('switchTab("hours")');
+  await sleep(800);
+  await shot('hours.png');
 
   win.close();
 }
