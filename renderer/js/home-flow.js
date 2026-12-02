@@ -45,6 +45,9 @@ function homeRoute(said,thread,tasks,now){
 }
 
 /* ── Romulus speaks first ── */
+// a task the app runs on its own in the background (a look at his orders, order-match.js quietLook): never in the
+// thread or the brief unless it needs him
+function homeQuiet(t){ return typeof quietLook==='function'?quietLook(t):!!(t&&t.orderLook)&&t.status!=='needs-you'; }
 const HOME_WAIT_MS=24*60*60*1000; // waiting on him this long: said once more
 const HOME_NUDGE_AGE=3*24*60*60*1000; // nothing older than this comes back
 function homeLastWord(t){
@@ -66,7 +69,7 @@ function homeNudges(thread,tasks,since,now){
   thread=thread||[]; now=now||Date.now();
   const add=[], has=function(at,id){ return thread.some(function(e){ return e&&e.at===at&&e.id===id; }); };
   (tasks||[]).forEach(function(t){
-    if(!t||!t.id||t.ws!=='agent'||t.done||(t.status!=='needs-you'&&t.status!=='done'))return;
+    if(!t||!t.id||t.ws!=='agent'||t.done||(t.status!=='needs-you'&&t.status!=='done')||homeQuiet(t))return;
     const ans=homeLastWord(t);
     if(!ans||!(ans.at>since)||now-ans.at>HOME_NUDGE_AGE+HOME_WAIT_MS)return;
     if(now-ans.at<=HOME_NUDGE_AGE&&!has(ans.at,t.id)&&homeBuried(thread,t.id,ans.at))
@@ -104,7 +107,7 @@ function homeBrief(tasks,now){
   const mine=open.filter(function(t){ return t.ws!=='agent'; });
   const due=mine.filter(function(t){ return t.due===today; });
   const late=mine.filter(function(t){ return t.due&&t.due<today; });
-  const agent=open.filter(function(t){ return t.ws==='agent'; });
+  const agent=open.filter(function(t){ return t.ws==='agent'&&!homeQuiet(t); });
   const needs=agent.filter(function(t){ return t.status==='needs-you'&&!t.parked; });
   const going=agent.filter(function(t){ return t.status==='working'||t.status==='queued'; });
   const ready=agent.filter(function(t){ const a=homeLastWord(t); return t.status==='done'&&a&&a.at>=night; });
@@ -135,7 +138,7 @@ function homeBriefAdd(thread,tasks,now){
 // two devices that each made today's brief before they synced: only the newer shows
 function homeBriefDupe(list,e){ return !!e.brief&&list.some(function(x){ return x&&x.brief===e.brief&&x.at>e.at; }); }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { homeRoute, homeNudges, homeBrief, homeBriefAdd, homeBriefDupe, homeBuried, HOME_ROUTE_MS, HOME_WAIT_MS };
+if (typeof module !== 'undefined' && module.exports) module.exports = { homeRoute, homeQuiet, homeNudges, homeBrief, homeBriefAdd, homeBriefDupe, homeBuried, HOME_ROUTE_MS, HOME_WAIT_MS };
 
 /* ── on the page: run on every draw of Home (home.js renderHome) ── */
 // nothing from before this version first ran here comes back as a message

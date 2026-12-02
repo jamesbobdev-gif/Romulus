@@ -1,7 +1,7 @@
 // Home as one conversation Romulus also starts (renderer/js/home-flow.js) and the Made view's list (home-made.js).
 const test = require('node:test');
 const assert = require('node:assert');
-const { homeRoute, homeNudges, homeBrief, homeBriefAdd, homeBriefDupe, HOME_ROUTE_MS, HOME_WAIT_MS } = require('../renderer/js/home-flow.js');
+const { homeRoute, homeQuiet, homeNudges, homeBrief, homeBriefAdd, homeBriefDupe, HOME_ROUTE_MS, HOME_WAIT_MS } = require('../renderer/js/home-flow.js');
 const { homeMadeList } = require('../renderer/js/home-made.js');
 
 const now = Date.UTC(2026, 11, 2, 15, 0);
@@ -81,4 +81,14 @@ test('homeMadeList: the Agent\'s finished work, newest first, no failures', () =
     { id: '4', ws: 'agent', status: 'working', title: 'Busy', history: [{ who: 'claude', text: 'x', at: now }] },
     { id: '5', ws: 'personal', done: true, title: 'Mine' }], now);
   assert.deepStrictEqual(list.map((m) => [m.id, m.kind]), [['2', 'Order'], ['1', 'Answer']]);
+});
+
+test('homeQuiet: a background look at his orders stays out of the thread and the brief unless it needs him', () => {
+  const now = new Date(2026, 11, 2, 9).getTime();
+  const look = { id: 'L', ws: 'agent', status: 'done', title: 'Check my DoorDash orders for the pantry', orderLook: 'doordash', history: [{ who: 'claude', text: 'DoorDash asked for a sign-in', at: now - 1000 }] };
+  assert.ok(homeQuiet(look) && !homeQuiet({ ...look, status: 'needs-you' }) && !homeQuiet({ ws: 'agent', status: 'done' }));
+  const busy = [{ said: 'x', at: now - 5000, id: 'other' }, { said: 'y', at: now - 500, id: 'other' }];
+  assert.strictEqual(homeNudges(busy, [look], 0, now), null);
+  assert.ok(!/DoorDash/.test(homeBrief([look], now)));
+  assert.ok(homeNudges(busy, [{ ...look, status: 'needs-you' }], 0, now));
 });

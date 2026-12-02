@@ -672,7 +672,7 @@ function homeDrawThread(){
   const wasTop=box.scrollTop, atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<40;
   box.textContent='';
   const all=homeThreadLoad().map(function(e){ return {e:e,t:e.id?state.tasks.find(function(t){ return t.id===e.id; }):null}; })
-    .filter(function(x,i,l){ return x.t?!x.t.done:(!x.e.id&&(x.e.text||(x.e.quick&&!x.e.pass))&&!(typeof homeBriefDupe==='function'&&homeBriefDupe(l.map(function(y){ return y.e; }),x.e))); }); // ticked off: it leaves the conversation (unticking it brings it back)
+    .filter(function(x,i,l){ return x.t?!x.t.done&&!homeQuiet(x.t):(!x.e.id&&(x.e.text||(x.e.quick&&!x.e.pass))&&!(typeof homeBriefDupe==='function'&&homeBriefDupe(l.map(function(y){ return y.e; }),x.e))); }); // ticked off: it leaves the conversation (unticking it brings it back)
   const shown=homeShowAll?all:all.slice(-HOME_SHOW);
   if(!all.length){
     const intro=el('div','home-from'); intro.appendChild(el('span','mono','Romulus'));
