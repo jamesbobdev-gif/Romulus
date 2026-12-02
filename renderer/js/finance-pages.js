@@ -1,24 +1,24 @@
 /* The Finance tab once it's unlocked: a row of pages, each its own screen (finance.js drawFinMain calls
    finPages after the top bar).
-   - Dashboard: what he has spent this month against last month day by day, the accounts in groups, the
+   - Overview: what he has spent this month against last month day by day, the accounts in groups, the
      bills coming in the next 7 days, the newest transactions, and this month's top categories.
-   - Recurring: the month's bills on a calendar, what's coming in the next 30 days, subscriptions (with
-     cancel), and the monthly bills by size.
    - Spending: one month at a time, by category on a ring, with income, the budget, top payees and the
      biggest purchases.
+   - Bills: the month's bills on a calendar, subscriptions (with cancel), and the monthly bills by size.
    - Transactions: every one, searched and filtered, each with its category (a tap changes it for the payee).
-   - Net worth: assets and debts over time, each account, the debts and the stocks.
-   - More: the statements, EBT, and the connection settings.
+   - More: net worth (assets and debts over time, each account, the debts and the stocks), money in and out
+     by month, the statements, EBT, and the connection settings.
    The numbers come from finance-spend.js, finance-costs.js, finance-insights.js and finance-statements.js;
    the cards from finance.js. Bank text is shown with textContent only.
    One of the page scripts in renderer/js (before finance.js, which calls it only when it draws). */
 'use strict';
 
-const FP_PAGES=[['dashboard','Dashboard'],['recurring','Recurring'],['spending','Spending'],['transactions','Transactions'],['worth','Net worth'],['more','More']];
+// five pages; the keys stay as they were saved before (a saved 'worth', the old Net worth page, opens More)
+const FP_PAGES=[['dashboard','Overview'],['spending','Spending'],['recurring','Bills'],['transactions','Transactions'],['more','More']];
 // one color per category, in finance-spend.js's order; the last is Other
 const FP_COLORS=['#2E7D4F','#C4651A','#2742C8','#C0392B','#6B7A8F','#1F9AA8','#8E44AD','#3F8ACF','#D4A017','#A0522D','#B8860B','#5E9E3A','#4A4A52','#7F6FD0','#D6408F','#9A9A94'];
 function fpColor(name){ const i=SPEND_NAMES.indexOf(name); return FP_COLORS[i<0?FP_COLORS.length-1:i%FP_COLORS.length]; }
-function fpPage(){ try{ const p=localStorage.getItem('finPage'); return FP_PAGES.some(function(x){ return x[0]===p; })?p:'dashboard'; }catch(e){ return 'dashboard'; } }
+function fpPage(){ try{ let p=localStorage.getItem('finPage'); if(p==='worth')p='more'; return FP_PAGES.some(function(x){ return x[0]===p; })?p:'dashboard'; }catch(e){ return 'dashboard'; } }
 function fpSetPage(p){ try{ localStorage.setItem('finPage',p); }catch(e){} }
 function fpMonthLabel(key){ const p=key.split('-'); return new Date(Number(p[0]),Number(p[1])-1,1).toLocaleDateString(undefined,{month:'long',year:'numeric'}); }
 function fpCard(title,more,go){
@@ -53,7 +53,7 @@ function finPages(v,d,cur,folds){
   const draw=function(){
     const page=fpPage();
     nav.querySelectorAll('button').forEach(function(b){ const on=b.dataset.page===page; b.classList.toggle('on',on); b.setAttribute('aria-selected',String(on)); });
-    if(page!=='worth')finStopStocks();
+    if(page!=='more')finStopStocks();
     host.textContent=''; host.className='fp-page fp-'+page;
     FP_DRAW[page](host,cx);
   };
@@ -69,7 +69,7 @@ function finPages(v,d,cur,folds){
   finTellDeals(discountCheck(txs,finWho(txs)),cur);
 }
 
-/* ── Dashboard ── */
+/* ── Overview ── */
 function fpDashboard(host,cx){
   const grid=el('div','fp-grid'), main=el('div','fp-col'), side=el('div','fp-col');
   main.appendChild(fpPaceCard(cx));
@@ -134,7 +134,7 @@ function fpPaceLine(host,tip,p,width,cur){
 // Checking, Card balance, Net cash, Savings, Investments, Loans: each opens to its accounts
 function fpAccountsCard(cx){
   const g=accountGroups(cx.d.accounts), cur=cx.cur;
-  const c=fpCard('Accounts','Net worth',function(){ cx.go('worth'); });
+  const c=fpCard('Accounts','Net worth',function(){ cx.go('more'); });
   const netRow=function(){
     const r=el('div','fp-group fp-net'); r.title='Checking and savings, minus what you owe on cards';
     r.appendChild(el('span','fp-group-name','Net cash')); r.appendChild(el('span','fin-amt'+(g.netCash<0?' neg':''),finMoney(g.netCash,cur)));
@@ -167,9 +167,9 @@ function fpDayWord(at){
 }
 function fpUpcomingCard(cx,days,link){
   const up=upcomingCharges(cx.d.accounts,cx.d.kinds,Date.now(),days), cur=cx.cur;
-  const c=fpCard('Coming up',link?'See all':null,function(){ cx.go('recurring'); });
+  const c=fpCard('Coming up',link?'All bills':null,function(){ cx.go('recurring'); });
   const total=up.reduce(function(s,u){ return s+u.amount; },0);
-  c.appendChild(el('p','fin-note',up.length?up.length+(up.length===1?' charge':' charges')+' expected in the next '+days+' days, about '+finMoney(total,cur)+'.'
+  c.appendChild(el('p','fin-note',up.length?up.length+(up.length===1?' charge':' charges')+' in the next '+days+' days, about '+finMoney(total,cur)+'.'
     :'Nothing expected in the next '+days+' days.'));
   up.forEach(function(u){
     const r=el('div','fp-up'), when=new Date(u.at);
@@ -248,7 +248,7 @@ function fpTxRow(x,cx,brief){
   return r;
 }
 
-/* ── Recurring ── */
+/* ── Bills ── */
 function fpRecurring(host,cx){
   const d=cx.d, cur=cx.cur;
   const subs=subscriptionCheck(cx.txs,d.kinds), deals=discountCheck(cx.txs,finWho(cx.txs));
@@ -261,8 +261,7 @@ function fpRecurring(host,cx){
   const grid=el('div','fp-grid'), main=el('div','fp-col'), side=el('div','fp-col');
   main.appendChild(fpCalendarCard(cx));
   main.appendChild(finSubsCard(subs,cur,deals));
-  side.appendChild(fpUpcomingCard(cx,30,false));
-  side.appendChild(finFixedChart(cx.costs,cur));
+  side.appendChild(finFixedChart(cx.costs,cur)); // what's next by date is on the calendar and on Overview
   grid.appendChild(main); grid.appendChild(side); host.appendChild(grid);
 }
 // this month, each bill on its day: ticked once it has come, otherwise on the day it usually does
@@ -273,7 +272,7 @@ function fpCalendarCard(cx){
   const c=fpCard(now.toLocaleDateString(undefined,{month:'long',year:'numeric'}));
   const paid=rows.filter(function(r){ return r.paid; }), left=rows.filter(function(r){ return !r.paid; });
   const sum=function(l){ return l.reduce(function(s,r){ return s+r.amount; },0); };
-  c.appendChild(el('p','fin-note',rows.length?paid.length+' paid ('+finMoney(sum(paid),cur)+'), '+left.length+' still to come ('+finMoney(sum(left),cur)+'). A bill not charged yet sits on the day it usually comes.'
+  c.appendChild(el('p','fin-note',rows.length?paid.length+' paid ('+finMoney(sum(paid),cur)+'), '+left.length+' to come ('+finMoney(sum(left),cur)+').'
     :'No monthly bills found yet. Tag a charge as fixed in Transactions and it shows here.'));
   const cal=el('div','fp-cal');
   for(let i=0;i<7;i++)cal.appendChild(el('span','mono fp-dow',new Date(2023,0,1+i).toLocaleDateString(undefined,{weekday:'short'})));
@@ -306,8 +305,7 @@ function fpSpending(host,cx){
   const m=spendMonth(d.accounts,d.kinds,month);
   const grid=el('div','fp-grid'), main=el('div','fp-col'), side=el('div','fp-col');
   main.appendChild(fpRingCard(m,cx));
-  main.appendChild(finInOutChart(d,cur));
-  main.appendChild(finVariableChart(cx.costs,cur));
+  // money in and out by month is under More; what's bought besides bills is the ring above
   side.appendChild(fpSummaryCard(m,cx,month===thisMonth));
   side.appendChild(fpBudgetCard(m,cx,month===thisMonth));
   side.appendChild(fpMerchantsCard(m,cx));
@@ -364,13 +362,13 @@ function fpSummaryCard(m,cx,thisMonth){
   rows.forEach(function(p){
     const r=el('div','fin-acct'+(p[3]?' fp-total':'')); r.appendChild(el('span',null,p[0])); r.appendChild(el('span','fin-amt'+(p[2]?' '+p[2]:''),finMoney(p[1],cur))); c.appendChild(r);
   });
-  if(i>=0)c.appendChild(el('p','fin-note','Transfers between your accounts and card payments don’t count. Refunds come off what you spent.'));
+  if(i>=0)c.appendChild(el('p','fin-note','Transfers and card payments don’t count.'));
   return c;
 }
 function fpBudgetCard(m,cx,thisMonth){
   const cur=cx.cur, budget=spendBudget(cx.d.kinds), c=fpCard('Budget');
   if(budget)c.appendChild(fpBudgetBar(m,budget,cur,thisMonth));
-  else c.appendChild(el('p','fin-note','Set what you want to spend in a month and this shows what’s left.'));
+  else c.appendChild(el('p','fin-note','Set a monthly amount to see what’s left.'));
   const row=el('div','fin-row'), inp=finInput('number','Monthly budget'); inp.min='0'; inp.step='1'; inp.inputMode='decimal'; inp.setAttribute('aria-label','Monthly budget'); if(budget)inp.value=String(budget);
   const save=el('button','btn-accent',budget?'Change':'Set');
   const go=function(){ const v=Math.round(Number(inp.value)*100)/100; fpMark('budget:month',v>0?String(v):null,cx); };
@@ -440,7 +438,7 @@ function fpTransactions(host,cx){
   drawList();
 }
 
-/* ── Net worth ── */
+/* ── Net worth: the top of More ── */
 function fpWorth(host,cx){
   const d=cx.d, cur=cx.cur, w=worthOf(d.accounts);
   const hero=el('div','fin-card fp-card fp-hero');
@@ -469,8 +467,11 @@ function fpWorth(host,cx){
   grid.appendChild(main); grid.appendChild(side); host.appendChild(grid);
 }
 
-/* ── More: the statements, EBT, and the connection settings ── */
+/* ── More: net worth, money in and out by month, the statements, EBT, and the connection settings ── */
 function fpMore(host,cx){
+  fpWorth(host,cx);
+  const rest=el('div','fp-rest'); host.appendChild(rest); host=rest;
+  host.appendChild(finInOutChart(cx.d,cx.cur));
   host.appendChild(finStatements(cx.d,cx.cur,cx.redraw));
   host.appendChild(finEbtCard(cx.d)); // off: one line to turn it on (grocery-list.js ebtOn)
   // made once: an open one (a pairing code on the screen) stays as it is when the page draws again
@@ -478,4 +479,4 @@ function fpMore(host,cx){
   cx.folds.forEach(function(f){ host.appendChild(f); });
 }
 
-const FP_DRAW={dashboard:fpDashboard,recurring:fpRecurring,spending:fpSpending,transactions:fpTransactions,worth:fpWorth,more:fpMore};
+const FP_DRAW={dashboard:fpDashboard,recurring:fpRecurring,spending:fpSpending,transactions:fpTransactions,more:fpMore};
