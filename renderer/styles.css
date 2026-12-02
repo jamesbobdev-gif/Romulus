@@ -1376,7 +1376,7 @@ summary.fp-group .fp-group-name::before{content:'';display:inline-block;width:5p
 .settings-flash{animation:settingsFlash 1.8s ease-out;border-radius:10px}
 
 /* ── Hours tab: one card for the week (its total, a bar per day, the add line), then the week's entries ── */
-.hours-week{background:var(--surface);border:1px solid var(--hairline);border-radius:12px;padding:12px 14px 10px}
+.hours-week{background:var(--surface);border:1px solid var(--hairline);border-radius:16px;padding:14px 16px 12px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .hours-week-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .hours-week-k{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .hours-week-v{font-size:26px;font-weight:650;letter-spacing:-.02em;margin:2px 0 3px}
@@ -1404,9 +1404,12 @@ summary.fp-group .fp-group-name::before{content:'';display:inline-block;width:5p
 .hours-kind-btn.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .hours-amt-inp{width:110px}
 .hours-note-inp{flex:1;min-width:120px}
+.hours-add .hours-amt-inp,.hours-add .hours-note-inp,.hours-edit input,.hours-edit select{border-radius:999px;padding-left:12px;padding-right:12px}
 .hours-add .bad,.hours-edit .bad{outline:2px solid var(--late);outline-offset:1px}
 /* quiet lines under the card: hours not turned in yet (hoursDueDraw), the next time sheet (hoursSheetDraw) */
-.hours-due{margin-top:10px}
+/* the lines under the week and each day of entries: cards like the rest of the app */
+.hours-due,.hours-sheet:not([hidden]),.hours-day{background:var(--surface);border:1px solid var(--hairline);border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.hours-due{margin-top:14px;padding:2px 12px}
 .hours-due[hidden],.hours-sheet[hidden]{display:none}
 .hours-due-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 4px;font-size:13px}
 .hours-due-row+.hours-due-row,.hours-due:not([hidden])+.hours-sheet{border-top:1px solid var(--hairline)}
@@ -1417,20 +1420,20 @@ summary.fp-group .fp-group-name::before{content:'';display:inline-block;width:5p
 .hours-due-row .btn-accent:disabled{opacity:.4;cursor:default}
 .hours-act{color:var(--accent);font-family:var(--display);font-weight:600;font-size:12.5px;padding:5px 8px}
 .hours-act:hover{color:var(--accent-dim);background:var(--chip)}
-.hours-sheet{margin-top:10px;padding:7px 4px;font-size:13px;color:var(--muted)}
+.hours-sheet{margin-top:14px;padding:10px 16px;font-size:13px;color:var(--muted)}
 .hours-sheet b{color:var(--ink);font-weight:600}
-.hours-due:not([hidden])+.hours-sheet{margin-top:0}
+.hours-due:not([hidden])+.hours-sheet{margin-top:10px;border-top:1px solid var(--hairline)}
 /* the week's entries by day; a row is a button: tap it to change or delete the entry */
-.hours-list{margin-top:16px}
-.hours-day{margin-bottom:10px}
-.hours-day-head{display:flex;justify-content:space-between;align-items:baseline;padding:4px 6px;border-bottom:1px solid var(--hairline);margin-bottom:2px}
-.hours-day-name{font-weight:600;font-size:13px}
-.hours-day-sum{font-size:12px;color:var(--muted)}
+.hours-list{margin-top:14px}
+.hours-day{margin-bottom:12px;padding:4px 10px 6px}
+.hours-day-head{display:flex;justify-content:space-between;align-items:baseline;padding:8px 6px 6px}
+.hours-day-name{font-weight:600;font-size:15px}
+.hours-day-sum{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 .hours-row{display:flex;align-items:center;gap:10px;width:100%;padding:6px;border:0;background:none;border-radius:8px;text-align:left;font-family:var(--display);font-size:13.5px;color:var(--ink);cursor:pointer;transition:background .12s}
 .hours-row:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
-.hours-kind{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;padding:3px 8px;border-radius:999px;background:var(--chip);color:var(--muted);flex:none}
+.hours-kind{font-family:var(--display);font-size:11.5px;font-weight:500;padding:2px 9px;border-radius:999px;background:var(--chip);color:var(--muted);flex:none}
 .hours-kind.work{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
-.hours-amt{min-width:58px;flex:none}
+.hours-amt{min-width:58px;flex:none;font-weight:600;font-variant-numeric:tabular-nums}
 .hours-note{flex:1;min-width:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hours-row.turned-in .hours-amt,.hours-row.turned-in .hours-note{opacity:.55}
 .hours-done{color:var(--accent);display:inline-flex;flex:none}
