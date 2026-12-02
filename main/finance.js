@@ -675,12 +675,13 @@ const handlers = {
       receipts: vault.receipts || [], mail: { last: m.last || 0, error: m.error || null, off: !!m.off, busy: mailBusy } };
   },
   // his correction for a payee on the cost charts: fixed, variable, not spending ('skip'), or back to the guess (null);
-  // for money in, the key is 'in:' + payee and the kind 'income' or 'skip' (finance-statements.js)
+  // for money in, the key is 'in:' + payee and the kind 'income' or 'skip' (finance-statements.js);
+  // 'cat:' + payee keeps the category he picked, 'budget:month' his monthly budget (finance-spend.js; finance-sync.js kindOk checks them)
   'finance:setKind': async (_e, payee, kind) => {
     if (!key) return { ok: false, error: 'locked' };
     stillHere();
     const k = txt(payee, 80).trim();
-    if (!k || (kind != null && !['fixed', 'variable', 'skip', 'income'].includes(kind))) return { ok: false, error: 'bad kind' };
+    if (!k || (kind != null && !finSync.kindOk(k, kind))) return { ok: false, error: 'bad kind' };
     const kinds = Object.assign({}, vault.kinds);
     if (kind == null) delete kinds[k]; else kinds[k] = kind;
     if (Object.keys(kinds).length > 2000) return { ok: false, error: 'too many' };

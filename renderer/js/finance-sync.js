@@ -16,6 +16,15 @@
   const FIN_SYNC_AAD = 'tasks-finance-data-v1';
   const MAX_SEALED = 6 * 1024 * 1024; // the row itself is refused past 4 MB (supabase/setup.sql sync_set)
   const KIND_NAMES = ['fixed', 'variable', 'skip', 'income'];
+  // what a mark may be: for a payee, one of the four; for 'cat:' + payee, the category he picked for it
+  // (finance-spend.js); for 'budget:month', his monthly budget as a number
+  function kindOk(key, value) {
+    const k = String(key || '');
+    if (typeof value !== 'string') return false;
+    if (k === 'budget:month') return /^\d{1,7}(\.\d{1,2})?$/.test(value);
+    if (k.indexOf('cat:') === 0) return /^[A-Za-z][A-Za-z&. ]{1,29}$/.test(value);
+    return KIND_NAMES.indexOf(value) !== -1;
+  }
 
   // base64 of a few hundred kilobytes, a slice at a time (one String.fromCharCode call can't take that many)
   const U = {
@@ -89,7 +98,7 @@
   function mergeKinds(a, b) {
     const kinds = {}, at = {}, keys = {};
     [a.kinds, a.kindsAt, b.kinds, b.kindsAt].forEach(function (m) { Object.keys(m).forEach(function (k) { keys[k] = 1; }); });
-    const val = function (s, k) { return KIND_NAMES.indexOf(s.kinds[k]) !== -1 ? s.kinds[k] : null; };
+    const val = function (s, k) { return kindOk(k, s.kinds[k]) ? s.kinds[k] : null; };
     Object.keys(keys).forEach(function (k) {
       const ta = Number(a.kindsAt[k]) || 0, tb = Number(b.kindsAt[k]) || 0, va = val(a, k), vb = val(b, k);
       const v = ta !== tb ? (ta > tb ? va : vb) : va == null ? vb : vb == null ? va : (va < vb ? va : vb);
@@ -160,7 +169,7 @@
     return !!(x && y && ['salt', 'iv', 'tag', 'data'].every(function (f) { return typeof x[f] === 'string' && x[f] === y[f]; }));
   }
 
-  const FinSync = { pick: pick, merge: merge, step: step, seal: seal, read: read, sameBox: sameBox, canon: canon };
+  const FinSync = { pick: pick, merge: merge, step: step, seal: seal, read: read, sameBox: sameBox, canon: canon, kindOk: kindOk };
   if (typeof module !== 'undefined' && module.exports) module.exports = FinSync;
   else window.FinSync = FinSync;
 })();
