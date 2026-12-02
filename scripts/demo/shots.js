@@ -1,8 +1,10 @@
-/* Takes the three still pictures on the website and in the README, from the same demo page as the walkthrough
+/* Takes the five still pictures on the website and in the README, from the same demo page as the walkthrough
    (scripts/demo/build, from build.js, with scripts/demo/demo-bridge.js's made-up data):
      home.png   the Home tab: a to-do sent as a message, and the 2-week grocery order with its cart
      human.png  the To do tab, the whole list
      agent.png  the Agent tab, one task opened to the Agent's question
+     kitchen.png   the Kitchen tab's Pantry page (demo-bridge.js's pantry, with the order's pictures)
+     finance.png   the Finance tab's first page: accounts and what's coming up
    Each is the full page at the app's width, saved to docs/images/ and site/img/.
    `node scripts/demo/build.js && npx electron scripts/demo/shots.js` (npm run demo:shots). The window is drawn off screen. */
 'use strict';
@@ -69,6 +71,23 @@ async function main() {
   await js('openTaskById(state.tasks.find(function(t){ return /Denver/.test(t.title); }).id)');
   await sleep(500);
   await shot('agent.png');
+
+  // the yes on Home's grocery card, so the header no longer lists the order as waiting
+  await js('switchTab("home")');
+  await sleep(300);
+  await js('document.querySelector("#homeThread .home-cart .agent-yes").click()');
+  await waitFor('state.tasks.some(function(t){ return t.ws==="agent"&&/grocer/i.test(t.title)&&t.status==="done"; })', 15000);
+  await sleep(600);
+  await js('localStorage.setItem("tasks.kitchenConnect.v1", "1")'); // past the first-visit card
+  await js('switchTab("kitchen")');
+  await js('document.querySelector("#kitchenView .kit-tab[data-v=pantry]").click()'); // the Pantry page
+  await sleep(1000);
+  await waitFor('Array.prototype.every.call(document.querySelectorAll("#kitchenView img"), function(i){ return i.complete; })', 15000).catch(() => console.error('some pantry pictures did not load (offline?)'));
+  await shot('kitchen.png');
+
+  await js('switchTab("finance")');
+  await sleep(1200);
+  await shot('finance.png');
 
   win.close();
 }

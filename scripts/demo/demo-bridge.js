@@ -144,6 +144,21 @@
     { name: 'Hass Avocados, 4 ct', qty: 1, price: '$3.97', url: 'https://www.walmart.com/ip/51259211', image: pic('Avocado_Hass_-_single_and_halved.jpg'), food: true, suggested: true, why: 'goes with the chicken and rice' },
     { name: 'Broccoli Crowns, about 1 lb', qty: 1, price: '$1.94', url: 'https://www.walmart.com/ip/44390944', image: pic('Broccoli_and_cross_section_edit.jpg'), food: true, suggested: true, why: 'a second vegetable for the week' }
   ];
+  // the Kitchen tab: the pantry the last order filled (with its pictures) and a few things bought elsewhere, and
+  // three recipes made from it
+  const pantry = [['Whole milk', 0.5, 'gal', 'Square_milk_jug_side.JPG'], ['Eggs', 7, '', '6-Pack-Chicken-Eggs.jpg'], ['Bananas', 2, '', 'Bunch_of_bananas_on_sale.jpg'],
+    ['Chicken thighs', 1.2, 'lb', 'Raw_chicken_thighs.jpg'], ['Jasmine rice', 3, 'lb', 'Thai_jasmine_rice_uncooked.jpg'], ['Baby spinach', 4, 'oz', 'Spinach_leaves.jpg'],
+    ['Ground coffee', 4, 'oz', 'Grounded_coffee_beans_in_white_bowl.png'], ['Olive oil'], ['Garlic', 1, 'head'], ['Yellow onions', 2], ['Soy sauce'], ['Spaghetti', 1, 'lb'], ['Cheddar cheese', 6, 'oz']];
+  doc.kitchen = {
+    items: pantry.map(function (p) { const it = { id: id(), name: p[0], qty: p[1] == null ? null : p[1], unit: p[2] || '', updatedAt: LAST }; if (p[3]) it.image = pic(p[3]); return it; }),
+    recipes: [
+      { id: id(), name: 'Chicken and rice with spinach', liked: true, planned: true, made: [inDays(-9), inDays(-2)], servings: 4, updatedAt: LAST,
+        ingredients: ['1.5 lb chicken thighs', '2 cups jasmine rice', '4 oz baby spinach', '2 cloves garlic', '1 tbsp soy sauce'] },
+      { id: id(), name: 'Spinach omelette', liked: true, made: [inDays(-4)], servings: 1, updatedAt: LAST, ingredients: ['3 eggs', '1 oz baby spinach', '1 oz cheddar cheese'] },
+      { id: id(), name: 'Garlic spaghetti', made: [], servings: 2, updatedAt: LAST, ingredients: ['8 oz spaghetti', '4 cloves garlic', '3 tbsp olive oil'] }
+    ],
+    tombstones: []
+  };
   const stage = function (t) {
     if (!/grocer/i.test(t.title)) return;
     const step = staged[t.id] || 0;
