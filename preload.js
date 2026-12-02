@@ -57,6 +57,7 @@ contextBridge.exposeInMainWorld('desktop', {
   // AI connections: Claude / Gemini / OpenRouter for the Agent lane, in his order
   aiStatus: () => ipcRenderer.invoke('ai:status'),
   aiSave: (change) => ipcRenderer.invoke('ai:save', change),
+  aiPasteKey: (text) => ipcRenderer.invoke('ai:paste-key', text), // any AI's key: it works out whose
   aiGeminiInstall: () => ipcRenderer.invoke('ai:gemini-install'),
   aiCodexInstall: () => ipcRenderer.invoke('ai:codex-install'),
   // acct: an extra account's id (claude~2, agent/ai-accounts.js); none = the main account

@@ -32,6 +32,33 @@ if(window.desktop&&window.desktop.aiStatus){
   window.quickConnectAi=async function(){
     const res=await window.desktop.aiOpenRouterConnect(); ai=res.status; aiDraw(); return res;
   };
+  /* one box for any AI's key (Settings, and the Agent tab's "Pick an AI" card): main works out whose it is from its
+     shape, saves it there and switches it on. Claude also needs Claude Code, so that installs next on its own */
+  const pasteKeyBox=function(inp,status){
+    let busy=false, last='';
+    const tell=function(t){ status.textContent=t||''; };
+    const tryIt=async function(showErr){
+      const v=inp.value.trim(); if(busy||!v||v===last)return;
+      busy=true; last=v;
+      try{
+        const res=await window.desktop.aiPasteKey(v);
+        if(!res.ok){ if(showErr)tell(res.error); return; }
+        inp.value=''; last=''; ai=res.status; aiDraw();
+        tell(res.name+' key saved and switched on.');
+        if(res.id==='claude'&&ai.claude&&!ai.claude.installed){
+          tell('Claude key saved. Installing Claude Code (a minute or two)…');
+          try{ const r=await window.desktop.aiClaudeInstall(); ai=r.status; aiDraw(); tell(r.ok?'Claude is ready.':'Key saved, but Claude Code didn’t install: '+r.error); }
+          catch(e){ tell('Key saved, but Claude Code didn’t install.'); }
+        }
+      }catch(e){ tell('Couldn’t save the key.'); }
+      finally{ busy=false; }
+    };
+    inp.addEventListener('paste',function(){ setTimeout(function(){ tryIt(true); },0); });
+    inp.addEventListener('keydown',function(e){ if(e.key==='Enter'){ last=''; tryIt(true); } });
+    inp.addEventListener('input',function(){ tell(''); });
+  };
+  pasteKeyBox($('aiPasteKey'),$('aiPasteKeyStatus'));
+  pasteKeyBox($('agentPasteKey'),$('agentPasteKeyStatus'));
   const keyRow=function(ph,saveAs,label){
     const r=el('div','settings-row'); r.style.marginTop='8px';
     const k=el('input','settings-inp'); k.type='password'; k.placeholder=ph; k.style.flex='1'; k.style.margin='0'; k.autocomplete='off';

@@ -213,6 +213,8 @@
       <summary class="settings-label">Agent</summary>
       <div class="settings-sub" id="aiSection" hidden>
         <h3 class="settings-subhead">AI connections</h3>
+        <input id="aiPasteKey" class="settings-inp" type="password" autocomplete="off" spellcheck="false" placeholder="Paste an API key from any AI: Romulus works out which">
+        <p class="settings-hint" id="aiPasteKeyStatus" style="margin:4px 0 8px"></p>
         <p class="settings-hint">Tried top to bottom.</p>
         <div id="aiList"></div>
         <span id="aiStatusLine" class="mono" style="font-size:11px;color:var(--muted)"></span>
@@ -644,6 +646,8 @@
       <p>An AI searches the web, fills forms and shops for you, and comes back when it needs you. The quickest start is free: sign in to OpenRouter.</p>
       <button id="agentQuickBtn" class="btn-accent">Connect free with OpenRouter ↗</button>
       <p class="settings-hint" id="agentQuickStatus" style="margin:8px 0 0"></p>
+      <input id="agentPasteKey" class="settings-inp" type="password" autocomplete="off" spellcheck="false" placeholder="Or paste an API key from any AI" style="margin:10px 0 0">
+      <p class="settings-hint" id="agentPasteKeyStatus" style="margin:4px 0 0"></p>
       <p style="margin:10px 0 0"><a href="#" id="agentSetupBtn">Use Claude, ChatGPT, Gemini or your own model instead</a></p>
     </div>
     <div id="agentSyncHint" class="empty" hidden>Want the Agent on your phone too? <a href="#" id="agentSyncLink">Set up device sync</a>.</div>
