@@ -14,7 +14,7 @@
    - It is a conversation: the Agent's answer is written out under the card, and what you send next is
      your reply on that same task when it reads like one, so it knows what was said (home-flow.js homeRoute). One
      thread, no topics. Romulus also speaks first there: a morning brief, a task finished or waiting on him (home-flow.js).
-   - Chat / Tasks / Made at the top: Tasks is the lists below, Made what the Agent has made (home-made.js).
+   - Chat / Tasks at the top: Tasks is the lists below (home-made.js).
    - On a phone the chat fills the screen with the box at the bottom; a swipe left shows the lists and tabs, a
      swipe right comes back (homePane). A computer has the same chat under its tabs, sized to the window, with
      the lists behind the Lists button (beside the chat when the window is wide). What he tells the Agent anywhere else, a reply typed into a notification
@@ -553,14 +553,14 @@ function homeNearEnd(){
 }
 /* ── on a phone: the chat fills the screen; a swipe left shows the lists and tabs, a swipe right comes back ── */
 function homePhone(){ return typeof matchMedia==='function'&&matchMedia('(max-width:520px)').matches; }
-// 'chat', 'dash' (Tasks: the lists) or 'made' (what the Agent made, home-made.js: it rides on home-dash, so the chat's own layout is off)
-function homePaneNow(){ const c=document.body.classList; return !c.contains('home-dash')?'chat':c.contains('home-made')?'made':'dash'; }
+// 'chat' or 'dash' (Tasks: the lists)
+function homePaneNow(){ return document.body.classList.contains('home-dash')?'dash':'chat'; }
 // the little glide in when Home changes over, unless tab-slide.js is sliding the pages across itself
 function homeAnim(){ document.body.classList.toggle('home-anim',!document.documentElement.classList.contains('tab-sliding')); }
 function homePane(to){
   if(homePaneNow()===to)return;
   homeAnim();
-  document.body.classList.toggle('home-dash',to!=='chat'); document.body.classList.toggle('home-made',to==='made');
+  document.body.classList.toggle('home-dash',to!=='chat');
   renderHome(); if(to==='chat')homeToEnd(); else window.scrollTo(0,0);
 }
 // replies typed into a notification or a task's own box join the thread; nothing from before this was first run
@@ -865,12 +865,12 @@ function renderHome(){
   if(typeof drawSuggestions==='function')drawSuggestions(true,$('homeSuggest')); // lists.js: suggestions sit at the top of the chat
   homeDrawSignIns($('homeSuggest')); // and with them, anywhere he has to sign in
   if(typeof drawYesPrompts==='function')drawYesPrompts(state.tasks.filter(function(t){ return taskWs(t)==='agent'&&!t.done&&t.status==='needs-you'&&!t.parked; }),$('homeSuggest')); // lists.js: what the Agent asks him, as on the To do tab
-  if(typeof homeMadeDraw==='function')homeMadeDraw(); // the Chat / Tasks / Made switch and the Made view (home-made.js)
+  if(typeof homeSegDraw==='function')homeSegDraw(); // the Chat / Tasks switch (home-made.js)
   if(grown&&near)homeToEnd();
 }
 
 if (typeof document !== 'undefined') {
-$('tabHome').addEventListener('click',function(){ if(state.activeTab!=='home'||homePaneNow()!=='chat')homeAnim(); document.body.classList.remove('home-dash','home-made'); switchTab('home'); homeToEnd(); }); // on a phone, Home is the chat
+$('tabHome').addEventListener('click',function(){ if(state.activeTab!=='home'||homePaneNow()!=='chat')homeAnim(); document.body.classList.remove('home-dash'); switchTab('home'); homeToEnd(); }); // on a phone, Home is the chat
 homeSince();
 (function(){ // the swipe between the chat and the lists (phone only, Home only)
   let sx=null, sy=0;

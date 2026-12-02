@@ -549,12 +549,11 @@
 
   <!-- Home (home.js): message Romulus like a person; each message becomes a task card, with everything open beside it -->
   <div id="homeView" class="home-view" hidden>
-    <!-- Chat / Tasks / Made (home-made.js): the conversation, the lists, and what the Agent has made. A wide window has the lists beside the chat, so Tasks is hidden there -->
+    <!-- Chat / Tasks (home-made.js): the conversation and the lists. A wide window has the lists beside the chat, so the switch is hidden there -->
     <div class="home-bar">
       <div id="homeSeg" class="home-seg" role="tablist" aria-label="Home">
         <button type="button" role="tab" data-pane="chat" class="on" aria-selected="true">Chat</button>
         <button type="button" role="tab" data-pane="dash" aria-selected="false" title="Your lists. Or swipe left.">Tasks</button>
-        <button type="button" role="tab" data-pane="made" aria-selected="false" title="What the Agent has made for you">Made</button>
       </div>
     </div>
     <div class="home-main">
@@ -574,7 +573,6 @@
       </div>
     </div>
     <aside id="homeRail" class="home-rail" aria-label="Everything open"></aside>
-    <section id="homeMade" class="home-made" aria-label="What the Agent made" hidden></section>
   </div>
 
   <!-- List view -->

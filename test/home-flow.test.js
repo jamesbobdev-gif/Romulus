@@ -1,8 +1,7 @@
-// Home as one conversation Romulus also starts (renderer/js/home-flow.js) and the Made view's list (home-made.js).
+// Home as one conversation Romulus also starts (renderer/js/home-flow.js).
 const test = require('node:test');
 const assert = require('node:assert');
 const { homeRoute, homeQuiet, homeSignInLooks, homeNudges, homeBrief, homeBriefAdd, homeBriefDupe, HOME_ROUTE_MS, HOME_WAIT_MS } = require('../renderer/js/home-flow.js');
-const { homeMadeList } = require('../renderer/js/home-made.js');
 
 const now = Date.UTC(2026, 11, 2, 15, 0);
 const tent = () => ({ id: 'a', title: 'find a tent', ws: 'agent', status: 'done', history: [{ who: 'claude', text: 'Three tents', at: now - 60000 }] });
@@ -71,16 +70,6 @@ test('homeBrief: what is due, late and waiting, from his lists', () => {
   assert.strictEqual(th.length, 1); assert.strictEqual(th[0].from, 'romulus');
   assert.strictEqual(homeBriefAdd(th, tasks, now + 60000), null, 'once a day');
   assert.ok(homeBriefDupe(th.concat([Object.assign({}, th[0], { at: th[0].at + 5 })]), th[0]), 'two devices: the older one goes');
-});
-
-test('homeMadeList: the Agent\'s finished work, newest first, no failures', () => {
-  const list = homeMadeList([
-    { id: '1', ws: 'agent', status: 'done', title: 'Dinner ideas', history: [{ who: 'claude', text: 'Three dinners', at: now - 5000 }] },
-    { id: '2', ws: 'agent', done: true, title: 'Order towels', lastOrder: {}, history: [{ who: 'claude', text: 'Placed', at: now - 1000 }] },
-    { id: '3', ws: 'agent', status: 'done', title: 'Flights', history: [{ who: 'claude', text: 'I couldn’t reach the site', at: now }] },
-    { id: '4', ws: 'agent', status: 'working', title: 'Busy', history: [{ who: 'claude', text: 'x', at: now }] },
-    { id: '5', ws: 'personal', done: true, title: 'Mine' }], now);
-  assert.deepStrictEqual(list.map((m) => [m.id, m.kind]), [['2', 'Order'], ['1', 'Answer']]);
 });
 
 test('homeQuiet: a background look at his orders stays out of the thread and the brief; a sign-in it hit goes on top', () => {

@@ -105,7 +105,7 @@ if (typeof document !== 'undefined') (function(){
     passing=true;
     try{
       // on a phone the Home tab's button opens the chat; coming in sideways lands on its lists, the pane beside the tabs
-      if(btn.id==='tabHome'&&homePhone()){ homeAnim(); document.body.classList.add('home-dash'); document.body.classList.remove('home-made'); switchTab('home'); window.scrollTo(0,0); }
+      if(btn.id==='tabHome'&&homePhone()){ homeAnim(); document.body.classList.add('home-dash'); switchTab('home'); window.scrollTo(0,0); }
       else btn.click();
     }finally{ passing=false; }
   }
