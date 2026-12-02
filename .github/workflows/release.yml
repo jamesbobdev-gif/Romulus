@@ -92,6 +92,19 @@ jobs:
         shell: bash
         run: |
           node -e "require('fs').writeFileSync('renderer/js/pair-server.js', 'window.ROMULUS_PAIR=' + JSON.stringify(Object.assign({ url: process.env.PAIR_URL, key: process.env.PAIR_KEY }, process.env.PAY_URL ? { pay: process.env.PAY_URL } : {}, process.env.PAY_YEAR_URL ? { payYear: process.env.PAY_YEAR_URL } : {}, process.env.PAY_PERSONAL_URL ? { payPersonal: process.env.PAY_PERSONAL_URL } : {}, process.env.PAY_PERSONAL_YEAR_URL ? { payPersonalYear: process.env.PAY_PERSONAL_YEAR_URL } : {}, Number(process.env.PAY_TRIAL_DAYS) > 0 ? { trialDays: Number(process.env.PAY_TRIAL_DAYS) } : {})) + ';\n')"
+      # Make the release before building, so the desktop builds don't race to create it: v1.3.140's Windows and
+      # Mac builds finished within a second of Linux, each tried to create the release, and the two that lost got
+      # 422 and failed without their installers. Whoever gets here first makes it; the others find it there.
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then TAG="$GITHUB_REF_NAME"; else TAG="v$(node -p "require('./package.json').version")"; fi
+          R=jamesbobdev-gif/romulus-releases
+          gh release view "$TAG" --repo "$R" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$R" --title "${TAG#v}" --notes "" \
+            || gh release view "$TAG" --repo "$R" >/dev/null
       # Signing, each part only once its secrets exist; until then that installer is built unsigned as before.
       # Mac (Apple Developer Program): MAC_CSC_LINK (the Developer ID Application certificate as a base64
       # .p12), MAC_CSC_KEY_PASSWORD, and for notarization APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID.
