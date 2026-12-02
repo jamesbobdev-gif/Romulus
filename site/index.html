@@ -299,7 +299,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 @media (min-width:640px){.survey{align-items:center}}
 .survey .step{font-family:var(--mono);font-size:12px;color:var(--faint);letter-spacing:.04em}
 .survey h2{font-size:21px;margin:6px 0 14px}
-.survey .opts{display:grid;gap:8px}
+.survey .opts{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .survey .opts button{font:inherit;font-size:15px;text-align:left;padding:13px 14px;border-radius:10px;border:1px solid var(--hairline);background:var(--bg);color:var(--ink);cursor:pointer}
 .survey .opts button:hover{border-color:var(--accent);background:var(--accent-soft)}
 .survey .write{display:flex;gap:8px;margin-top:4px}
@@ -318,6 +318,30 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 .survey .opts .skip{text-align:center;border:0;background:none;color:var(--muted);font-size:14px;padding:6px;margin:4px auto 0}
 .survey .opts .skip:hover{background:none;color:var(--ink)}
 .survey .opts .go:hover{background:var(--accent-dim);border-color:var(--accent-dim)}
+/* Phones: bigger text, and less of it (no desktop-only features, no install notes for other devices) */
+@media (max-width:640px){
+body{font-size:17px}
+.sub,.others{font-size:17px}
+.eyebrow{display:none}
+.nav a{font-size:15px}
+.novel h3{font-size:18px}
+.novel p,.faq p,.plan li{font-size:16px}
+.novel .desk{display:none}
+.dl a:not(.here) .note{display:none}
+.dl .note,.fine,.plans-fine,.plan .year,footer,.chat .held{font-size:15px}
+.dl .file b,.dl .file span{font-size:14px}
+.demo-note{font-size:14px}
+.chat .from{font-size:16px}
+.chat .reply span{font-size:15px}
+.chat .st,.dl .os .you,.plan .tag{font-size:12px}
+.survey h2{font-size:23px}
+.survey .step{font-size:14px}
+.survey .opts button,.survey .opts .go,.survey .write input{font-size:17px}
+.survey .opts .chips button{font-size:16px;padding:9px 13px}
+.survey .write-hint{font-size:14px}
+.survey .skip,.survey .opts .skip{font-size:16px}
+.survey .done-text{font-size:17px}
+}
 </style>
 </head>
 <body>
@@ -364,7 +388,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
   </div>
   <p class="others" id="others">Also for <a href="#download">every other platform</a>, or <a href="https://github.com/jamesbobdev-gif/Romulus#install">run it from source</a>.</p>
 
-  <figure class="shot demo"><video src="img/demo.mp4?v=2026-12-02b" width="680" height="860" autoplay muted loop playsinline preload="auto" aria-label="A one-minute walkthrough: a to-do and then a grocery order sent as messages on Home, the cart with a picture of each item, the yes typed on Home and the Agent tab placing the order, the To do list, then the Finance tab with accounts, net worth, stocks and subscriptions"><img src="img/demo.gif?v=2026-12-02b" width="680" height="860" alt="A one-minute walkthrough: a to-do and then a grocery order sent as messages on Home, the cart with a picture of each item, the yes typed on Home and the Agent tab placing the order, the To do list, then the Finance tab with accounts, net worth, stocks and subscriptions"></video><figcaption><b>One minute</b><span>a message, its yes, and the Finance tab</span></figcaption></figure>
+  <figure class="shot demo"><video src="img/demo.mp4?v=2026-12-02b" width="680" height="860" autoplay muted loop playsinline preload="auto" aria-label="A one-minute walkthrough: a to-do and then a grocery order sent as messages on Home, the cart with a picture of each item, the yes typed on Home and the Agent tab placing the order, the To do list, then the Finance tab with accounts, net worth, stocks and subscriptions"><img src="img/demo.gif?v=2026-12-02b" width="680" height="860" alt="A one-minute walkthrough: a to-do and then a grocery order sent as messages on Home, the cart with a picture of each item, the yes typed on Home and the Agent tab placing the order, the To do list, then the Finance tab with accounts, net worth, stocks and subscriptions"></video></figure>
   <p class="demo-note">Made-up demo data. Food photos from <a href="https://commons.wikimedia.org">Wikimedia Commons</a>.</p>
 </section>
 
@@ -384,16 +408,15 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 
 <section class="wide" id="new">
   <h2>What other to-do apps don't do</h2>
-  <p class="sub">Every one of these is in the app today.</p>
   <div class="novel">
     <div><h3>Message it like a person</h3><p>Home is a conversation. Type or talk, and each message becomes a task.</p></div>
     <div><h3>From your chat apps</h3><p>Message it on Telegram, Discord, Slack, WhatsApp or iMessage (on a Mac). The answer comes back there.</p></div>
     <div><h3>It uses your other apps</h3><p>Connect Notion, Todoist, Zapier and dozens more. Deleting, sending and paying still wait for your yes.</p></div>
-    <div><h3>One box for everything</h3><p><kbd>Ctrl+K</kbd> finds a tab, a task or a note, or adds what you typed.</p></div>
+    <div class="desk"><h3>One box for everything</h3><p><kbd>Ctrl+K</kbd> finds a tab, a task or a note, or adds what you typed.</p></div>
     <div><h3>Any AI, picked per task</h3><p>Claude, ChatGPT, Gemini, free tiers or your own model. It learns which does each kind of task best.</p></div>
     <div><h3>Your own AI at home</h3><p>A model on a spare computer serves every device. Banking, medical and passwords never leave it.</p></div>
-    <div><h3>Research no AI sees whole</h3><p><code>#legion</code> splits a question so no single cloud AI gets all of it.</p></div>
-    <div><h3>Ask about your screen</h3><p><kbd>Ctrl+Shift+Space</kbd> over any window. Press Do it and it clicks and types for you.</p></div>
+    <div class="desk"><h3>Research no AI sees whole</h3><p><code>#legion</code> splits a question so no single cloud AI gets all of it.</p></div>
+    <div class="desk"><h3>Ask about your screen</h3><p><kbd>Ctrl+Shift+Space</kbd> over any window. Press Do it and it clicks and types for you.</p></div>
     <div><h3>Watch it work</h3><p>See the Agent's browser live, and take over whenever you like.</p></div>
     <div><h3>Tasks that start themselves</h3><p>When an email arrives, a class posts work, or a page changes.</p></div>
     <div><h3>Answer from the notification</h3><p>Your Android phone says when the Agent needs you. Reply right there.</p></div>
@@ -438,7 +461,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
   </div>
   <div class="fine">
     <p>Then the <a href="https://github.com/jamesbobdev-gif/Romulus/blob/main/docs/SETUP.md">setup guide</a>. No telemetry; keys never leave the device. <a href="https://github.com/jamesbobdev-gif/Romulus/blob/main/SECURITY.md">Security</a>.</p>
-    <p><b>This page counts clicks, not people.</b> No cookies, and nothing at all when your browser sends Do Not Track.</p>
+    <p><b>This page counts clicks, not people.</b> No cookies. With Do Not Track on, only survey answers you choose to give.</p>
   </div>
 </section>
 
@@ -501,7 +524,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
   <a class="repo" href="https://github.com/jamesbobdev-gif/Romulus">
     <div>
       <div class="name"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2.17c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.13v3.16c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>jamesbobdev-gif / Romulus</div>
-      <div class="meta"><span>MIT license</span><span>Electron · Node 22 · Capacitor</span><span id="stars" hidden></span></div>
+      <div class="meta"><span>MIT license</span><span id="stars" hidden></span></div>
     </div>
     <span class="btn btn-ghost">Open on GitHub</span>
   </a>
@@ -632,7 +655,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 <script>
 // What people do on this page, counted privately: one tally per button per day (site_count in
 // supabase/migrations/20261116_site_counts.sql), through the same publishable key as the supporters line.
-// No cookies, nothing per person, and nothing at all when the browser asks not to be tracked. Reading the
+// No cookies, nothing per person, and only survey answers when the browser asks not to be tracked. Reading the
 // counts takes the server's own key, so they aren't public. The Personal plan's card shows once the release
 // carries its Stripe link (personal, set by .github/workflows/pages.yml from PAY_PERSONAL_URL); Group is then $6.
 (function () {
@@ -642,9 +665,12 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
     Array.prototype.forEach.call(document.querySelectorAll('.group-alone'), function (el) { el.hidden = true; });
   }
   if (!s || !s.url || !s.key) return;
-  if (navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl) return;
+  // Do Not Track (sent by Brave, DuckDuckGo, Samsung Internet...) stops every count the visitor didn't choose to give.
+  // The survey still shows: its answers are ones they tap on purpose ('survey:...').
+  var quiet = navigator.doNotTrack === '1' || window.doNotTrack === '1' || !!navigator.globalPrivacyControl;
   var url = String(s.url).replace(/\/+$/, '') + '/rest/v1/rpc/site_count';
   function count(event) {
+    if (quiet && event.indexOf('survey:') !== 0) return;
     try {
       fetch(url, {
         method: 'POST', keepalive: true,
@@ -803,7 +829,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
       var f = document.createElement('form');
       f.className = 'write';
       var inp = document.createElement('input');
-      inp.type = 'text'; inp.maxLength = 300; inp.placeholder = 'Something else? Type it here';
+      inp.type = 'text'; inp.maxLength = 300; inp.placeholder = 'Something else?';
       inp.setAttribute('aria-label', 'Something else you would want help with');
       var go = document.createElement('button');
       go.type = 'submit'; go.textContent = 'Next';
