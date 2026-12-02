@@ -19,6 +19,8 @@ Plus a Home tab where you message Romulus as a conversation, by typing or by voi
 
 **Download page:** [getromulus.app](https://getromulus.app/) picks the installer for your platform and shows the current version.
 
+**Not the ROMULUS malware.** A malware platform also called ROMULUS was reported in October 2026. It is a separate operation with no connection to this app. Get Romulus only from getromulus.app or the releases page below.
+
 **Windows:** download `Romulus-Setup-<version>.exe` from the [latest release](https://github.com/jamesbobdev-gif/romulus-releases/releases/latest) and run it. The installer isn't code-signed yet, so Windows warns: **More info → Run anyway**. Installed copies update themselves.
 
 **Linux, macOS and Android:** the `.deb` (Ubuntu, Debian, Mint) or `.AppImage` (other distributions), the `.dmg` and the `.apk` are attached to the same releases. The macOS build is unsigned, so the first open needs **System Settings → Privacy & Security → Open Anyway**.

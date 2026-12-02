@@ -4,6 +4,10 @@
 
 If you find a way to make the Agent act without the user's yes, read data it shouldn't, leak a key, or reach someone else's sync list, please report it privately rather than in a public issue: use GitHub's **Report a vulnerability** button on the Security tab of this repository. You'll get a reply within a few days, and credit in the fix if you want it.
 
+## Not the ROMULUS malware
+
+A malware platform also called ROMULUS was reported in October 2026. It is a separate malware-delivery operation with no connection to this app, its code or its maintainers. The only official downloads are [getromulus.app](https://getromulus.app/) and the [releases page](https://github.com/jamesbobdev-gif/romulus-releases/releases/latest), each with SHA-256 checksums; a file called Romulus from anywhere else is not ours.
+
 ## Threat model
 
 The Agent is an AI that reads your tasks, browses the web and fills forms for you. The things it must not be talked into doing are locked in code, not only in the prompt. For a shorter read, [docs/TRUST.md](docs/TRUST.md) answers the five questions people ask first: key storage, MFA, computer access, local models, and what approval covers.
