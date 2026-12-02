@@ -24,6 +24,8 @@
 		A7C0DE000000000000000012 /* ShareLinkPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000004 /* ShareLinkPlugin.swift */; };
 		A7C0DE000000000000000013 /* CalAccountsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000005 /* CalAccountsPlugin.swift */; };
 		A7C0DE000000000000000014 /* WidgetDataPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000006 /* WidgetDataPlugin.swift */; };
+		A7C0DE000000000000000030 /* AiKeysPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000028 /* AiKeysPlugin.swift */; };
+		A7C0DE000000000000000031 /* TickPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000029 /* TickPlugin.swift */; };
 		A7C0DE000000000000000015 /* WidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000009 /* WidgetShared.swift */; };
 		A7C0DE000000000000000016 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000007 /* PrivacyInfo.xcprivacy */; };
 		A7C0DE000000000000000017 /* oauth_clients.json in Resources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000008 /* oauth_clients.json */; };
@@ -54,6 +56,8 @@
 		A7C0DE000000000000000004 /* ShareLinkPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareLinkPlugin.swift; sourceTree = "<group>"; };
 		A7C0DE000000000000000005 /* CalAccountsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalAccountsPlugin.swift; sourceTree = "<group>"; };
 		A7C0DE000000000000000006 /* WidgetDataPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetDataPlugin.swift; sourceTree = "<group>"; };
+		A7C0DE000000000000000028 /* AiKeysPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiKeysPlugin.swift; sourceTree = "<group>"; };
+		A7C0DE000000000000000029 /* TickPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TickPlugin.swift; sourceTree = "<group>"; };
 		A7C0DE000000000000000007 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A7C0DE000000000000000008 /* oauth_clients.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = oauth_clients.json; sourceTree = "<group>"; };
 		A7C0DE000000000000000009 /* WidgetShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetShared.swift; sourceTree = "<group>"; };
@@ -148,6 +152,8 @@
 				A7C0DE000000000000000004 /* ShareLinkPlugin.swift */,
 				A7C0DE000000000000000005 /* CalAccountsPlugin.swift */,
 				A7C0DE000000000000000006 /* WidgetDataPlugin.swift */,
+				A7C0DE000000000000000028 /* AiKeysPlugin.swift */,
+				A7C0DE000000000000000029 /* TickPlugin.swift */,
 				A7C0DE000000000000000007 /* PrivacyInfo.xcprivacy */,
 				A7C0DE000000000000000008 /* oauth_clients.json */,
 			);
@@ -303,6 +309,8 @@
 				A7C0DE000000000000000012 /* in Sources */,
 				A7C0DE000000000000000013 /* in Sources */,
 				A7C0DE000000000000000014 /* in Sources */,
+				A7C0DE000000000000000030 /* AiKeysPlugin.swift in Sources */,
+				A7C0DE000000000000000031 /* TickPlugin.swift in Sources */,
 				A7C0DE000000000000000015 /* in Sources */,
 				9A0C0001000000000000A001 /* HealthPlugin.swift in Sources */,
 				9A0C0001000000000000A003 /* RomulusViewController.swift in Sources */,

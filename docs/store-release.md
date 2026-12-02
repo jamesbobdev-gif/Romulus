@@ -199,10 +199,14 @@ library purpose strings; without them iOS closes the app the moment someone taps
 | `FinanceVaultPlugin.swift` | `FinanceVaultPlugin.java` | key in the Keychain behind Face ID / Touch ID; adding a face or finger means pairing again. iOS can't block screenshots, so `secure` only hides Finance in the app switcher and while the screen is recorded |
 | `CalAccountsPlugin.swift` | `CalAccountsPlugin.java` | Apple's sign-in sheet; tokens in the Keychain |
 | `ShareLinkPlugin.swift` | `ShareLinkPlugin.java` | |
+| `AiKeysPlugin.swift` | `AiKeysPlugin.java` | his AI keys from the computer's QR code, in the Keychain on this iPhone only (not iCloud); POSTs to the four AI services only |
+| `TickPlugin.swift` | `TickPlugin.java` | the system's selection, light-tap and success haptics |
 | `RomulusWidgets/` + `WidgetDataPlugin.swift` | the `*WidgetProvider.java` files | the same five: Today, List (Personal or Groceries, picked in the widget's settings), School, Agent (one board: needs you, working, queued, done, parked), Quick add. The page feeds them (`mobile/widgets-phone.js`), since only it can read the encrypted lists. Checking off on a widget needs iOS 17; the app itself runs on iOS 15 and up |
 | `RomulusViewController.swift` | `MainActivity.java` | registers the plugins and turns widget taps (`romulus://hook?...`) into `window.__tasksHook` |
 
-Still Android-only: sharing *into* Romulus from other apps (it needs a Share extension of its own). The
+Still Android-only: sharing *into* Romulus from other apps (it needs a Share extension of its own); phone
+notifications (`Push*.java`; the iPhone needs an APNs key from the Apple account, added to Firebase); and browser
+tasks on a phone alone (`AgentBrowserPlugin.java`). Each page script checks for its plugin, so these simply don't show. The
 Finance wording still says "fingerprint" in places. There is no update banner (`ROMULUS_STORE` is
 `appstore`): the App Store updates the app.
 

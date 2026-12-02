@@ -28,6 +28,8 @@ class RomulusViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(CalAccountsPlugin())  // Google / Microsoft calendar sign-in, calendar links
         bridge?.registerPluginInstance(FinanceVaultPlugin()) // Finance: Face ID lock, pairing scan, bank/price requests
         bridge?.registerPluginInstance(WidgetDataPlugin())   // what the home-screen widgets show
+        bridge?.registerPluginInstance(AiKeysPlugin())       // his AI keys, kept on this iPhone only, for quick answers and Kitchen photos
+        bridge?.registerPluginInstance(TickPlugin())         // the light taps behind every buzz
         NotificationCenter.default.addObserver(self, selector: #selector(openURL(_:)), name: .capacitorOpenURL, object: nil)
     }
 
