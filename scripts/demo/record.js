@@ -142,14 +142,19 @@ async function main() {
   await sleep(100);
   await caption('Finance: every account in one place. No subscription.');
   await shot(2400);
-  await scrollTo('(function(){ var h=[].slice.call(document.querySelectorAll("#financeView .fin-fold-title")).find(function(e){ return /^Assets and debts/.test(e.textContent); }); return (h.closest(".fin-card")||h).getBoundingClientRect().top + scrollY - 20; })()', 5);
+  // Finance's own pages (finance-pages.js): a card is found by its title, the page by its tab
+  const finCard = (title) => '(function(){ var h=[].slice.call(document.querySelectorAll("#financeView .fin-fold-title, #financeView h3")).find(function(e){ return /^' + title + '/.test(e.textContent); }); return (h.closest(".fin-card")||h).getBoundingClientRect().top + scrollY - 20; })()';
+  const finPage = async (p) => { await js('document.querySelector("#financeView .fp-tab[data-page=\\"' + p + '\\"]").click()'); await sleep(900); await js('window.scrollTo(0, 0)'); await sleep(100); };
+  await finPage('more');
+  await scrollTo(finCard('Assets and debts'), 5);
   await caption('Net worth over time, debts and what they cost.');
   await shot(2400);
-  await scrollTo('(function(){ var h=[].slice.call(document.querySelectorAll("#financeView .fin-fold-title")).find(function(e){ return /^Subscriptions/.test(e.textContent); }); return (h.closest(".fin-card")||h).getBoundingClientRect().top + scrollY - 20; })()', 6);
-  await caption('Subscriptions found on their own. Price rises flagged.');
-  await shot(2600);
   await scrollTo('document.querySelector(".fin-stocks").getBoundingClientRect().top + scrollY - 20', 6);
   await caption('Live stock prices. The data never leaves your computer.');
+  await shot(2600);
+  await finPage('recurring');
+  await scrollTo(finCard('Subscriptions'), 6);
+  await caption('Subscriptions found on their own. Price rises flagged.');
   await shot(2600);
 
   // 7. the end

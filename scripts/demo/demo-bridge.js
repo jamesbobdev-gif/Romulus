@@ -178,6 +178,8 @@
   // no welcome card, a light theme, and no scrollbar in the frames; no sync nudge bar, and no start on the Romulus
   // server (hosted-sync.js hostedAutoStart): the page would wait on the network before showing the lists
   try { localStorage.setItem('tasks.welcomed.v1', String(now)); localStorage.setItem('tasks.themeMode.v1', 'light'); localStorage.setItem('tasks.syncNudge.later', String(now)); localStorage.setItem('tasks.syncHostedOff', '1'); localStorage.setItem('tabsOff', '["family"]');
+    // today already planned, or Plan your day (swipe.js) opens over every frame
+    localStorage.setItem('tasks.swipeDay', ymd(today));
     // Finance opens on the sections the recording walks through (the rest stay folded, as they start)
     localStorage.setItem('finOpen.accounts', '1'); localStorage.setItem('finOpen.worth', '1'); localStorage.setItem('finStocksOpen', '1'); } catch (e) {}
   // no toast either: Finance's "discount found" one would sit over the next frames
