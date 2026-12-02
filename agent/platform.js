@@ -96,7 +96,7 @@ function chromeUA(major, win = isWin) {
 function chromeMajor(chrome) {
   try {
     if (isWin) { const v = fs.readdirSync(path.dirname(chrome)).find((d) => /^\d+\.\d+\.\d+\.\d+$/.test(d)); if (v) return v.split('.')[0]; }
-    else { const m = /(\d+)\.\d+\.\d+/.exec(require('child_process').execFileSync(chrome, ['--version'], { encoding: 'utf8', timeout: 5000 })); if (m) return m[1]; }
+    else { const m = /(\d+)\.\d+\.\d+/.exec(require('child_process').execFileSync(chrome, ['--version'], { encoding: 'utf8', timeout: 5000, windowsHide: true })); if (m) return m[1]; }
   } catch (e) {}
   return '140';
 }

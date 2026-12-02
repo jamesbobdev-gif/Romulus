@@ -206,7 +206,7 @@ async function ensureAgentBrowser() {
   const chrome = findChrome();
   if (!chrome) return false;
   fs.mkdirSync(path.join(agentBrowserDir(), 'profile'), { recursive: true });
-  require('child_process').spawn(chrome, chromeArgs(chrome), { detached: true, stdio: 'ignore' }).unref();
+  require('child_process').spawn(chrome, chromeArgs(chrome), { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   for (let i = 0; i < 40; i++) { if (await agentBrowserUp()) return true; await new Promise((r) => setTimeout(r, 250)); }
   return false;
 }

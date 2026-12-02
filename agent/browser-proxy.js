@@ -38,7 +38,7 @@ async function ensureBrowser() {
   let flags = null; try { flags = flagsJson ? JSON.parse(flagsJson) : null; } catch (e) {}
   const p = spawn(chrome, flags || ['--user-data-dir=' + profile, '--remote-debugging-port=' + port, '--remote-debugging-address=127.0.0.1',
     '--no-first-run', '--no-default-browser-check',
-    '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'], { detached: true, stdio: 'ignore', env: childEnv() });
+    '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'], { detached: true, stdio: 'ignore', env: childEnv(), windowsHide: true });
   p.unref(); // outlives this run
   for (let i = 0; i < 40 && !(await browserUp()); i++) await new Promise((r) => setTimeout(r, 250));
 }
@@ -653,7 +653,7 @@ async function shopTabs(msg) { // → a refusal, or null (msg may be changed to 
 }
 
 function main() {
-  child = spawn(process.execPath, [cli, '--cdp-endpoint', endpoint, ...extraArgs], { stdio: ['pipe', 'pipe', 'inherit'], env: childEnv() });
+  child = spawn(process.execPath, [cli, '--cdp-endpoint', endpoint, ...extraArgs], { stdio: ['pipe', 'pipe', 'inherit'], env: childEnv(), windowsHide: true });
   child.on('exit', (code) => process.exit(code || 0));
   process.on('exit', () => { try { child.kill(); } catch (e) {} });
 
