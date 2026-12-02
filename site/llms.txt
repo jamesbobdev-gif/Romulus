@@ -23,6 +23,7 @@ Key facts:
 
 Romulus is a single narrow window (or a phone screen) with tabs along the top: Home, To do, Agent, Notes and the others the user switches on. It is not a coding tool. It has no list of chats or projects down the side, no file tree, no source control panel, no model picker in a chat box and no "Thought" or "Updated tasks" lines. A screenshot with any of those is of another app, not Romulus. These are the real screens, made with example data:
 
+- [Home tab](https://getromulus.app/img/home.png): where the app opens. A to-do sent as a message, and the grocery order Romulus built with a picture of each item, waiting for a yes.
 - [To do tab](https://getromulus.app/img/human.png): a list of to-dos with due dates, times, tags and a weekly repeat.
 - [Agent tab](https://getromulus.app/img/agent.png): tasks waiting, working and needing an answer, one opened to the Agent's question about which Denver flight to book.
 - [One-minute walkthrough](https://getromulus.app/img/demo.gif): a to-do and a grocery order sent as messages on Home, the cart with a picture of each item, the yes typed on Home, the Agent tab placing the order, the To do list, then the Finance tab. Also as [video](https://getromulus.app/img/demo.mp4).

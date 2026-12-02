@@ -1,5 +1,6 @@
-/* Takes the two still pictures on the website and in the README, from the same demo page as the walkthrough
+/* Takes the three still pictures on the website and in the README, from the same demo page as the walkthrough
    (scripts/demo/build, from build.js, with scripts/demo/demo-bridge.js's made-up data):
+     home.png   the Home tab: a to-do sent as a message, and the 2-week grocery order with its cart
      human.png  the To do tab, the whole list
      agent.png  the Agent tab, one task opened to the Agent's question
    Each is the full page at the app's width, saved to docs/images/ and site/img/.
@@ -36,12 +37,13 @@ async function main() {
     throw new Error('the window never painted');
   };
   // the window grows to the page, so one capture holds all of it
-  const shot = async (name) => {
+  const shot = async (name, fixedH, after) => { // fixedH: a page whose own box scrolls (Home's thread) is as tall as the window
     await js('window.scrollTo(0, 0)');
     win.setContentSize(W, 400); await sleep(250); // measured short, or a page shorter than the window reads as the window's height
-    const h = Math.min(MAX_H, await js('document.documentElement.scrollHeight'));
+    const h = fixedH || Math.min(MAX_H, await js('document.documentElement.scrollHeight'));
     win.setContentSize(W, h);
     await sleep(400);
+    if (after) { await js(after); await sleep(300); } // a page that scrolls itself on resize (Home's thread) is set after it
     const img = await capture();
     for (const dir of OUTS) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, name), img.toPNG()); }
     console.log(name + ': ' + W + 'x' + h + ' → ' + OUTS.join(', '));
@@ -49,7 +51,16 @@ async function main() {
 
   await js('document.fonts.ready.then(function(){ return true; })');
   await waitFor('state.tasks.length > 0', 15000); // init.js applies the lists after its start-up checks
-  await js('switchTab("personal")'); // the app opens on Home
+  // Home, as the walkthrough opens it: a to-do sent as a message, then the grocery order Romulus brings with its cart
+  await js('(function(){ var b=document.getElementById("homeInput"); b.value="Remind me to renew my passport on Friday"; b.dispatchEvent(new Event("input",{bubbles:true})); document.getElementById("homeSendBtn").click(); return true; })()');
+  await sleep(1200);
+  await js('runGroceryTimer()');
+  await waitFor('!!document.querySelector("#homeThread .home-cart")', 10000);
+  await waitFor('Array.prototype.every.call(document.querySelectorAll(".cart-box img"), function(i){ return i.complete; })', 15000).catch(() => console.error('some cart pictures did not load (offline?): their letters show'));
+  await sleep(600);
+  await shot('home.png', 1170, '(function(){ var t=document.getElementById("homeThread"); var m=t&&[].slice.call(t.querySelectorAll("*")).filter(function(e){ return /renew my passport/.test(e.textContent); }).pop(); if(m) t.scrollTop=m.getBoundingClientRect().top-t.getBoundingClientRect().top+t.scrollTop-12; return true; })()'); // the thread from the to-do message down
+
+  await js('switchTab("personal")');
   await sleep(800);
   await shot('human.png');
 
