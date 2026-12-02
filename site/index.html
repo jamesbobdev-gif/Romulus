@@ -304,6 +304,10 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 .survey .write input:focus{outline:none;border-color:var(--accent)}
 .survey .opts .write button{flex:none;width:auto;text-align:center;background:var(--accent);border-color:var(--accent);color:#fff}
 .survey .write-hint{font-size:12px;color:var(--faint);margin:0}
+.survey .chips{display:flex;flex-wrap:wrap;gap:6px}
+.survey .opts .chips button{font-size:14px;padding:7px 11px;border-radius:999px}
+.survey .opts .chips button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:#fff}
+.survey .card{max-height:calc(100dvh - 32px);overflow-y:auto}
 .survey .done-text{color:var(--muted);margin-bottom:16px}
 .survey .skip{display:block;margin:14px auto 0;font:inherit;font-size:14px;color:var(--muted);background:none;border:0;cursor:pointer;padding:6px}
 </style>
@@ -660,12 +664,16 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
   if (poster && poster !== seen) showSurvey();
   if (!poster) poster = seen;
   function showSurvey() {
+    // The first question takes any number of answers; the second and third take one tap each.
     var QS = [
-      { q: 'What would you want Romulus to help with most?', a: [
-        ['help-school', 'School work and deadlines'], ['help-errands', 'Groceries and shopping'],
-        ['help-admin', 'Cancelling subscriptions, returns and refunds'], ['help-money', 'Bills and a budget'],
-        ['help-plan', 'Planning my day and week'], ['help-work', 'Work or a side job'],
-        ['help-curious', 'Just curious']], write: true },
+      { q: 'What would you want Romulus to help with?', sub: 'Pick as many as you like.', multi: true, a: [
+        ['help-school', 'School deadlines'], ['help-study', 'Studying for exams'], ['help-plan', 'Planning my week'],
+        ['help-groceries', 'Groceries (EBT too)'], ['help-shopping', 'Shopping'], ['help-meals', 'Meals and recipes'],
+        ['help-admin', 'Cancelling subscriptions'], ['help-refunds', 'Returns and refunds'], ['help-money', 'Bills and budget'],
+        ['help-forms', 'Forms and applications'], ['help-jobs', 'Job hunting'], ['help-email', 'Writing emails'],
+        ['help-calls', 'Calls and appointments'], ['help-tickets', 'Tickets and travel'], ['help-health', 'Health and sleep'],
+        ['help-group', 'Shared family lists'], ['help-work', 'Work or a side job'],
+        ['help-curious', 'Just curious']] },
       { q: 'Where do you keep your to-dos now?', a: [
         ['now-notes', 'A notes app on my phone'], ['now-app', 'Another to-do app'],
         ['now-paper', 'Paper'], ['now-head', 'In my head']] },
@@ -701,6 +709,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
       }
       step.textContent = (i + 1) + ' of ' + QS.length;
       q.textContent = QS[i].q;
+      if (QS[i].multi) return renderMulti(QS[i]);
       QS[i].a.forEach(function (pair) {
         var b = document.createElement('button');
         b.type = 'button'; b.textContent = pair[1];
@@ -713,33 +722,52 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
         };
         opts.appendChild(b);
       });
-      if (QS[i].write) {
-        // the write-in box: what they type is kept with the poster's name and the day, nothing else
-        // (site_note, supabase/migrations/20261205_site_survey_notes.sql); it also ticks '<poster>:help-other'
-        var f = document.createElement('form');
-        f.className = 'write';
-        var inp = document.createElement('input');
-        inp.type = 'text'; inp.maxLength = 300; inp.placeholder = 'Something else? Type it here';
-        inp.setAttribute('aria-label', 'Something else you would want help with');
-        var go = document.createElement('button');
-        go.type = 'submit'; go.textContent = 'Next';
-        f.appendChild(inp); f.appendChild(go);
-        f.onsubmit = function (e) {
-          e.preventDefault();
-          var text = inp.value.replace(/\s+/g, ' ').trim();
-          if (!text) { inp.focus(); return; }
-          note(text);
-          count('survey:' + poster + ':help-other');
-          answered++;
-          i++;
-          render();
+    }
+    // Pick-any: each chosen answer is one tick ('survey:<poster>:<answer>') when Next is pressed. The write-in box
+    // below keeps what is typed with the poster's name and the day, nothing else (site_note,
+    // supabase/migrations/20261205_site_survey_notes.sql), and ticks '<poster>:help-other'.
+    function renderMulti(Q) {
+      var sub = document.createElement('p');
+      sub.className = 'write-hint'; sub.textContent = Q.sub;
+      opts.appendChild(sub);
+      var chips = document.createElement('div');
+      chips.className = 'chips';
+      var picked = {};
+      Q.a.forEach(function (pair) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.textContent = pair[1];
+        b.setAttribute('aria-pressed', 'false');
+        b.onclick = function () {
+          picked[pair[0]] = !picked[pair[0]];
+          b.setAttribute('aria-pressed', picked[pair[0]] ? 'true' : 'false');
         };
-        opts.appendChild(f);
-        var hint = document.createElement('p');
-        hint.className = 'write-hint';
-        hint.textContent = 'Please leave out your name and contact details.';
-        opts.appendChild(hint);
-      }
+        chips.appendChild(b);
+      });
+      opts.appendChild(chips);
+      var f = document.createElement('form');
+      f.className = 'write';
+      var inp = document.createElement('input');
+      inp.type = 'text'; inp.maxLength = 300; inp.placeholder = 'Something else? Type it here';
+      inp.setAttribute('aria-label', 'Something else you would want help with');
+      var go = document.createElement('button');
+      go.type = 'submit'; go.textContent = 'Next';
+      f.appendChild(inp); f.appendChild(go);
+      f.onsubmit = function (e) {
+        e.preventDefault();
+        var text = inp.value.replace(/\s+/g, ' ').trim();
+        var keys = Object.keys(picked).filter(function (k) { return picked[k]; });
+        if (!keys.length && !text) { inp.focus(); return; }
+        keys.forEach(function (k) { count('survey:' + poster + ':' + k); });
+        if (text) { note(text); count('survey:' + poster + ':help-other'); }
+        answered++;
+        i++;
+        render();
+      };
+      opts.appendChild(f);
+      var hint = document.createElement('p');
+      hint.className = 'write-hint';
+      hint.textContent = 'If you type something, please leave out your name and contact details.';
+      opts.appendChild(hint);
     }
     function note(text) {
       try {
