@@ -60,3 +60,4 @@ scripts/demo/frames/
 
 # the QR codes scripts/poster-qr.js makes (made again any time from the poster names)
 posters/
+mobile/ios/App/App/oauth_clients.json
