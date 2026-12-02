@@ -1,4 +1,4 @@
-/* Takes the nine still pictures on the website and in the README, from the same demo page as the walkthrough
+/* Takes the eleven still pictures on the website and in the README, from the same demo page as the walkthrough
    (scripts/demo/build, from build.js, with scripts/demo/demo-bridge.js's made-up data):
      home.png   the Home tab: a to-do sent as a message, and the 2-week grocery order with its cart
      human.png  the To do tab, the whole list
@@ -9,6 +9,8 @@
      notes.png     the Notes tab: a board of cards in groups
      calendar.png  the Calendar tab: this week from two made-up calendars
      hours.png     the Hours tab: the week's total, a bar per day and the entries
+     school.png    the School tab: assignments with their class and due date
+     work.png      the Work tab: the second list
    Each is the full page at the app's width, saved to docs/images/ and site/img/.
    `node scripts/demo/build.js && npx electron scripts/demo/shots.js` (npm run demo:shots). The window is drawn off screen. */
 'use strict';
@@ -108,6 +110,17 @@ async function main() {
   await js('switchTab("hours")');
   await sleep(800);
   await shot('hours.png');
+
+  // the demo syncs nothing, so these lists would show how to connect them: they count as connected here, with no
+  // sync set up (a real profile would reach a server)
+  await js('window.schoolConfigured = window.workConfigured = function(){ return true; }; true');
+  await js('switchTab("school")');
+  await sleep(600);
+  await shot('school.png');
+
+  await js('switchTab("work")');
+  await sleep(600);
+  await shot('work.png');
 
   win.close();
 }

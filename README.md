@@ -38,6 +38,7 @@ Then read **[docs/SETUP.md](docs/SETUP.md)**: connecting an AI (every option, wi
 <p align="center"><img src="docs/images/kitchen.png" width="400" alt="The Kitchen tab: the pantry, grouped into fridge and cupboard, with a picture of each food and how much is left"> <img src="docs/images/finance.png" width="400" alt="The Finance tab: spending this month, bills coming up, recent transactions and account balances"></p>
 <p align="center"><img src="docs/images/health.png" width="400" alt="The Health tab: today's steps, exercise and sleep from the phone, and goals ticked off from them"> <img src="docs/images/notes.png" width="400" alt="The Notes tab: a board of note cards in colored groups"></p>
 <p align="center"><img src="docs/images/calendar.png" width="400" alt="The Calendar tab: a week of events from two calendars, with the to-dos due each day"> <img src="docs/images/hours.png" width="400" alt="The Hours tab: the week's school and work hours, a bar per day, and each day's entries"></p>
+<p align="center"><img src="docs/images/school.png" width="400" alt="The School tab: assignments with their class and due date"> <img src="docs/images/work.png" width="400" alt="The Work tab: a second list of to-dos with due dates and tags"></p>
 <p align="center"><sub>Made-up demo data. <code>npm run demo:shots</code> takes these (scripts/demo).</sub></p>
 
 | | |
@@ -121,7 +122,7 @@ Needs `JAVA_HOME` (JDK 21) and `ANDROID_HOME`. The APK lands in `mobile/android/
 
 ### Phone app (iPhone)
 
-The same web UI in Capacitor's iOS project, `mobile/ios`. On a Mac with Xcode: `cd mobile && node prepare-www.js --store appstore && npx cap sync ios && npx cap open ios`, then run it on a phone from Xcode. Releases are built and uploaded to App Store Connect by the tag workflow, no Mac needed. The Health tab reads Apple Health there (Health Connect on Android). The other Android-only native parts (widgets, calendar sign-in, the Finance vault, voice, the wake word) aren't on iPhone yet; the page does without them. [docs/store-release.md](docs/store-release.md) has the App Store steps.
+The same web UI in Capacitor's iOS project, `mobile/ios`. On a Mac with Xcode: `cd mobile && node prepare-www.js --store appstore && npx cap sync ios && npx cap open ios`, then run it on a phone from Xcode. Releases are built and uploaded to App Store Connect by the tag workflow, no Mac needed. The Health tab reads Apple Health there (Health Connect on Android). Voice, "Hey Romulus" (while the app is open), calendar sign-in, the Face ID Finance vault, share links and the five home-screen widgets have Swift versions too; only sharing into Romulus from other apps is Android-only. [docs/store-release.md](docs/store-release.md) has the App Store steps.
 
 ### Where your data lives
 

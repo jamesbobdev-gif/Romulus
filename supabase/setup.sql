@@ -683,6 +683,7 @@ alter table public.push_sent enable row level security;
 create or replace function public.push_limits()
 returns table(tokens_per_account int, sends_per_account int, replies_waiting int, env_chars int)
 language sql immutable
+set search_path = ''
 as $$ select 8, 300, 40, 8000 $$;
 
 -- the account a row key belongs to, only when it has synced here (null otherwise)
@@ -702,6 +703,7 @@ end $$;
 create or replace function public.push_env_ok(p_env jsonb)
 returns boolean
 language sql immutable
+set search_path = ''
 as $$
   select p_env is not null and jsonb_typeof(p_env) = 'object'
      and jsonb_typeof(p_env->'iv') = 'string' and jsonb_typeof(p_env->'ct') = 'string'
@@ -831,6 +833,7 @@ alter table public.wa_inbox enable row level security;
 create or replace function public.wa_limits()
 returns table(waiting int, env_chars int)
 language sql immutable
+set search_path = ''
 as $$ select 100, 12000 $$;
 
 -- this computer takes the account's WhatsApp messages from now on. One address per account: registering

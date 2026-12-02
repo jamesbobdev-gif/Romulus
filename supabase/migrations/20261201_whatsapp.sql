@@ -34,6 +34,7 @@ alter table public.wa_inbox enable row level security;
 create or replace function public.wa_limits()
 returns table(waiting int, env_chars int)
 language sql immutable
+set search_path = ''
 as $$ select 100, 12000 $$;
 
 -- this computer takes the account's WhatsApp messages from now on. One address per account: registering

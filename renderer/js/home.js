@@ -330,19 +330,19 @@ async function homeSend(){
     inp.value=''; homeWelcomed(); buzz('send'); renderHome(); homeToEnd(); inp.focus();
     return entry;
   }
+  // "what's in my pantry": listed at once from the Kitchen tab as picture tiles, no AI to wait on (home-pantry.js)
+  const pan=!reT&&typeof window.homePantryAnswer==='function'&&window.homePantryAnswer(said);
+  if(pan){
+    const entry={said:said,at:Date.now(),quick:true,text:pan.text,pantry:pan.pantry,ansAt:Date.now()};
+    thread.push(entry); homeThreadSave(thread);
+    inp.value=''; homeWelcomed(); buzz('send'); renderHome(); homeToEnd(); inp.focus();
+    return entry;
+  }
   // a question about his calendar ("what's next", "am I free at 3 friday"): worked out here from the events the
   // Calendar tab reads (cal-answer.js), no AI to wait on. One it can't be sure of goes on to the quick answer below
   const calSaid=!reT&&await homeCalAnswer(said,lastE);
   if(calSaid){
     const entry={said:said,at:Date.now(),quick:true,cal:1,text:calSaid,ansAt:Date.now()};
-    thread.push(entry); homeThreadSave(thread);
-    inp.value=''; homeWelcomed(); buzz('send'); renderHome(); homeToEnd(); inp.focus();
-    return entry;
-  }
-  // "what's in my pantry": listed at once from the Kitchen tab as picture tiles, no AI to wait on (home-pantry.js)
-  const pan=!reT&&typeof window.homePantryAnswer==='function'&&window.homePantryAnswer(said);
-  if(pan){
-    const entry={said:said,at:Date.now(),quick:true,text:pan.text,pantry:pan.pantry,ansAt:Date.now()};
     thread.push(entry); homeThreadSave(thread);
     inp.value=''; homeWelcomed(); buzz('send'); renderHome(); homeToEnd(); inp.focus();
     return entry;

@@ -36,6 +36,7 @@ alter table public.link_email_daily enable row level security;
 create or replace function public.link_email_limits()
 returns table(codes_per_account int, codes_per_address int, codes_total int, sends_per_account int, sends_total int, code_minutes int, code_tries int)
 language sql immutable
+set search_path = ''
 as $$ select 5, 3, 200, 30, 90, 15, 5 $$;
 
 -- the account a personal row key belongs to, only when it has synced here (null otherwise)

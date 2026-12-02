@@ -41,6 +41,8 @@
     {"@type": "ImageObject", "url": "https://getromulus.app/img/notes.png", "caption": "Romulus, Notes tab: a board of note cards in colored groups (gift ideas, a trip, the apartment), one pinned"},
     {"@type": "ImageObject", "url": "https://getromulus.app/img/calendar.png", "caption": "Romulus, Calendar tab: a week of events from two connected calendars (classes, shifts, a dentist appointment), with the to-dos due each day beside them"},
     {"@type": "ImageObject", "url": "https://getromulus.app/img/hours.png", "caption": "Romulus, Hours tab: the week's total of school and work hours, a bar per day, hours still to turn in, and each day's entries"},
+    {"@type": "ImageObject", "url": "https://getromulus.app/img/school.png", "caption": "Romulus, School tab: assignments with their class as the tag and the due date, one with subtasks half done"},
+    {"@type": "ImageObject", "url": "https://getromulus.app/img/work.png", "caption": "Romulus, Work tab: the second list, for work to-dos, with due dates and tags"},
     {"@type": "ImageObject", "url": "https://getromulus.app/img/demo.gif", "caption": "Romulus walkthrough: a to-do on Home, Romulus offering the 2-week grocery order with its cart, the yes, the Agent placing the order, the To do list and the Finance tab"}
    ],
    "applicationCategory": "ProductivityApplication",
@@ -140,7 +142,7 @@
 /* Layout: one narrow column (72ch) like the app window itself, with a wider hero for the screenshots.
    The tokens are the app's own (renderer/styles.css, light and dark: ink on near-white, one blue). */
 :root{
-  --bg:#FBFBFA;--surface:#FFFFFF;--ink:#161616;--muted:#71716C;--faint:#9A9A94;
+  --bg:#FBFBFA;--surface:#FFFFFF;--ink:#161616;--muted:#55554F;--faint:#6B6B65;
   --hairline:#E9E9E5;--chip:#F1F1EE;--accent:#2742C8;--accent-dim:#1F36AC;--accent-ink:#FFFFFF;
   --accent-soft:#E9ECFA;--good:#1F7A3E;--good-bg:#E6F2EA;--late:#C03B2B;--late-bg:#FAEBE8;
   --shadow:0 1px 2px rgba(22,22,22,.06),0 12px 32px -16px rgba(22,22,22,.18);
@@ -150,16 +152,16 @@
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --bg:#15161A;--surface:#1E1F24;--ink:#E8E8EA;--muted:#A3A3AB;--faint:#75757E;
-    --hairline:#2F3037;--chip:#282930;--accent:#6E86F5;--accent-dim:#5A72E6;--accent-ink:#FFFFFF;
+    --bg:#15161A;--surface:#1E1F24;--ink:#E8E8EA;--muted:#C4C4CB;--faint:#A0A0A9;
+    --hairline:#2F3037;--chip:#282930;--accent:#6E86F5;--accent-dim:#5A72E6;--accent-ink:#0B1030;
     --accent-soft:#252B45;--good:#7BD69E;--good-bg:#173222;--late:#FF8B7B;--late-bg:#3A201C;
     --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -16px rgba(0,0,0,.7);
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#15161A;--surface:#1E1F24;--ink:#E8E8EA;--muted:#A3A3AB;--faint:#75757E;
-  --hairline:#2F3037;--chip:#282930;--accent:#6E86F5;--accent-dim:#5A72E6;--accent-ink:#FFFFFF;
+  --bg:#15161A;--surface:#1E1F24;--ink:#E8E8EA;--muted:#C4C4CB;--faint:#A0A0A9;
+  --hairline:#2F3037;--chip:#282930;--accent:#6E86F5;--accent-dim:#5A72E6;--accent-ink:#0B1030;
   --accent-soft:#252B45;--good:#7BD69E;--good-bg:#173222;--late:#FF8B7B;--late-bg:#3A201C;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -16px rgba(0,0,0,.7);
   color-scheme:dark;
@@ -173,7 +175,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--display);f
 img{max-width:100%;height:auto;display:block}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline;text-underline-offset:3px}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 h1,h2,h3{text-wrap:balance;margin:0;line-height:1.1;font-weight:700;letter-spacing:-.02em}
 p{margin:0}
 .mono{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
@@ -299,7 +301,7 @@ footer a{color:var(--muted);font-weight:500}
 footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 
 /* The short survey a poster's QR code opens (the script at the bottom); someone who types the address never sees it */
-.survey{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgba(22,22,22,.38);padding:16px}
+.survey{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgba(10,10,12,.7);padding:16px}
 .survey[hidden]{display:none}
 .survey .card{width:100%;max-width:440px;background:var(--surface);border:1px solid var(--hairline);border-radius:16px;box-shadow:var(--shadow);padding:22px 20px 18px;margin-bottom:env(safe-area-inset-bottom,0px)}
 @media (min-width:640px){.survey{align-items:center}}
@@ -311,13 +313,20 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 .survey .write{display:flex;gap:8px;margin-top:4px}
 .survey .write input{flex:1;min-width:0;font:inherit;font-size:15px;padding:12px 14px;border-radius:10px;border:1px solid var(--hairline);background:var(--bg);color:var(--ink)}
 .survey .write input:focus{outline:none;border-color:var(--accent)}
-.survey .opts .write button{flex:none;width:auto;text-align:center;background:var(--accent);border-color:var(--accent);color:#fff}
+.survey .opts .write button{flex:none;width:auto;text-align:center;background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .survey .write-hint{font-size:12px;color:var(--faint);margin:0}
 .survey .chips{display:flex;flex-wrap:wrap;gap:6px}
 .survey .opts .chips button{font-size:14px;padding:7px 11px;border-radius:999px}
-.survey .opts .chips button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:#fff}
+.survey .opts .chips button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
 .survey .card{max-height:calc(100dvh - 32px);overflow-y:auto}
 .survey .done-text{color:var(--muted);margin-bottom:16px}
+/* no square highlight on round buttons: no tap flash, and the focus ring follows the button's corners */
+a,button,input{-webkit-tap-highlight-color:transparent}
+.survey button:focus:not(:focus-visible),.survey a:focus:not(:focus-visible){outline:none}
+.survey button:focus-visible,.survey a:focus-visible,.survey input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.survey .opts button{border-color:var(--faint)}
+.survey .opts .chips button[aria-pressed="true"],.survey .opts .go,.survey .opts .write button{border-color:var(--accent)}
+.survey .opts .skip{border:0}
 .survey .skip{display:block;margin:14px auto 0;font:inherit;font-size:14px;color:var(--muted);background:none;border:0;cursor:pointer;padding:6px}
 .survey .skip[hidden],.survey .done-text[hidden]{display:none}
 .survey .opts .go{display:flex;justify-content:center;width:100%;box-sizing:border-box;font:inherit;font-size:15px;font-weight:600;text-align:center;text-decoration:none;padding:13px 14px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer}
@@ -355,9 +364,9 @@ body{font-size:17px}
   <div class="card">
     <div class="step" id="survey-step"></div>
     <h2 id="survey-q"></h2>
-    <p class="done-text" id="survey-done" hidden>That helps a lot. Only your answers were saved, nothing about you.</p>
+    <p class="done-text" id="survey-done" hidden>Thanks.</p>
     <div class="opts" id="survey-opts"></div>
-    <button class="skip" id="survey-skip" type="button">Skip to the app</button>
+    <button class="skip" id="survey-skip" type="button">Skip</button>
   </div>
 </div>
 
@@ -394,7 +403,7 @@ body{font-size:17px}
   </div>
   <p class="others" id="others">Also for <a href="#download">every other platform</a>, or <a href="https://github.com/jamesbobdev-gif/Romulus#install">run it from source</a>.</p>
 
-  <figure class="shot demo"><video src="img/demo.mp4?v=2026-12-02c" width="680" height="860" autoplay muted loop playsinline preload="auto" aria-label="A one-minute walkthrough: a to-do sent as a message on Home, then Romulus offering the 2-week grocery order on its own, its cart on Home with a picture of each item, an idea added and a size switched, the yes, and the Agent tab placing the order, the To do list, then the Finance tab with accounts, net worth, stocks and subscriptions"><img src="img/demo.gif?v=2026-12-02c" width="680" height="860" alt="A one-minute walkthrough: a to-do sent as a message on Home, then Romulus offering the 2-week grocery order on its own, its cart on Home with a picture of each item, an idea added and a size switched, the yes, and the Agent tab placing the order, the To do list, then the Finance tab with accounts, net worth, stocks and subscriptions"></video></figure>
+  <figure class="shot demo"><video width="680" height="860" autoplay muted loop playsinline preload="auto" aria-label="A one-minute walkthrough: a to-do sent as a message on Home, then Romulus offering the 2-week grocery order on its own, its cart on Home with a picture of each item, an idea added and a size switched, the yes, and the Agent tab placing the order, the To do list, then the Finance tab with accounts, net worth, stocks and subscriptions"><source src="img/demo-phone.mp4?v=2026-12-02p" media="(max-width:640px)" type="video/mp4"><source src="img/demo.mp4?v=2026-12-02c" type="video/mp4"><img src="img/demo.gif?v=2026-12-02c" width="680" height="860" alt="A one-minute walkthrough: a to-do sent as a message on Home, then Romulus offering the 2-week grocery order on its own, its cart on Home with a picture of each item, an idea added and a size switched, the yes, and the Agent tab placing the order, the To do list, then the Finance tab with accounts, net worth, stocks and subscriptions"></video></figure>
   <p class="demo-note">Made-up demo data. Food photos from <a href="https://commons.wikimedia.org">Wikimedia Commons</a>.</p>
 </section>
 
@@ -705,20 +714,20 @@ body{font-size:17px}
   function showSurvey() {
     // The first question takes any number of answers; the second and third take one tap each.
     var QS = [
-      { q: 'What would you want Romulus to help with?', sub: 'Pick as many as you like.', multi: true, a: [
+      { q: 'What should Romulus help with?', sub: 'Pick any.', multi: true, a: [
         ['help-school', 'School deadlines'], ['help-study', 'Studying for exams'], ['help-plan', 'Planning my week'],
         ['help-groceries', 'Groceries (EBT too)'], ['help-meals', 'Meals and recipes'], ['help-shopping', 'Shopping'],
         ['help-admin', 'Cancelling subscriptions, refunds'], ['help-money', 'Bills and budget'],
         ['help-jobs', 'Job hunting'], ['help-forms', 'Forms and applications']] },
-      { q: 'Where do you keep your to-dos now?', a: [
-        ['now-notes', 'A notes app on my phone'], ['now-app', 'Another to-do app'],
-        ['now-paper', 'Paper'], ['now-head', 'In my head']] },
+      { q: 'Where are your to-dos now?', a: [
+        ['now-notes', 'Notes app'], ['now-app', 'Another app'],
+        ['now-paper', 'Paper'], ['now-head', 'My head']] },
       { q: 'Will you try it?', a: [
-        ['try-now', 'Yes, I will download it now'], ['try-later', 'Maybe later'], ['try-no', 'Probably not']] },
+        ['try-now', 'Yes, now'], ['try-later', 'Later'], ['try-no', 'No']] },
       // the answer picks the download the thanks screen offers (dev-<the data-os of its card>)
-      { q: 'What would you use it on?', a: [
-        ['dev-android', 'Android phone'], ['dev-iphone', 'iPhone'], ['dev-windows', 'Windows computer'],
-        ['dev-mac', 'Mac'], ['dev-linux', 'Linux computer']] }
+      { q: 'Which device?', a: [
+        ['dev-android', 'Android'], ['dev-iphone', 'iPhone'], ['dev-windows', 'Windows'],
+        ['dev-mac', 'Mac'], ['dev-linux', 'Linux']] }
     ];
     var NAMES = { android: 'Android', iphone: 'iPhone', windows: 'Windows', mac: 'Mac', linux: 'Linux' };
     var onPhone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
@@ -759,16 +768,16 @@ body{font-size:17px}
       q.textContent = 'Thanks.';
       skip.hidden = true;
       var card = cardFor(device), b;
-      var msg = 'That helps a lot. Only your answers were saved, nothing about you.';
-      if (device === 'android') msg = emailed ? 'Invite coming. Or get it free now.' : 'You can still get it free now.';
+      var msg = '';
+      if (device === 'android') msg = emailed ? 'Invite coming.' : '';
       if (device === 'iphone') {
         // the Android card, never the file: an APK is no use on the iPhone they are holding
-        msg = (emailed ? 'You are on the list.' : 'No iPhone app yet.') + ' Have an Android? It is free now.';
+        msg = (emailed ? 'You are on the list. ' : '') + 'Have an Android? It is free now.';
         pointTo('android');
         target = 'android';
         toCard = true;
       } else if (card && onPhone && device !== 'android') {
-        msg += ' To install it, open getromulus.app on your ' + NAMES[device] + ' computer.';
+        msg = 'Open getromulus.app on your ' + NAMES[device] + ' computer.';
         pointTo(device);
         target = device;
         toCard = true;
@@ -835,7 +844,7 @@ body{font-size:17px}
       var f = document.createElement('form');
       f.className = 'write';
       var inp = document.createElement('input');
-      inp.type = 'text'; inp.maxLength = 300; inp.placeholder = 'Something else?';
+      inp.type = 'text'; inp.maxLength = 300; inp.placeholder = 'Other (no names)';
       inp.setAttribute('aria-label', 'Something else you would want help with');
       var go = document.createElement('button');
       go.type = 'submit'; go.textContent = 'Next';
@@ -852,10 +861,6 @@ body{font-size:17px}
         render();
       };
       opts.appendChild(f);
-      var hint = document.createElement('p');
-      hint.className = 'write-hint';
-      hint.textContent = 'If you type something, please leave out your name and contact details.';
-      opts.appendChild(hint);
     }
     // An email, kept with the poster's name, the day and which list, nothing else (site_tester,
     // supabase/migrations/20261206_site_testers.sql, 20261207_site_iphone_waitlist.sql). Android: the Google Play test,
@@ -864,12 +869,8 @@ body{font-size:17px}
       var ios = device === 'iphone';
       opts.textContent = '';
       step.textContent = '';
-      q.textContent = ios ? 'Get told the second it is out?' : 'Want it on Google Play?';
+      q.textContent = ios ? 'No iPhone app yet. Get told when?' : 'Want a Google Play invite?';
       skip.hidden = true;
-      var hint = document.createElement('p');
-      hint.className = 'write-hint';
-      hint.textContent = ios ? 'No iPhone app yet. Join the waitlist.' : 'Leave your Gmail and get an invite when it is there.';
-      opts.appendChild(hint);
       var f = document.createElement('form');
       f.className = 'write';
       var inp = document.createElement('input');
