@@ -31,6 +31,18 @@ function youVoice(s) {
     .replace(/\bhis\b/gi, (m) => cap('your', m));
 }
 
+// short notes: at most MAX_NOTES a version, at most MAX_WORDS a note
+const MAX_NOTES = 3;
+const MAX_WORDS = 8;
+const DANGLING = /^(a|an|the|and|or|but|so|to|of|in|on|at|for|with|by|from|as|its|your|their|not|no|is|are|that|which|when|then|than|it)$/i;
+// keep the first clause ("Home: X, Y; Z" -> "Home: X"), then the first eight words, without a dangling "and" or "the"
+function shortNote(s) {
+  let t = String(s).replace(/\s*\(.*$/, '').split(/;\s|,\s|\s[-–—]\s/)[0].trim();
+  let words = t.split(/\s+/).filter(Boolean).slice(0, MAX_WORDS);
+  while (words.length > 2 && DANGLING.test(words[words.length - 1].replace(/[^A-Za-z]/g, ''))) words.pop();
+  return words.join(' ').replace(/[,.;:]+$/, '');
+}
+
 function newer(a, b) {
   const x = a.split('.').map(Number), y = b.split('.').map(Number);
   for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
@@ -50,11 +62,35 @@ function notesFromLog(subjects, version) {
     const v = s.match(VERSION_RE);
     if (v) { if (cur) out.push(cur); cur = { version: v[1], notes: [] }; continue; }
     if (!cur || !s || SKIP_RE.test(s)) continue;
-    const line = youVoice(s);
-    if (!cur.notes.includes(line)) cur.notes.push(line);
+    const line = shortNote(youVoice(s));
+    if (line && cur.notes.length < MAX_NOTES && !cur.notes.includes(line)) cur.notes.push(line);
   }
   if (cur) out.push(cur);
   return out.filter((e) => e.notes.length).slice(0, KEEP_VERSIONS);
+}
+
+/* The commit subjects, newest first, each under the first version commit that contains it. Plain date order
+   (git log) gets this wrong across a merge: a commit made on another computer before a version commit there,
+   and merged after it, sorts under that version though the version was built without it (v1.3.156 and the
+   Spotify commit). So each version's commits are the ones it can reach and the version before it cannot.
+   git(args) runs git and returns its output. */
+function logInVersionOrder(git, keep = KEEP_VERSIONS) {
+  const lines = (out) => out.split('\n').map((l) => l.trim()).filter(Boolean);
+  const versions = [];
+  for (const l of lines(git(['log', '--no-merges', '--format=%H %s', '-1500']))) {
+    const sp = l.indexOf(' ');
+    const m = l.slice(sp + 1).trim().match(VERSION_RE);
+    if (m && !versions.some((v) => v.version === m[1])) versions.push({ hash: l.slice(0, sp), version: m[1] });
+    if (versions.length > keep) break;
+  }
+  const subjects = (tip, not) => lines(git(['log', '--no-merges', '--format=%s', tip].concat(not ? ['^' + not] : ['-300'])))
+    .filter((s) => !VERSION_RE.test(s));
+  const out = subjects('HEAD', versions[0] && versions[0].hash);
+  versions.slice(0, keep).forEach((v, i) => {
+    out.push('v' + v.version);
+    out.push(...subjects(v.hash, versions[i + 1] && versions[i + 1].hash));
+  });
+  return out;
 }
 
 function fileText(entries) {
@@ -65,12 +101,12 @@ function fileText(entries) {
 function write(version) {
   const root = path.join(__dirname, '..');
   const v = version || require('../package.json').version;
-  const log = require('child_process').execFileSync('git', ['log', '--no-merges', '--format=%s', '-1500'], { cwd: root, encoding: 'utf8', windowsHide: true });
-  const entries = notesFromLog(log.split('\n'), v);
+  const git = (args) => require('child_process').execFileSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true, maxBuffer: 16 * 1024 * 1024 });
+  const entries = notesFromLog(logInVersionOrder(git), v);
   fs.writeFileSync(path.join(root, 'renderer', 'js', 'release-notes-data.js'), fileText(entries));
   console.log('patch notes written: ' + (entries[0] ? entries[0].version + ', ' + entries[0].notes.length + ' notes' : 'none'));
   return entries;
 }
 
 if (require.main === module) write(process.argv[2]);
-module.exports = { notesFromLog, youVoice, fileText, write };
+module.exports = { notesFromLog, logInVersionOrder, shortNote, youVoice, fileText, write };
