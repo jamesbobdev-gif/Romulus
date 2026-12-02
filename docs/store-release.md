@@ -6,11 +6,11 @@ switches on once its secrets or variables are set, and does nothing until then.
 
 | Where | Build | Status |
 |---|---|---|
-| Releases page (Windows, Mac, Linux, Android APK) | every tag | live; unsigned until the signing secrets below are set |
+| Releases page (Windows, Mac, Linux, Android APK) | every tag | live; Windows signed, Mac ad-hoc until the Apple secrets below are set |
 | Google Play | `Romulus-<version>-play.aab`, a run artifact | ready to upload once the Play account exists |
 | Microsoft Store | `.appx`, a run artifact | builds once the three `MS_STORE_*` variables are set |
 | Mac, signed and notarized | the normal `.dmg` / `.zip` (Apple chip and Intel) | signs once the Apple secrets are set |
-| Windows, signed | the normal installer | signs once the Azure secrets and variables are set |
+| Windows, signed | the normal installer | live: Azure Trusted Signing, publisher James Fartro |
 | iPhone App Store | uploaded to App Store Connect (TestFlight) by the `ios` job | builds once the four `APPLE_API_*` / `APPLE_TEAM_ID` secrets are set; see the iPhone section for what it leaves out |
 
 ## Google Play

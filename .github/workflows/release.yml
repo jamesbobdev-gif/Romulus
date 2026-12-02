@@ -7,9 +7,9 @@
 # (A fine-grained token with Contents: read and write passes the check below but GitHub still refuses
 # release-asset uploads from it with "Resource not accessible by personal access token".)
 #
-# The Mac (Apple chip and Intel) and Windows installers are unsigned until their signing secrets are added
-# (see "Build and publish" below): until then macOS asks the person to allow Romulus in System Settings and
-# Windows shows a SmartScreen warning. Store builds (Google Play .aab, Microsoft Store .appx) are attached to
+# The Windows installer is signed with Azure Trusted Signing (checked by "Check the Windows signature").
+# The Mac installers (Apple chip and Intel) are signed ad-hoc only until the Apple secrets are added (see
+# "Build and publish" below): until then macOS asks the person to allow Romulus in System Settings. Store builds (Google Play .aab, Microsoft Store .appx) are attached to
 # the run as artifacts, not published to the releases page; the iPhone app goes straight to App Store Connect
 # (the ios job below) once its secrets are set.
 #
