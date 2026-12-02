@@ -715,9 +715,9 @@ body{font-size:17px}
   if (poster && poster !== seen) showSurvey();
   if (!poster) poster = seen;
   function showSurvey() {
-    // The first question takes any number of answers; the second and third take one tap each.
+    // The first and last questions take any number of answers; the middle one takes one tap.
     var QS = [
-      { q: 'What should Romulus help with?', sub: 'Pick any.', multi: true, a: [
+      { q: 'What should Romulus help with?', sub: 'Pick any.', multi: true, other: true, a: [
         ['help-school', 'School deadlines'], ['help-study', 'Studying for exams'], ['help-plan', 'Planning my week'],
         ['help-groceries', 'Groceries (EBT too)'], ['help-meals', 'Meals and recipes'], ['help-shopping', 'Shopping'],
         ['help-admin', 'Cancelling subscriptions, refunds'], ['help-money', 'Bills and budget'],
@@ -725,10 +725,8 @@ body{font-size:17px}
       { q: 'Where are your to-dos now?', a: [
         ['now-notes', 'Notes app'], ['now-app', 'Another app'],
         ['now-paper', 'Paper'], ['now-head', 'My head']] },
-      { q: 'Will you try it?', a: [
-        ['try-now', 'Yes, now'], ['try-later', 'Later'], ['try-no', 'No']] },
-      // the answer picks the download the thanks screen offers (dev-<the data-os of its card>)
-      { q: 'Which device?', a: [
+      // the answers pick the downloads the thanks screen offers (dev-<the data-os of its card>)
+      { q: 'Which devices do you have?', sub: 'Pick any.', multi: true, a: [
         ['dev-android', 'Android'], ['dev-iphone', 'iPhone'], ['dev-windows', 'Windows'],
         ['dev-mac', 'Mac'], ['dev-linux', 'Linux']] }
     ];
@@ -739,69 +737,88 @@ body{font-size:17px}
     var opts = document.getElementById('survey-opts'), done = document.getElementById('survey-done');
     var skip = document.getElementById('survey-skip');
     if (!box) return;
-    var i = 0, answered = 0, device = '', target = '', toCard = false, emailed = false;
+    var i = 0, answered = 0, devices = [], target = '', toCard = false, emailed = false;
+    // the device this page is open on, in the survey's names
+    var ua = navigator.userAgent || '';
+    var here = /Android/i.test(ua) ? 'android' : /iPhone|iPad|iPod/i.test(ua) ? 'iphone'
+      : /Win/i.test(ua) ? 'windows' : /Mac/i.test(ua) ? 'mac' : /Linux|X11/i.test(ua) ? 'linux' : '';
     function cardFor(d) { return document.querySelector('#dl a[data-os="' + d + '"]'); }
-    // the download card for the device they picked: marked as theirs, and the big button at the top points to it
+    function has(d) { return devices.indexOf(d) >= 0; }
+    function nameOf(d) { return d === 'mac' ? 'macOS' : NAMES[d]; }
+    function andList(xs) { return xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]; }
+    // the download cards for the devices they picked are marked as theirs, and the big button at the top points to d
     function pointTo(d) {
       var card = cardFor(d);
       if (!card) return;
       Array.prototype.forEach.call(document.querySelectorAll('#dl a[data-os]'), function (a) {
-        a.classList.toggle('here', a === card);
-        var you = a.querySelector('.you'); if (you) you.hidden = a !== card;
+        var mine = a === card || has(a.getAttribute('data-os'));
+        a.classList.toggle('here', mine);
+        var you = a.querySelector('.you'); if (you) you.hidden = !mine;
       });
       var main = document.getElementById('main-dl'), label = document.getElementById('main-dl-label');
       if (main && label) {
         main.href = card.href;
         main.setAttribute('data-count', 'download:' + d);
         var ver = (/ · (\S+)$/.exec(label.textContent) || [])[1] || '';
-        label.textContent = 'Download for ' + (d === 'mac' ? 'macOS' : NAMES[d]) + (ver ? ' · ' + ver : '');
+        label.textContent = 'Download for ' + nameOf(d) + (ver ? ' · ' + ver : '');
       }
     }
     function close() {
       box.hidden = true;
       document.removeEventListener('keydown', onKey);
-      if (toCard && cardFor(target || device)) cardFor(target || device).scrollIntoView({ block: 'center' });
+      if (toCard && cardFor(target)) cardFor(target).scrollIntoView({ block: 'center' });
     }
     function onKey(e) { if (e.key === 'Escape') { if (!answered) count('survey:' + poster + ':skip'); close(); } }
-    // the end: a download for the device they picked. On the device itself the button is the file; a computer picked
-    // on a phone gets its card and a note to open the page there; an iPhone gets told there is no app for it yet.
+    // the end: a download button for each device they picked, the one this page is open on first. On a phone a
+    // computer gets a note to open the page there instead (its installer is no use on the phone), and the APK is
+    // offered only on Android. An iPhone alone is told there is no app for it yet.
     function finish() {
       opts.textContent = '';
       step.textContent = '';
       q.textContent = 'Thanks.';
       skip.hidden = true;
-      var card = cardFor(device), b;
-      var msg = '';
-      if (device === 'android') msg = emailed ? 'Invite coming.' : '';
-      if (device === 'iphone') {
+      var picks = devices.filter(function (d) { return d !== 'iphone' && cardFor(d); });
+      picks.sort(function (x, y) { return (y === here) - (x === here); });
+      var get = picks.filter(function (d) { return d === 'android' ? here !== 'iphone' : !onPhone; });
+      var later = picks.filter(function (d) { return get.indexOf(d) < 0; });
+      var msg = [];
+      if (emailed) msg.push(has('android') ? 'Invite coming.' : 'You are on the list.');
+      if (later.length && onPhone) {
+        var pcs = later.filter(function (d) { return d !== 'android'; });
+        if (pcs.length) msg.push('Open getromulus.app on your ' + andList(pcs.map(function (d) { return NAMES[d]; })) + (pcs.length > 1 ? ' computers.' : ' computer.'));
+        if (later.indexOf('android') >= 0) msg.push('Open it on your Android for that one.');
+      }
+      if (!picks.length && has('iphone')) {
         // the Android card, never the file: an APK is no use on the iPhone they are holding
-        msg = (emailed ? 'You are on the list. ' : '') + 'Have an Android? It is free now.';
-        pointTo('android');
+        msg.push('Have an Android? It is free now.');
         target = 'android';
         toCard = true;
-      } else if (card && onPhone && device !== 'android') {
-        msg = 'Open getromulus.app on your ' + NAMES[device] + ' computer.';
-        pointTo(device);
-        target = device;
-        toCard = true;
-      } else if (card) {
-        pointTo(device);
-        b = document.createElement('a');
-        b.className = 'go'; b.href = card.href;
-        b.setAttribute('data-count', 'download:' + device);
-        b.textContent = 'Download for ' + (device === 'mac' ? 'macOS' : NAMES[device]);
-        b.onclick = function () { toCard = true; close(); };
+      } else if (picks.length) {
+        target = picks[0];
+        toCard = !get.length;
       }
-      done.textContent = msg;
-      done.hidden = false;
-      if (!b) {
-        b = document.createElement('button');
+      if (target) pointTo(target);
+      done.textContent = msg.join(' ');
+      done.hidden = !msg.length;
+      var first;
+      get.forEach(function (d) {
+        var b = document.createElement('a');
+        b.className = 'go'; b.href = cardFor(d).href;
+        b.setAttribute('data-count', 'download:' + d);
+        b.textContent = 'Download for ' + nameOf(d);
+        b.onclick = function () { target = d; toCard = true; close(); };
+        opts.appendChild(b);
+        first = first || b;
+      });
+      if (!get.length) {
+        var b = document.createElement('button');
         b.type = 'button'; b.className = 'go';
-        b.textContent = toCard ? 'See the ' + NAMES[target] + ' download' : 'See Romulus';
+        b.textContent = toCard ? 'See the ' + (later.length > 1 ? 'downloads' : NAMES[target] + ' download') : 'See Romulus';
         b.onclick = close;
+        opts.appendChild(b);
+        first = b;
       }
-      opts.appendChild(b);
-      b.focus();
+      first.focus();
     }
     function render() {
       opts.textContent = '';
@@ -815,17 +832,16 @@ body{font-size:17px}
         b.onclick = function () {
           count('survey:' + poster + ':' + pair[0]);
           answered++;
-          if (pair[0].indexOf('dev-') === 0) device = pair[0].slice(4);
           i++;
-          if ((device === 'android' || device === 'iphone') && i >= QS.length) return askEmail();
           render();
         };
         opts.appendChild(b);
       });
     }
     // Pick-any: each chosen answer is one tick ('survey:<poster>:<answer>') when Next is pressed. The write-in box
-    // below keeps what is typed with the poster's name and the day, nothing else (site_note,
-    // supabase/migrations/20261205_site_survey_notes.sql), and ticks '<poster>:help-other'.
+    // (only where the question has other: true) keeps what is typed with the poster's name and the day, nothing
+    // else (site_note, supabase/migrations/20261205_site_survey_notes.sql), and ticks '<poster>:help-other'.
+    // The devices question ends the survey: a phone among them is asked for an email first.
     function renderMulti(Q) {
       var sub = document.createElement('p');
       sub.className = 'write-hint'; sub.textContent = Q.sub;
@@ -846,21 +862,28 @@ body{font-size:17px}
       opts.appendChild(chips);
       var f = document.createElement('form');
       f.className = 'write';
-      var inp = document.createElement('input');
-      inp.type = 'text'; inp.maxLength = 300; inp.placeholder = 'Other (no names)';
-      inp.setAttribute('aria-label', 'Something else you would want help with');
+      var inp = null;
+      if (Q.other) {
+        inp = document.createElement('input');
+        inp.type = 'text'; inp.maxLength = 300; inp.placeholder = 'Other (no names)';
+        inp.setAttribute('aria-label', 'Something else you would want help with');
+        f.appendChild(inp);
+      }
       var go = document.createElement('button');
       go.type = 'submit'; go.textContent = 'Next';
-      f.appendChild(inp); f.appendChild(go);
+      f.appendChild(go);
       f.onsubmit = function (e) {
         e.preventDefault();
-        var text = inp.value.replace(/\s+/g, ' ').trim();
+        var text = inp ? inp.value.replace(/\s+/g, ' ').trim() : '';
         var keys = Object.keys(picked).filter(function (k) { return picked[k]; });
-        if (!keys.length && !text) { inp.focus(); return; }
+        if (!keys.length && !text) { (inp || chips.firstChild).focus(); return; }
         keys.forEach(function (k) { count('survey:' + poster + ':' + k); });
         if (text) { note(text); count('survey:' + poster + ':help-other'); }
+        var devs = keys.filter(function (k) { return k.indexOf('dev-') === 0; });
+        if (devs.length) devices = devs.map(function (k) { return k.slice(4); });
         answered++;
         i++;
+        if (i >= QS.length && (has('android') || has('iphone'))) return askEmail();
         render();
       };
       opts.appendChild(f);
@@ -869,7 +892,8 @@ body{font-size:17px}
     // supabase/migrations/20261206_site_testers.sql, 20261207_site_iphone_waitlist.sql). Android: the Google Play test,
     // ticking 'email-yes' or 'email-no'. iPhone: the waitlist for the iPhone app, ticking 'wait-yes' or 'wait-no'.
     function askEmail() {
-      var ios = device === 'iphone';
+      // Android first: that one they can have now
+      var ios = !has('android');
       opts.textContent = '';
       step.textContent = '';
       q.textContent = ios ? 'No iPhone app yet. Get told when?' : 'Want a Google Play invite?';
