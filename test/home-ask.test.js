@@ -123,3 +123,13 @@ test('the quick door on Romulus cloud takes longer notes, so fewer tasks are lef
   assert.ok((long.match(/^- Task number/gm) || []).length > (short.match(/^- Task number/gm) || []).length);
   assert.strictEqual((long.match(/^- Task number/gm) || []).length, 120);
 });
+
+test('a plain question carries none of his lists', () => {
+  const text = homeAsk.prompt({ question: 'how many ounces in a cup', now: NOW, plain: true, tasks: [{ title: 'Call the dentist', ws: 'personal' }],
+    events: [{ start: at(30, 9), end: at(30, 10), title: 'Lab' }], history: [{ q: 'thanks', a: 'Anytime.' }] });
+  assert.ok(text.startsWith(homeAsk.PLAIN));
+  assert.match(text, /## His message\nhow many ounces in a cup$/);
+  assert.match(text, /He asked: thanks/);
+  assert.doesNotMatch(text, /dentist|Lab|calendar\n/);
+  assert.doesNotMatch(homeAsk.notes({ question: 'x', now: NOW, plain: true, tasks: [{ title: 'Call the dentist' }] }), /dentist|TASK/);
+});

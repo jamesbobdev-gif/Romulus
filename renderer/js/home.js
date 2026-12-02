@@ -111,6 +111,24 @@ function homeQuick(text){
   const src=homeTopicsOf(s), own=src.some(function(t){ return t!=='hours'&&t!=='health'; });
   return (HOME_DAY.test(s)&&(HOME_MINE.test(s)||HOME_DAY_SURE.test(s)))||(src.length>0&&(own||HOME_MINE.test(s)));
 }
+/* ── a plain answer: a question that is not about his things and needs nothing done ("how many ounces in a cup",
+   "explain compound interest"), or small talk ("thanks"). Answered in the chat by the same quick ask, with none of
+   his lists sent, and no task or to-do is made. → 'ask', 'chat', or '' (a job for the Agent, or a to-do of his).
+   The AI still hands one over when it turns out to need the web (home-ask.js HOME_ASK_PLAIN). ── */
+const HOME_SMALL=/^(?:hi|hiya|hey|hello|yo|sup|thank(?:s| you)(?: so much| a lot)?|thx|ty|ok(?:ay)?|k|cool|nice|great|awesome|perfect|sweet|got it|sounds good|good (?:morning|afternoon|evening|night|job|one)|gm|gn|lol|lmao|haha+|never ?mind|nvm|sorry|bye|goodbye|see (?:you|ya)|how are you|how(?:'s| is) it going|what(?:'s|s| is) up|who are you|what can you do|(?:are )?you there|love (?:it|you))(?:[\s,]+(?:romulus|man|dude|bro|there|again|then|doing|today|later))*[\s!.?]*$/i;
+// words that mean the answer changes or sits on a web page: straight to the Agent, no time lost asking first
+const HOME_LIVE=/\b(?:cheapest|prices?|cost|costs|reviews?|near me|nearby|weather|forecast|news|latest|newest|current(?:ly)?|right now|today|tonight|this (?:week|weekend|year)|stock|scores?|open (?:now|today|late)|in stock|deals?|on sale|flights?|tickets?|showtimes?|won|winning|released?)\b/i;
+const HOME_TELL=/^(?:explain|describe|define|tell me|teach me|walk me through|brainstorm|translate)\b/i;
+function homeLight(text){
+  const s=String(text||'').trim().replace(HOME_LEAD,'');
+  if(!s||homeOwn(text))return '';
+  if(HOME_SMALL.test(s))return 'chat';
+  if(HOME_LIVE.test(s))return '';
+  if(HOME_TELL.test(s))return 'ask';
+  if(HOME_AGENT_START.test(s))return '';
+  if(HOME_ASKS.test(s))return 'ask';
+  return /\?\s*$/.test(s)&&/^(?:is|are|am|was|were|does|do|did|can|could|should|would|will|has|have)\b/i.test(s)?'ask':'';
+}
 // what he asks next after a quick answer goes on with that chat ("and the day after?"); a to-do or a job for the Agent does not
 function homeQuickFollows(said,entry,now){
   if(!entry||!entry.quick||!entry.text||entry.failed||entry.closed)return false;
@@ -170,7 +188,7 @@ function homeReplyPull(dx){
   const x=Math.max(0,Math.min(HOME_PULL_MAX,(+dx||0)*0.7));
   return {x:x,go:x>=HOME_PULL_GO};
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { homeQuick, homeQuickFollows, homeQuickTalk, homeQuickTasks, homeReplyable, homeReplyPull, HOME_PULL_MAX, HOME_PULL_GO, homeWho, homePlain, homeHuman, homeOwn, homeFollows, homeAnswer, homeLastAt, homeAdopt, homeSwipeTo, HOME_CHAT_MS };
+if (typeof module !== 'undefined' && module.exports) module.exports = { homeQuick, homeLight, homeQuickFollows, homeQuickTalk, homeQuickTasks, homeReplyable, homeReplyPull, HOME_PULL_MAX, HOME_PULL_GO, homeWho, homePlain, homeHuman, homeOwn, homeFollows, homeAnswer, homeLastAt, homeAdopt, homeSwipeTo, HOME_CHAT_MS };
 
 /* ── the thread: what was sent from here ── */
 const HOME_THREAD_KEY='home.thread.v1';
@@ -219,7 +237,8 @@ async function homeSend(){
   const thread=homeThreadLoad(), lastE=thread[thread.length-1], lastT=lastE&&lastE.id?state.tasks.find(function(t){ return t.id===lastE.id; }):null;
   const reT=homeReplyTask(); // he picked the message this answers: it goes on that task, wherever the thread ends
   // a question about his own day: answered at once, no task
-  if(!reT&&homeQuickOn()&&(homeQuick(said)||homeQuickFollows(said,lastE,Date.now())))return homeQuickSend(said,thread);
+  if(!reT&&homeQuickOn()&&homeQuick(said))return homeQuickSend(said,thread);
+  if(!reT&&homeQuickOn()&&homeQuickFollows(said,lastE,Date.now()))return homeQuickSend(said,thread,lastE.plain?'ask':'');
   if(agentAvailable()&&(reT||homeFollows(said,lastE,lastT,Date.now()))){
     const lt=liveTask(reT||lastT), busy=lt.status==='working'||lt.status==='queued';
     const entry={said:said,at:Date.now(),id:lt.id,reply:true};
@@ -230,6 +249,9 @@ async function homeSend(){
     inp.value=''; touch(); renderHome(); homeToEnd(); inp.focus();
     return entry;
   }
+  // a plain question or small talk, not about his things and nothing to do: answered in the chat, no task made
+  const light=homeQuickOn()?homeLight(said):'';
+  if(light)return homeQuickSend(said,thread,light);
   return homeTaskSend(said);
 }
 function homeQuickOn(){
@@ -264,11 +286,12 @@ function homeNeedsHome(said,talk){
   const topics=homeTopics(said,talk);
   return topics.indexOf('mail')>=0||homeSrcLocal(topics,homeMode(),homePriv(said));
 }
-async function homePhonePack(said,talk){
+async function homePhonePack(said,talk,plain){
   const priv=homePriv;
   talk=(talk||[]).filter(function(h){ return !h.home&&!priv(h.q+'\n'+h.a); }); // what his own model answered stays with it
   const his=homeHis(said,talk).join('\n');
   if(typeof CLOUD_AG_MONEY!=='undefined'&&CLOUD_AG_MONEY.test(his))return {task:true};
+  if(plain){ let z=''; try{ z=Intl.DateTimeFormat().resolvedOptions().timeZone; }catch(e){} return {question:said,now:new Date(),timeZone:z,tasks:[],events:null,history:talk,plain:true}; } // not about his things: nothing of his goes
   // the other things the question is about, minus any line with a private word (the ones that stay home never get here)
   const g=window.homeSrcGather(homeTopics(said,talk),said);
   const sections=g.open.concat(homeMode()==='cloud'?g.home:[]).map(function(x){ return homeSrcSift(x,function(l){ return !priv(l); }); });
@@ -278,11 +301,11 @@ async function homePhonePack(said,talk){
   let zone=''; try{ zone=Intl.DateTimeFormat().resolvedOptions().timeZone; }catch(e){}
   return {question:said,now:now,timeZone:zone,tasks:s.tasks,events:events,history:talk,held:s.held,ahead:ahead,sections:sections};
 }
-async function homePhoneAsk(said,talk){
-  const q=await homePhonePack(said,talk); if(q.task)return q;
+async function homePhoneAsk(said,talk,plain){
+  const q=await homePhonePack(said,talk,plain); if(q.task)return q;
   const given=homeAskPrompt(q), r=await window.phoneAi.ask(given,null,1500);
   if(!r||!r.text)return {why:(r&&r.why)||'No answer.'};
-  const out=homeAskAnswer(r.text,given);
+  const out=homeAskAnswer(r.text,plain?null:given);
   return out.task?out:{text:out.text,via:r.via};
 }
 /* a phone with no AI of its own. First one of his computers: the question is already in the synced conversation,
@@ -306,23 +329,24 @@ async function homeRelayAsk(entry,ms){
 }
 // then Romulus cloud, the way a task goes there, when he has said it may always be used
 async function homeCloudAsk(said,talk,entry){
-  const q=await homePhonePack(said,talk); if(q.task)return q;
+  const plain=!!entry.plain, q=await homePhonePack(said,talk,plain); if(q.task)return q;
   homeAsking[entry.at]='cloud'; renderHome();
-  const given=homeAskNotes(q,HOME_ASK_NOTES_QUICK), r=await window.cloudAgQuick.ask(said,given,90000);
+  const given=homeAskNotes(q,HOME_ASK_NOTES_QUICK), r=await window.cloudAgQuick.ask(said,given,90000,plain);
   if(!r||!r.text)return {why:(r&&r.why)||'No answer.'};
-  const out=homeAskAnswer(r.text,given+'\n'+said); // TASK: not one for the lists, so the Agent takes it
+  const out=homeAskAnswer(r.text,plain?null:given+'\n'+said); // TASK: not one for the lists, so the Agent takes it
   return out.task?out:{text:homeHuman(out.text),via:r.via};
 }
 // what a computer's main process is asked (main/home-ask.js): the question, his tasks, and the other sources it is
 // about, the ones that stay on his own model kept apart, with his choice from Settings
-function homeDeskReq(said,talk){
+function homeDeskReq(said,talk,plain){
+  if(plain)return {question:said,tasks:[],history:talk,sections:[],homeSections:[],mode:homeMode(),plain:true}; // not about his things: none of them go
   const g=window.homeSrcGather(homeTopics(said,talk),said);
   return {question:said,tasks:homeQuickTasks(state.tasks,todayStart().getTime()),history:talk,sections:g.open,homeSections:g.home,mode:homeMode()};
 }
 async function homeQuickAsk(said,talk,entry){
-  if(window.desktop&&window.desktop.homeAsk)return window.desktop.homeAsk(homeDeskReq(said,talk));
+  if(window.desktop&&window.desktop.homeAsk)return window.desktop.homeAsk(homeDeskReq(said,talk,entry.plain));
   const home=homeNeedsHome(said,talk); // one for a computer of his: never this phone's AI keys, never Romulus cloud
-  if(!home&&homePhoneOwn())return homePhoneAsk(said,talk);
+  if(!home&&homePhoneOwn())return homePhoneAsk(said,talk,entry.plain);
   let r=entry.ask?await homeRelayAsk(entry,home?HOME_RELAY_HOME_MS:0):null;
   if(!r&&!home&&homeCloudOn())r=await homeCloudAsk(said,talk,entry);
   if(r)return r;
@@ -341,7 +365,7 @@ function homeServe(){
     homeServing[e.at]=1;
     (async function(){
       let r=null;
-      try{ r=await window.desktop.homeAsk(homeDeskReq(e.said,homeQuickTalk(list.slice(0,n)))); }catch(x){}
+      try{ r=await window.desktop.homeAsk(homeDeskReq(e.said,homeQuickTalk(list.slice(0,n)),e.plain)); }catch(x){}
       const cur=homeThreadLoad(), i=cur.findIndex(function(x){ return x.quick&&x.at===e.at; });
       if(i<0||cur[i].text||cur[i].pass)return; // another computer got there first, or the phone gave up
       cur[i]=r&&r.text?Object.assign({},cur[i],{text:r.text,ansAt:Date.now()},r.home?{home:1}:{}):Object.assign({},cur[i],{pass:1});
@@ -349,8 +373,10 @@ function homeServe(){
     })();
   });
 }
-async function homeQuickSend(said,thread){
+// plain: 'ask' or 'chat' when it is not about his things (homeLight): answered with none of his lists sent
+async function homeQuickSend(said,thread,plain){
   const inp=$('homeInput'), entry={said:said,at:Date.now(),quick:true}, talk=homeQuickTalk(thread);
+  if(plain)entry.plain=plain;
   if(!(window.desktop&&window.desktop.homeAsk)&&homeRelayOn()&&(!homePhoneOwn()||homeNeedsHome(said,talk)))entry.ask=entry.at; // asked of one of his computers
   thread.push(entry); homeThreadSave(thread); homeAsking[entry.at]=1;
   inp.value=''; homeWelcomed(); buzz('send'); renderHome(); homeToEnd(); inp.focus();
@@ -358,6 +384,10 @@ async function homeQuickSend(said,thread){
   try{ r=await homeQuickAsk(said,talk,entry); }catch(e){}
   delete homeAsking[entry.at];
   const list=homeThreadLoad(), i=list.findIndex(function(e){ return e.quick&&e.at===entry.at; });
+  // a plain question nobody could answer just now goes to the Agent, as it always did
+  if(plain==='ask'&&(!r||(!r.text&&!r.task)))r={task:true};
+  // small talk is never made a to-do
+  if(plain==='chat'&&r&&r.task)r={text:'OK.'};
   if(r&&r.task){ // not one it can answer from his tasks and calendar: the Agent takes it, as before
     // one that was asked of a computer is in the shared conversation already: it is marked passed and no longer drawn
     if(i>=0){ if(list[i].ask)list[i]=Object.assign({},list[i],{pass:1}); else list.splice(i,1); homeThreadSave(list); }

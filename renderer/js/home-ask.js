@@ -5,6 +5,8 @@
    - Accurate: every date and time is written out in his own time zone before the AI sees it, each event is
      marked over, going on now or still to come, and the AI is told to use only what is listed.
    - A question this can't answer comes back as {task: true}, and Home makes an Agent task of it as before.
+   - A plain question that is not about his things, and small talk, are answered the same way with no lists sent
+     (HOME_ASK_PLAIN); one that needs the web or needs doing comes back as {task: true}.
    - Private tasks are left out before anything is sent (keep, handed in: agent/routing.js privateMatch on a
      computer, cloud-agent.js cloudAgPrivateIn on a phone).
    Shared by the computer (main/home-ask.js requires it through agent/home-ask.js) and the phone, which asks with
@@ -42,6 +44,18 @@ const HOME_ASK_RULES = 'You are Romulus, the assistant inside the user\'s own to
   '- No greeting, no sign-off, no offer of more help, no emoji.\n' +
   '- If nothing in the lists can answer the question (it needs the web, a file, or something done for him), answer ' +
   'with the single word TASK and nothing else.';
+
+/* a message that is not about his own things at all (homeLight in home.js): a plain question he could ask anyone
+   ("how many ounces in a cup", "explain compound interest") or small talk ("thanks"). No lists are sent with it. */
+const HOME_ASK_PLAIN = 'You are Romulus, the assistant inside the user\'s own to-do and calendar app. He sent you a message on the ' +
+  'Home screen, the way he would text a person. You have no tools here: no web, no files, none of his lists.\n' +
+  '- A question you can answer well from what you know (a fact, a meaning, a conversion, a sum, how something works, ' +
+  'how to do something, advice): answer it, short and straight. A sentence or two when that is enough, a short list when it helps.\n' +
+  '- Small talk (a hello, a thanks, an okay): a few friendly words back, no more.\n' +
+  '- No greeting before an answer, no sign-off, no offer of more help, no emoji.\n' +
+  '- Answer with the single word TASK and nothing else when it needs anything you do not have: something that changes ' +
+  '(news, prices, weather, opening hours, scores, what is in stock, anything recent), a web page, a file, his email, ' +
+  'his own tasks or calendar, or something done for him (find, book, buy, write and send, remind). Also when you are not sure of the answer.';
 
 const homeAskClock = (d) => { const h = d.getHours(); return (h % 12 || 12) + ':' + homeAskPad(d.getMinutes()) + ' ' + (h < 12 ? 'AM' : 'PM'); };
 const homeAskDayName = (d) => HOME_ASK_DAYS[d.getDay()] + ', ' + HOME_ASK_MONTHS[d.getMonth()] + ' ' + d.getDate();
@@ -125,12 +139,17 @@ function homeAskSendable(tasks, keep) {
    ahead: how many days on the calendar was read for (homeAskDaysAhead), so the AI knows where it stops,
    brief: for Romulus cloud, where it rides as a task's notes (homeAskNotes): short rules, no question,
    sections: [{title, text}] the other sources the question is about (home-sources.js)} → the text sent */
-function homeAskPrompt({ question, now, timeZone, tasks, events, history, held, ahead, brief, sections }) {
+function homeAskPrompt({ question, now, timeZone, tasks, events, history, held, ahead, brief, sections, plain }) {
   now = now || new Date();
   const last = ahead > 0 ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead) : null;
   const t = homeAskTaskLines(tasks, now);
   const turns = (Array.isArray(history) ? history : []).slice(-4)
     .map((h) => 'He asked: ' + homeAskLine(h.q, 500) + '\nYou answered: ' + String(h.a || '').slice(0, 1500));
+  // plain: the time and the chat so far, none of his lists (for Romulus cloud the rules are the server's own)
+  if (plain) return ((brief ? '' : HOME_ASK_PLAIN + '\n\n') +
+    '## Now\nIt is ' + homeAskDayName(now) + ', ' + now.getFullYear() + ', ' + homeAskClock(now) + (timeZone ? ' (' + timeZone + ')' : '') + '.' +
+    (turns.length ? '\n\n## Earlier in this chat\n' + turns.join('\n\n') : '') +
+    (brief ? '' : '\n\n## His message\n' + homeAskLine(question, 2000)));
   return (brief ? HOME_ASK_BRIEF : HOME_ASK_RULES) +
     '\n\n## Now\nIt is ' + homeAskDayName(now) + ', ' + now.getFullYear() + ', ' + homeAskClock(now) + (timeZone ? ' (' + timeZone + ')' : '') + '.\n' +
     homeAskDayHints([question].concat((Array.isArray(history) ? history : []).map((h) => h && h.q)), now) +
@@ -201,5 +220,5 @@ function homeAskAnswer(text, given) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { prompt: homeAskPrompt, answer: homeAskAnswer, sendable: homeAskSendable, eventLines: homeAskEventLines,
-    taskLines: homeAskTaskLines, dueWords: homeAskDueWords, daysAhead: homeAskDaysAhead, dayHints: homeAskDayHints, check: homeAskCheck, notes: homeAskNotes, RULES: HOME_ASK_RULES, NOTES_MAX: HOME_ASK_NOTES_MAX, NOTES_QUICK: HOME_ASK_NOTES_QUICK };
+    taskLines: homeAskTaskLines, dueWords: homeAskDueWords, daysAhead: homeAskDaysAhead, dayHints: homeAskDayHints, check: homeAskCheck, notes: homeAskNotes, RULES: HOME_ASK_RULES, PLAIN: HOME_ASK_PLAIN, NOTES_MAX: HOME_ASK_NOTES_MAX, NOTES_QUICK: HOME_ASK_NOTES_QUICK };
 }

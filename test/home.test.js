@@ -119,3 +119,12 @@ test('homeReplyPull: the message follows the finger to the right, stops, and rep
   assert.strictEqual(homeReplyPull(70).go, true);
   assert.deepStrictEqual(homeReplyPull(400), { x: HOME_PULL_MAX, go: true });
 });
+
+test('homeLight: plain questions and small talk are answered in the chat, jobs and to-dos are not', () => {
+  const { homeLight } = require('../renderer/js/home.js');
+  ['thanks', 'ok', 'hi romulus', 'Thank you so much!', 'good morning'].forEach((s) => assert.strictEqual(homeLight(s), 'chat', s));
+  ['how many ounces in a cup', 'what is the capital of France', 'explain compound interest', 'can you explain how a 401k works',
+    'is a tomato a fruit?', 'how do i tie a tie'].forEach((s) => assert.strictEqual(homeLight(s), 'ask', s));
+  ['what is the weather', 'what is the cheapest flight to Denver', 'find me a dentist', 'buy milk', 'call the dentist tomorrow at 9',
+    'who won the game', 'remind me to say thanks', 'ok google it', 'compare prices for AirPods Pro', ''].forEach((s) => assert.strictEqual(homeLight(s), '', s));
+});
