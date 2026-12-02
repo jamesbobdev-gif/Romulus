@@ -31,8 +31,9 @@ function youVoice(s) {
     .replace(/\bhis\b/gi, (m) => cap('your', m));
 }
 
-// short notes: at most MAX_NOTES a version, at most MAX_WORDS a note
-const MAX_NOTES = 3;
+// short notes: at most MAX_NOTES a version, at most MAX_WORDS a note. A note that had to be cut mid-sentence
+// ("warns when health") is used only when the version has nothing whole to say.
+const MAX_NOTES = 2;
 const MAX_WORDS = 8;
 const DANGLING = /^(a|an|the|and|or|but|so|to|of|in|on|at|for|with|by|from|as|its|your|their|not|no|is|are|that|which|when|then|than|it)$/i;
 // keep the first clause ("Home: X, Y; Z" -> "Home: X"), then the first eight words, without a dangling "and" or "the"
@@ -49,6 +50,12 @@ function newer(a, b) {
   return false;
 }
 
+// whole notes first, newest first; a cut one only when there is no whole one
+function pickNotes(e) {
+  const whole = e.all.filter((c) => c.whole).map((c) => c.line);
+  return { version: e.version, notes: (whole.length ? whole : e.all.map((c) => c.line)).slice(0, whole.length ? MAX_NOTES : 1) };
+}
+
 /* subjects: commit subjects newest first. version: the one being released (commits newer than the newest
    version commit are its notes). -> [{ version, notes: [..] }] newest first, versions with no notes left out. */
 function notesFromLog(subjects, version) {
@@ -56,17 +63,18 @@ function notesFromLog(subjects, version) {
   let cur = null;
   const top = subjects.find((s) => VERSION_RE.test(String(s).trim()));
   const topV = top && String(top).trim().match(VERSION_RE)[1];
-  if (version && (!topV || newer(version, topV))) cur = { version, notes: [] };
+  if (version && (!topV || newer(version, topV))) cur = { version, all: [] };
   for (const raw of subjects) {
     const s = String(raw || '').trim();
     const v = s.match(VERSION_RE);
-    if (v) { if (cur) out.push(cur); cur = { version: v[1], notes: [] }; continue; }
+    if (v) { if (cur) out.push(cur); cur = { version: v[1], all: [] }; continue; }
     if (!cur || !s || SKIP_RE.test(s)) continue;
-    const line = shortNote(youVoice(s));
-    if (line && cur.notes.length < MAX_NOTES && !cur.notes.includes(line)) cur.notes.push(line);
+    const full = youVoice(s);
+    const line = shortNote(full);
+    if (line && !cur.all.some((c) => c.line === line)) cur.all.push({ line, whole: line === full.replace(/\s*\([^)]*\)\s*$/, '').split(/;\s|\s[-–—]\s/)[0].trim().replace(/[,.;:]+$/, '') });
   }
   if (cur) out.push(cur);
-  return out.filter((e) => e.notes.length).slice(0, KEEP_VERSIONS);
+  return out.map(pickNotes).filter((e) => e.notes.length).slice(0, KEEP_VERSIONS);
 }
 
 /* The commit subjects, newest first, each under the first version commit that contains it. Plain date order

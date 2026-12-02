@@ -17,14 +17,18 @@ test('commits between version commits become that version\'s notes; new ones go 
   assert.deepStrictEqual(notesFromLog(['v1.0.2', 'Site: x', 'v1.0.1', 'B'], '1.0.2').map((e) => e.version), ['1.0.1']);
 });
 
-test('notes are short: three a version at most, eight words a note at most', () => {
+test('notes are short: two a version at most, eight words a note at most, whole ones first', () => {
   assert.strictEqual(shortNote('Demo: food photos on the cart, 30 fps video, the yes said on Home'), 'Demo: food photos on the cart');
   assert.strictEqual(shortNote('Home: stop jumping to the bottom; keep the place'), 'Home: stop jumping to the bottom');
   assert.strictEqual(shortNote('Sync: rows (code moved only)'), 'Sync: rows');
   // cut to eight words, without a dangling "the"
   assert.strictEqual(shortNote('Home: one two three four five six the seven eight'), 'Home: one two three four five six');
   const notes = notesFromLog(['A', 'B', 'C', 'D', 'v1.0.1'], '1.0.2')[0].notes;
-  assert.deepStrictEqual(notes, ['A', 'B', 'C']);
+  assert.deepStrictEqual(notes, ['A', 'B']);
+  // a note cut mid-sentence gives way to a whole one; with no whole one, only the first cut one shows
+  const v159 = ['Settings: Home answers warns when health, email and notes can go to a cloud AI', 'Home: Made view removed; a wide window hides the switch', 'v1.0.1'];
+  assert.deepStrictEqual(notesFromLog(v159, '1.0.2')[0].notes, ['Home: Made view removed']);
+  assert.deepStrictEqual(notesFromLog([v159[0], 'Home: one two three four five six seven eight nine', 'v1.0.1'], '1.0.2')[0].notes, ['Settings: Home answers warns when health']);
 });
 
 test('a commit merged in after a version commit goes to the next version, not that one', () => {

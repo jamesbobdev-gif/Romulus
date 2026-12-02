@@ -3,17 +3,14 @@ window.ROMULUS_NOTES=[
  {
   "version": "1.3.159",
   "notes": [
-   "Settings: Home answers warns when health",
-   "Home: Made view removed",
-   "Home: a question starting with hmm"
+   "Home: Made view removed"
   ]
  },
  {
   "version": "1.3.158",
   "notes": [
-   "Groceries on Home: Romulus offers the 2-week order",
-   "Home: a waiting grocery order shows its cart",
-   "Home: quick answers remember past a task"
+   "Home: quick answers remember past a task",
+   "Say Romulus is not the ROMULUS malware"
   ]
  },
  {
@@ -43,16 +40,13 @@ window.ROMULUS_NOTES=[
  {
   "version": "1.3.153",
   "notes": [
-   "Home: what the Agent asks",
-   "Home: where you have to sign in shows"
+   "Home: what the Agent asks"
   ]
  },
  {
   "version": "1.3.152",
   "notes": [
-   "Home: a background look at your orders stays",
-   "Home: stop jumping to the bottom",
-   "Home: brief lists one task a line"
+   "Home: stop jumping to the bottom"
   ]
  },
  {
@@ -64,9 +58,8 @@ window.ROMULUS_NOTES=[
  {
   "version": "1.3.150",
   "notes": [
-   "Shopify store for the Agent",
-   "Agent: compress long finished tasks with the local",
-   "Sync: one compare-and-swap loop for every side row"
+   "Sync: one compare-and-swap loop for every side row",
+   "Agent routing: fixed rules only"
   ]
  },
  {
@@ -84,8 +77,7 @@ window.ROMULUS_NOTES=[
  {
   "version": "1.3.147",
   "notes": [
-   "Home: \"add X to my todos for work\"",
-   "Home: plain questions it is unsure of get"
+   "Home: \"add X to my todos for work\""
   ]
  },
  {
@@ -103,9 +95,7 @@ window.ROMULUS_NOTES=[
  {
   "version": "1.3.144",
   "notes": [
-   "Notes: calmer groups in the app's new style",
-   "Apps: each app's own logo",
-   "Agent: add events to your calendar when you"
+   "Notes: calmer groups in the app's new style"
   ]
  },
  {
@@ -117,23 +107,13 @@ window.ROMULUS_NOTES=[
  {
   "version": "1.3.142",
   "notes": [
-   "Finance: five pages and fewer cards",
-   "Year in review: the story on a tall",
-   "Kitchen: a simpler look in the app's new"
+   "Finance: five pages and fewer cards"
   ]
  },
  {
   "version": "1.3.141",
   "notes": [
-   "Health: Undo stop brings back a Food plan",
-   "Phone: no blue box over whatever is tapped",
-   "Apps button: shown at the top left"
-  ]
- },
- {
-  "version": "1.3.139",
-  "notes": [
-   "Calendar: a tap on any day shows what"
+   "Phone: no blue box over whatever is tapped"
   ]
  }
 ];

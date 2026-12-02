@@ -67,7 +67,7 @@ if(typeof document!=='undefined'){
         const what=whatsNewDecide(window.ROMULUS_NOTES,v,seen);
         if(what==='none')return;
         remember(v);
-        if(what==='show')open(whatsNewPick(window.ROMULUS_NOTES,v,seen),v);
+        if(what==='show')open(whatsNewPick(window.ROMULUS_NOTES,v,seen).slice(0,1),v); // the newest version only
       });
     }
 
