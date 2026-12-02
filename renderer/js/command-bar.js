@@ -98,9 +98,10 @@ function cmdNotesOn(){ const b=$('tabIdeas'); return !!b&&!b.hidden&&!b.classLis
 async function cmdAdd(text,who){
   const keep={title:$('newTitle').value,due:$('newDue').value,time:$('newTime').value,tag:$('newTag').value};
   const before={}; state.tasks.forEach(function(t){ before[t.id]=1; });
-  $('newTitle').value=who==='me'?text.replace(/^\s*remind me (?:to|that|about)\s+/i,''):text;
+  const mine=who==='me'?homeMine(text):null;
+  $('newTitle').value=mine?mine.title:text;
   $('newDue').value=''; $('newTime').value=''; $('newTag').value='';
-  addWsOverride=who==='agent'?'agent':'personal';
+  addWsOverride=who==='agent'?'agent':mine.ws==='work'&&workConfigured()?'work':'personal';
   let res, sameId=null;
   try{ res=await addTask(); }catch(e){ res='error'; } finally{ addWsOverride=null; }
   if(res==='same'&&sameAskHeld){ sameId=sameAskHeld.id; hideSameAsk(); }

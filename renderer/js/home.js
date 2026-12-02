@@ -51,6 +51,18 @@ function homeWho(text){
   if(/\b(?:cheapest|best price|lowest price|price of|prices for|reviews? (?:of|for)|near me)\b/i.test(s))return 'agent';
   return 'me';
 }
+/* one of his own: the words of the ask come off, and "for work" / "to my work list" files it under work.
+   → {title, ws: 'work' | null} (test/home.test.js) */
+const HOME_LISTW='(?:to[- ]?do(?:s| list)?|todo list|tasks?(?: list)?|list|tab|reminders)';
+const HOME_ADD_TO=new RegExp('^(?:add|put|stick|throw|write down|jot down)\\s+(.+?)\\s+(?:to|on|onto|in|into)\\s+(?:my\\s+|the\\s+)?(?:(work|personal)\\s+)?'+HOME_LISTW+'(?:\\s+(?:for|at)\\s+(work))?\\s*[.!]?$','i');
+const HOME_ADD_WS=/^(?:add|put)\s+(.+?)\s+(?:(?:to|on|in|under)\s+(?:my\s+|the\s+)?(work|personal)|(?:for|at)\s+(work))\s*[.!]?$/i;
+function homeMine(text){
+  let s=String(text||'').trim().replace(HOME_LEAD,'').replace(/^\s*remind me (?:to|that|about)\s+/i,'');
+  const m=s.match(HOME_ADD_TO)||s.match(HOME_ADD_WS);
+  if(!m||!m[1].trim())return {title:s||String(text||'').trim(),ws:null};
+  const w=(m[2]||m[3]||'').toLowerCase();
+  return {title:m[1].trim().replace(/^\s*remind me (?:to|that|about)\s+/i,''),ws:w==='work'?'work':null};
+}
 // the Agent's answer as one plain line for a card: no markdown marks, cut at a word
 function homePlain(s,n){
   s=String(s||'').replace(/```[\s\S]*?```/g,' ').replace(/!?\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[*_`#>|]+/g,'').replace(/\s+/g,' ').trim();
@@ -188,7 +200,7 @@ function homeReplyPull(dx){
   const x=Math.max(0,Math.min(HOME_PULL_MAX,(+dx||0)*0.7));
   return {x:x,go:x>=HOME_PULL_GO};
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { homeQuick, homeLight, homeQuickFollows, homeQuickTalk, homeQuickTasks, homeReplyable, homeReplyPull, HOME_PULL_MAX, HOME_PULL_GO, homeWho, homePlain, homeHuman, homeOwn, homeFollows, homeAnswer, homeLastAt, homeAdopt, homeSwipeTo, HOME_CHAT_MS };
+if (typeof module !== 'undefined' && module.exports) module.exports = { homeQuick, homeLight, homeQuickFollows, homeQuickTalk, homeQuickTasks, homeReplyable, homeReplyPull, HOME_PULL_MAX, HOME_PULL_GO, homeWho, homeMine,homePlain, homeHuman, homeOwn, homeFollows, homeAnswer, homeLastAt, homeAdopt, homeSwipeTo, HOME_CHAT_MS };
 
 /* ── the thread: what was sent from here ── */
 const HOME_THREAD_KEY='home.thread.v1';
@@ -407,9 +419,10 @@ async function homeTaskSend(said,keepBox){
   homeBusy=true; homeReplyTo=null;
   const who=agentAvailable()?homeWho(said):'me';
   const before={}; state.tasks.forEach(function(t){ before[t.id]=1; });
-  $('newTitle').value=who==='me'?said.replace(/^\s*remind me (?:to|that|about)\s+/i,''):said;
+  const mine=who==='me'?homeMine(said):null;
+  $('newTitle').value=mine?mine.title:said;
   $('newDue').value=''; $('newTime').value=''; $('newTag').value='';
-  addWsOverride=who==='agent'?'agent':'personal';
+  addWsOverride=who==='agent'?'agent':mine.ws==='work'&&workConfigured()?'work':'personal';
   let res; try{ res=await addTask(); }catch(e){ res='error'; } finally{ addWsOverride=null; homeBusy=false; }
   const entry={said:said,at:Date.now()};
   if(res==='same'&&sameAskHeld){ entry.id=sameAskHeld.id; entry.same=true; hideSameAsk(); $('newTitle').value=''; } // he has this one already: show that task

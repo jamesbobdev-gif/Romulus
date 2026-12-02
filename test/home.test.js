@@ -128,3 +128,19 @@ test('homeLight: plain questions and small talk are answered in the chat, jobs a
   ['what is the weather', 'what is the cheapest flight to Denver', 'find me a dentist', 'buy milk', 'call the dentist tomorrow at 9',
     'who won the game', 'remind me to say thanks', 'ok google it', 'compare prices for AirPods Pro', ''].forEach((s) => assert.strictEqual(homeLight(s), '', s));
 });
+
+test('his own: the ask comes off the title, and "for work" files it under work', () => {
+  const { homeMine } = require('../renderer/js/home.js');
+  const cases = [
+    ['add check missing ticket to my todos for work', 'check missing ticket', 'work'],
+    ['add check missing ticket to my work list', 'check missing ticket', 'work'],
+    ['put send the invoice on my to-do list', 'send the invoice', null],
+    ['add call the bank to work', 'call the bank', 'work'],
+    ['add file the report for work', 'file the report', 'work'],
+    ['Romulus, add pick up dry cleaning to my list', 'pick up dry cleaning', null],
+    ['remind me to call mom tomorrow', 'call mom tomorrow', null],
+    ['buy shoes for work', 'buy shoes for work', null],
+    ['add milk to the grocery list', 'add milk to the grocery list', null],
+  ];
+  for (const [said, title, ws] of cases) assert.deepStrictEqual(homeMine(said), { title, ws }, said);
+});
