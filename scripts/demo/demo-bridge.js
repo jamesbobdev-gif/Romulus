@@ -47,6 +47,41 @@
     history: [said('sys', '2-week grocery order', 15 * DAY + 3600000), said('claude', 'Order placed: Walmart order 200013-8810, pickup 10–11am, $31.87.', 15 * DAY)] }));
   const doc = { v: 1, tasks: tasks, tombstones: [], ideas: null, hours: null };
 
+  /* ── Health: two weeks of a phone's daily totals, two goals ticked off from them, and a Food plan ── */
+  tasks.push(task('Walk 8,000 steps', { tag: 'health', created: now - 20 * DAY }), task('Sleep 7 hours', { tag: 'health', created: now - 20 * DAY }));
+  const days = {};
+  for (let i = 13; i >= 0; i--) {
+    const d = { at: now - i * DAY, steps: Math.round(between(5200, 11800)), exerciseMin: Math.round(between(12, 55)), sleepMin: Math.round(between(380, 480)),
+      restHr: Math.round(between(56, 63)), activeKcal: Math.round(between(280, 620)), weightKg: Math.round(between(78.2, 79.4) * 10) / 10,
+      food: { kcal: Math.round(between(1900, 2400)), protein: Math.round(between(110, 160)), carbs: Math.round(between(190, 260)), fat: Math.round(between(55, 80)) },
+      from: { steps: ['Samsung Health'], exercise: ['Strava'], sleep: ['Samsung Health'] } };
+    if (i % 2 === 0) d.workouts = [{ type: i % 4 === 0 ? 'run' : 'strength', name: i % 4 === 0 ? 'Morning run' : 'Upper body', at: '07:10', min: i % 4 === 0 ? 32 : 45, distM: i % 4 === 0 ? 5100 : undefined, kcal: i % 4 === 0 ? 340 : 260, from: 'Strava' }];
+    days[inDays(-i)] = d;
+  }
+  days[inDays(0)].steps = 8432; days[inDays(0)].sleepMin = 446; days[inDays(0)].at = now - 40 * 60000;
+  doc.health = { days: days };
+  try { localStorage.setItem('health.macros.v1', JSON.stringify({ kcal: 2200, protein: 150, carbs: 230, fat: 70, span: 'month', from: inDays(-6), until: inDays(23), at: now - 6 * DAY })); } catch (e) {}
+
+  /* ── Notes: a board of cards in three groups ── */
+  const card = function (text, group, extra) { return Object.assign({ id: id(), text: text, group: group, order: n, updatedAt: now - 2 * DAY }, extra || {}); };
+  doc.ideas = {
+    inbox: { name: 'Unsorted', color: 'plain', order: -1, updatedAt: 0 },
+    groups: [{ id: 'g-gifts', name: 'Gift ideas', color: 'pink', order: 0 }, { id: 'g-trip', name: 'Denver trip', color: 'blue', order: 1 }, { id: 'g-home', name: 'Apartment', color: 'green', order: 2 }],
+    cards: [
+      card('Mom: the blue scarf from the market on 5th', 'g-gifts', { pinned: now - DAY }),
+      card('Sam: a good chef’s knife, under $60', 'g-gifts'),
+      card('Dad: the biography he mentioned, about the Apollo program', 'g-gifts'),
+      card('Red Rocks: check the concert calendar for Nov 15', 'g-trip'),
+      card('Ask Jess for her coffee place near Union Station', 'g-trip'),
+      card('Packing list', 'g-trip', { sections: [{ id: id(), title: '', body: 'Warm jacket, hiking boots, charger, the good camera' }] }),
+      card('Measure the window for blinds: 34 x 60?', 'g-home'),
+      card('Landlord: the kitchen faucet drips again', 'g-home'),
+      card('A podcast about how bridges are built', ''),
+      card('Try the Thai place that opened on Main', '')
+    ],
+    tombstones: []
+  };
+
   /* ── the bank: five months of made-up transactions ── */
   const txs = { chk: [], sav: [], card: [], brk: [] };
   const add = function (acct, daysAgo, amount, description, extra) {
