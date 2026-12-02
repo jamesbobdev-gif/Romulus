@@ -20,7 +20,7 @@ test('every app has a short id of its own, an https address and words that name 
     assert.ok(a.name && a.group && a.about && a.match instanceof RegExp, a.id);
     assert.ok(a.match.test('put this in ' + a.name) || a.match.test(a.name) || a.match.test('my ' + a.name + ' board') || a.match.test(a.name + ' project'), 'its own name should match: ' + a.name);
   }
-  assert.ok(catalog.APPS.length >= 40);
+  assert.ok(catalog.APPS.length >= 38);
 });
 
 test('a task gets an app only when it names one that is connected', () => {

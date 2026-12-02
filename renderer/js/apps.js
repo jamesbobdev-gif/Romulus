@@ -146,9 +146,9 @@ else if(typeof document!=='undefined'&&window.desktop&&window.desktop.appsStatus
     const list=$('appsList'); if(!appsState)return;
     list.innerHTML='';
     const rows=appsShown(appsState.apps,$('appsSearch').value,showWhich);
-    if(!rows.length)list.appendChild(el('p','apps-intro',showWhich==='on'&&!$('appsSearch').value.trim()?'Nothing is connected yet. Pick All and press Connect beside an app.':'No app by that name. If it has its own address for AI assistants, add it under Another app. Many others work through Zapier.'));
+    if(!rows.length)list.appendChild(el('p','apps-intro',showWhich==='on'&&!$('appsSearch').value.trim()?'Nothing connected yet.':'No app by that name. Try Zapier or Another app.'));
     rows.forEach(function(r){ list.appendChild(r.head?el('div','apps-head',r.head):row(r)); });
-    $('appsZapier').textContent=(appsState.zapier?'Zapier is connected, so these work too once you turn each one on in Zapier: ':'These have no sign-in of their own yet. Connect Zapier, turn the app on there, and the Agent can use it: ')+appsState.viaZapier.join(', ')+'.';
+    $('appsZapier').textContent=(appsState.zapier?'Through Zapier (turn each on there): ':'Through Zapier: ')+appsState.viaZapier.join(', ')+'.';
   }
 
   $('appsSearch').addEventListener('input',draw);
