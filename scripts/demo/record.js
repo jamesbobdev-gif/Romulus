@@ -22,10 +22,10 @@ const BUILD = path.join(__dirname, 'build');
 const FRAMES = path.join(__dirname, 'frames');
 const OUTS = [path.join(ROOT, 'docs', 'images'), path.join(ROOT, 'site', 'img')];
 const PHONE = process.argv.includes('--phone');
-// the film's size. A phone's page is 390 by 780, drawn at twice the pixels (SCALE): a window that size zoomed
-// instead would be cut to the screen's height
-const SCALE = PHONE ? 2 : 1;
-const W = PHONE ? 780 : 680, H = PHONE ? 1560 : 860, FPS = 30, GIF_FPS = 25;
+// the film's size. The page is 680 by 860 (390 by 780 on a phone), drawn at twice the pixels (SCALE) so text is
+// sharp on today's screens: a window that size zoomed instead would be cut to the screen's height. The gif stays 680 wide
+const SCALE = 2;
+const W = PHONE ? 780 : 1360, H = PHONE ? 1560 : 1720, FPS = 30, GIF_FPS = 25, GIF_W = 680;
 const MP4 = PHONE ? 'demo-phone.mp4' : 'demo.mp4';
 const TODO = 'Remind me to renew my passport on Friday';
 
@@ -195,7 +195,7 @@ function assemble(end) {
   const opts = { cwd: FRAMES, stdio: 'inherit' };
   const ff = (args, what) => { const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', 'frames.txt'].concat(args), opts); if (r.status !== 0) throw new Error('ffmpeg could not write ' + what + ' (is it on the PATH?)'); };
   ff(['-vf', 'fps=' + FPS + ',scale=' + W + ':-2:flags=lanczos', '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', MP4], MP4);
-  if (!PHONE) ff(['-vf', 'fps=' + GIF_FPS + ',scale=' + W + ':-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=192:stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle', '-loop', '0', 'demo.gif'], 'demo.gif');
+  if (!PHONE) ff(['-vf', 'fps=' + GIF_FPS + ',scale=' + GIF_W + ':-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=192:stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle', '-loop', '0', 'demo.gif'], 'demo.gif');
   for (const dir of PHONE ? OUTS.slice(1) : OUTS) { // the phone film is for the website only
     fs.mkdirSync(dir, { recursive: true });
     for (const f of PHONE ? [MP4] : ['demo.gif', 'demo.mp4']) fs.copyFileSync(path.join(FRAMES, f), path.join(dir, f));
