@@ -1,6 +1,14 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.159",
+  "notes": [
+   "Settings: Home answers warns when health",
+   "Home: Made view removed",
+   "Home: a question starting with hmm"
+  ]
+ },
+ {
   "version": "1.3.158",
   "notes": [
    "Groceries on Home: Romulus offers the 2-week order",
@@ -126,12 +134,6 @@ window.ROMULUS_NOTES=[
   "version": "1.3.139",
   "notes": [
    "Calendar: a tap on any day shows what"
-  ]
- },
- {
-  "version": "1.3.138",
-  "notes": [
-   "Phone: no blue box over whatever is tapped"
   ]
  }
 ];
