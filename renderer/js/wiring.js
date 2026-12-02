@@ -916,9 +916,6 @@ $('tabHours').addEventListener('click',function(){ switchTab('hours'); });
 $('tabKitchen').addEventListener('click',function(){ switchTab('kitchen'); });
 $('tabFinance').addEventListener('click',function(){ switchTab('finance'); });
 $('tabHealth').addEventListener('click',function(){ switchTab('health'); });
-$('calPrev').addEventListener('click',function(){ state.calMonth--; if(state.calMonth<0){state.calMonth=11;state.calYear--;} renderCal(); });
-$('calNext').addEventListener('click',function(){ state.calMonth++; if(state.calMonth>11){state.calMonth=0;state.calYear++;} renderCal(); });
-$('calToday').addEventListener('click',function(){ const n=new Date(); state.calYear=n.getFullYear(); state.calMonth=n.getMonth(); renderCal(); });
 $('doneToggle').addEventListener('click',function(){ state.showDone=!state.showDone; render(); });
 let clearTimer=null;
 $('clearDone').addEventListener('click',function(){
@@ -935,7 +932,7 @@ $('clearDone').addEventListener('click',function(){
   }
 });
 document.addEventListener('keydown',function(e){
-  if(e.key!=='/'||isViewTab(state.activeTab))return; const a=document.activeElement; if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'))return; e.preventDefault(); $('newTitle').focus();
+  if(e.key!=='/'||isViewTab(state.activeTab)||state.activeTab==='calendar')return; const a=document.activeElement; if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'))return; e.preventDefault(); $('newTitle').focus();
 });
 
 /* ── search ── */

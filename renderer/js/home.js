@@ -330,6 +330,15 @@ async function homeSend(){
     inp.value=''; homeWelcomed(); buzz('send'); renderHome(); homeToEnd(); inp.focus();
     return entry;
   }
+  // a question about his calendar ("what's next", "am I free at 3 friday"): worked out here from the events the
+  // Calendar tab reads (cal-answer.js), no AI to wait on. One it can't be sure of goes on to the quick answer below
+  const calSaid=!reT&&await homeCalAnswer(said,lastE);
+  if(calSaid){
+    const entry={said:said,at:Date.now(),quick:true,cal:1,text:calSaid,ansAt:Date.now()};
+    thread.push(entry); homeThreadSave(thread);
+    inp.value=''; homeWelcomed(); buzz('send'); renderHome(); homeToEnd(); inp.focus();
+    return entry;
+  }
   // a calendar link: added to Settings → Calendar & email (connect-accounts.js), no task made
   const cal=!reT&&typeof homeCalLink==='function'&&window.calAddFromLink&&homeCalLink(said);
   if(cal)return homeCalSend(said,cal);
@@ -355,6 +364,20 @@ async function homeSend(){
   const light=homeQuickOn()?homeLight(said):'';
   if(light)return homeQuickSend(said,thread,light);
   return homeTaskSend(said);
+}
+/* his calendar question → the answer's text, or null (cal-answer.js calAnswer). Reads three months of events, kept
+   a couple of minutes (cal-data.js), so this is at once when Home has been open. A message that may be his next word
+   to an Agent task he is talking to has to name his calendar to be taken here. */
+async function homeCalAnswer(said,lastE){
+  if(typeof calAnswer!=='function'||!window.calData||!window.calData.canRead()||!calAQuestion(said))return null;
+  if(lastE&&lastE.id&&!lastE.quick&&Date.now()-lastE.at<10*60*1000&&!/\b(?:calendar|schedule|agenda|meetings?|events?|class(?:es)?|appointments?|free|busy|today|tonight|tomorrow|week(?:end)?)\b/i.test(said))return null;
+  const span=window.calData.homeSpan();
+  let evs=window.calData.covers(span.from,span.to)?window.calData.eventsIn(span.from,span.to):null;
+  if(!evs){
+    try{ evs=await Promise.race([window.calData.load(span.from,span.to),new Promise(function(r){ setTimeout(function(){ r(null); },6000); })]); }catch(e){ evs=null; }
+  }
+  if(!evs||window.calData.connected()===false)return null; // no calendar: the quick answer says so, as before
+  try{ return calAnswer(said,evs,state.tasks,new Date(),function(f,t){ return f>=span.from&&t<=span.to; }); }catch(e){ return null; }
 }
 async function homeCalSend(said,got){
   const inp=$('homeInput'); inp.value=''; homeWelcomed(); buzz('send');

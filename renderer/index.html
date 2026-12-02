@@ -12,6 +12,7 @@
 <title>Romulus</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="calendar.css">
 </head>
 <body>
 <main>
@@ -675,18 +676,8 @@
   </div>
 
   <!-- Calendar view (hidden by default) -->
-  <div id="calView" hidden>
-    <div class="cal-header">
-      <button id="calPrev" class="cal-nav" aria-label="Previous month">&#8249;</button>
-      <span style="display:flex;align-items:center;gap:10px">
-        <span id="calMonthLabel" class="cal-month-label"></span>
-        <button id="calToday" class="ghost cal-today" hidden>Today</button>
-      </span>
-      <button id="calNext" class="cal-nav" aria-label="Next month">&#8250;</button>
-    </div>
-    <div id="calGrid" class="cal-grid"></div>
-    <div id="calEmpty" class="cal-empty" hidden>No tasks with due dates yet.</div>
-  </div>
+  <!-- Calendar: day, week and month with every connected calendar's events beside the tasks (js/cal-view.js draws it) -->
+  <div id="calView" class="cv" hidden></div>
 
   <!-- Notes (hidden by default; internal name "ideas") -->
   <div id="ideasView" hidden>
@@ -766,6 +757,9 @@
 <script src="js/busy-line.js"></script>
 <script src="js/lists.js"></script>
 <script src="js/calendar-view.js"></script>
+<script src="js/cal-answer.js"></script>
+<script src="js/cal-data.js"></script>
+<script src="js/cal-view.js"></script>
 <script src="js/ideas.js"></script>
 <script src="js/hours.js"></script>
 <script src="js/kitchen-aim.js"></script>

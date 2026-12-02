@@ -31,7 +31,9 @@ that says what it does; read that first, then this for how the pieces fit and th
 | Finance | `finance*.js`, `bill-reminders.js` | `main/finance*.js`, `mobile/finance-phone.js` |
 | Kitchen | `kitchen.js` | `main/kitchen-ai.js`, `agent/meal-ideas.js` |
 | Family / Group | `family.js` | `supabase/migrations` |
-| Notes, Hours, Calendar, Year in review | `ideas.js`, `hours.js`, `calendar-view.js`, `year-review*.js` | |
+| Calendar tab (day, week, month; every connected calendar's events beside the tasks; drag to make, move and resize) | `cal-view.js`, `cal-data.js` (reading and keeping events, layout), `calendar.css`; `calendar-view.js` is the tab switcher | `main/calendar-accounts.js` `cal:range` / `cal:add-event` / `cal:edit-event` / `cal:delete-event`, `agent/calendars.js` `range`; a phone reads through `mobile/cal-phone.js` `calEvents` |
+| Instant calendar answers on Home ("what's next", "am I free at 3 friday"), no AI asked | `cal-answer.js`, `home.js` `homeCalAnswer` | the Calendar tab's events (`cal-data.js`) |
+| Notes, Hours, Year in review | `ideas.js`, `hours.js`, `year-review*.js` | |
 | Calendars and email accounts | `calendars.js`, `connect-accounts.js` | `agent/calendars.js`, `agent/calendar-add.js` (events the Agent adds), `main/calendar-accounts.js`, `main/gcal-sync.js`, `mobile/cal-phone.js` |
 | Settings | `settings.js`, `tab-picker.js`, `local-model.js`, `setup-list.js`, `welcome.js`, `demo.js` (example to-dos), `backup.js` (backup file) | `main/store.js` |
 | Screen helper | `renderer/overlay.*` | `main/overlay.js`, `agent/overlay-ask.js`, `agent/pc-control.js` |
