@@ -24,6 +24,11 @@ contextBridge.exposeInMainWorld('desktop', {
   calSetPrefs: (change) => ipcRenderer.invoke('cal:set-prefs', change),
   calSetReceipts: (id, on) => ipcRenderer.invoke('cal:set-receipts', id, on),
   calPull: () => ipcRenderer.invoke('cal:pull'),
+  // the Calendar tab: events in a span of days, and the events he makes, moves, changes or deletes there
+  calRange: (from, to, view, fresh) => ipcRenderer.invoke('cal:range', from, to, view, fresh),
+  calAddEvent: (ref, ev) => ipcRenderer.invoke('cal:add-event', ref, ev),
+  calEditEvent: (ref, id, change) => ipcRenderer.invoke('cal:edit-event', ref, id, change),
+  calDeleteEvent: (ref, id) => ipcRenderer.invoke('cal:delete-event', ref, id),
   gcalOpenUrl: (url) => ipcRenderer.invoke('gcal:open-url', url),
   onSyncDone: (cb) => ipcRenderer.on('gcal:sync-done', (_event, tasks) => cb(tasks)),
   onAgentWorking: (cb) => ipcRenderer.on('agent:working', (_event, ids) => cb(ids)),

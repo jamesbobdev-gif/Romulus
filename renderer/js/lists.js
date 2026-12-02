@@ -56,9 +56,7 @@ function buildRow(t,canDrag){
     dateBtn.title=movedLater?'You swiped this to tomorrow. It comes back in tomorrow’s deck. Click to view in calendar':'View in calendar';
     dateBtn.addEventListener('click',function(e){
       e.stopPropagation();
-      const p=t.due.split('-').map(Number);
-      state.calYear=p[0]; state.calMonth=p[1]-1;
-      switchTab('calendar');
+      calGoTo(t.due); // cal-view.js
     });
     dateSlot.appendChild(dateBtn);
   }
