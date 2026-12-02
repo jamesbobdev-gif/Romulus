@@ -1,6 +1,12 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.156",
+  "notes": [
+   "Demo: food photos on the cart, 30 fps video, the yes said on Home"
+  ]
+ },
+ {
   "version": "1.3.155",
   "notes": [
    "Updates: What's new shows the patch notes once after an update"
@@ -125,12 +131,6 @@ window.ROMULUS_NOTES=[
   "notes": [
    "Apps: rows laid out like Claude's plugin list, a switch on the right connects or disconnects; a click on the row opens the rest",
    "Apps button: shown at the top left of every tab, not only Home"
-  ]
- },
- {
-  "version": "1.3.135",
-  "notes": [
-   "Apps: shorter text; Salesforce and Strava go through Zapier (their servers turn away new apps)"
   ]
  }
 ];
