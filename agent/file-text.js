@@ -15,7 +15,7 @@ const downloadsDir = () => require('./worker-files').downloadsDir(); // the brow
 // Word, PowerPoint, Excel and OpenDocument files are read in agent/office-text.js
 const { unzip, unxml, officeText } = require('./office-text');
 const pdfText = (file) => new Promise((resolve, reject) => {
-  execFile('pdftotext', ['-layout', '-q', file, '-'], { timeout: 30000, maxBuffer: 8 * 1024 * 1024 }, (e, out) => {
+  execFile('pdftotext', ['-layout', '-q', file, '-'], { timeout: 30000, maxBuffer: 8 * 1024 * 1024, windowsHide: true }, (e, out) => {
     if (e) reject(new Error(e.code === 'ENOENT' ? 'pdftotext isn’t installed on this computer (sudo apt install poppler-utils)' : 'couldn’t read the PDF')); else resolve(out);
   });
 });
