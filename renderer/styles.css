@@ -611,13 +611,17 @@ html.tab-sliding::view-transition-group(tab-bar),html.tab-sliding::view-transiti
   .tab{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
   .tabs.has-bubble .tab-bubble{display:block;position:absolute;left:0;z-index:-1;box-sizing:border-box;border:1px solid var(--faint);border-radius:999px;background:var(--chip);pointer-events:none;transform:translateX(var(--x,0)) scale(var(--s,1));transition:transform .34s cubic-bezier(.3,1.4,.5,1),width .2s,box-shadow .2s;will-change:transform}
   .tabs.has-bubble .tab.active{background:transparent;border-color:transparent;touch-action:none}
+  /* a faint glow round the pill, and now and then a thin band of light crossing it */
+  .tabs.has-bubble .tab-bubble{overflow:hidden;box-shadow:0 0 10px color-mix(in srgb,var(--accent) 26%,transparent)}
+  .tab-bubble::after{content:"";position:absolute;top:0;bottom:0;left:0;width:38%;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 24%,transparent),transparent);transform:translateX(-160%) skewX(-20deg);animation:tabSheen 6s ease-in-out infinite}
+  @keyframes tabSheen{0%,70%{transform:translateX(-160%) skewX(-20deg)}100%{transform:translateX(330%) skewX(-20deg)}}
   .tab-bubble.held{--s:1.06}
   .tabs.dragging .tab-bubble{--s:1.1;transition:width .15s,box-shadow .2s;box-shadow:0 4px 14px rgba(0,0,0,.2)}
   .tabs.dragging .tab{color:var(--muted)}
   .tabs.dragging .tab.drag-over{color:var(--ink)}
   .tabs.dragging .tab-ico{transition:transform .15s}
   .tabs.dragging .tab.drag-over .tab-ico{transform:scale(1.12)}
-  @media(prefers-reduced-motion:reduce){.tabs.has-bubble .tab-bubble{transition:none}}
+  @media(prefers-reduced-motion:reduce){.tabs.has-bubble .tab-bubble{transition:none}.tab-bubble::after{display:none}}
   /* the open tab's icon is the filled one, as phone apps do: its shape goes solid (ti-f), the lines inside it are cut out
      in the pill's colour (ti-d, ti-k); an icon that is only lines gets a solid tile behind them (ti-b) */
   .tab-ico .ti-b{display:none}
