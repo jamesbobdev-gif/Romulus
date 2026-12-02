@@ -10,6 +10,14 @@ test('isWorker reads localModel.worker', () => {
   assert.strictEqual(worker.isWorker({ localModel: { worker: true } }), true);
 });
 
+test('isWorker: only with the model on this computer', () => {
+  for (const url of ['http://localhost:11434', 'http://127.0.0.1:11434', 'http://[::1]:11434', 'localhost:11434', 'http://lupa.localhost:11434'])
+    assert.strictEqual(worker.isWorker({ localModel: { worker: true, url } }), true, url);
+  for (const url of ['http://192.168.1.50:11434', 'http://100.70.1.2:11434', 'http://example-box.local:11434', 'https://ollama.example.com'])
+    assert.strictEqual(worker.isWorker({ localModel: { worker: true, url } }), false, url);
+  assert.strictEqual(worker.standsIn({ localModel: { worker: true, url: 'http://192.168.1.50:11434' } }), false);
+});
+
 test('a heartbeat counts while it is fresh, and not once three are missed', () => {
   const now = 1_000_000_000;
   const doc = worker.heartbeat({ name: 'Lupa', model: 'holo4', busy: true }, now - 60 * 1000);

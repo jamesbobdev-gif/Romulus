@@ -171,6 +171,7 @@ handle('local:get', () => { const c = readConfig().localModel || {}; return { ur
 handle('local:worker', async (_e, on) => {
   const c = readConfig();
   if (on && !localCfg()) return { ok: false, error: 'Pick a model first.' };
+  if (on && !worker.localAddress((c.localModel || {}).url)) return { ok: false, error: 'Only the computer the local model runs on can do this. Its address here is another computer, so this one would fail every local task. Set the address to http://localhost:11434 on that computer and switch it on there.' };
   if (on && !require('./supabase').channel(c)) return { ok: false, error: 'Turn on sync first (Settings → Sync), so your other devices can reach it.' };
   c.localModel = Object.assign({}, c.localModel); if (on) c.localModel.worker = true; else delete c.localModel.worker;
   ctx.writeConfig(c);

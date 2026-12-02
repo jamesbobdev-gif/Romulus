@@ -21,7 +21,12 @@ const MONEY_WAIT_MS = 5 * 60 * 1000;
    His other computers keep routing to it and hold its tasks instead of trying an address it no longer has */
 const GRACE_MS = 15 * 60 * 1000;
 
-const isWorker = (cfg) => !!((cfg && cfg.localModel) || {}).worker;
+/* the worker talks to its own Ollama, so its model address is this computer. A worker switch next to an
+   address somewhere else (another computer's, say a PC that once pointed at Lupa) is a mistake: that computer
+   would take every device's local tasks and fail each one as "not reachable". So it doesn't count. */
+const LOCAL_HOSTS = /^(localhost|127(\.\d{1,3}){3}|\[?::1\]?|0\.0\.0\.0|.+\.localhost)$/i;
+const localAddress = (url) => !url || LOCAL_HOSTS.test(require('./util').hostOf(/^\w+:\/\//.test(String(url)) ? url : 'http://' + url));
+const isWorker = (cfg) => { const l = ((cfg && cfg.localModel) || {}); return !!l.worker && localAddress(l.url); };
 // a heartbeat doc → the worker it describes while it's fresh, else null (pure, for tests)
 function freshWorker(doc, now = Date.now(), within = FRESH_MS) {
   if (!doc || typeof doc !== 'object' || !doc.at) return null;
@@ -159,4 +164,4 @@ const IN_USE_S = 5 * 60;
 const inUse = (idleSec, platform = process.platform) => platform !== 'linux' && Number.isFinite(idleSec) && idleSec >= 0 && idleSec < IN_USE_S;
 const standsIn = (cfg) => isWorker(cfg) && ((cfg && cfg.localModel) || {}).cloudStandIn !== false;
 
-module.exports = { SUFFIX, BEAT_MS, FRESH_MS, GRACE_MS, MONEY_WAIT_MS, STANDIN_MS, IN_USE_S, standIn, standsIn, inUse, isWorker, freshWorker, returningWorker, quietSince, heartbeat, beat, lastBeatError, nextBeatIn, BEAT_RETRY_MS, present, lastSeen, forget, lookAgain, share, workerState, stateNotice, lastDoc, actionsForBeat, mergeActions, ACTIONS_MAX };
+module.exports = { localAddress, SUFFIX, BEAT_MS, FRESH_MS, GRACE_MS, MONEY_WAIT_MS, STANDIN_MS, IN_USE_S, standIn, standsIn, inUse, isWorker, freshWorker, returningWorker, quietSince, heartbeat, beat, lastBeatError, nextBeatIn, BEAT_RETRY_MS, present, lastSeen, forget, lookAgain, share, workerState, stateNotice, lastDoc, actionsForBeat, mergeActions, ACTIONS_MAX };
