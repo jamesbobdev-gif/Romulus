@@ -30,6 +30,8 @@ class RomulusViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(WidgetDataPlugin())   // what the home-screen widgets show
         bridge?.registerPluginInstance(AiKeysPlugin())       // his AI keys, kept on this iPhone only, for quick answers and Kitchen photos
         bridge?.registerPluginInstance(TickPlugin())         // the light taps behind every buzz
+        bridge?.registerPluginInstance(PushPlugin())         // the Agent's notifications, with a reply typed in them
+        if let taskId = PushCenter.pendingOpen { PushCenter.pendingOpen = nil; sendHook(["kind": "open", "arg": taskId]) }
         NotificationCenter.default.addObserver(self, selector: #selector(openURL(_:)), name: .capacitorOpenURL, object: nil)
     }
 
