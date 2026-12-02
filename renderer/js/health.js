@@ -608,6 +608,10 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
     return typeof validProfile==='function'&&validProfile(a)?{url:a.url,key:a.key,syncKey:a.syncKey+':macros',v2:a.v2}:null;
   };
   const keepLocal=function(){ try{ if(plan)localStorage.setItem(MACRO_KEY,JSON.stringify(plan)); else localStorage.removeItem(MACRO_KEY); }catch(e){} };
+  // the plan Stop dropped, kept on this device so Undo can bring it back
+  const STOPPED_KEY='health.macros.stopped';
+  const stoppedGet=function(){ try{ return macroPlanClean(JSON.parse(localStorage.getItem(STOPPED_KEY)||'null')); }catch(e){ return null; } };
+  const stoppedKeep=function(p){ try{ if(p)localStorage.setItem(STOPPED_KEY,JSON.stringify(p)); else localStorage.removeItem(STOPPED_KEY); }catch(e){} };
   // the synced copy: another device's newer plan wins over this device's
   const pullPlan=async function(){
     const p=macrosProfile(); if(!p)return;
@@ -819,7 +823,15 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
     const st=el('span','settings-hint health-plan-st',planSync.msg); foot.appendChild(st);
     const save=el('button','btn-accent','Save plan'); foot.appendChild(save);
     const stop=el('button','ghost mono','Stop'); stop.hidden=!plan; stop.title='Drop the plan: orders go back to your usual list'; foot.appendChild(stop);
+    const was=plan?null:stoppedGet();
+    const undo=el('button','ghost mono','Undo stop'); undo.hidden=!was; undo.title='Bring back the plan you stopped'; foot.appendChild(undo);
     card.appendChild(foot);
+    undo.addEventListener('click',async function(){
+      if(!was)return;
+      const back=Object.assign({},was,{at:Date.now()}); // newer than the stop, so every device takes it
+      plan=macroPlanClean(back)||back; planEdit=false; keepLocal(); stoppedKeep(null);
+      undo.disabled=true; await pushPlan(); draw();
+    });
     save.addEventListener('click',async function(){
       // the weight he typed, when it differs from the kept one
       const typed=winp.value.trim()?weightClean({lb:winp.value,at:Date.now(),from:'typed in'}):null;
@@ -834,12 +846,12 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
       const t=today();
       c.from=plan&&plan.span===c.span&&plan.from&&macroPlanDaysLeft(plan,t)>0?plan.from:t; // the same span again keeps its dates
       c.until=macroPlanUntil(c.span,c.from);
-      plan=c; planEdit=false; keepLocal();
+      plan=c; planEdit=false; keepLocal(); stoppedKeep(null);
       save.disabled=true; planSync.msg='saving…'; st.textContent=planSync.msg;
       await pushPlan(); if(typeof buzz==='function')buzz('send'); draw();
     });
     stop.addEventListener('click',async function(){
-      plan=null; planEdit=false; keepLocal();
+      stoppedKeep(plan); plan=null; planEdit=false; keepLocal();
       stop.disabled=true; await pushPlan(); draw();
     });
     return card;
