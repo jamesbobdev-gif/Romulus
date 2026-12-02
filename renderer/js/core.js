@@ -38,9 +38,9 @@ function persist(){
 function touch(){ persist(); renderActive(); }
 // a phone or tablet: fingers, and a keyboard that comes and goes on screen
 function touchDevice(){ return !!window.Capacitor||matchMedia('(pointer:coarse)').matches; }
-function renderActive(){ if(state.activeTab==='calendar') renderCal(); else if(state.activeTab==='ideas') renderIdeas(); else if(state.activeTab==='hours') renderHours(); else if(state.activeTab==='health') renderHealth(); else if(state.activeTab==='kitchen') renderKitchen(); else if(state.activeTab==='family') renderFamily(); else if(state.activeTab==='finance') return; else render(); }
+function renderActive(){ if(state.activeTab==='calendar') renderCal(); else if(state.activeTab==='ideas') renderIdeas(); else if(state.activeTab==='hours') renderHours(); else if(state.activeTab==='health') renderHealth(); else if(state.activeTab==='kitchen') renderKitchen(); else if(state.activeTab==='family') renderFamily(); else if(state.activeTab==='finance'||state.activeTab==='apps') return; else render(); }
 /* tabs that aren't lists (no composer, no list view) */
-function isViewTab(tab){ return tab==='ideas'||tab==='hours'||tab==='kitchen'||tab==='finance'||tab==='health'||tab==='family'; }
+function isViewTab(tab){ return tab==='ideas'||tab==='hours'||tab==='kitchen'||tab==='finance'||tab==='health'||tab==='family'||tab==='apps'; }
 function uid(){ return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 
 /* ── dates ── */

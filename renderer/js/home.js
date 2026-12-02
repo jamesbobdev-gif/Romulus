@@ -19,9 +19,11 @@
      swipe right comes back (homePane). A computer has the same chat under its tabs, sized to the window, with
      the lists behind the Lists button (beside the chat when the window is wide). What he tells the Agent anywhere else, a reply typed into a notification
      included, joins the thread from the task's history (homeAdopt).
+   - When he has to sign in again somewhere (an AI, a site on the local model's computer), Romulus says so here (homeSignIn).
    - Reply to one message: drag it to the right on a phone (the arrow beside it on a computer) and what you send
      next goes on that message's task, however far back it is (homeReplySet). Agent tasks that are not ticked off.
    - A hold on a message (right-click on a computer) opens its menu: reactions, Reply, Copy, Select text, Share (home-menu.js).
+     On a computer Romulus's messages are bubbles, and the pointer over one shows React, Reply, More and its time beside it.
    - The microphone talks it through: it listens, sends, reads the answer aloud and listens again (homeTalk).
    - The lists: everything open, grouped by who it is waiting on.
    Adding goes through addTask() (task-actions.js), so dates, repeats, tags and groceries work as they do in the add box.
@@ -143,6 +145,48 @@ function homeLight(text){
   if(HOME_ASKS.test(s))return 'ask';
   return /\?\s*$/.test(s)&&/^(?:is|are|am|was|were|does|do|did|can|could|should|would|will|has|have)\b/i.test(s)?'ask':'';
 }
+/* ── plain arithmetic ("what is the square root of 20", "15% of 80", "12*7"): worked out here at once, no AI asked.
+   → the answer line, or '' when it is not a sum this can do. Parsed by hand, never eval. ── */
+function homeMathNum(x){
+  if(!isFinite(x))return '';
+  if(Math.abs(x-Math.round(x))<1e-9)return Math.round(x).toLocaleString('en-US');
+  return 'about '+(+x.toFixed(Math.abs(x)<1?6:4)).toLocaleString('en-US',{maximumFractionDigits:6});
+}
+function homeMathExpr(src){
+  const s=src.replace(/[×x]/g,'*').replace(/÷/g,'/').replace(/,(?=\d{3}\b)/g,'');
+  if(!/^[\d.\s+\-*/^()%]+$/.test(s)||!/\d/.test(s))return null;
+  const tk=s.match(/\d*\.?\d+|[+\-*/^()%]/g)||[]; let i=0;
+  const peek=function(){ return tk[i]; }, take=function(){ return tk[i++]; };
+  function atom(){
+    const t=take();
+    if(t==='-')return -atom();
+    if(t==='+')return atom();
+    if(t==='('){ const v=sum(); if(take()!==')')throw 0; return v; }
+    if(t===undefined||!/\d/.test(t))throw 0;
+    let v=parseFloat(t); if(peek()==='%'){ take(); v/=100; }
+    return v;
+  }
+  function pow(){ const b=atom(); if(peek()==='^'){ take(); return Math.pow(b,pow()); } return b; }
+  function prod(){ let v=pow(); while(peek()==='*'||peek()==='/'){ const o=take(), r=pow(); v=o==='*'?v*r:v/r; } return v; }
+  function sum(){ let v=prod(); while(peek()==='+'||peek()==='-'){ const o=take(), r=prod(); v=o==='+'?v+r:v-r; } return v; }
+  try{ const v=sum(); return i===tk.length?v:null; }catch(e){ return null; }
+}
+function homeMath(text){
+  let s=String(text||'').trim().toLowerCase().replace(/\bteh\b/g,'the').replace(/[?!.=\s]+$/,'')
+    .replace(/^(?:hey |ok |okay )?(?:romulus[, ]+)?(?:what(?:'s|s| is| are)|whats|how much is|calculate|compute|work out|solve|tell me)\s+/,'').replace(/^the\s+/,'').trim();
+  if(!s||s.length>80)return '';
+  const N='(-?\\d[\\d,]*(?:\\.\\d+)?|-?\\.\\d+)', num=function(t){ return parseFloat(t.replace(/,/g,'')); };
+  let m=s.match(new RegExp('^(square|cube) root of '+N+'$'))||s.match(new RegExp('^(sqrt|cbrt)\\s*\\(?\\s*'+N+'\\s*\\)?$'))||s.match(new RegExp('^(√|∛)\\s*'+N+'$'));
+  if(m){ const sq=/^(square|sqrt|√)/.test(m[1]), n=num(m[2]); if(sq&&n<0)return ''; const v=sq?Math.sqrt(n):Math.cbrt(n); return 'The '+(sq?'square':'cube')+' root of '+m[2]+' is '+homeMathNum(v)+'.'; }
+  m=s.match(new RegExp('^'+N+'\\s*(?:%|percent) of '+N+'$'));
+  if(m)return m[1]+'% of '+m[2]+' is '+homeMathNum(num(m[1])*num(m[2])/100)+'.';
+  m=s.match(new RegExp('^'+N+' (squared|cubed)$'))||s.match(new RegExp('^'+N+' to the (?:power of )?'+N+'(?:st|nd|rd|th)?(?: power)?$'));
+  if(m){ const e=m[2]==='squared'?2:m[2]==='cubed'?3:num(m[2]); return m[1]+(m[2]==='squared'||m[2]==='cubed'?' '+m[2]:' to the power of '+m[2])+' is '+homeMathNum(Math.pow(num(m[1]),e))+'.'; }
+  const ex=s.replace(/\b(?:plus)\b/g,'+').replace(/\b(?:minus)\b/g,'-').replace(/\b(?:times|multiplied by)\b/g,'*').replace(/\b(?:divided by|over)\b/g,'/');
+  if(!/\d\s*[+\-*/^x×÷]\s*[\d(.-]/.test(ex))return ''; // a sum needs a sign between two numbers ("what is 5" is not one)
+  const v=homeMathExpr(ex);
+  return v===null||!isFinite(v)?'':ex.replace(/\s+/g,' ').trim().replace(/\*|x/g,'×')+' is '+homeMathNum(v)+'.';
+}
 // what he asks next after a quick answer goes on with that chat ("and the day after?"); a to-do or a job for the Agent does not
 function homeQuickFollows(said,entry,now){
   if(!entry||!entry.quick||!entry.text||entry.failed||entry.closed)return false;
@@ -189,6 +233,12 @@ function homeAdopt(thread,tasks,since){
   });
   return add.length?thread.concat(add).sort(function(a,b){ return a.at-b.at; }):null;
 }
+// "Sign in again" (an AI whose key ran out, a site that signed him out: agent-results.js makes the to-do) is a
+// message from Romulus in the thread, once per to-do. → the thread with it in, or null when it is there already
+function homeSignIn(thread,task,now){
+  if(!task||!task.id||!task.title||thread.some(function(e){ return e.id===task.id; }))return null;
+  return thread.concat([{said:task.title,at:now||Date.now(),id:task.id,from:'task',signin:true}]);
+}
 // a sideways swipe on the phone: 'dash' (to the lists), 'chat' (back), or null for a tap or a scroll
 function homeSwipeTo(dx,dy,pane){
   if(Math.abs(dx)<60||Math.abs(dy)>Math.abs(dx)*0.6)return null;
@@ -202,7 +252,7 @@ function homeReplyPull(dx){
   const x=Math.max(0,Math.min(HOME_PULL_MAX,(+dx||0)*0.7));
   return {x:x,go:x>=HOME_PULL_GO};
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { homeQuick, homeLight, homeQuickFollows, homeQuickTalk, homeQuickTasks, homeReplyable, homeReplyPull, HOME_PULL_MAX, HOME_PULL_GO, homeWho, homeMine,homePlain, homeHuman, homeOwn, homeFollows, homeAnswer, homeLastAt, homeAdopt, homeSwipeTo, HOME_CHAT_MS, HOME_LEAD, HOME_AGENT_START };
+if (typeof module !== 'undefined' && module.exports) module.exports = { homeQuick, homeLight, homeMath,homeQuickFollows, homeQuickTalk, homeQuickTasks, homeReplyable, homeReplyPull, HOME_PULL_MAX, HOME_PULL_GO, homeWho, homeMine,homePlain, homeHuman, homeOwn, homeFollows, homeAnswer, homeLastAt, homeAdopt, homeSignIn, homeSwipeTo, HOME_CHAT_MS, HOME_LEAD, HOME_AGENT_START };
 
 /* ── the thread: what was sent from here ── */
 const HOME_THREAD_KEY='home.thread.v1';
@@ -250,6 +300,14 @@ async function homeSend(){
   // the conversation goes on: this is his next word on the Agent task the thread ends with
   const thread=homeThreadLoad(), lastE=thread[thread.length-1];
   const reT=homeReplyTask(); // he picked the message this answers: it goes on that task, wherever the thread ends
+  // plain arithmetic: worked out here, no AI to wait on
+  const sum=!reT&&homeMath(said);
+  if(sum){
+    const entry={said:said,at:Date.now(),quick:true,plain:'ask',text:sum,ansAt:Date.now()};
+    thread.push(entry); homeThreadSave(thread);
+    inp.value=''; homeWelcomed(); buzz('send'); renderHome(); homeToEnd(); inp.focus();
+    return entry;
+  }
   // "stop the daily internship thing": turns off that task's repeat (after a yes), no task made (home-stop.js)
   const stop=!reT&&typeof homeStopFind==='function'&&window.homeStopSend&&homeStopFind(said,state.tasks);
   if(stop)return window.homeStopSend(said,thread,stop);
@@ -593,13 +651,21 @@ function homeSetupLinks(){
   if(!state.tasks.length&&$('welcomeImportBtn'))add('Bring tasks from another app',function(){ switchTab('list'); $('welcomeImportBtn').click(); });
   return row.childNodes.length?row:null;
 }
+// Romulus working on an answer: the turning star and a shimmer (busy-line.js), and three dots that rise in turn
+function homeThinking(words){
+  const d=el('div','home-thinking home-think'); d.setAttribute('role','status'); d.setAttribute('aria-label',(words||'Romulus is thinking')+'…');
+  if(typeof busyStar==='function')d.appendChild(busyStar());
+  d.appendChild(el('span','busy-verb',words||'Thinking'));
+  const dots=el('span','home-dots'); for(let i=0;i<3;i++)dots.appendChild(el('i')); d.appendChild(dots);
+  return d;
+}
 function homeDrawThread(){
   const box=$('homeThread');
   // on a computer the thread scrolls on its own: a redraw keeps his place, or stays at the newest message
   const wasTop=box.scrollTop, atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<40;
   box.textContent='';
   const all=homeThreadLoad().map(function(e){ return {e:e,t:e.id?state.tasks.find(function(t){ return t.id===e.id; }):null}; })
-    .filter(function(x,i,l){ return x.t||(!x.e.id&&(x.e.text||(x.e.quick&&!x.e.pass))&&!(typeof homeBriefDupe==='function'&&homeBriefDupe(l.map(function(y){ return y.e; }),x.e))); }); // the same day's brief from two devices: one
+    .filter(function(x,i,l){ return x.t?!x.t.done:(!x.e.id&&(x.e.text||(x.e.quick&&!x.e.pass))&&!(typeof homeBriefDupe==='function'&&homeBriefDupe(l.map(function(y){ return y.e; }),x.e))); }); // ticked off: it leaves the conversation (unticking it brings it back)
   const shown=homeShowAll?all:all.slice(-HOME_SHOW);
   if(!all.length){
     const intro=el('div','home-from'); intro.appendChild(el('span','mono','Romulus'));
@@ -626,22 +692,31 @@ function homeDrawThread(){
     return n;
   };
   shown.forEach(function(x,i){
+    if(homeGap(i?shown[i-1].e.at:0,x.e.at))box.appendChild(el('div','home-day',homeWhen(x.e.at))); // a time line over the thread after a break (home-menu.js)
     if(x.e.from!=='task'&&x.e.from!=='romulus'){ // romulus: a message Romulus started (the morning brief, home-flow.js)
       const me=el('div','home-me'); if(x.e.re)me.appendChild(el('div','home-re',x.e.re));
       me.appendChild(document.createTextNode(x.e.said)); homeMsg(box,mark(me,x.t,x.e.said,true),x,'me',x.e.said); // homeMsg (home-menu.js): a hold opens the message's menu
     }
     if(!x.t&&x.e.quick){ // a quick answer, written out the way the Agent's are
-      if(!x.e.text){ box.appendChild(el('div','home-thinking',homeAsking[x.e.at]==='cloud'?'Asking Romulus cloud…':homeAsking[x.e.at]||(x.e.ask&&Math.abs(Date.now()-x.e.ask)<HOME_SERVE_MS)?'One sec…':'That didn’t go through. Try it again.')); return; }
+      if(!x.e.text){ box.appendChild(homeAsking[x.e.at]==='cloud'?homeThinking('Asking Romulus cloud'):homeAsking[x.e.at]||(x.e.ask&&Math.abs(Date.now()-x.e.ask)<HOME_SERVE_MS)?homeThinking():el('div','home-thinking','That didn’t go through. Try it again.')); return; }
       homeMsg(box,homeFrom(x.e.text,!x.e.failed),x,'from',x.e.text,x.e.ansAt); return;
     }
     if(!x.t){ homeMsg(box,homeFrom(x.e.text,x.e.from==='romulus'),x,'from',x.e.text); return; }
+    if(x.e.signin){ // he has to sign in again somewhere: Romulus says so, with the link to the spot in Settings; it goes once the to-do is ticked off
+      const f=homeFrom(''), words=titleWithSettingsLinks(x.t.title); words.className=''; f.appendChild(words); // lists.js
+      homeMsg(box,f,x,'from',x.t.title);
+      const acts=el('div','home-acts'); acts.style.marginLeft='0';
+      const ok=el('button','ghost home-ghost','I signed in'); ok.type='button'; ok.title='Take this off';
+      ok.addEventListener('click',function(){ setDone(liveTask(x.t),true); touch(); });
+      acts.appendChild(ok); box.appendChild(acts); return;
+    }
     // Romulus brings a task back at the bottom (home-flow.js homeNudges): a line from him over its card
     if(x.e.nudge)box.appendChild(homeFrom(x.e.nudge==='wait'?'Still waiting on you for this one.':x.e.nudge==='done'?'Finished this one.':'I need you on this one.'));
     // two messages sent before one answer share it: it is written under the later one (Romulus's own included)
     const ans=homeAnswer(x.t,x.e), mine=ans&&!shown.some(function(y,j){ return j>i&&y.t===x.t&&y.e.at<=ans.at; });
     if(!x.e.reply)box.appendChild(mark(homeCard(x.t,x.e,!!mine),x.t,x.t.title));
-    if(mine){ const says=typeof homeYesWords==='function'?homeYesWords(x.t,homeHuman(ans.text)):homeHuman(ans.text); homeMsg(box,mark(homeFrom(says,true),x.t,says,true),x,'from',says); if(homeTalk.waitFor===x.e.at)spoken=says; }
-    else if(x.e.reply&&!ans&&!x.t.done&&(x.t.status==='queued'||x.t.status==='working'))box.appendChild(el('div','home-thinking',homeAiMissing()?'I need an AI connected first.':'One sec…'));
+    if(mine){ const says=typeof homeYesWords==='function'?homeYesWords(x.t,homeHuman(ans.text)):homeHuman(ans.text); homeMsg(box,mark(homeFrom(says,true),x.t,says,true),x,'from',says,ans.at); if(homeTalk.waitFor===x.e.at)spoken=says; }
+    else if(x.e.reply&&!ans&&!x.t.done&&(x.t.status==='queued'||x.t.status==='working'))box.appendChild(homeAiMissing()?el('div','home-thinking','I need an AI connected first.'):homeThinking());
   });
   box.scrollTop=atEnd?box.scrollHeight:wasTop;
   homeReplyDraw();

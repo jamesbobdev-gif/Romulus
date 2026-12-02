@@ -25,7 +25,7 @@ const agentLogMod = require('./main/agent-log');
 const usage = require('./agent/usage-limit');
 const routingMod = require('./agent/routing');
 const ai = require('./agent/ai-connections');
-const apps = require('./agent/apps'); // Settings → Apps: Notion, Todoist, Zapier… for the Agent
+const apps = require('./agent/apps'); // the Apps page: Notion, Todoist, Zapier… for the Agent
 const agentBrowser = require('./agent/agent-browser');
 const linkWallet = require('./agent/link-wallet');
 const taskContext = require('./agent/task-context');
@@ -66,7 +66,7 @@ const ctx = {
   reloadWindow: win.reloadWindow, version: app.getVersion(),
   quit: win.quit, icon: win.ICON, refreshTrayStatus,
   openExternal: (u) => shell.openExternal(u),
-  // the system's own folder window (Settings → Apps → Folder on this computer) → the folder's path, or null
+  // the system's own folder window (the Apps page → Folder on this computer) → the folder's path, or null
   pickFolder: async (title) => { const r = await require('electron').dialog.showOpenDialog({ title, properties: ['openDirectory'] }); return r.canceled || !r.filePaths || !r.filePaths[0] ? null : r.filePaths[0]; },
   powerSaveBlocker, powerMonitor,
   scheduleAgentRun: (raw) => runner.scheduleAgentRun(raw),

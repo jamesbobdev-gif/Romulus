@@ -79,7 +79,7 @@ if (typeof document !== 'undefined') (function(){
     if((busy&&!landing()&&!ghLanding())||!el||!el.closest)return false; // a slide still landing on its tab doesn't hold up the next swipe
     // the empty space under a short page counts too: there the touch lands on main or the page behind it
     const bare=el===document.documentElement||el===document.body||el.tagName==='MAIN';
-    if(!el.closest(TAB_SLIDE_PAGES)&&!(bare&&shown().length&&!document.body.classList.contains('settings-open')&&!document.body.classList.contains('review-open')))return false;
+    if(!el.closest(TAB_SLIDE_PAGES)&&!(bare&&shown().length&&!document.body.classList.contains('settings-open')&&!document.body.classList.contains('review-open')&&!document.body.classList.contains('apps-open')))return false;
     if(el.closest('input,textarea,select,[contenteditable],.live-view'))return false;
     for(let n=el;n&&n!==document.body;n=n.parentElement){
       if(n.scrollWidth>n.clientWidth+1){ const o=getComputedStyle(n).overflowX; if(o==='auto'||o==='scroll')return false; }

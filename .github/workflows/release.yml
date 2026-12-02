@@ -322,6 +322,9 @@ jobs:
             sleep 30
           done
           gh release upload "$TAG" "$APK" --repo jamesbobdev-gif/romulus-releases --clobber
+          # the same file under a fixed name: releases/latest/download/Romulus.apk is what Get set up's QR code opens
+          cp "$APK" "$(dirname "$APK")/Romulus.apk"
+          gh release upload "$TAG" "$(dirname "$APK")/Romulus.apk" --repo jamesbobdev-gif/romulus-releases --clobber
           # its checksum too, in the same form as the desktop ones
           (cd "$(dirname "$APK")" && sha256sum "$(basename "$APK")" > SHA256SUMS-android.txt && cat SHA256SUMS-android.txt)
           gh release upload "$TAG" "$(dirname "$APK")/SHA256SUMS-android.txt" --repo jamesbobdev-gif/romulus-releases --clobber

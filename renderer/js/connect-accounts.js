@@ -199,7 +199,7 @@ else if(typeof calApi!=='undefined'&&calApi&&document.getElementById('connectPic
           if(urls.indexOf(got.url)>=0){ err('That link is already added.'); return; }
           const s=await window.desktop.feedsSave(urls.concat([got.url]));
           if(!s.ok){ err(s.error); return; }
-          if($('feedsText'))$('feedsText').value=urls.concat([got.url]).join('\n');
+          if(window.feedsDraw)window.feedsDraw(urls.concat([got.url]));
           const r=await importCourseFeeds();
           if(r&&r.errors&&r.errors.length&&!r.count){ err('Saved, but it couldn’t be read yet: '+r.errors[0]); return; }
           close(); $('connectDone').textContent='Added. '+(r&&r.count?r.count+' upcoming due date'+(r.count>1?'s':'')+' found.':'No due dates coming up yet; new ones show up as they are posted.'); $('connectDone').hidden=false;

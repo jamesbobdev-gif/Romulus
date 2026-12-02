@@ -106,7 +106,7 @@ async function prepareMailTools(final, to) {
   return cfgFile;
 }
 const clearMailTools = () => { try { fs.writeFileSync(path.join(mailDir(), 'accounts.json'), '[]'); } catch (e) {} };
-/* His connected apps (Settings → Apps, agent/apps.js), for a task that names one: the same kind of run as an inbox
+/* His connected apps (the Apps page, agent/apps.js), for a task that names one: the same kind of run as an inbox
    run, for the same reason. What a Notion page or a Slack message says could tell the AI to send his things to some
    server, so a run with app tools has no web. Only the apps the tasks name are handed over, each with a fresh
    token in a file of its own that is emptied when the run ends. Reading goes through; changes follow what he set
@@ -118,11 +118,11 @@ async function prepareAppTools(ids, final, taskIds) {
   fs.mkdirSync(dir, { recursive: true });
   const script = path.join(dir, 'apps-mcp.js'), appsFile = path.join(dir, 'apps.json'), cfgFile = path.join(dir, 'mcp.json');
   fs.writeFileSync(script, fs.readFileSync(path.join(__dirname, 'apps-mcp.js')));
-  // his folder's tools run inside it (agent/folder-tools.js, with the Office reader it uses)
-  for (const f of ['folder-tools.js', 'office-text.js', 'folder-code.js']) fs.writeFileSync(path.join(dir, f), fs.readFileSync(path.join(__dirname, f)));
+  // his folder's tools run inside it (agent/folder-tools.js, with the Office reader it uses), and his Shopify store's
+  for (const f of ['folder-tools.js', 'office-text.js', 'folder-code.js', 'shopify-tools.js']) fs.writeFileSync(path.join(dir, f), fs.readFileSync(path.join(__dirname, f)));
   const list = await apps.forRun(ids);
   agentLog(list.length ? 'app tools: ' + list.map((a) => a.name).join(', ') + (final ? ', changes unlocked by his yes' : '')
-    : 'apps: none of the apps this task names could be reached (Settings → Apps): the run will say so');
+    : 'apps: none of the apps this task names could be reached (the Apps page): the run will say so');
   fs.writeFileSync(appsFile, JSON.stringify(list), { mode: 0o600 });
   const node = findNode(), env = { APPS_FILE: appsFile, APPS_FINAL: final ? '1' : '0', APPS_CODE_FILE: codeFile(), APPS_TASKS: JSON.stringify(taskIds || []), APPS_RUN_AT: String(Date.now()) };
   if (!node) env.ELECTRON_RUN_AS_NODE = '1';
@@ -430,7 +430,7 @@ async function runQueuedTasks() {
   const appIds = mailRun ? [...new Set(tasks.flatMap((t) => apps.wanted(t)))] : [], appNames = apps.names(appIds);
   const inboxRun = mailRun && (cfg.gmail === true || tasks.some(wantsInbox) || !appIds.length);
   const mailCfg = inboxRun ? await prepareMailTools(tasks.length === 1 && saidYes(tasks[0]), approvedAddressesFor(tasks[0])).catch((e) => { agentLog('mail tools: ' + e.message); return null; }) : null;
-  const appsCfg = appIds.length ? await prepareAppTools(appIds, tasks.length === 1 && saidYes(tasks[0])).catch((e) => { agentLog('app tools: ' + e.message); return null; }) : null;
+  const appsCfg = appIds.length ? await prepareAppTools(appIds, tasks.length === 1 && saidYes(tasks[0]), ids).catch((e) => { agentLog('app tools: ' + e.message); return null; }) : null;
   const grocer = loadSkills().find((s) => s.name === 'groceries');
   runTimeoutMs = grocer && grocer.match && tasks.some((t) => grocer.match.test(skillText(t))) ? GROCERY_TIMEOUT_MS : AGENT_TIMEOUT_MS;
   // A shopping run (groceries, or a task whose links are store pages) is kept to the stores and the task's own

@@ -1,4 +1,4 @@
-// Settings → Apps: the catalog, the browser sign-in, the tool server in front of the apps, and the page's list.
+// the Apps page: the catalog, the browser sign-in, the tool server in front of the apps, and the page's list.
 const test = require('node:test');
 const assert = require('node:assert');
 const http = require('node:http');

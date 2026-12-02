@@ -95,6 +95,19 @@ test('the answer TASK hands the question to the Agent', () => {
   assert.deepStrictEqual(homeAsk.answer('Your lab ends at 4:15.'), { text: 'Your lab ends at 4:15.' });
 });
 
+test('the calendar reaches as far as the question does', () => {
+  assert.strictEqual(homeAsk.daysAhead('what is next today', NOW), 7);
+  assert.strictEqual(homeAsk.daysAhead('what is my to dos for teh week and place that i travel to indecember', NOW), 31);
+  assert.strictEqual(homeAsk.daysAhead('am i free next week', NOW), 14);
+  assert.strictEqual(homeAsk.daysAhead('what do I have next month', NOW), 31);
+  assert.strictEqual(homeAsk.daysAhead('what is on in january', NOW), 62);
+  assert.strictEqual(homeAsk.daysAhead('may I skip class', NOW), 7);
+  assert.strictEqual(homeAsk.daysAhead(['and after that?', 'what is on in december'], NOW), 31);
+  assert.strictEqual(homeAsk.daysAhead('what did I do in october', NOW), 92);
+  const text = homeAsk.prompt({ question: 'trips in december', now: NOW, tasks: [], events: [], ahead: 31 });
+  assert.match(text, /## His calendar \(yesterday through Thursday, Dec 31\)\nNothing on it in those days\./);
+});
+
 test('overdue and far dates read plainly', () => {
   assert.strictEqual(homeAsk.dueWords('2026-11-27', '', NOW), 'Friday, Nov 27 (3 days ago, overdue)');
   assert.strictEqual(homeAsk.dueWords('2026-12-04', '09:05', NOW), 'Friday, Dec 4 at 9:05 AM (in 4 days)');

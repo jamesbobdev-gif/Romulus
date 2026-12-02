@@ -123,6 +123,15 @@ goes until you say yes, on that device ("Always", "Just this once" or "No thanks
   under the answer.
 - **What is kept**: per account per month, how many cloud tasks you used and roughly what they cost, to apply your
   plan's allowance; and for a day, a hash of your IP address, to stop people making accounts to use free tasks.
+- **With a browser inside the Android app** (off until you say yes to it, the first time a task needs one; Settings,
+  Agent changes it). For a task that needs clicking around (a cart, a form, a booking), Romulus cloud can work a
+  browser that runs inside the app on your phone. Then the AI also sees the pages that browser opens, including pages
+  of sites you signed in to there, the same way it reads a web page. The browser, its sign-ins and its site data stay
+  on your phone, and "Sign it out everywhere" in Settings clears them. The app, not the AI, holds the rules: it never
+  types a password, PIN, card number or code, never opens your mail, calendar or files, and never presses a button
+  that buys, sends, submits, books, posts, cancels or deletes until your latest reply is a yes on that site. The
+  server keeps nothing of such a run: the phone sends the conversation so far with each step, and it is never saved
+  or logged.
 - **Repeating tasks while every device is off** (paid plans, off until you switch it on for a task: "Also run it
   when all my devices are off", under the task's Repeat). This is the one case where a copy of a task is kept on the
   Romulus server between runs, so read this before you switch it on:
@@ -135,6 +144,16 @@ goes until you say yes, on that device ("Always", "Just this once" or "No thanks
   - When it runs: only if none of your devices ran that round within a few minutes of its time. The answer is locked
     with a key that lives on the task inside your own encrypted list, so only your devices can read it; it waits
     until one of them opens the app (14 days at most).
+  - A browser for reading pages: with no phone on to hold a browser, such a run may open web pages in a browser
+    rented from a hosted browser service (Browserbase), to read ones a plain page fetch can't. That service sees the
+    web addresses the run opens and anything it types into a page, such as a search; it is not sent your task, your
+    notes or your account. The browser is new for every run and is signed in nowhere: it has no saved cookies or
+    profile, recording and logs are switched off at the service, and it is closed when the run ends. The server, not
+    the AI, holds the rules, and here there is no yes that unlocks anything: it never signs in, never types a
+    password, PIN, card number or code, never opens mail, calendar or file sites or a private network address, and
+    never presses a button that buys, sends, submits, books, posts, signs up, cancels or deletes. A task that needs
+    a sign-in gets an answer saying so and waits for one of your devices, where the browser and its sign-ins are
+    your own. The minutes that browser is open count toward your plan's allowance.
   - Switching it off, deleting the task or deleting your account removes the copy. A copy none of your devices has
     refreshed for 14 days is removed by itself, and after three unread answers it stops running until you are back.
 - The code that does this is public: `supabase/functions/cloud-agent` and `renderer/js/cloud-agent.js`.

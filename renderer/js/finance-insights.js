@@ -8,6 +8,7 @@
    - oddCharges: a possible double charge, $100+ from a payee never paid before, a foreign transaction fee.
    - portfolioMix: what the stocks add up to by sector, industry, holding, and stocks vs funds.
    - stocksCsv: the holdings as a spreadsheet to download.
+   - holdingGain: a holding's gain in money and percent, from the brokerage's cost or the average cost he typed.
    Nothing here gives advice beyond the arithmetic: the rate is worked back from interest actually charged.
    One of the page scripts in renderer/js (after finance-costs.js and finance-bills.js); main/finance.js and
    test/finance-insights.test.js load it too. */
@@ -54,9 +55,40 @@ function debtPlan(accounts,kinds,now){
     interestYear:insRound(debts.reduce(function(s,d){ return s+d.interestYear; },0))};
 }
 
-/* subscriptions: the monthly bills that charge on their own (a known name, or under $60 and not a loan) →
-   {subs: [{key, name, monthly, last, since, months}], total, raised: [{name, from, to, when}] (any monthly bill,
-   rent included), fresh: [{name, amount, when}] (first charged in the last 40 days, history going back further) */
+/* the charges of one payee that repeat as a subscription: the same price (within 15%, so a price rise stays in)
+   every 20 to 40 days, at least `min` times in a row, the last one in the last 45 days. A payee can hold more
+   than one (Apple's iCloud and Music both come as "APPLE.COM/BILL"), and its one-off purchases (two games a few
+   months apart) are left out. g: the payee's charges, oldest first → [[charges, oldest first]...] */
+function insRepeats(g,now,min){
+  let left=g.slice();
+  const out=[];
+  for(;;){
+    let best=null;
+    left.forEach(function(a){
+      const p=-a.amount;
+      const run=left.filter(function(t){ return Math.abs(-t.amount-p)<=p*0.15; });
+      const chain=[run[run.length-1]];
+      for(let i=run.length-2;i>=0;i--){
+        const gap=(chain[0].posted-run[i].posted)*1000;
+        if(gap<20*INS_DAY)continue;
+        if(gap>40*INS_DAY)break;
+        chain.unshift(run[i]);
+      }
+      const last=chain[chain.length-1].posted*1000;
+      if(chain.length<min||now-last>45*INS_DAY)return;
+      if(!best||chain.length>best.chain.length||(chain.length===best.chain.length&&last>best.last))best={chain:chain,last:last};
+    });
+    if(!best)return out;
+    out.push(best.chain);
+    left=left.filter(function(t){ return best.chain.indexOf(t)===-1; });
+  }
+}
+
+/* subscriptions: what charges on its own each month at the same price (a known service, or under $60), and not a
+   bill (a loan, rent, insurance, the phone, internet, power or water) → {subs: [{key, name, monthly, last, since,
+   months}], total, raised: [{name, from, to, when}] (any monthly bill, rent included), fresh: [{name, amount,
+   when}] (first charged in the last 40 days, history going back further) */
+const INS_BILLISH=/\b(loan|mortgage|rent|insurance|lease|hoa|geico|progressive|state ?farm|allstate|navient|nelnet|mohela|sallie mae|car payment|verizon|t-?mobile|at ?& ?t|sprint|mint mobile|cricket|comcast|xfinity|spectrum|cox comm|internet|electric|energy|power|water|sewer|utilit|gas co)\b/i;
 function subscriptionCheck(txs,kinds,now){
   now=now||Date.now();
   const fc=insCosts();
@@ -64,18 +96,25 @@ function subscriptionCheck(txs,kinds,now){
   const byKey={};
   (txs||[]).forEach(function(t){ if(t&&t.amount<0&&t.posted)(byKey[fc.costKey(t)]=byKey[fc.costKey(t)]||[]).push(t); });
   const subs=[], raised=[], fresh=[];
-  const selfCharging=insBills().selfCharging, loanish=/\b(loan|mortgage|rent|insurance|lease)\b/i;
+  const selfCharging=insBills().selfCharging;
   let earliest=now; (txs||[]).forEach(function(t){ if(t&&t.posted&&t.posted*1000<earliest)earliest=t.posted*1000; });
   c.fixed.forEach(function(f){
     const g=(byKey[f.key]||[]).slice().sort(function(a,b){ return a.posted-b.posted; });
     if(!g.length)return;
-    const first=g[0].posted*1000, last=g[g.length-1];
-    const months=Math.max(1,Math.round((last.posted*1000-first)/(30.44*INS_DAY))+1);
-    if(selfCharging.test(f.key+' '+f.name)||(f.monthly<60&&!loanish.test(f.key+' '+f.name)))subs.push({key:f.key,name:f.name,monthly:insRound(f.monthly),last:last.posted*1000,since:first,months:months});
+    const last=g[g.length-1];
+    const known=selfCharging.test(f.key+' '+f.name);
+    // a known service after 2 months; anything else after 3, so a store paid the same twice isn't one
+    if(!INS_BILLISH.test(f.key+' '+f.name))insRepeats(g,now,known?2:3).forEach(function(run){
+      const a=run[0], z=run[run.length-1], price=-z.amount;
+      if(!known&&price>=60)return;
+      subs.push({key:f.key+(run.length<g.length?':'+price.toFixed(2):''),name:z.description||f.name,monthly:insRound(price),last:z.posted*1000,since:a.posted*1000,
+        months:Math.max(1,Math.round((z.posted-a.posted)*1000/(30.44*INS_DAY))+1)});
+    });
     if(g.length>=2){
       const prev=-g[g.length-2].amount, now2=-last.amount;
-      // a real change, not cents of tax or currency: over 50 cents and 2%
-      if(Math.abs(now2-prev)>0.5&&Math.abs(now2-prev)>prev*0.02&&now-last.posted*1000<70*INS_DAY)raised.push({name:f.name,from:insRound(prev),to:insRound(now2),when:last.posted*1000});
+      // a real change, not cents of tax or currency: over 50 cents and 2%. Not over half again either: that's two
+      // different purchases (a game and an app from the same store), not a new price
+      if(Math.abs(now2-prev)>0.5&&Math.abs(now2-prev)>prev*0.02&&Math.abs(now2-prev)<=prev*0.5&&now-last.posted*1000<70*INS_DAY)raised.push({name:f.name,from:insRound(prev),to:insRound(now2),when:last.posted*1000});
     }
   });
   // a trial that turned paid: a first charge of $5 or less, then one at least 3 times it (and $5+) 3 to 35 days
@@ -243,6 +282,16 @@ function portfolioMix(rows){
     types:group(function(r){ return r.type||'Unknown'; })};
 }
 
+/* a holding's gain since bought. avg: the average cost per share he typed, used when the brokerage sent no cost.
+   → {cost, gain, gainPct, typed}; all null when neither is known */
+function holdingGain(r,avg){
+  const typed=r.cost==null&&avg>0&&r.shares>0;
+  const cost=r.cost!=null?r.cost:typed?avg*r.shares:null;
+  if(cost==null)return {cost:null,gain:null,gainPct:null,typed:false};
+  const gain=r.value-cost;
+  return {cost:cost,gain:gain,gainPct:cost>0?gain/cost*100:null,typed:typed};
+}
+
 /* every holding as a .csv (Excel, Numbers, Google Sheets), biggest first, with plain numbers so the sheet can
    add them up. rows: [{r: a stocksView row, pct: its move over the chart's window}]; short: that window ('6M') */
 function stocksCsv(rows,short,cur){
@@ -252,13 +301,13 @@ function stocksCsv(rows,short,cur){
     let t=String(v); if(/^[=+\-@\t\r]/.test(t))t="'"+t; // a name starting with = isn't a formula
     return /[",\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;
   };
-  const head=['Symbol','Name','Type','Sector','Industry','Shares','Price ('+cur+')','Today %',short+' %','Value ('+cur+')','Cost ('+cur+')','Gain ('+cur+')'];
+  const head=['Symbol','Name','Type','Sector','Industry','Shares','Price ('+cur+')','Today %',short+' %','Value ('+cur+')','Cost ('+cur+')','Gain ('+cur+')','Gain %'];
   const lines=[head.map(cell).join(',')];
   rows.slice().sort(function(a,b){ return b.r.value-a.r.value; }).forEach(function(x){
     const r=x.r;
-    lines.push([r.symbol,r.name,r.type,r.sector,r.industry,r.shares,r.price,r.live?r.changePct:null,x.pct,r.value,r.cost,r.gain].map(cell).join(','));
+    lines.push([r.symbol,r.name,r.type,r.sector,r.industry,r.shares,r.price,r.live?r.changePct:null,x.pct,r.value,r.cost,r.gain,r.cost>0&&r.gain!=null?r.gain/r.cost*100:null].map(cell).join(','));
   });
   return lines.join('\r\n')+'\r\n';
 }
 
-if(typeof module!=='undefined'&&module.exports){ module.exports={debtPlan:debtPlan,subscriptionCheck:subscriptionCheck,oddCharges:oddCharges,oddTitle:oddTitle,cancelPage:cancelPage,cancelName:cancelName,newSubTitle:newSubTitle,paysTuition:paysTuition,discountCheck:discountCheck,portfolioMix:portfolioMix,stocksCsv:stocksCsv}; }
+if(typeof module!=='undefined'&&module.exports){ module.exports={debtPlan:debtPlan,subscriptionCheck:subscriptionCheck,oddCharges:oddCharges,oddTitle:oddTitle,cancelPage:cancelPage,cancelName:cancelName,newSubTitle:newSubTitle,paysTuition:paysTuition,discountCheck:discountCheck,portfolioMix:portfolioMix,stocksCsv:stocksCsv,holdingGain:holdingGain}; }

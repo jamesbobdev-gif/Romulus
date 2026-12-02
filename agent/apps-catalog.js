@@ -1,4 +1,4 @@
-/* The apps someone can connect for the Agent (Settings → Apps): each is that company's own hosted MCP server,
+/* The apps someone can connect for the Agent (the Apps page): each is that company's own hosted MCP server,
    signed in to from the browser (agent/apps-auth.js) and handed to a run as tools (agent/apps-mcp.js).
    An entry: { id, name, url, group, about, match, final?, auth?, tokenHint? }
      id      short, lower case letters and digits: it is the front of every tool name (notion__search)
@@ -65,6 +65,19 @@ const APPS = [
 const FOLDER = { id: 'folder', name: 'Folder on this computer', local: true, group: 'Notes and files',
   about: 'One folder you pick. The Agent can read, sort and write files in it, and nowhere else on this computer. What it reads there goes to the AI doing the task',
   match: /#folder\b|\b(my|the|this|that|work|agent) folder\b|\bmy files\b/i };
+/* Not an MCP server either: his Shopify store, through its own Admin API with an app he made at dev.shopify.com
+   (agent/shopify-tools.js does the work, inside agent/apps-mcp.js). Kept tight, so a task about buying from
+   some Shopify store (Shop Pay, the shopping skill) keeps its web: it has to say it is his store, or name it. */
+const SHOP = { id: 'shopify', name: 'Shopify', store: true, auth: 'shopify', group: 'Customers and money',
+  about: 'Your own store: products, prices, stock, orders and customers',
+  match: /#shopify\b|\b(my|our) (shopify|online) (store|shop)\b|\b(my|our) shopify\b|\bshopify (admin|orders?|products?|inventory|stock|customers?|sales|collections?)\b|\bin shopify\b/i };
+// the store's own name or address in a task ("Acme Goods orders", "acme-goods.myshopify.com")
+function storeNamed(s, saved) {
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const name = String((saved && saved.storeName) || '').trim(), handle = String((saved && saved.shop) || '').trim().replace(/\.myshopify\.com$/i, '');
+  if (handle && new RegExp('\\b' + esc(handle) + '\\.myshopify\\.com\\b', 'i').test(s)) return true;
+  return name.length >= 3 && new RegExp('\\b' + esc(name) + '(\'s|’s)?\\s+(store|shop|orders?|products?|inventory|stock|customers?|sales)\\b', 'i').test(s);
+}
 // the folder's own name in a task: "<name> folder" or "folder <name>"
 function folderNamed(dir, s) {
   const name = String(dir || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop().trim();
@@ -101,9 +114,9 @@ const VIA_ZAPIER = [
   { name: 'Strava', match: word('strava') },
 ];
 
-const byId = (id) => id === FOLDER.id ? FOLDER : APPS.find((a) => a.id === id) || null;
+const byId = (id) => id === FOLDER.id ? FOLDER : id === SHOP.id ? SHOP : APPS.find((a) => a.id === id) || null;
 
-/* One he added himself by its address (Settings → Apps → Another app): https only, never this computer or the
+/* One he added himself by its address (the Apps page → Another app): https only, never this computer or the
    home network. → { id, name, url } or { error } */
 function customApp(rawUrl, rawName) {
   let u;
@@ -129,12 +142,13 @@ function wanted(t, connected) {
   const have = connected || {}, s = textOf(t), out = [];
   for (const id of Object.keys(have)) {
     const a = byId(id);
-    if (a) { if (a.match.test(s) || (a.local && folderNamed((have[id] || {}).dir, s))) out.push(id); continue; }
+    if (a) { if (a.match.test(s) || (a.local && folderNamed((have[id] || {}).dir, s)) || (a.store && storeNamed(s, have[id]))) out.push(id); continue; }
     const name = String((have[id] || {}).name || '').trim();
     if (name.length >= 3 && new RegExp('\\b' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(s)) out.push(id);
   }
-  if (have.zapier && !out.includes('zapier') && VIA_ZAPIER.some((v) => v.match.test(s))) out.push('zapier');
+  // Shopify connected on its own: it doesn't go through Zapier as well
+  if (have.zapier && !out.includes('zapier') && VIA_ZAPIER.some((v) => !(v.name === 'Shopify' && have.shopify) && v.match.test(s))) out.push('zapier');
   return out;
 }
 
-module.exports = { APPS, VIA_ZAPIER, FOLDER, byId, customApp, wanted, folderNamed };
+module.exports = { APPS, VIA_ZAPIER, FOLDER, SHOP, byId, customApp, wanted, folderNamed, storeNamed };

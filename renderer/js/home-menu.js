@@ -5,6 +5,8 @@
    - Reply is the same reply a drag to the right gives (home.js homeReplySet): what he sends next goes on that
      message's task, however far up the thread it is.
    - Select text makes that one message selectable; on a phone a hold opens this menu instead of selecting.
+   - On a computer the pointer over a message shows a small bar beside it: React, Reply, More (Copy, Select text),
+     and when it was said (homeTools, homeWhen).
    One of the page scripts in renderer/js: they share one global scope and load in the order index.html lists them. */
 'use strict';
 
@@ -31,16 +33,85 @@ function homeReactSet(list,at,part,kind){
     return o;
   });
 }
+// when a message was said, for the line beside it on a computer: "Today 8:25 AM", "Yesterday 8:25 AM", "Nov 28, 8:25 AM"
+function homeWhen(at,now){
+  const d=new Date(at), n=new Date(now||Date.now()); if(!at||isNaN(d))return '';
+  const time=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace(/\s/g,' ');
+  const day=function(x){ return new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(); };
+  const back=Math.round((day(n)-day(d))/86400000);
+  if(back===0)return 'Today '+time;
+  if(back===1)return 'Yesterday '+time;
+  return d.toLocaleDateString('en-US',d.getFullYear()===n.getFullYear()?{month:'short',day:'numeric'}:{month:'short',day:'numeric',year:'numeric'})+', '+time;
+}
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { HOME_REACTS, homeReactOf, homeReactSet };
+// a time line across the thread ("Today 10:52 AM") before a message: the first one, a new day, or an hour since the last
+function homeGap(prev,at){
+  if(!at)return false;
+  if(!prev)return true;
+  return at-prev>=3600000||new Date(prev).toDateString()!==new Date(at).toDateString();
+}
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { HOME_REACTS, homeReactOf, homeReactSet, homeWhen, homeGap };
 
 /* ── the page ── */
 let homeMenuAt=0;     // when the menu opened: the lift of the finger that opened it must not press anything
 
-// put one message into the thread, with what the menu needs to know and its reaction under it
-function homeMsg(box,node,x,part,text){
+/* ── a computer: the pointer over a message shows React, Reply and More beside it, and when it was said ── */
+const HOME_T_SVG='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+const HOME_T_REACT=HOME_T_SVG+'<path d="M21 11.5a9 9 0 1 1-8.5-8.5"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5v.5M15 9.5v.5M19 2.5v6M16 5.5h6"/></svg>';
+const HOME_T_MORE='<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
+const HOME_T_COPY=HOME_T_SVG+'<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 9V6.5A2.5 2.5 0 0 0 12.500 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.500 15H9"/></svg>';
+function homeTipClose(){
+  const p=$('homeTip'); if(p)p.remove();
+  const o=document.querySelector('.home-tools.open'); if(o)o.classList.remove('open');
+}
+// the little list a bar button opens: the reactions, or Copy and Select text
+function homeTipOpen(node,btn,kind){
+  const was=$('homeTip'), same=was&&was._btn===btn; homeTipClose(); if(same)return; // a second press shuts it
+  const m=node._hm, tip=el('div','home-tip'+(kind==='react'?' home-tip-reacts':'')); tip.id='homeTip'; tip._btn=btn;
+  if(kind==='react'){
+    const entry=homeThreadLoad().find(function(e){ return e.at===m.at; }), cur=entry&&entry.react&&entry.react[m.part];
+    tip.setAttribute('role','group'); tip.setAttribute('aria-label','React');
+    HOME_REACTS.forEach(function(k){
+      const b=el('button','home-mm-react'+(cur===k[0]?' on':'')); b.type='button'; b.innerHTML=k[2];
+      b.title=k[1]; b.setAttribute('aria-label',k[1]); b.setAttribute('aria-pressed',cur===k[0]?'true':'false');
+      b.addEventListener('click',function(){ homeTipClose(); homeReact(m.at,m.part,k[0]); });
+      tip.appendChild(b);
+    });
+  }else{
+    const text=homeMsgText(node,m); tip.setAttribute('role','menu');
+    const item=function(ico,label,fn){
+      const b=el('button','home-tip-item'); b.type='button'; b.setAttribute('role','menuitem'); b.innerHTML=ico; b.appendChild(el('span','',label));
+      b.addEventListener('click',function(){ homeTipClose(); fn(); }); tip.appendChild(b);
+    };
+    item(HOME_T_COPY,'Copy',function(){ homeCopy(text); });
+    if(document.body.contains(node))item('','Select text',function(){ homeSelect(node); });
+  }
+  document.body.appendChild(tip); btn.closest('.home-tools').classList.add('open');
+  const r=btn.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight; // under the button, or over it by the window's foot
+  tip.style.left=Math.max(8,Math.min(r.left,window.innerWidth-w-8))+'px';
+  tip.style.top=(r.bottom+8+h>window.innerHeight-8?r.top-h-8:r.bottom+8)+'px';
+}
+function homeTools(node,task){
+  const m=node._hm, bar=el('div','home-tools'), set=el('div','home-tools-set');
+  const btn=function(ico,label,fn){
+    const b=el('button','home-tool'); b.type='button'; b.innerHTML=ico; b.title=label; b.setAttribute('aria-label',label);
+    b.addEventListener('click',function(e){ e.stopPropagation(); fn(b); }); set.appendChild(b);
+  };
+  btn(HOME_T_REACT,'React',function(b){ homeTipOpen(node,b,'react'); });
+  if(agentAvailable()&&homeReplyable(task))btn(HOME_REPLY_ICO,'Reply',function(){ homeTipClose(); homeReplySet(task.id,homePlain(homeMsgText(node,m)||task.title,120)); });
+  if(m.text)btn(HOME_T_MORE,'More',function(b){ homeTipOpen(node,b,'more'); });
+  bar.appendChild(set);
+  const w=homeWhen(m.when); if(w)bar.appendChild(el('span','home-time',w));
+  node.appendChild(bar);
+}
+
+// put one message into the thread, with what the menu needs to know and its reaction under it. when: the time
+// shown beside it (an answer's own time; else the time of the message it belongs to)
+function homeMsg(box,node,x,part,text,when){
   node.classList.add('home-msg');
-  node._hm={at:x.e.at,part:part,text:text,id:x.t?x.t.id:null};
+  node._hm={at:x.e.at,part:part,text:text,id:x.t?x.t.id:null,when:when||x.e.at};
+  homeTools(node,x.t);
   box.appendChild(node);
   const r=homeReactOf(x.e.react&&x.e.react[part]);
   if(r){
@@ -142,5 +213,16 @@ if (typeof document !== 'undefined') {
   document.addEventListener('contextmenu',function(e){ if($('homeMenu'))e.preventDefault(); });
   document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&$('homeMenu')){ e.stopPropagation(); homeMenuClose(); } },true);
   window.addEventListener('resize',homeMenuClose);
+  // the bar beside a message (a computer): beside it when there is room, else on its top edge
+  th.addEventListener('mouseover',function(e){
+    const node=msgOf(e), bar=node&&node.querySelector('.home-tools'); if(!bar||!bar.offsetWidth)return;
+    const r=node.getBoundingClientRect(), t=th.getBoundingClientRect();
+    const room=(node._hm.part==='me'?r.left-t.left:t.right-r.right)-14;
+    bar.classList.toggle('top',room<(bar._w||(bar._w=bar.offsetWidth)));
+  });
+  document.addEventListener('pointerdown',function(e){ if($('homeTip')&&!(e.target.closest&&e.target.closest('#homeTip,.home-tool')))homeTipClose(); },true);
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&$('homeTip')){ e.stopPropagation(); homeTipClose(); } },true);
+  th.addEventListener('scroll',homeTipClose,{passive:true});
+  window.addEventListener('resize',homeTipClose);
 })();
 }

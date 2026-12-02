@@ -35,6 +35,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AiKeysPlugin.class); // his AI keys from the computer's QR code, for Kitchen photos
         registerPlugin(PushPlugin.class); // the Agent's notifications, and replies typed in them
         registerPlugin(TickPlugin.class); // the short ticks and clicks (buzz() in core.js)
+        registerPlugin(AgentBrowserPlugin.class); // Romulus's browser: Agent tasks that need clicking around, with no computer on
         super.onCreate(savedInstanceState);
         handle(getIntent());
     }

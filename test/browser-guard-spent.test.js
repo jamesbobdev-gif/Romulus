@@ -38,25 +38,15 @@ test('the next AI in the same run can\'t order again with the same yes', () => {
   assert.match(next.buyRefusal(call('browser_press_key', { key: 'Enter' }), CHECKOUT), /fresh yes/);
 });
 
-test('an order click that didn\'t take (same checkout page after) leaves his yes standing, once', () => {
+test('an order click stays spent even when the tab stays on the same checkout page: it may have gone through', () => {
   fs.rmSync(spentFile, { force: true });
   const ai = load();
   ai.learnRefs(refs);
   const place = call('browser_click', { target: 'e6', element: 'Place your order button' });
   assert.strictEqual(ai.noteAction(place, CHECKOUT), true); // this click spends it
-  assert.match(ai.buyRefusal(place, CHECKOUT), /fresh yes/);
-  // a thank-you page or any other page: the order went through (or might have), so it stays spent
-  assert.strictEqual(ai.unspendIfStayed(CHECKOUT, 'https://www.amazon.com/gp/buy/thankyou/handlers/display.html'), false);
-  assert.strictEqual(ai.unspendIfStayed(CHECKOUT, null), false);
+  assert.strictEqual(ai.unspendIfStayed, undefined); // nothing hands the yes back
   assert.ok(fs.existsSync(spentFile));
-  // still on the same checkout page (the query may change): nothing was bought, the click may be tried again
-  assert.strictEqual(ai.unspendIfStayed(CHECKOUT, CHECKOUT + '?referrer=spc'), true);
-  assert.ok(!fs.existsSync(spentFile));
-  assert.strictEqual(ai.buyRefusal(place, CHECKOUT), null);
-  // but only once: a second click that also stays put waits for a fresh yes
-  assert.strictEqual(ai.noteAction(place, CHECKOUT), true);
-  assert.strictEqual(ai.unspendIfStayed(CHECKOUT, CHECKOUT), false);
-  assert.match(ai.buyRefusal(place, CHECKOUT), /fresh yes/);
+  assert.match(ai.buyRefusal(place, CHECKOUT), /fresh yes/); // a second press on the same page waits for a fresh yes
   assert.strictEqual(ai.noteAction(place, CHECKOUT), false); // already spent: not a new spend
 });
 

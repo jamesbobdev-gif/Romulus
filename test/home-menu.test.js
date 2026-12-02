@@ -26,3 +26,22 @@ test('a reaction it does not know is not kept', () => {
 test('no reaction is drawn with an emoji', () => {
   HOME_REACTS.forEach((r) => assert.ok(!/\p{Extended_Pictographic}/u.test(r[2]), r[0]));
 });
+
+test('homeWhen: the time beside a message says Today, Yesterday, or the date', () => {
+  const { homeWhen } = require('../renderer/js/home-menu.js');
+  const now = new Date(2026, 10, 30, 14, 0).getTime();
+  assert.strictEqual(homeWhen(new Date(2026, 10, 30, 8, 25).getTime(), now), 'Today 8:25 AM');
+  assert.strictEqual(homeWhen(new Date(2026, 10, 29, 23, 5).getTime(), now), 'Yesterday 11:05 PM');
+  assert.strictEqual(homeWhen(new Date(2026, 10, 12, 12, 0).getTime(), now), 'Nov 12, 12:00 PM');
+  assert.strictEqual(homeWhen(new Date(2025, 11, 31, 9, 0).getTime(), now), 'Dec 31, 2025, 9:00 AM');
+  assert.strictEqual(homeWhen(0, now), '');
+});
+
+test('homeGap: a time line before the first message, a new day, or after an hour', () => {
+  const { homeGap } = require('../renderer/js/home-menu.js');
+  const t = new Date(2026, 10, 30, 8, 24).getTime();
+  assert.strictEqual(homeGap(0, t), true);
+  assert.strictEqual(homeGap(t, t + 5 * 60000), false);
+  assert.strictEqual(homeGap(t, t + 2.5 * 3600000), true);
+  assert.strictEqual(homeGap(new Date(2026, 10, 29, 23, 50).getTime(), new Date(2026, 10, 30, 0, 5).getTime()), true);
+});

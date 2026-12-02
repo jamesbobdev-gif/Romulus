@@ -462,7 +462,7 @@ function finOrderEl(m){
 function finMailLine(m){
   if(!m)return null;
   const p=el('p','fin-note fin-mail');
-  if(m.phone)p.textContent='Purchase emails are read on your computer and show here once it has synced.';
+  if(m.phone)p.textContent='Read on your computer.';
   else if(m.busy)p.textContent='Reading purchase emails…';
   else if(m.off){
     const a=el('a',null,'Connect Gmail'); a.href='#'; a.addEventListener('click',function(e){ e.preventDefault(); openSettingsAt('calGroup','gcalSection'); });
@@ -606,6 +606,34 @@ function finStocksCard(cur){
   return box;
 }
 function finSigned(n,cur){ return (n>0?'+':n<0?'−':'')+finMoney(Math.abs(n),cur); }
+/* average cost per share he typed, for holdings the brokerage sends no cost for: kept on this computer only */
+function finStockKey(r){ return r.symbol||'name:'+(r.name||''); }
+function finStockAvgs(){ try{ return JSON.parse(localStorage.getItem('finStockAvgCost')||'{}')||{}; }catch(e){ return {}; } }
+function finStockGainTotal(list){
+  const avgs=finStockAvgs(); let cost=0, gain=0, any=false;
+  list.forEach(function(r){ const g=holdingGain(r,avgs[finStockKey(r)]); if(g.cost!=null){ any=true; cost+=g.cost; gain+=g.gain; } });
+  return any?{cost:cost,gain:gain}:null;
+}
+// the gain cell turns into a box for the average cost per share; Enter saves, empty clears, Escape puts it back
+function finStockCostInput(cell,r,avgs,done){
+  const key=finStockKey(r);
+  const inp=el('input','fin-input fin-cost-input'); inp.type='number'; inp.min='0'; inp.step='any';
+  inp.placeholder='Avg cost/share'; inp.value=avgs[key]||''; inp.setAttribute('aria-label','Average cost per share for '+(r.symbol||r.name));
+  cell.textContent=''; cell.appendChild(inp); inp.focus(); inp.select();
+  let gone=false;
+  const save=function(keep){
+    if(gone)return; gone=true; inp.dataset.done='1';
+    if(keep){
+      const v=parseFloat(inp.value), all=finStockAvgs();
+      if(v>0)all[key]=v; else delete all[key];
+      try{ localStorage.setItem('finStockAvgCost',JSON.stringify(all)); }catch(e){}
+    }
+    done();
+  };
+  inp.addEventListener('click',function(e){ e.stopPropagation(); });
+  inp.addEventListener('keydown',function(e){ e.stopPropagation(); if(e.key==='Enter')save(true); else if(e.key==='Escape')save(false); });
+  inp.addEventListener('blur',function(){ save(true); });
+}
 // the card folds up to its title line (which then shows the total and today's move); closed to start, like the other sections; remembered on this computer
 function finStocksOpen(){ try{ const v=localStorage.getItem('finStocksOpen'); return v==null?false:v!=='0'; }catch(e){ return false; } }
 function finStocksTitle(box,s,cur){
@@ -626,6 +654,8 @@ function finStocksTitle(box,s,cur){
 }
 function finDrawStocks(box,s,cur,load){
   const typing=document.activeElement&&document.activeElement.id==='finStockSearch'; // the minute's refresh keeps him typing
+  const costBox=box.querySelector('.fin-cost-input');
+  if(costBox&&document.activeElement===costBox&&!costBox.dataset.done)return; // typing a cost: the minute's refresh waits for the next one
   box.textContent='';
   box.appendChild(finStocksTitle(box,s,cur));
   const body=el('div','fin-stocks-body'); body.hidden=!finStocksOpen(); box.appendChild(body);
@@ -643,7 +673,8 @@ function finDrawStocks(box,s,cur,load){
     const ch=el('span','fin-delta '+(s.change>=0?'up':'down'),(s.change>=0?'▲ ':'▼ ')+finSigned(s.change,cur)+' ('+(s.changePct>=0?'+':'−')+Math.abs(s.changePct).toFixed(2)+'%) today');
     head.appendChild(ch);
   }
-  if(s.gain!=null)head.appendChild(el('span','fin-sub',finSigned(s.gain,cur)+' since bought'));
+  const allGain=finStockGainTotal(s.rows);
+  if(allGain)head.appendChild(el('span','fin-sub',finSigned(allGain.gain,cur)+(allGain.cost>0?' ('+(allGain.gain>=0?'+':'−')+Math.abs(allGain.gain/allGain.cost*100).toFixed(1)+'%)':'')+' since bought'));
   body.appendChild(head);
   // the line: one point a day over 3 months, 6 months or a year (his pick, remembered on this computer)
   const ranges=[['3m','3 months',3],['6m','6 months',6],['1y','1 year',12]];
@@ -672,15 +703,18 @@ function finDrawStocks(box,s,cur,load){
   // each holding: searchable by ticker or name, sorted by size or by its move over the window above
   const holdBox=el('div','fin-holdings-fold');
   const short={'3m':'3M','6m':'6M','1y':'1Y'}[pick[0]];
+  // the average cost he typed for a holding the brokerage sent no cost for (this computer only, like the rest of Finance's look)
+  const avgs=finStockAvgs();
   const rows=s.rows.map(function(r){
     const d=(r.days||[]).filter(function(p){ return p[0]>=from.getTime(); });
     const first=d.length?d[0][1]:0, now=r.live?r.price:d.length?d[d.length-1][1]:0;
-    return {r:r,pct:first&&now?(now/first-1)*100:null};
+    const g=holdingGain(r,avgs[finStockKey(r)]);
+    return {r:Object.assign({},r,{cost:g.cost,gain:g.gain}),pct:first&&now?(now/first-1)*100:null,gainPct:g.gainPct,typed:g.typed};
   });
   const filt=el('div','fin-row');
   const q=finInput('search','Search tickers…'); q.value=fin.stockQuery||''; q.id='finStockSearch';
   const sel=el('select','fin-input fin-select');
-  [['value','Largest position'],['dayGain','Biggest gain today'],['dayLoss','Biggest loss today'],['gain','Biggest % gain ('+short+')'],['loss','Biggest % loss ('+short+')']].forEach(function(o){ const opt=el('option',null,o[1]); opt.value=o[0]; sel.appendChild(opt); });
+  [['value','Largest position'],['dayGain','Biggest gain today'],['dayLoss','Biggest loss today'],['gain','Biggest % gain ('+short+')'],['loss','Biggest % loss ('+short+')'],['gainAmt','Biggest gain since bought'],['lossAmt','Biggest loss since bought'],['gainPct','Biggest % gain since bought'],['lossPct','Biggest % loss since bought']].forEach(function(o){ const opt=el('option',null,o[1]); opt.value=o[0]; sel.appendChild(opt); });
   let sort='value'; try{ sort=localStorage.getItem('finStockSort')||'value'; }catch(e){}
   sel.value=sort; if(!sel.value)sel.value='value';
   const dl=el('button','ghost mono fin-sheet-dl','Spreadsheet');
@@ -693,9 +727,9 @@ function finDrawStocks(box,s,cur,load){
   const drawRows=function(){
     table.textContent='';
     const headRow=el('div','fin-hold head');
-    const heads=['','Shares','Price','Today',short,'Value','Gain'];
-    // Today and the window header flip between biggest gain and biggest loss on each press; Value sorts by size
-    const sorts={3:['dayGain','dayLoss'],4:['gain','loss'],5:['value']};
+    const heads=['','Shares','Price','Today',short,'Value','Gain','Gain %'];
+    // Today, the window and the two Gain headers flip between biggest gain and biggest loss on each press; Value sorts by size
+    const sorts={3:['dayGain','dayLoss'],4:['gain','loss'],5:['value'],6:['gainAmt','lossAmt'],7:['gainPct','lossPct']};
     heads.forEach(function(h,i){
       const keys=sorts[i];
       if(!keys)return headRow.appendChild(el('span','mono fin-label',h));
@@ -712,6 +746,8 @@ function finDrawStocks(box,s,cur,load){
     const day=function(x){ return x.r.live&&x.r.changePct!=null?x.r.changePct:null; };
     const by=sel.value==='gain'?function(x){ return x.pct==null?-Infinity:x.pct; }:sel.value==='loss'?function(x){ return x.pct==null?-Infinity:-x.pct; }
       :sel.value==='dayGain'?function(x){ return day(x)==null?-Infinity:day(x); }:sel.value==='dayLoss'?function(x){ return day(x)==null?-Infinity:-day(x); }
+      :sel.value==='gainAmt'?function(x){ return x.r.gain==null?-Infinity:x.r.gain; }:sel.value==='lossAmt'?function(x){ return x.r.gain==null?-Infinity:-x.r.gain; }
+      :sel.value==='gainPct'?function(x){ return x.gainPct==null?-Infinity:x.gainPct; }:sel.value==='lossPct'?function(x){ return x.gainPct==null?-Infinity:-x.gainPct; }
       :function(x){ return x.r.value; };
     shown.sort(function(a,b){ return by(b)-by(a); });
     if(!shown.length)table.appendChild(el('p','fin-note','No holding matches “'+fin.stockQuery+'”.'));
@@ -725,7 +761,17 @@ function finDrawStocks(box,s,cur,load){
       row.appendChild(el('span','fin-amt fin-delta '+(!r.live?'':r.changePct>=0?'up':'down'),r.live?(r.changePct>=0?'▲ ':'▼ ')+Math.abs(r.changePct).toFixed(2)+'%':'—'));
       row.appendChild(el('span','fin-amt fin-delta '+(x.pct==null?'':x.pct>=0?'up':'down'),x.pct==null?'—':(x.pct>=0?'▲ ':'▼ ')+Math.abs(x.pct).toFixed(1)+'%'));
       row.appendChild(el('span','fin-amt fin-hold-value',finMoney(r.value,cur)));
-      row.appendChild(el('span','fin-amt fin-delta '+(r.gain==null?'':r.gain>=0?'up':'down'),r.gain==null?'—':finSigned(r.gain,cur)));
+      // no cost from the brokerage: press the gain to type the average cost per share (and again to change or clear it)
+      const gainCell=el('span','fin-amt fin-delta '+(r.gain==null?'':r.gain>=0?'up':'down'),r.gain==null?'Add cost':finSigned(r.gain,cur));
+      if(r.gain==null||x.typed){
+        gainCell.classList.add('fin-cost-edit'); gainCell.tabIndex=0; gainCell.setAttribute('role','button');
+        gainCell.title=r.gain==null?'Your brokerage sent no cost for this. Press to type your average cost per share':'From the average cost you typed. Press to change it';
+        const open=function(){ finStockCostInput(gainCell,r,avgs,function(){ finDrawStocks(box,s,cur,load); }); };
+        gainCell.addEventListener('click',open);
+        gainCell.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); } });
+      }
+      row.appendChild(gainCell);
+      row.appendChild(el('span','fin-amt fin-delta '+(x.gainPct==null?'':x.gainPct>=0?'up':'down'),x.gainPct==null?'—':(x.gainPct>=0?'▲ ':'▼ ')+Math.abs(x.gainPct).toFixed(1)+'%'));
       // on a phone the header row hides and each number carries its own label (styles.css)
       Array.prototype.forEach.call(row.children,function(c,i){ if(i)c.dataset.label=heads[i]; });
       table.appendChild(row);
@@ -738,7 +784,7 @@ function finDrawStocks(box,s,cur,load){
   body.appendChild(finFoldable(holdBox,'holdings','Holdings',s.rows.length+(s.rows.length===1?' holding':' holdings'),true));
   const mix=portfolioMix(s.rows);
   if(mix.total>0)body.appendChild(finMixFold(mix,cur));
-  body.appendChild(el('p','fin-note','Prices from Yahoo Finance. Only ticker symbols are sent, never your shares or amounts.'));
+  body.appendChild(el('p','fin-note','Prices from Yahoo Finance. Only tickers are sent.'));
 }
 /* every holding as a spreadsheet (stocksCsv, finance-insights.js). The computer asks where to save it
    (main/downloads.js); the phone hands it to the Share menu */
@@ -775,8 +821,8 @@ function finMixFold(mix,cur){
     // bars against the longest row shown, "42 more" included, so none runs past the card
     const most=Math.max.apply(null,rows.map(function(x){ return x.value; }).concat([1e-9]));
     note.textContent=pick==='holdings'?'Your biggest holding, '+top.name+', is '+top.pct.toFixed(1)+'% of your stocks.'
-      :pick==='types'?'Funds hold many companies each, so they spread out more than one stock.'
-      :'Funds show as their own bar. “Unknown” is a ticker Yahoo had nothing for.';
+      :pick==='types'?'Funds spread across many companies.'
+      :'“Unknown”: Yahoo had no data.';
     bars.textContent='';
     rows.forEach(function(x){
       const r=el('div','fin-hbar');
@@ -929,7 +975,7 @@ function finIncomeTable(host,s,cur,d,onMark){
   rows.push(['sub','Total fixed costs',s.fixedTotal],['gap'],
     ['total','Net income',s.net],['pct','Savings rate',s.savingsRate]);
   finStmtTable(host,s.cols,rows,cur,'Income statement',
-    'Tap a line to see its transactions. Transfers, card payments and investment trades aren’t income or spending. Refunds count against spending.',
+    'Tap a line to see its transactions.',
     // money in: a "not income" button on each, so a transfer counted as income can be taken out
     function(r){ return s.income.indexOf(s.income.find(function(x){ return x.items===r[3]; }))===-1?null:function(x){ return finIncomeTag(x.t,'income',onMark); }; });
 }
@@ -943,7 +989,7 @@ function finBalanceTable(host,b,cur){
   rows.push(['sub','Total liabilities',b.liabilityTotal],['gap'],
     ['margin','Working capital',b.workingCapital],['gap'],['total','Net worth',b.netWorth]);
   finStmtTable(host,b.cols,rows,cur,'Balance sheet',
-    'Working capital is your cash minus what you owe soon: cards and short-term debt, not mortgages, long loans or investments. Earlier balances are worked back from today’s.');
+    'Cash minus cards and short-term debt.');
 }
 
 /* ── the cost charts ── */
@@ -996,7 +1042,7 @@ function finInOutChart(d,cur){
   const s=incomeStatement(d.accounts,d.kinds,Date.now(),5);
   const box=el('div','fin-card fin-chart');
   box.appendChild(el('h3',null,'In and out by month'));
-  box.appendChild(el('p','fin-note','Transfers between your accounts and card payments don’t count. Refunds come off what went out.'));
+  box.appendChild(el('p','fin-note','Transfers and card payments don’t count.'));
   const legend=el('div','fin-legend');
   [['In',FIN_ASSET],['Out',FIN_DEBT]].forEach(function(p){
     const k=el('span','fin-key'); const sw=el('span','fin-swatch'); sw.style.background=p[1];
@@ -1106,7 +1152,7 @@ function finEbtForm(e,w,onSaved){
 function finEbtCard(d){
   if(!ebtOn()){
     const off=el('div','fin-card fin-ebt');
-    off.appendChild(el('p','fin-note','For SNAP on an EBT card. Grocery runs know your balance, and you get deposit and low balance alerts.'));
+    off.appendChild(el('p','fin-note','SNAP balance and deposit alerts.'));
     const on=el('button','ghost mono','I use EBT');
     on.addEventListener('click',function(){ setEbtOn(true); renderFinance(); });
     off.appendChild(on);
@@ -1205,7 +1251,7 @@ function finSubsCard(s,cur,deals){
   s.fresh.forEach(function(x){
     alert('New: '+x.name+' started charging '+finMoney(x.amount,cur)+' on '+finDate(x.when/1000)+'. If it was a free trial, it’s paid now.',x.name);
   });
-  if(!s.subs.length)box.appendChild(el('p','fin-note','No subscriptions found. Tag a charge as fixed in Transactions and it shows here.'));
+  if(!s.subs.length)box.appendChild(el('p','fin-note','No subscriptions yet.'));
   else box.appendChild(el('p','fin-note','About '+finMoney(s.total,cur)+' a month across '+s.subs.length+(s.subs.length===1?' subscription.':' subscriptions.')+' Hover one to see how long it’s been charging.'));
   s.subs.forEach(function(x){
     const r=el('div','fin-acct');
@@ -1338,8 +1384,8 @@ function finCaptureFold(){
   const fold=el('details','fin-fold');
   fold.appendChild(el('summary','mono',fin.allowCapture?'screenshots: on for now':'let me take screenshots'));
   fold.appendChild(el('p','fin-note',fin.allowCapture
-    ?'Screenshots of Finance are on, so screen readers like Windows Recall can see it too. Hidden again when Finance locks or you leave this tab.'
-    :'Finance is hidden from screenshots, screen sharing and screen-reading AI. Turning screenshots on lasts until Finance locks or you leave this tab.'));
+    ?'Screenshots on until Finance locks.'
+    :'Hidden from screenshots and screen sharing.'));
   const b=el('button',fin.allowCapture?'ghost mono':'btn-accent',fin.allowCapture?'hide it again':'Let me take screenshots');
   b.addEventListener('click',async function(){
     fin.allowCapture=!fin.allowCapture;
@@ -1355,8 +1401,8 @@ function finCaptureFold(){
 function finHelloFold(on){
   const fold=el('details','fin-fold');
   fold.appendChild(el('summary','mono','windows hello: '+(on?'on':'off')));
-  fold.appendChild(el('p','fin-note',on?'Finance opens with your Windows PIN, fingerprint or face. Your passphrase still works.'
-    :'Open Finance with your Windows PIN, fingerprint or face instead of your passphrase.'));
+  fold.appendChild(el('p','fin-note',on?'Your passphrase still works.'
+    :'Open with PIN, fingerprint or face.'));
   const b=el('button',on?'ghost mono':'btn-accent',on?'turn off':'Turn on Windows Hello');
   b.addEventListener('click',async function(){
     b.disabled=true;

@@ -66,11 +66,12 @@ contextBridge.exposeInMainWorld('desktop', {
   // more than one account per AI: add one (base: 'claude', 'openai'...) or take one away
   aiAccountAdd: (base, label) => ipcRenderer.invoke('ai:account-add', String(base || ''), String(label || '')),
   aiAccountRemove: (acct) => ipcRenderer.invoke('ai:account-remove', String(acct || '')),
-  // Settings → Apps: the apps the Agent may use (agent/apps.js). Only names and on/off come back, never a token
+  // the Apps page: the apps the Agent may use (agent/apps.js). Only names and on/off come back, never a token
   appsStatus: () => ipcRenderer.invoke('apps:status'),
   appsConnect: (id) => ipcRenderer.invoke('apps:connect', String(id || '')),
   appsAdd: (url, name, token) => ipcRenderer.invoke('apps:add', String(url || ''), String(name || ''), String(token || '')),
   appsToken: (id, token) => ipcRenderer.invoke('apps:token', String(id || ''), String(token || '')),
+  appsShopify: (shop, clientId, secret) => ipcRenderer.invoke('apps:shopify', String(shop || ''), String(clientId || ''), String(secret || '')),
   appsDisconnect: (id) => ipcRenderer.invoke('apps:disconnect', String(id || '')),
   appsChanges: (id, on) => ipcRenderer.invoke('apps:changes', String(id || ''), !!on),
   appsCode: (id, on) => ipcRenderer.invoke('apps:code', String(id || ''), !!on),

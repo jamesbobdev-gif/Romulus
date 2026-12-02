@@ -10,6 +10,9 @@
      one-time key made here, so only this device can open it; it's deleted once picked up. The task itself is
      never stored there.
    - Each account has a monthly allowance (free / paid plan); past it, tasks wait for a computer as before.
+   - On the Android app, a task that needs clicking around (a cart, a form, a booking) runs with a browser inside
+     the app that the server's AI works step by step (phone-browser.js; cloudAgBrowse below), after its own yes.
+     The AI then also sees the pages that browser opens. Nothing of such a run is kept on the server.
    Scheduled runs (cloudSched*, further down): a repeating task can also run on the server when every device is
    off. That is the one case where a copy of a task is kept there, so it is its own switch on the task, on any
    device whose lists sync on the Romulus server (a computer too), for paid plans.
@@ -46,12 +49,13 @@ function cloudAgPrivateIn(text,privateWords){
   if(/(^|[^0-9])\d{3}-\d{2}-\d{4}([^0-9]|$)/.test(low))return 'it has an ID number in it';
   return '';
 }
-/* → why this task stays off Romulus cloud (plain words), or '' when it may go. privateWords: their routing list */
-function cloudAgWhyNot(t,privateWords){
+/* → why this task stays off Romulus cloud (plain words), or '' when it may go. privateWords: their routing list;
+   browser: this run has the browser inside the phone app, so a shopping task can go too */
+function cloudAgWhyNot(t,privateWords,browser){
   if(!t||t.done)return 'finished';
   if(t.lane==='local')return 'it’s set to your own model';
   if(t.financeSeen)return 'it’s about your finances';
-  if(t.cart||t.list)return 'it shops in your store accounts';
+  if((t.cart||t.list)&&!browser)return 'it shops in your store accounts';
   if(t.replyImages&&t.replyImages.length)return 'it has photos';
   const text=cloudAgTheirText(t);
   const priv=cloudAgPrivateIn(text,privateWords);
@@ -177,12 +181,14 @@ function cloudAgResult(id,a){
 const CLOUD_AG_ORDER_CLAIM=/\b(?:ordered|purchased|bought)\b|\b(?:order|purchase)\b[^.\n]{0,25}\b(?:placed|confirmed|completed?|submitted|went through|is in)\b|\bplaced\b[^.\n]{0,20}\border\b|\border (?:confirmation|number)\b/i;
 const CLOUD_AG_ORDER_NOT_DONE=/\b(?:not|never|unable|cannot|can’t|can't|couldn|didn|wasn|isn|hasn|haven|won|failed|declined|reply\s*\**\s*yes|before (?:i|it)|ready to|about to|waiting)\b/i;
 const CLOUD_AG_YES=/^(yes|yep|yeah|yup|y|ok(ay)?|sure|go( ahead)?|do it|place (it|the order)|order it|buy it|confirm(ed)?)\b/i;
+// the same after a run with the phone's browser in which the order button was never pressed
+const CLOUD_AG_NOT_PRESSED='This was not ordered. The answer said it was, but the order button was never pressed, so nothing was bought. Reply **yes** to try again, or open Romulus’s browser to finish it yourself.';
 const CLOUD_AG_NOT_ORDERED='This was not ordered. The answer said it was, but '+CLOUD_AG_NAME+' can’t buy anything, so nothing was bought. One of your own computers can place it: reply **yes** when one is on.';
 // t: the task as he sent it (his reply still on it); res: cloudAgResult's result → res, corrected when it claims an order
-function cloudAgNotOrdered(t,res){
+function cloudAgNotOrdered(t,res,note){
   if(!res||!t||!CLOUD_AG_YES.test(String(t.reply||'').trim()))return res;
   if(!CLOUD_AG_ORDER_CLAIM.test(res.note)||CLOUD_AG_ORDER_NOT_DONE.test(res.note))return res;
-  return Object.assign({},res,{status:'needs-you',note:CLOUD_AG_NOT_ORDERED,options:[]});
+  return Object.assign({},res,{status:'needs-you',note:note||CLOUD_AG_NOT_ORDERED,options:[]});
 }
 // why the server said no → what the task says
 function cloudAgWhyText(why,r){
@@ -248,7 +254,7 @@ function cloudSchedWhyText(why,r){
 // said under every Romulus cloud answer that has links: a web page could have planted one
 const CLOUD_AG_LINK_NOTE='Answered by Romulus cloud with web search. Its links come from the web and aren’t checked: look at the address before you sign in or pay anywhere.';
 
-if(typeof module!=='undefined'&&module.exports)module.exports={cloudAgNotOrdered,cloudAgLearned,cloudAgKeyWords,cloudSchedWhyNot,cloudSchedId,cloudSchedTask,cloudSchedRule,cloudSchedPrint,cloudSchedPlan,cloudSchedWhyText,CLOUD_SCHED_REFRESH_MS,cloudAgPrivateIn,cloudAgPrefs,cloudAgAccount,CLOUD_AG_LINK_NOTE,cloudAgWhyNot,cloudAgTask,cloudAgDue,cloudAgTriedThisRound,cloudAgKeyPair,cloudAgSeal,cloudAgOpen,cloudAgResult,cloudAgWhyText,CLOUD_AG_WAIT_MS,CLOUD_AG_WORKER_WAIT_MS};
+if(typeof module!=='undefined'&&module.exports)module.exports={CLOUD_AG_NOT_PRESSED,cloudAgNotOrdered,cloudAgLearned,cloudAgKeyWords,cloudSchedWhyNot,cloudSchedId,cloudSchedTask,cloudSchedRule,cloudSchedPrint,cloudSchedPlan,cloudSchedWhyText,CLOUD_SCHED_REFRESH_MS,cloudAgPrivateIn,cloudAgPrefs,cloudAgAccount,CLOUD_AG_LINK_NOTE,cloudAgWhyNot,cloudAgTask,cloudAgDue,cloudAgTriedThisRound,cloudAgKeyPair,cloudAgSeal,cloudAgOpen,cloudAgResult,cloudAgWhyText,CLOUD_AG_WAIT_MS,CLOUD_AG_WORKER_WAIT_MS};
 
 if(typeof document!=='undefined'){
   // the ':learned' row, read at most every ten minutes; '' when there is none or it can't be read
@@ -264,7 +270,7 @@ if(typeof document!=='undefined'){
       return cloudAgLearned(cloudAgLearnedSeen.doc,t,cloudAgUI.privateWords);
     }catch(e){ return ''; }
   }
-  const cloudAgUI={privateWords:null,privateAt:0,workerUp:false,workerAt:0,status:null,statusAt:0,busy:{},timer:null};
+  const cloudAgUI={privateWords:null,privateAt:0,workerUp:false,workerAt:0,status:null,statusAt:0,busy:{},timer:null,browse:false,browseAt:0};
 
   /* where it goes: this device has no runner of its own, and its Agent list syncs on the Romulus server */
   function cloudAgProfile(){
@@ -323,11 +329,84 @@ if(typeof document!=='undefined'){
       try{ const r=await syncPullRow(Object.assign({},p,{syncKey:p.syncKey+':worker'})); const d=r&&r.doc;
         cloudAgUI.workerUp=!!(d&&d.at&&now-Number(d.at)<6*60*1000); }catch(e){}
     }
+    // does the server run tasks with the browser inside this app? Only asked where there is one (the Android app)
+    if(window.phoneBrowser&&window.phoneBrowser.has&&now-cloudAgUI.browseAt>10*60*1000){
+      cloudAgUI.browseAt=now;
+      try{ const s=await cloudAgCall(p,{action:'status',syncKey:await cloudAgId(p)}); cloudAgUI.browse=!!(s&&s.browse); }catch(e){}
+    }
   }
-  function cloudAgEligible(t){ return !cloudAgWhyNot(t,cloudAgUI.privateWords)&&!cloudAgTriedThisRound(t); }
+  /* could this task run with the browser inside this app? There is one, the server offers it, they haven't said no
+     to it, and the task reads like it needs clicking around (phone-browser.js pbWants) */
+  function cloudAgCanBrowse(t){ const b=window.phoneBrowser; return !!(b&&b.has&&cloudAgUI.browse&&b.pref()!=='no'&&pbWants(t)); }
+  function cloudAgEligible(t){ return !cloudAgWhyNot(t,cloudAgUI.privateWords,cloudAgCanBrowse(t))&&!cloudAgTriedThisRound(t); }
 
-  async function cloudAgSend(t){
+  /* A task with the browser inside this app: the server's AI asks for steps, pbRun takes them here and sends back
+     what the page shows, round after round, until it answers. The app has to stay open meanwhile. */
+  async function cloudAgBrowse(t,p){
+    const pb=window.phoneBrowser;
+    if(cloudAgUI.busy[t.id]||pb.busy())return; // one browser: the next task waits its turn
+    cloudAgUI.busy[t.id]=true; pb.start(t.id);
+    let job=null, started=false, out=null, key='';
+    try{
+      let prefs='';
+      try{ const pp=typeof prefsProfile==='function'&&prefsProfile(); if(pp){ const r=await syncPullRow(pp); prefs=cloudAgPrefs((r&&r.doc&&r.doc.text)||'',cloudAgUI.privateWords); } }catch(e){}
+      const today=new Date().toLocaleString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+      key=await cloudAgId(p);
+      const task=cloudAgTask(t), learned=await cloudAgLearnedFor(t);
+      const list=typeof normList==='function'?normList(t.list).map(function(x){ return x.name; }):[];
+      if(list.length)task.notes=(task.notes+'\nTheir shopping list: '+list.join('; ')).slice(0,4000);
+      const ok=pbApproval(t), at=/^https:\/\//i.test(String(t.browserAt||''))?String(t.browserAt).slice(0,300):'';
+      if(state.activeTab==='agent')render();
+      out=await pbRun({browser:pb.browser,yes:ok.yes,host:ok.host,onStep:pb.step,ask:async function(turns,last){
+        let r; try{ r=await cloudAgCall(p,{action:'browse',syncKey:key,job:job,task:task,prefs:prefs,learned:learned,today:today,at:at,turns:turns,last:!!last}); }
+        catch(e){ return {ok:false,why:'net'}; }
+        if(r&&r.job)job=r.job;
+        if(r&&r.ok&&!started){
+          const cur=state.tasks.find(function(x){ return x.id===t.id; });
+          if(!cur||cur.done||cur.status!=='queued')return {ok:false,why:'taken'}; // a computer took it meanwhile
+          started=true;
+          cur.status='working'; cur.lane='claude'; cur.claimedBy=CLOUD_AG_NAME; cur.claimedAt=Date.now(); cur.runFrom=Date.now(); delete cur.cloud;
+          agentSay(cur,'sys','Sent to '+CLOUD_AG_NAME+(r.limit?' ('+r.used+' of '+r.limit+' this month)':'')+', with its browser on this phone. Keep Romulus open until it answers.');
+          touch();
+        }
+        return r;
+      }});
+    }catch(e){ out={why:'net',did:[]}; }
+    finally{ delete cloudAgUI.busy[t.id]; pb.stop(); }
+    // stopped here without the server's answer (a computer took it, the connection dropped, out of rounds): end its
+    // job, so what is left of its reservation goes back. The server ends it itself when it answers or fails
+    if(job&&!out.answer&&!(out.r&&(out.r.why==='failed'||out.r.why==='gone')))cloudAgCall(p,{action:'browse_end',syncKey:key,job:job}).catch(function(){});
+    const cur=state.tasks.find(function(x){ return x.id===t.id; });
+    if(!cur||cur.done||out.why==='taken'){ if(state.activeTab==='agent')render(); return; }
+    if(!started){ // the server didn't take it
+      const r=out.r||{};
+      if(r.why==='busy'){ if(state.activeTab==='agent')render(); return; } // two of theirs are being answered: a later tick
+      if(out.why==='net'){ voiceToast('Couldn’t reach Romulus cloud.',true); if(state.activeTab==='agent')render(); return; } // no connection: a later tick tries again
+      cur.cloudTried=(cur.history||[]).length; agentSay(cur,'sys',cloudAgWhyText(r.why,r));
+      touch(); return;
+    }
+    if(cur.status!=='working'||cur.claimedBy!==CLOUD_AG_NAME){ if(state.activeTab==='agent')render(); return; } // they moved it on meanwhile
+    let res=out.answer?cloudAgResult(cur.id,out.answer):null;
+    if(res&&!out.did.length)res=cloudAgNotOrdered(cur,res,CLOUD_AG_NOT_PRESSED); // no final button was pressed: an "ordered" is wrong
+    if(res){
+      // left on a page for their yes or their sign-in: the task remembers where, and their yes counts on that site only
+      if(out.used&&res.status!=='done'&&/^https:\/\//i.test(out.here||''))cur.browserAt=String(out.here).slice(0,300); else delete cur.browserAt;
+      agentApplyResult(res); delete cur.claimedBy; delete cur.claimedAt;
+      if(out.did.length)agentSay(cur,'sys','In its browser it pressed '+out.did.map(function(d){ return '“'+d.label+'” on '+pbHost(d.url); }).join(', then ')+'.');
+      if(res.options&&res.options.some(function(o){ return o.url; }))agentSay(cur,'sys',CLOUD_AG_LINK_NOTE);
+    }else{ // it stopped part-way: back in the queue for a computer, and not tried again here until they reply
+      cur.status='queued'; delete cur.claimedBy; delete cur.claimedAt; delete cur.runFrom; cur.cloudTried=(cur.history||[]).length;
+      const r=out.r||{};
+      agentSay(cur,'sys',CLOUD_AG_NAME+' couldn’t finish: '+(r.say||(out.why==='net'?'the connection dropped.':'no answer came back.'))+
+        (out.did&&out.did.length?' Before that it pressed “'+out.did[0].label+'” on '+pbHost(out.did[0].url)+': check there before trying again.':'')+' It waits for your computer, or reply to try again here.');
+    }
+    touch();
+  }
+  // o.browser: use the browser inside this app for this one, though they haven't chosen "always" for it yet
+  async function cloudAgSend(t,o){
     const p=cloudAgProfile(); if(!p||cloudAgUI.busy[t.id])return;
+    if(cloudAgCanBrowse(t)&&(window.phoneBrowser.pref()==='yes'||(o&&o.browser)))return cloudAgBrowse(t,p);
+    if(cloudAgWhyNot(t,cloudAgUI.privateWords))return; // only the browser could have taken it
     cloudAgUI.busy[t.id]=true;
     try{
       let prefs='';
@@ -387,7 +466,12 @@ if(typeof document!=='undefined'){
       const now=Date.now(), pref=cloudAgPref();
       if(pref!=='never'){
         const due=state.tasks.filter(function(t){ return taskWs(t)==='agent'&&cloudAgDue(t,now,cloudAgUI.workerUp)&&cloudAgEligible(t); });
-        if(pref==='always')due.forEach(function(t){ cloudAgSend(t); });
+        // a first task that needs the browser asks about the browser, even when they chose "always" for the rest
+        const ask=function(t){ return cloudAgCanBrowse(t)&&window.phoneBrowser.pref()===''; };
+        if(pref==='always'){
+          due.filter(function(t){ return !ask(t); }).forEach(function(t){ cloudAgSend(t); });
+          if(due.some(function(t){ return ask(t)&&(!cloudAgUI.shown||!cloudAgUI.shown[t.id]); })&&state.activeTab==='agent')render();
+        }
         else if(due.some(function(t){ return !cloudAgUI.shown||!cloudAgUI.shown[t.id]; })&&state.activeTab==='agent')render(); // the offer appears
       }
     }
@@ -397,10 +481,35 @@ if(typeof document!=='undefined'){
 
   /* the offer, inside a waiting task's status box (lists.js) */
   function cloudAgOffer(t,box){
-    const p=cloudAgProfile(); if(!p||cloudAgPref()!=='')return;
+    const p=cloudAgProfile(); if(!p)return;
+    const pref=cloudAgPref(), pb=window.phoneBrowser;
+    const askB=cloudAgCanBrowse(t)&&pb.pref()===''; // this one would use the browser inside the app, and they haven't been asked
+    if(pref==='never'||(pref==='always'&&!askB))return;
     if(!cloudAgDue(t,Date.now(),cloudAgUI.workerUp)||!cloudAgEligible(t))return;
     cloudAgUI.shown=cloudAgUI.shown||{}; cloudAgUI.shown[t.id]=true;
     const o=el('div','cloud-offer');
+    if(askB){
+      const BROWSER_SAYS='The AI and the Romulus server see this one task, your notes about yourself, and the pages that browser opens, including sites you sign in to there. It never types passwords or card numbers, never opens your mail, and asks for your yes before it buys, sends or submits anything. Keep Romulus open while it works.';
+      const row=el('div','cloud-offer-row');
+      const add=function(label,cls,fn){ const b=el('button',cls,label); b.addEventListener('click',function(e){ e.stopPropagation(); fn(); }); row.appendChild(b); };
+      // without the browser: a shopping task waits for a computer; anything else is answered with web search
+      const plain=function(){ pb.setPref('no'); if(pref==='always'&&cloudAgEligible(t))cloudAgSend(t); else render(); };
+      if(pref==='always'){
+        o.appendChild(el('b',null,'This one needs a browser'));
+        o.appendChild(el('p',null,'Romulus cloud can do it with a browser inside this app. '+BROWSER_SAYS));
+        add('Use the browser','btn-accent',function(){ pb.setPref('yes'); cloudAgSend(t); });
+        add('Just this once','ghost',function(){ cloudAgSend(t,{browser:true}); });
+        add('Not the browser','ghost',function(){ plain(); voiceToast('Settings, Agent changes this.'); });
+      }else{
+        o.appendChild(el('b',null,'None of your computers has picked this up'));
+        o.appendChild(el('p',null,'Romulus cloud can do it now, with a browser inside this app. '+BROWSER_SAYS+' Your plan includes a number of these each month.'));
+        add('Always use it','btn-accent',function(){ cloudAgSetPref('always'); pb.setPref('yes'); cloudAgSend(t); });
+        add('Just this once','ghost',function(){ cloudAgSend(t,{browser:true}); });
+        add('No thanks','ghost',function(){ cloudAgSetPref('never'); render(); voiceToast('Tasks will wait for your computer. Settings, Agent changes this.'); });
+      }
+      o.appendChild(row); box.appendChild(o);
+      return;
+    }
     o.appendChild(el('b',null,'None of your computers has picked this up'));
     o.appendChild(el('p',null,'Romulus cloud can answer it now, with web search. The AI and the Romulus server see this one task and your notes about yourself (for a question about your day on Home, your open tasks and calendar for those days instead); your lists stay encrypted, and nothing private is sent. Your plan includes a number of these each month.'));
     const row=el('div','cloud-offer-row');
@@ -463,7 +572,9 @@ if(typeof document!=='undefined'){
     if(!p){ sec.hidden=true; return; }
     sec.hidden=false; sec.innerHTML='';
     sec.appendChild(el('h3','settings-subhead',CLOUD_AG_NAME));
-    sec.appendChild(el('p','settings-hint','Answers Agent tasks when your computers are off. It can’t shop, send or sign in. Finance, photos and private tasks never go.'));
+    const withBrowser=!!(window.phoneBrowser&&window.phoneBrowser.has&&cloudAgUI.browse);
+    sec.appendChild(el('p','settings-hint',withBrowser?'Does Agent tasks when your computers are off: with web search, and with a browser inside this app when you allow it below. Finance, photos and private tasks never go.'
+      :'Answers Agent tasks when your computers are off. It can’t shop, send or sign in. Finance, photos and private tasks never go.'));
     const sel=document.createElement('select');
     [['','Ask each time'],['always','Always, when no computer is on'],['never','Never: wait for my computer']].forEach(function(o){ const x=document.createElement('option'); x.value=o[0]; x.textContent=o[1]; sel.appendChild(x); });
     sel.value=cloudAgPref();
@@ -474,7 +585,9 @@ if(typeof document!=='undefined'){
       if(!cloudAgUI.status||Date.now()-cloudAgUI.statusAt>60*1000){ cloudAgUI.status=await cloudAgCall(p,{action:'status',syncKey:await cloudAgId(p)}); cloudAgUI.statusAt=Date.now(); }
       const s=cloudAgUI.status;
       use.textContent=!s.enabled?'Romulus cloud isn’t switched on yet.':s.used+' of '+s.limit+' cloud tasks used this month'+(s.plan==='free'?' (free plan)':'')+'.';
+      if(s.browse&&!cloudAgUI.browse){ cloudAgUI.browse=true; cloudAgUI.browseAt=Date.now(); return cloudAgDraw(); } // just learned: draw the browser's part too
     }catch(e){ use.textContent=''; }
+    if(withBrowser&&typeof window.pbDraw==='function')window.pbDraw(sec); // the browser's switch and its sign-ins (phone-browser.js)
   }
   window.cloudAgDraw=cloudAgDraw;
 

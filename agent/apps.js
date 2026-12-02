@@ -1,4 +1,4 @@
-/* Settings → Apps: the apps he connected for the Agent, and what a run gets of them.
+/* the Apps page: the apps he connected for the Agent, and what a run gets of them.
    Each app's sign-in is kept in config.json under `apps` (this computer only, never synced; main/store.js encrypts
    the tokens and the client secret):
      apps[id] = { url, name?, custom?, open?, changes?, broken?, clientId, clientSecret, authMethod, redirectPort,
@@ -7,11 +7,14 @@
    agent/apps-mcp.js (agent/runner.js hands them over: forRun). The page only ever hears whether an app is
    connected, never a token.
    One entry is no company's app: the folder on this computer he picked for the Agent
-   (apps.folder = { dir, open: true, changes? }; the tools are agent/folder-tools.js). */
+   (apps.folder = { dir, open: true, changes? }; the tools are agent/folder-tools.js). Another is his Shopify store
+   (apps.shopify = { shop, storeName, clientId, clientSecret, access_token, expiresAt, changes? }; the tools are
+   agent/shopify-tools.js, the token bought again from the client ID and secret when it runs out). */
 const catalog = require('./apps-catalog');
 const auth = require('./apps-auth');
 const mcp = require('./apps-mcp');
 const folderTools = require('./folder-tools');
+const shopify = require('./shopify-tools');
 const path = require('path');
 const os = require('os');
 
@@ -39,16 +42,18 @@ function status() {
   const c = readConfig(), all = saved(c);
   const row = (a) => { const s = all[a.id] || {}; return { id: a.id, name: a.name, group: a.group || 'Yours', about: a.about || '', final: !!a.final, auth: a.auth || (a.custom ? 'either' : 'browser'),
     tokenHint: a.tokenHint || '', custom: !!a.custom, connected: isOn(s), changes: !!s.changes, problem: s.broken ? 'Its sign-in ran out. Connect it again.' : '',
-    local: !!a.local, dir: a.local && isOn(s) ? String(s.dir || '') : '', code: !!(a.local && s.code) }; };
+    local: !!a.local, dir: a.local && isOn(s) ? String(s.dir || '') : '', code: !!(a.local && s.code),
+    store: !!a.store, shop: a.store && isOn(s) ? String(s.shop || '') : '', storeName: a.store && isOn(s) ? String(s.storeName || '') : '' }; };
   const mine = Object.keys(all).filter((id) => !catalog.byId(id) && all[id].custom).map((id) => row(appOf(id, c)));
-  return { apps: [catalog.FOLDER].concat(catalog.APPS).map(row).concat(mine), viaZapier: catalog.VIA_ZAPIER.map((v) => v.name), zapier: isOn(all.zapier) };
+  return { apps: [catalog.FOLDER].concat(catalog.APPS, [catalog.SHOP]).map(row).concat(mine), viaZapier: catalog.VIA_ZAPIER.map((v) => v.name), zapier: isOn(all.zapier) };
 }
 const answer = (r) => Object.assign({}, r, { status: status() });
 
 // does it answer with this sign-in? → { ok, tools } | { ok: false, error }
 async function tryOpen(app, token) {
   mcp.state.delete(app.id);
-  const st = await mcp.open({ id: app.id, name: app.name, url: app.url, token, dir: app.local ? (saved()[app.id] || {}).dir : undefined });
+  const st = await mcp.open({ id: app.id, name: app.name, url: app.url, token, dir: app.local ? (saved()[app.id] || {}).dir : undefined,
+    shop: app.store ? (saved()[app.id] || {}).shop : undefined });
   mcp.state.delete(app.id);
   return st.error ? { ok: false, error: st.error } : { ok: true, tools: st.tools.length };
 }
@@ -85,11 +90,33 @@ async function pickFolder(app) {
   return { ok: true };
 }
 
+/* His Shopify store: its address, and the client ID and secret of the app he made for it at dev.shopify.com (or,
+   with no client ID, the token of an older admin-made app). Kept only when the store answers with them. */
+async function connectShop(app, rawShop, rawId, rawSecret) {
+  const shop = shopify.shopDomain(rawShop), clientId = String(rawId || '').trim(), secret = String(rawSecret || '').trim();
+  if (!shop) return { ok: false, error: 'paste the store’s address, like your-store.myshopify.com' };
+  if (!secret || secret.length > 4000 || /\s/.test(secret) || clientId.length > 200 || /\s/.test(clientId)) return { ok: false, error: 'paste the client ID and the secret, each on its own' };
+  let tok;
+  if (clientId) {
+    try { tok = await shopify.clientToken(shop, clientId, secret); } catch (e) { return { ok: false, error: e.message }; }
+  } else tok = { access_token: secret, expiresAt: 0 }; // an older app's own token: it doesn't run out
+  let storeName;
+  try { storeName = await shopify.check({ shop, token: tok.access_token }); } catch (e) { return { ok: false, error: 'the store did not take it: ' + e.message }; }
+  const before = saved()[app.id];
+  save(app.id, { shop, storeName, clientId, clientSecret: clientId ? secret : '', access_token: tok.access_token, expiresAt: tok.expiresAt, refresh_token: '',
+    open: false, broken: false, changes: !!(before && before.changes && before.shop === shop) }); // another store: it asks first again
+  agentLog('apps: Shopify connected (' + shop + ')');
+  ctx.scheduleAgentRun && ctx.scheduleAgentRun();
+  return { ok: true, storeName };
+}
+
 handle('apps:status', () => status());
+handle('apps:shopify', async (_e, shop, clientId, secret) => answer(await connectShop(catalog.SHOP, shop, clientId, secret)));
 handle('apps:connect', async (_e, id) => {
   const app = appOf(String(id || ''));
   if (!app) return answer({ ok: false, error: 'no such app' });
   if (app.local) return answer(await pickFolder(app));
+  if (app.store) return answer({ ok: false, error: 'fill in the store and its app below' });
   if (app.auth === 'token') return answer({ ok: false, error: app.name + ' takes a token: paste one below' });
   return answer(await connectApp(app));
 });
@@ -162,6 +189,19 @@ async function forRun(ids) {
     if (app.local) { // his folder: no sign-in, only where it is
       if (s.dir && !folderTools.folderProblem(s.dir, { home: os.homedir(), closed: closedDirs() })) out.push({ id, name: app.name + ' ("' + path.basename(s.dir) + '")', dir: s.dir, changes: !!s.changes, code: !!s.code, final: false });
       else agentLog('apps: his folder is gone or no longer allowed');
+      continue;
+    }
+    if (app.store) { // his Shopify store: a token bought again from the client ID and secret when it is about to run out
+      if (!s.shop) continue;
+      if (s.clientId && s.clientSecret && auth.stale(s)) {
+        try { s = save(id, await shopify.clientToken(s.shop, s.clientId, s.clientSecret)); }
+        catch (e) {
+          agentLog('apps: Shopify: could not renew its sign-in: ' + e.message);
+          if (/did not take|another Shopify organization/.test(e.message)) { save(id, { broken: true }); continue; }
+          if (s.expiresAt && s.expiresAt < Date.now()) continue;
+        }
+      }
+      out.push({ id, name: app.name + (s.storeName ? ' ("' + s.storeName + '")' : ''), shop: s.shop, token: s.access_token || '', changes: !!s.changes, final: false });
       continue;
     }
     if (auth.stale(s) && s.refresh_token) {

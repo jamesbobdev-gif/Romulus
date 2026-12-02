@@ -1,4 +1,4 @@
-/* The folder he picked for the Agent (Settings → Apps → Folder on this computer): list, read, find, make, copy,
+/* The folder he picked for the Agent (the Apps page → Folder on this computer): list, read, find, make, copy,
    move and write files inside that one folder, and nowhere else on the computer. It is handed to a run by
    agent/apps-mcp.js as one more app (folder__list_files...), so the same rules hold as for Notion or Todoist:
    - Reading: always.
@@ -42,7 +42,7 @@ function resolveIn(root, rel) {
   }
   if (parts.length > 20) throw new Error('That path is too deep.');
   let real;
-  try { real = fs.realpathSync(root); } catch (e) { throw new Error('His folder isn\'t there any more: he can pick it again in Settings → Apps.'); }
+  try { real = fs.realpathSync(root); } catch (e) { throw new Error('His folder isn\'t there any more: he can pick it again with the Apps button on Home.'); }
   let at = real;
   for (const p of parts) {
     at = path.join(at, p);

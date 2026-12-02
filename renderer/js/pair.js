@@ -77,7 +77,7 @@ if(typeof document!=='undefined'&&document.getElementById('pairAddBtn')){
     if(!live)return;
     const left=live.until-Date.now();
     if(left<=0){ stop(true); setSyncStatus('that code ran out: press Add a device for a new one',true); return; }
-    infoEl.textContent=(qrEl.hidden?'Type it':'Type it, or press Scan code on your phone,')+' on the new device in Settings → Device sync. Works once, for '+Math.ceil(left/60000)+' more min.';
+    infoEl.textContent=(qrEl.hidden?'Type it on the other device.':'Scan it with the phone, or type it.')+' '+Math.ceil(left/60000)+' min left.';
     const st=await pairRpc(live.server,'sync_pair_state',{p_id:live.id,p_watch:live.watch}).catch(function(){ return null; });
     if(!live)return;
     if(st==='taken'){ stop(false); setSyncStatus('paired: the other device has your sync settings now. If that wasn’t you, generate a new sync key.'); }

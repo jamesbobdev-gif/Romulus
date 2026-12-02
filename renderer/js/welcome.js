@@ -37,7 +37,11 @@ function markWelcomed(){
   // the Agent tab, where "Pick an AI" leads with the free OpenRouter start (or, with an AI already
   // connected, the example tasks); the full list of AIs is a link away from there
   $('welcomeAiBtn').addEventListener('click',function(){ done(); switchTab('agent'); window.scrollTo(0,0); });
-  $('welcomeSyncBtn').addEventListener('click',function(){ done(); openSettingsAt(null,'syncSection'); });
+  // on the phone this opens the camera straight away for the code the computer shows (pair.js Scan code)
+  $('welcomeSyncBtn').addEventListener('click',function(){
+    done(); openSettingsAt(null,'syncSection');
+    const scan=$('pairScanBtn'); if(!isDesktopApp&&scan&&!scan.hidden)scan.click();
+  });
   // the Calendars & email picker (connect-accounts.js); a plain browser has no calendar accounts
   if(!(window.desktop&&window.desktop.calOverview)&&!window.phoneCal)$('welcomeCalBtn').hidden=true;
   $('welcomeCalBtn').addEventListener('click',function(){ done(); if(window.openConnect)window.openConnect(); else openSettingsAt('calGroup','gcalSection'); });

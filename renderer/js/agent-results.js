@@ -44,9 +44,17 @@ if(window.desktop&&window.desktop.onAgentResults){
   if(window.desktop.onAgentReconnect)window.desktop.onAgentReconnect(function(p){
     const title=String((p&&p.title)||''); if(!title)return;
     const prefix=title.slice(0,title.indexOf(':')+1);
-    if(state.tasks.some(function(t){ return !t.done&&taskWs(t)==='personal'&&t.title.startsWith(prefix); }))return;
-    state.tasks.push({id:uid(),title:title,done:false,due:null,dueTime:null,tag:null,ws:'personal',subs:[],googleEventId:null,created:Date.now(),pin:CARD_STEP_TOP}); // top of his list (card-step.js)
-    voiceToast(title,true); touch();
+    let todo=state.tasks.find(function(t){ return !t.done&&taskWs(t)==='personal'&&t.title.startsWith(prefix); });
+    const made=!todo;
+    if(made){
+      todo={id:uid(),title:title,done:false,due:null,dueTime:null,tag:null,ws:'personal',subs:[],googleEventId:null,created:Date.now(),pin:CARD_STEP_TOP}; // top of his list (card-step.js)
+      state.tasks.push(todo);
+    }
+    // and Romulus tells him in the Home conversation, on every device (home.js)
+    const grown=typeof homeSignIn==='function'?homeSignIn(homeThreadLoad(),todo,Date.now()):null;
+    if(grown)homeThreadSave(grown);
+    if(made){ voiceToast(title,true); touch(); }
+    else if(grown&&typeof renderHome==='function')renderHome();
   });
   // it answered again: that to-do is done
   if(window.desktop.onAgentReconnected)window.desktop.onAgentReconnected(function(p){

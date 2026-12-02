@@ -57,3 +57,14 @@ test('parseDoc: the same text is parsed once; new text is parsed again; bad text
   const obj = { tasks: [] };
   assert.strictEqual(parseDoc(obj), obj, 'a document passes through');
 });
+
+test('a mail link is one plain address with at most a subject, and the page builds one main will open', () => {
+  const { contactHref } = require('../renderer/js/contact');
+  assert.strictEqual(contactHref(''), '');
+  assert.strictEqual(contactHref('a@b.com?cc=x@y.com'), '');
+  const href = contactHref(' help@example.com ');
+  assert.strictEqual(href, 'mailto:help@example.com?subject=Romulus');
+  assert.ok(node.isMailLink(href));
+  assert.ok(node.isMailLink('mailto:help@example.com'));
+  for (const bad of ['mailto:a@b.com?body=hi', 'mailto:a@b.com,c@d.com', 'mailto:a@b.com?subject=x&cc=c@d.com', 'file:///c:/x', 'https://example.com']) assert.ok(!node.isMailLink(bad), bad);
+});

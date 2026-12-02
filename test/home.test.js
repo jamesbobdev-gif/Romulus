@@ -129,6 +129,15 @@ test('homeLight: plain questions and small talk are answered in the chat, jobs a
     'who won the game', 'remind me to say thanks', 'ok google it', 'compare prices for AirPods Pro', ''].forEach((s) => assert.strictEqual(homeLight(s), '', s));
 });
 
+test('homeSignIn: a sign-in to-do is one message from Romulus in the thread, once', () => {
+  const { homeSignIn } = require('../renderer/js/home.js');
+  const todo = { id: 'r1', title: 'Reconnect Gemini: its API key stopped working. Paste a new one in Settings → AI connections', ws: 'personal' };
+  const out = homeSignIn([{ said: 'buy milk', at: 100, id: 'a' }], todo, 2000);
+  assert.deepStrictEqual(out[1], { said: todo.title, at: 2000, id: 'r1', from: 'task', signin: true });
+  assert.strictEqual(homeSignIn(out, todo, 3000), null, 'already said');
+  assert.strictEqual(homeSignIn([], null, 1), null);
+});
+
 test('his own: the ask comes off the title, and "for work" files it under work', () => {
   const { homeMine } = require('../renderer/js/home.js');
   const cases = [
@@ -143,4 +152,20 @@ test('his own: the ask comes off the title, and "for work" files it under work',
     ['add milk to the grocery list', 'add milk to the grocery list', null],
   ];
   for (const [said, title, ws] of cases) assert.deepStrictEqual(homeMine(said), { title, ws }, said);
+});
+
+test('plain arithmetic is worked out at once, with no AI', () => {
+  const { homeMath } = require('../renderer/js/home.js');
+  assert.strictEqual(homeMath('what is teh square root of 20'), 'The square root of 20 is about 4.4721.');
+  assert.strictEqual(homeMath('square root of 144?'), 'The square root of 144 is 12.');
+  assert.strictEqual(homeMath("what's 15% of 80"), '15% of 80 is 12.');
+  assert.strictEqual(homeMath('12*7'), '12×7 is 84.');
+  assert.strictEqual(homeMath('what is (2+3) x 4'), '(2+3) × 4 is 20.');
+  assert.strictEqual(homeMath('what is 7 squared'), '7 squared is 49.');
+  assert.strictEqual(homeMath('2 to the power of 10'), '2 to the power of 10 is 1,024.');
+  assert.strictEqual(homeMath('how much is 100 divided by 8'), '100 / 8 is about 12.5.');
+  assert.strictEqual(homeMath('1/3'), '1/3 is about 0.333333.');
+  ['what is 5', 'buy 2 x 4 boards', 'call mom at 3-4', 'what is the capital of France', 'square root of -4', '5/0', 'what is 2+'].forEach((s) => {
+    assert.strictEqual(homeMath(s), '', s);
+  });
 });

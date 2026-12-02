@@ -271,6 +271,7 @@ function buildPanel(t){
       :'Starts in seconds while Romulus is open on your computer.'));
     if(!outOfUsage&&window.desktop&&window.desktop.agentRetry)sb.appendChild(retryButton(t));
     if(t.status==='queued'&&typeof window.cloudAgOffer==='function')window.cloudAgOffer(t,sb); // nobody took it: Romulus cloud can (cloud-agent.js)
+    if(typeof window.pbRow==='function')window.pbRow(t,sb); // the browser inside the phone app: what it's doing, and a way in (phone-browser.js)
     panel.appendChild(sb);
     // its chain of thought, one box: Claude's checklist (agent/run-live.js) on top, what it's doing under it,
     // both filled live without a re-render (agent-results.js onAgentLive)
@@ -295,6 +296,8 @@ function buildPanel(t){
       liveEmbed(slot,t.id);
     }
   }
+  // waiting on them with the phone's browser left on a page (their yes, or a sign-in): a way in to it
+  else if(taskWs(t)==='agent'&&!t.done&&t.browserAt&&typeof window.pbRow==='function')window.pbRow(t,panel);
   // who does it: a two-part pill, [cloud AI ▾ | mini PC model], with a highlight that slides between them.
   // The cloud half is a menu of every cloud AI, so the pill stays the same size however many there are.
   // Switching asks first; a first pick (no rule matched) doesn't.

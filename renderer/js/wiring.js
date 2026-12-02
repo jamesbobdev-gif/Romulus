@@ -775,8 +775,31 @@ if($('actionsSection')){
   loadLog(); setInterval(loadLog,60*1000);
 }
 if(window.desktop&&window.desktop.feedsFetch){
-  $('feedsSection').hidden=false;
-  window.desktop.feedsGet().then(function(urls){ $('feedsText').value=(urls||[]).join('\n'); }).catch(function(){});
+  // each saved school link is a row with Remove, like the accounts above it; adding is the School choice in the picker
+  const feedsDraw=function(urls){
+    urls=urls||[];
+    const box=$('feedsList'); box.innerHTML='';
+    $('feedsSection').hidden=!urls.length;
+    urls.forEach(function(u){
+      let host=u; try{ host=new URL(u).hostname; }catch(e){}
+      const el=document.createElement('div'); el.className='cal-acct';
+      el.innerHTML='<div class="cal-acct-head"><b>'+escapeHtml(host)+'</b><span class="mono">School due dates</span><button class="ghost mono danger" data-remove>Remove</button></div>';
+      el.querySelector('[data-remove]').addEventListener('click',async function(){
+        if(this.dataset.armed!=='1'){ this.dataset.armed='1'; this.textContent='Remove?'; return; }
+        const left=urls.filter(function(x){ return x!==u; });
+        try{
+          const s=await window.desktop.feedsSave(left);
+          if(!s.ok){ $('feedsStatus').textContent=s.error; return; }
+          $('feedsStatus').textContent='';
+          feedsDraw(left);
+          if(left.length)$('feedsStatus').textContent=feedsSay(await importCourseFeeds());
+        }catch(e){ $('feedsStatus').textContent='couldn’t remove: '+e.message; }
+      });
+      box.appendChild(el);
+    });
+  };
+  window.feedsDraw=feedsDraw;
+  window.desktop.feedsGet().then(feedsDraw).catch(function(){});
   const feedsSay=function(r){
     if(!r)return '';
     const d=r.tidy||{};
@@ -784,17 +807,6 @@ if(window.desktop&&window.desktop.feedsFetch){
       (d.merged?', '+d.merged+' duplicates merged':'')+(d.removed?', '+d.removed+' extras removed':'')+(d.gone?', '+d.gone+' no longer listed removed':'')+(d.labeled?', labels fixed':'')];
     return parts.concat(r.errors).join(' · ');
   };
-  $('feedsSaveBtn').addEventListener('click',async function(){
-    const urls=$('feedsText').value.split(/\s*\n\s*/).map(function(x){ return x.trim(); }).filter(Boolean);
-    $('feedsStatus').textContent='saving…';
-    try{
-      const s=await window.desktop.feedsSave(urls);
-      if(!s.ok){ $('feedsStatus').textContent=s.error; return; }
-      if(!urls.length){ $('feedsStatus').textContent='saved'; return; }
-      $('feedsStatus').textContent='importing…';
-      $('feedsStatus').textContent=feedsSay(await importCourseFeeds());
-    }catch(e){ $('feedsStatus').textContent='couldn’t import: '+e.message; }
-  });
   // a little after start (sync has loaded the lists by then), then every 3 hours
   const feedsTick=function(){ importCourseFeeds().then(function(r){ if(r&&(r.added||r.moved||r.errors.length||(r.tidy&&(r.tidy.merged||r.tidy.removed||r.tidy.labeled||r.tidy.gone))))$('feedsStatus').textContent=feedsSay(r); }).catch(function(){}); };
   setTimeout(feedsTick,20000); setInterval(feedsTick,3*60*60*1000);
