@@ -1059,12 +1059,16 @@ function yesContext(t){
   s=s.replace(/[^.!?]*\breply\s*yes\b[^.!?]*[.!?]?/ig,'').trim(); // the ask itself is the buttons
   return s.length>220?s.slice(0,217).replace(/\s+\S*$/,'')+'…':s;
 }
-function drawYesPrompts(needing){
-  const box=$('yesPrompts'); box.innerHTML='';
-  const asks=needing.filter(wantsYes);
+// home: the box at the top of Home (home.js renderHome), added to after the suggestions there rather than
+// cleared; every question still waiting shows there, opened on the Agent tab or not, and a yes whose task is
+// already a card in the chat (with its own Approve) is left to that card
+function drawYesPrompts(needing,home){
+  const box=home||$('yesPrompts'); if(!box)return; if(!home)box.innerHTML='';
+  const inChat={}; if(home&&typeof homeThreadLoad==='function')homeThreadLoad().forEach(function(e){ if(e&&e.id)inChat[e.id]=1; });
+  const asks=needing.filter(function(t){ return wantsYes(t)&&!inChat[t.id]; });
   // questions he hasn't opened on the Agent tab yet: asked here too (agent-ask.js)
-  const questions=needing.filter(function(t){ return !wantsYes(t)&&Array.isArray(t.ask)&&t.ask.length&&!askSeen(t); });
-  box.hidden=!asks.length&&!questions.length;
+  const questions=needing.filter(function(t){ return !wantsYes(t)&&Array.isArray(t.ask)&&t.ask.length&&(home||!askSeen(t)); });
+  if(!home)box.hidden=!asks.length&&!questions.length; else if(asks.length||questions.length)box.hidden=false;
   questions.forEach(function(t){ box.appendChild(askPromptCard(t)); });
   asks.forEach(function(t){
     const c=el('div','yes-card'); c.tabIndex=0; c.title='Open this task on the Agent tab';
