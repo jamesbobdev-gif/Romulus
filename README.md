@@ -36,6 +36,7 @@ Then read **[docs/SETUP.md](docs/SETUP.md)**: connecting an AI (every option, wi
 <p align="center"><img src="docs/images/home.png" width="400" alt="The Home tab: a to-do sent as a message, and the grocery order Romulus built with a picture of each item, waiting for a yes"></p>
 <p align="center"><img src="docs/images/human.png" width="400" alt="The To do tab: a list of to-dos with due dates, times, tags and a weekly repeat"> <img src="docs/images/agent.png" width="400" alt="The Agent tab: tasks waiting, working and needing an answer, one opened to the Agent's question about which Denver flight to book"></p>
 <p align="center"><img src="docs/images/kitchen.png" width="400" alt="The Kitchen tab: the pantry, grouped into fridge and cupboard, with a picture of each food and how much is left"> <img src="docs/images/finance.png" width="400" alt="The Finance tab: spending this month, bills coming up, recent transactions and account balances"></p>
+<p align="center"><img src="docs/images/health.png" width="400" alt="The Health tab: today's steps, exercise and sleep from the phone, and goals ticked off from them"> <img src="docs/images/notes.png" width="400" alt="The Notes tab: a board of note cards in colored groups"></p>
 <p align="center"><sub>Made-up demo data. <code>npm run demo:shots</code> takes these (scripts/demo).</sub></p>
 
 | | |

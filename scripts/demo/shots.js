@@ -1,10 +1,12 @@
-/* Takes the five still pictures on the website and in the README, from the same demo page as the walkthrough
+/* Takes the seven still pictures on the website and in the README, from the same demo page as the walkthrough
    (scripts/demo/build, from build.js, with scripts/demo/demo-bridge.js's made-up data):
      home.png   the Home tab: a to-do sent as a message, and the 2-week grocery order with its cart
      human.png  the To do tab, the whole list
      agent.png  the Agent tab, one task opened to the Agent's question
      kitchen.png   the Kitchen tab's Pantry page (demo-bridge.js's pantry, with the order's pictures)
      finance.png   the Finance tab's first page: accounts and what's coming up
+     health.png    the Health tab: today's numbers from the phone, the goals and the Food plan
+     notes.png     the Notes tab: a board of cards in groups
    Each is the full page at the app's width, saved to docs/images/ and site/img/.
    `node scripts/demo/build.js && npx electron scripts/demo/shots.js` (npm run demo:shots). The window is drawn off screen. */
 'use strict';
@@ -88,6 +90,14 @@ async function main() {
   await js('switchTab("finance")');
   await sleep(1200);
   await shot('finance.png');
+
+  await js('switchTab("health")');
+  await sleep(1000);
+  await shot('health.png');
+
+  await js('switchTab("ideas")');
+  await sleep(800);
+  await shot('notes.png');
 
   win.close();
 }

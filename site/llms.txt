@@ -28,6 +28,8 @@ Romulus is a single narrow window (or a phone screen) with tabs along the top: H
 - [Agent tab](https://getromulus.app/img/agent.png): tasks waiting, working and needing an answer, one opened to the Agent's question about which Denver flight to book.
 - [Kitchen tab](https://getromulus.app/img/kitchen.png): the pantry, grouped into fridge and cupboard, with a picture of each food from the grocery order that bought it and how much is left.
 - [Finance tab](https://getromulus.app/img/finance.png): spending this month against last month, bills coming up, recent transactions and account balances (made-up bank data).
+- [Health tab](https://getromulus.app/img/health.png): today's steps, exercise and sleep from the phone's health data, the week's exercise ring, and goals such as "Walk 8,000 steps" ticked off from those numbers.
+- [Notes tab](https://getromulus.app/img/notes.png): a board of note cards in colored groups (gift ideas, a trip, the apartment), one pinned.
 - [One-minute walkthrough](https://getromulus.app/img/demo.gif): a to-do and a grocery order sent as messages on Home, the cart with a picture of each item, the yes typed on Home, the Agent tab placing the order, the To do list, then the Finance tab. Also as [video](https://getromulus.app/img/demo.mp4).
 - [Welcome card](https://raw.githubusercontent.com/jamesbobdev-gif/Romulus/main/docs/images/welcome.jpg) on first launch.
 
