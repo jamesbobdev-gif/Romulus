@@ -330,6 +330,14 @@ async function homeSend(){
     inp.value=''; homeWelcomed(); buzz('send'); renderHome(); homeToEnd(); inp.focus();
     return entry;
   }
+  // "what's in my pantry": listed at once from the Kitchen tab as picture tiles, no AI to wait on (home-pantry.js)
+  const pan=!reT&&typeof window.homePantryAnswer==='function'&&window.homePantryAnswer(said);
+  if(pan){
+    const entry={said:said,at:Date.now(),quick:true,text:pan.text,pantry:pan.pantry,ansAt:Date.now()};
+    thread.push(entry); homeThreadSave(thread);
+    inp.value=''; homeWelcomed(); buzz('send'); renderHome(); homeToEnd(); inp.focus();
+    return entry;
+  }
   // a calendar link: added to Settings → Calendar & email (connect-accounts.js), no task made
   const cal=!reT&&typeof homeCalLink==='function'&&window.calAddFromLink&&homeCalLink(said);
   if(cal)return homeCalSend(said,cal);
@@ -742,6 +750,7 @@ function homeDrawThread(){
     }
     if(!x.t&&x.e.quick){ // a quick answer, written out the way the Agent's are
       if(!x.e.text){ box.appendChild(homeAsking[x.e.at]==='cloud'?homeThinking('Asking Romulus cloud'):homeAsking[x.e.at]||(x.e.ask&&Math.abs(Date.now()-x.e.ask)<HOME_SERVE_MS)?homeThinking():el('div','home-thinking','That didn’t go through. Try it again.')); return; }
+      if(x.e.pantry&&typeof window.homePantryDraw==='function'){ homeMsg(box,window.homePantryDraw(x.e),x,'from',x.e.text,x.e.ansAt); return; } // picture tiles (home-pantry.js)
       homeMsg(box,homeFrom(x.e.text,!x.e.failed),x,'from',x.e.text,x.e.ansAt); return;
     }
     if(!x.t){ homeMsg(box,homeFrom(x.e.text,x.e.from==='romulus'),x,'from',x.e.text); return; }
