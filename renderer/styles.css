@@ -30,7 +30,7 @@
 :root[data-theme="dark"] .chip.st.ready{background:#173222;border-color:#265238;color:#7BD69E}
 .theme-modes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 button.chip{background:var(--chip)} /* not the browser's button grey, which goes dark-on-dark */
-*{box-sizing:border-box}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent} /* no blue box on a tap; :focus-visible still outlines for keyboards */
 [hidden]{display:none!important} /* beats a class's own display (.filters, .yes-prompts, .att-thumbs and .settings-row are flex or grid): hidden and empty, they kept their margins */
 html,body{margin:0;padding:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--display);-webkit-font-smoothing:antialiased}
