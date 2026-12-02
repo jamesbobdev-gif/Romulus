@@ -140,28 +140,26 @@ function makeDraggable(li,t){
 
 // a background sync swaps task objects, so always act on the live copy
 function liveTask(t){ return state.tasks.find(function(x){ return x.id===t.id; })||t; }
-// a short buzz on the phone for the few moments that matter (nothing on a computer)
+// one short, crisp tick on the phone for the few moments that matter (nothing on a computer).
+// Every moment is a single pulse in one of three strengths; nothing buzzes twice or rattles.
 function buzz(kind){
   // Settings > Vibration turns them all off, on this phone only (wiring.js)
   try{ if(localStorage.getItem('buzz.off')==='1')return; }catch(e){}
   // no JS bundler in the phone app, so call the native plugin through the bridge directly
   const cap=window.Capacitor;
   if(!cap||typeof cap.nativePromise!=='function')return;
-  const call=function(method,opts){ try{ const p=cap.nativePromise('Haptics',method,opts||{}); if(p&&p.catch)p.catch(function(){}); }catch(e){} };
-  const H={ impact:function(o){ call('impact',o); }, notification:function(o){ call('notification',o); } };
-  const later=function(ms,f){ setTimeout(function(){ try{ f(); }catch(e){} },ms); };
+  const call=function(plugin,method,opts){ try{ const p=cap.nativePromise(plugin,method,opts||{}); if(p&&p.catch)p.catch(function(){}); }catch(e){} };
+  // soft: barely there (a pick, a tab, a card settling, the Agent replied)
+  // click: you did something (added, sent, deleted, picked up, planned for today)
+  // confirm: you finished something (ticked off, deck cleared)
+  const FEEL={ tap:'soft', tick:'soft', tab:'soft', snap:'soft', undo:'soft', answer:'soft', tmrw:'soft',
+    add:'click', send:'click', grab:'click', delete:'click', today:'click', shake:'click',
+    check:'confirm', complete:'confirm', done:'confirm' };
+  const feel=FEEL[kind]; if(!feel)return;
   try{
-    if(kind==='check')H.notification({type:'SUCCESS'});                            // ticked a task off
-    else if(kind==='add'||kind==='grab')H.impact({style:'MEDIUM'});               // new task; the tab bubble picked up (tab-drag.js)
-    else if(kind==='tap'||kind==='tick')H.impact({style:'LIGHT'});                // a small pick, mic on
-    else if(kind==='tab'){                                                        // changed tabs: the shortest, sharpest one
-      // Android: the phone's own tick (TickPlugin.java), the plugin's buzz is too long; iPhone: its picker tick
-      if(typeof cap.isPluginAvailable==='function'&&cap.isPluginAvailable('Tick')){ const p=cap.nativePromise('Tick','tick',{}); if(p&&p.catch)p.catch(function(){}); }
-      else if(typeof cap.getPlatform==='function'&&cap.getPlatform()==='ios'){ call('selectionStart'); call('selectionChanged'); call('selectionEnd'); }
-      else H.impact({style:'LIGHT'});
-    }
-    else if(kind==='delete')H.notification({type:'WARNING'});
-    else if(kind==='send'){ H.impact({style:'MEDIUM'}); later(90,function(){ H.impact({style:'LIGHT'}); }); } // to the Agent
-    else if(kind==='answer'){ H.impact({style:'LIGHT'}); later(140,function(){ H.impact({style:'LIGHT'}); }); } // the Agent replied
+    // Android: the effects the phone's maker tuned for its motor (TickPlugin.java); the Haptics plugin's timed buzzes are long and heavy
+    if(typeof cap.isPluginAvailable==='function'&&cap.isPluginAvailable('Tick'))call('Tick','tick',{kind:feel==='soft'?'tick':feel});
+    else if(feel==='soft'&&typeof cap.getPlatform==='function'&&cap.getPlatform()==='ios'){ call('Haptics','selectionStart'); call('Haptics','selectionChanged'); call('Haptics','selectionEnd'); } // iPhone: its picker tick
+    else call('Haptics','impact',{style:feel==='confirm'?'MEDIUM':'LIGHT'});
   }catch(e){}
 }
