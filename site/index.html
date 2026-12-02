@@ -650,7 +650,8 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
     try { sessionStorage.setItem('poster', poster); } catch (e) {}
   }
   // The short survey: only for a fresh scan of a poster's code, once per tab. Each answer is one more tick on that
-  // answer's tally ('survey:<answer>'), nothing else; skipping counts 'survey:skip'. Typing the address shows nothing.
+  // answer's tally under the poster scanned ('survey:<poster>:<answer>'), nothing else; skipping counts
+  // 'survey:<poster>:skip'. Typing the address shows nothing.
   if (poster && poster !== seen) showSurvey();
   if (!poster) poster = seen;
   function showSurvey() {
@@ -675,7 +676,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
       document.removeEventListener('keydown', onKey);
       if (goDownload) { var d = document.getElementById('download'); if (d) d.scrollIntoView(); }
     }
-    function onKey(e) { if (e.key === 'Escape') { if (!answered) count('survey:skip'); close(); } }
+    function onKey(e) { if (e.key === 'Escape') { if (!answered) count('survey:' + poster + ':skip'); close(); } }
     function render() {
       opts.textContent = '';
       if (i >= QS.length) {
@@ -697,7 +698,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
         var b = document.createElement('button');
         b.type = 'button'; b.textContent = pair[1];
         b.onclick = function () {
-          count('survey:' + pair[0]);
+          count('survey:' + poster + ':' + pair[0]);
           answered++;
           if (pair[0] === 'try-now') goDownload = true;
           i++;
@@ -706,7 +707,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
         opts.appendChild(b);
       });
     }
-    skip.onclick = function () { if (!answered) count('survey:skip'); close(); };
+    skip.onclick = function () { if (!answered) count('survey:' + poster + ':skip'); close(); };
     document.addEventListener('keydown', onKey);
     render();
     box.hidden = false;

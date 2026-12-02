@@ -22,10 +22,13 @@ select split_part(event, ':', 2) as poster,
  group by 1
  order by scans desc nulls last;
 
--- The survey a poster's code opens (site/index.html): how many picked each answer. help-* is what they want
--- help with, now-* where their to-dos live now, try-* whether they'll try it; skip is closed without answering.
-select split_part(event, ':', 2) as answer, sum(n) as total
+-- The survey a poster's code opens (site/index.html): how many picked each answer, per poster. help-* is what
+-- they want help with, now-* where their to-dos live now, try-* whether they'll try it; skip is closed without
+-- answering. Answers from before 2026-12-04 have no poster and show as "(none)".
+select case when event like 'survey:%:%' then split_part(event, ':', 2) else '(none)' end as poster,
+       case when event like 'survey:%:%' then split_part(event, ':', 3) else split_part(event, ':', 2) end as answer,
+       sum(n) as total
   from public.site_counts
  where day >= current_date - 30 and event like 'survey:%'
- group by 1
- order by 1;
+ group by 1, 2
+ order by 1, 2;
