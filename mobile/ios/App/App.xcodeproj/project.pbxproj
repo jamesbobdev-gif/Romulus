@@ -33,6 +33,11 @@
 		A7C0DE000000000000000019 /* WidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000009 /* WidgetShared.swift */; };
 		A7C0DE00000000000000001A /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A7C0DE00000000000000000D /* PrivacyInfo.xcprivacy */; };
 		A7C0DE00000000000000001B /* RomulusWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A7C0DE00000000000000000E /* RomulusWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A7C0DE0000000000000000C1 /* PushPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE0000000000000000B1 /* PushPlugin.swift */; };
+		A7C0DE0000000000000000C2 /* PushShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE0000000000000000B2 /* PushShared.swift */; };
+		A7C0DE0000000000000000C3 /* PushShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE0000000000000000B2 /* PushShared.swift */; };
+		A7C0DE0000000000000000C4 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE0000000000000000B3 /* NotificationService.swift */; };
+		A7C0DE0000000000000000C5 /* RomulusPush.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A7C0DE0000000000000000B6 /* RomulusPush.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -66,6 +71,12 @@
 		A7C0DE00000000000000000C /* RomulusWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RomulusWidgets.entitlements; sourceTree = "<group>"; };
 		A7C0DE00000000000000000D /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A7C0DE00000000000000000E /* RomulusWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RomulusWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A7C0DE0000000000000000B1 /* PushPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushPlugin.swift; sourceTree = "<group>"; };
+		A7C0DE0000000000000000B2 /* PushShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushShared.swift; sourceTree = "<group>"; };
+		A7C0DE0000000000000000B3 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
+		A7C0DE0000000000000000B4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A7C0DE0000000000000000B5 /* RomulusPush.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RomulusPush.entitlements; sourceTree = "<group>"; };
+		A7C0DE0000000000000000B6 /* RomulusPush.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RomulusPush.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXContainerItemProxy section */
@@ -75,6 +86,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = A7C0DE000000000000000022;
 			remoteInfo = RomulusWidgets;
+		};
+		A7C0DE0000000000000000D9 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A7C0DE0000000000000000D2;
+			remoteInfo = RomulusPush;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -86,6 +104,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				A7C0DE00000000000000001B /* RomulusWidgets.appex in Embed Foundation Extensions */,
+				A7C0DE0000000000000000C5 /* RomulusPush.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -108,6 +127,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A7C0DE0000000000000000D7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -118,6 +144,7 @@
 				504EC3061FED79650016851F /* App */,
 				A7C0DE000000000000000027 /* Shared */,
 				A7C0DE000000000000000026 /* RomulusWidgets */,
+				A7C0DE0000000000000000D1 /* RomulusPush */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -127,6 +154,7 @@
 			children = (
 				504EC3041FED79650016851F /* App.app */,
 				A7C0DE00000000000000000E /* RomulusWidgets.appex */,
+				A7C0DE0000000000000000B6 /* RomulusPush.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -154,6 +182,7 @@
 				A7C0DE000000000000000006 /* WidgetDataPlugin.swift */,
 				A7C0DE000000000000000028 /* AiKeysPlugin.swift */,
 				A7C0DE000000000000000029 /* TickPlugin.swift */,
+				A7C0DE0000000000000000B1 /* PushPlugin.swift */,
 				A7C0DE000000000000000007 /* PrivacyInfo.xcprivacy */,
 				A7C0DE000000000000000008 /* oauth_clients.json */,
 			);
@@ -164,6 +193,7 @@
 			isa = PBXGroup;
 			children = (
 				A7C0DE000000000000000009 /* WidgetShared.swift */,
+				A7C0DE0000000000000000B2 /* PushShared.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -177,6 +207,16 @@
 				A7C0DE00000000000000000D /* PrivacyInfo.xcprivacy */,
 			);
 			path = RomulusWidgets;
+			sourceTree = "<group>";
+		};
+		A7C0DE0000000000000000D1 /* RomulusPush */ = {
+			isa = PBXGroup;
+			children = (
+				A7C0DE0000000000000000B3 /* NotificationService.swift */,
+				A7C0DE0000000000000000B4 /* Info.plist */,
+				A7C0DE0000000000000000B5 /* RomulusPush.entitlements */,
+			);
+			path = RomulusPush;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -195,6 +235,7 @@
 			);
 			dependencies = (
 				A7C0DE000000000000000021 /* PBXTargetDependency */,
+				A7C0DE0000000000000000DA /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -219,6 +260,23 @@
 			name = RomulusWidgets;
 			productName = RomulusWidgets;
 			productReference = A7C0DE00000000000000000E /* RomulusWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		A7C0DE0000000000000000D2 /* RomulusPush */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A7C0DE0000000000000000D5 /* Build configuration list for PBXNativeTarget "RomulusPush" */;
+			buildPhases = (
+				A7C0DE0000000000000000D6 /* Sources */,
+				A7C0DE0000000000000000D7 /* Frameworks */,
+				A7C0DE0000000000000000D8 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RomulusPush;
+			productName = RomulusPush;
+			productReference = A7C0DE0000000000000000B6 /* RomulusPush.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -246,6 +304,9 @@
 					A7C0DE000000000000000022 = {
 						CreatedOnToolsVersion = 16.0;
 					};
+					A7C0DE0000000000000000D2 = {
+						CreatedOnToolsVersion = 16.0;
+					};
 				};
 			};
 			buildConfigurationList = 504EC2FF1FED79650016851F /* Build configuration list for PBXProject "App" */;
@@ -266,6 +327,7 @@
 			targets = (
 				504EC3031FED79650016851F /* App */,
 				A7C0DE000000000000000022 /* RomulusWidgets */,
+				A7C0DE0000000000000000D2 /* RomulusPush */,
 			);
 		};
 /* End PBXProject section */
@@ -294,6 +356,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A7C0DE0000000000000000D8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -311,6 +380,8 @@
 				A7C0DE000000000000000014 /* in Sources */,
 				A7C0DE000000000000000030 /* AiKeysPlugin.swift in Sources */,
 				A7C0DE000000000000000031 /* TickPlugin.swift in Sources */,
+				A7C0DE0000000000000000C1 /* PushPlugin.swift in Sources */,
+				A7C0DE0000000000000000C2 /* PushShared.swift in Sources */,
 				A7C0DE000000000000000015 /* in Sources */,
 				9A0C0001000000000000A001 /* HealthPlugin.swift in Sources */,
 				9A0C0001000000000000A003 /* RomulusViewController.swift in Sources */,
@@ -326,6 +397,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A7C0DE0000000000000000D6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7C0DE0000000000000000C4 /* NotificationService.swift in Sources */,
+				A7C0DE0000000000000000C3 /* PushShared.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -333,6 +413,11 @@
 			isa = PBXTargetDependency;
 			target = A7C0DE000000000000000022 /* RomulusWidgets */;
 			targetProxy = A7C0DE000000000000000020 /* PBXContainerItemProxy */;
+		};
+		A7C0DE0000000000000000DA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A7C0DE0000000000000000D2 /* RomulusPush */;
+			targetProxy = A7C0DE0000000000000000D9 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -557,6 +642,52 @@
 			};
 			name = Release;
 		};
+		A7C0DE0000000000000000D3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = RomulusPush/RomulusPush.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = RomulusPush/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jartro.tasks.push;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A7C0DE0000000000000000D4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = RomulusPush/RomulusPush.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = RomulusPush/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jartro.tasks.push;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -583,6 +714,15 @@
 			buildConfigurations = (
 				A7C0DE000000000000000023 /* Debug */,
 				A7C0DE000000000000000024 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A7C0DE0000000000000000D5 /* Build configuration list for PBXNativeTarget "RomulusPush" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A7C0DE0000000000000000D3 /* Debug */,
+				A7C0DE0000000000000000D4 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -8,6 +8,9 @@
 	<array>
 		<string>group.com.jartro.tasks</string>
 	</array>
+	<!-- the Agent's notifications (PushPlugin.swift); the App Store export turns this into production -->
+	<key>aps-environment</key>
+	<string>development</string>
 	<key>com.apple.developer.healthkit</key>
 	<true/>
 	<key>com.apple.developer.healthkit.access</key>

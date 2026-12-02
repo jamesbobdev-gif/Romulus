@@ -1,14 +1,15 @@
 /* Phone notifications when the Agent needs you or has finished, with the answer typed right in the notification.
    Three jobs, all on the lists' own Supabase project:
    - The computer that ran a task sends the notification (supabase/functions/push hands it to Firebase).
-   - The phone app registers its Firebase token and hands the Android side what it needs to show a
-     notification and send a reply back while the app is closed (Push*.java, through the Push plugin).
+   - The phone app registers its push token (Firebase on Android, Apple's on iPhone) and hands the native side
+     what it needs to show a notification and send a reply back while the app is closed (Push*.java on Android;
+     PushPlugin.swift, PushShared.swift and the RomulusPush extension on iPhone, through the Push plugin).
    - Any device with the lists open takes the replies typed into notifications and puts them on their tasks,
      the same as a reply typed in the app. So a reply is acted on as soon as a computer that runs the Agent is on.
    The task's title and note, and a reply's words, are sealed on the device with a key made from the sync key
    (HKDF-SHA256, salt 'romulus-push-v1', then AES-256-GCM: {iv, ct} in base64, the tag at the end of ct), so the
-   server and Firebase only carry ciphertext (supabase/migrations/20261125_push.sql). Push.java opens and seals
-   the same way. The account is named by the lists' row key, never the sync key.
+   server, Firebase and Apple only carry ciphertext (supabase/migrations/20261125_push.sql). Push.java and
+   PushShared.swift open and seal the same way. The account is named by the lists' row key, never the sync key.
    A project without the push function or the migration answers 404: this then stays quiet until the next start.
    Loads after agent-results.js, so its answer is on the task before this looks at it. */
 'use strict';
@@ -142,8 +143,9 @@ if(typeof document!=='undefined'){
     try{
       const account=await pushAccount(p);
       const r=await call('register',{key:pushB64(await pushKeyOf(p)),url:p.url.replace(/\/+$/,''),apikey:p.key,account:account});
-      if(!r||!r.token)return; // this build has no Firebase project, or Google Play services are missing
-      if(await syncRpc(p,'push_register',{p_row_key:account,p_token:r.token,p_platform:'android'})===true)pushState.registered=true;
+      if(!r||!r.token)return; // this build has no Firebase project or push entitlement, or Google Play services are missing
+      const platform=window.Capacitor&&typeof window.Capacitor.getPlatform==='function'&&window.Capacitor.getPlatform()==='ios'?'ios':'android';
+      if(await syncRpc(p,'push_register',{p_row_key:account,p_token:r.token,p_platform:platform})===true)pushState.registered=true;
     }catch(e){}
   };
   // replies the phone couldn't send (no connection when he typed them): put on their tasks here
