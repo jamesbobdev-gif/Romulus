@@ -40,7 +40,7 @@ that says what it does; read that first, then this for how the pieces fit and th
 | A browser for scheduled runs with every device off (rented by the minute, logged-out page reading only; the guards run in the function and have no yes) | none | `supabase/functions/cloud-agent` `server-browser.mjs` (plain JavaScript so `test/server-browser.test.js` can load it; its page functions and guard words are copied from `phone-browser.js` and the test holds them equal), `askWithBrowser` in `index.ts`, `supabase/migrations/20261203_cloud_agent_server_browser.sql`, the `BROWSER_API_KEY` secret |
 | Message Romulus from Telegram, Discord, Slack, WhatsApp or iMessage (Mac) | `chat-apps.js` | `main/chat-apps.js`, `agent/chat-apps.js`, `supabase/functions/whatsapp`, `supabase/migrations/20261201_whatsapp.sql` |
 | Phone notifications, reply in the notification | `push.js` | `supabase/functions/push`, `supabase/migrations/20261125_push.sql`, `mobile/android` `Push*.java` |
-| Updates | `update-desktop.js` | `main/updater.js`, `mobile/update-phone.js`, `scripts/release.js` |
+| Updates | `update-desktop.js`, `whats-new.js` (patch notes once after an update; `release-notes-data.js` is generated) | `main/updater.js`, `mobile/update-phone.js`, `scripts/release.js`, `scripts/release-notes.js` (notes from the commits) |
 
 ## Rules for the page scripts
 

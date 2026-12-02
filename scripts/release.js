@@ -28,6 +28,8 @@ pkg.version = process.argv[2] || bump(pkg.version);
 if (!/^\d+\.\d+\.\d+$/.test(pkg.version)) { console.error('Not a version: ' + JSON.stringify(pkg.version) + ' (use 1.2.3)'); process.exit(1); }
 fs.writeFileSync(pkgFile, JSON.stringify(pkg, null, 2) + '\n');
 console.log('Releasing ' + pkg.version);
+// "What's new" in the app: the commits since the last version commit, baked into this build
+try { require('./release-notes').write(pkg.version); } catch (e) { console.log('patch notes not written: ' + e.message); }
 
 // the public repo's README (install steps, what the repo is) travels with each release
 try { require('./releases-readme').syncReadme(); } catch (e) { console.log('releases README not updated: ' + e.message); }
