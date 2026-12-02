@@ -4,7 +4,8 @@
    To do list, then the Finance tab) and films it:
    every repaint of the window at up to 30 a second goes into scripts/demo/frames/, with how long it stayed up.
    ffmpeg joins them into demo.mp4 (30 fps) and demo.gif (25 fps) in docs/images/ and site/img/.
-   `npm run demo` (needs `ffmpeg` on the PATH). The window is drawn off screen, so nothing shows while it records.
+   `npm run demo` (needs `ffmpeg` on the PATH). `npm run demo:phone` films it at a phone's size instead (390 by 780,
+   drawn at twice that for sharp text) as demo-phone.mp4, the one the website shows on a phone. The window is drawn off screen, so nothing shows while it records.
    The page's data is all made up: scripts/demo/demo-bridge.js; the food pictures load from Wikimedia Commons. */
 'use strict';
 const { app, BrowserWindow } = require('electron');
@@ -20,7 +21,12 @@ app.setPath('sessionData', app.getPath('userData'));
 const BUILD = path.join(__dirname, 'build');
 const FRAMES = path.join(__dirname, 'frames');
 const OUTS = [path.join(ROOT, 'docs', 'images'), path.join(ROOT, 'site', 'img')];
-const W = 680, H = 860, FPS = 30, GIF_FPS = 25;
+const PHONE = process.argv.includes('--phone');
+// the film's size. A phone's page is 390 by 780, drawn at twice the pixels (SCALE): a window that size zoomed
+// instead would be cut to the screen's height
+const SCALE = PHONE ? 2 : 1;
+const W = PHONE ? 780 : 680, H = PHONE ? 1560 : 860, FPS = 30, GIF_FPS = 25;
+const MP4 = PHONE ? 'demo-phone.mp4' : 'demo.mp4';
 const TODO = 'Remind me to renew my passport on Friday';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -31,7 +37,7 @@ async function main() {
   fs.rmSync(FRAMES, { recursive: true, force: true });
   fs.mkdirSync(FRAMES, { recursive: true });
   // off screen: works with no display, and behind other windows
-  const win = new BrowserWindow({ width: W, height: H, useContentSize: true, resizable: false, show: false, backgroundColor: '#FBFBFA', title: 'Romulus demo', webPreferences: { contextIsolation: true, sandbox: true, offscreen: true, backgroundThrottling: false } });
+  const win = new BrowserWindow({ width: W / SCALE, height: H / SCALE, useContentSize: true, resizable: false, show: false, backgroundColor: '#FBFBFA', title: 'Romulus demo', webPreferences: { contextIsolation: true, sandbox: true, offscreen: { deviceScaleFactor: SCALE }, backgroundThrottling: false } });
   win.webContents.setFrameRate(FPS);
   let painted = false;
   win.webContents.on('paint', (_e, _dirty, img) => {
@@ -188,15 +194,15 @@ function assemble(end) {
   fs.writeFileSync(path.join(FRAMES, 'frames.txt'), list);
   const opts = { cwd: FRAMES, stdio: 'inherit' };
   const ff = (args, what) => { const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', 'frames.txt'].concat(args), opts); if (r.status !== 0) throw new Error('ffmpeg could not write ' + what + ' (is it on the PATH?)'); };
-  ff(['-vf', 'fps=' + FPS + ',scale=' + W + ':-2:flags=lanczos', '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', 'demo.mp4'], 'demo.mp4');
-  ff(['-vf', 'fps=' + GIF_FPS + ',scale=' + W + ':-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=192:stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle', '-loop', '0', 'demo.gif'], 'demo.gif');
-  for (const dir of OUTS) {
+  ff(['-vf', 'fps=' + FPS + ',scale=' + W + ':-2:flags=lanczos', '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', MP4], MP4);
+  if (!PHONE) ff(['-vf', 'fps=' + GIF_FPS + ',scale=' + W + ':-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=192:stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle', '-loop', '0', 'demo.gif'], 'demo.gif');
+  for (const dir of PHONE ? OUTS.slice(1) : OUTS) { // the phone film is for the website only
     fs.mkdirSync(dir, { recursive: true });
-    for (const f of ['demo.gif', 'demo.mp4']) fs.copyFileSync(path.join(FRAMES, f), path.join(dir, f));
+    for (const f of PHONE ? [MP4] : ['demo.gif', 'demo.mp4']) fs.copyFileSync(path.join(FRAMES, f), path.join(dir, f));
   }
   const kb = (f) => Math.round(fs.statSync(path.join(FRAMES, f)).size / 1024) + ' KB';
   console.log(frames.length + ' repaints, ' + Math.round((end - frames[0].at) / 1000) + ' s');
-  console.log('demo.mp4 (' + FPS + ' fps): ' + kb('demo.mp4') + ', demo.gif (' + GIF_FPS + ' fps): ' + kb('demo.gif') + ' → ' + OUTS.join(', '));
+  console.log(MP4 + ' (' + FPS + ' fps): ' + kb(MP4) + (PHONE ? '' : ', demo.gif (' + GIF_FPS + ' fps): ' + kb('demo.gif')) + ' → ' + (PHONE ? OUTS.slice(1) : OUTS).join(', '));
 }
 
 app.whenReady().then(main).then(() => app.exit(0)).catch((e) => { console.error(e); app.exit(1); });
