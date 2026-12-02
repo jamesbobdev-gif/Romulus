@@ -1,6 +1,13 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.162",
+  "notes": [
+   "Product Hunt listing and gallery images",
+   "Calendar tab like Notion Calendar"
+  ]
+ },
+ {
   "version": "1.3.161",
   "notes": [
    "Home: answer a message now"
@@ -114,12 +121,6 @@ window.ROMULUS_NOTES=[
   "version": "1.3.143",
   "notes": [
    "Health: three pages"
-  ]
- },
- {
-  "version": "1.3.142",
-  "notes": [
-   "Finance: five pages and fewer cards"
   ]
  }
 ];
