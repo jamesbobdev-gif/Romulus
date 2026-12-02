@@ -263,8 +263,13 @@ if (typeof document !== 'undefined') {
     [['split', 'Health, email and notes: my own model only. The rest: the quickest AI'], ['local', 'Everything: my own model only'], ['cloud', 'Everything: the quickest AI']]
       .forEach(function (o) { const x = document.createElement('option'); x.value = o[0]; x.textContent = o[1]; sel.appendChild(x); });
     sel.value = window.homeSrcModeNow();
-    sel.addEventListener('change', function () { try { localStorage.setItem(HOME_SRC_MODE_KEY, sel.value); } catch (e) {} if (typeof schedulePush === 'function') schedulePush(); });
+    // the one choice that lets health, email and notes leave his own computers: say so plainly while it is picked
+    const warn = el('p', 'settings-hint', 'Your health, email and notes can now go to a cloud AI.');
+    warn.style.color = 'var(--danger, #c0392b)';
+    const showWarn = function () { warn.hidden = sel.value !== 'cloud'; };
+    sel.addEventListener('change', function () { try { localStorage.setItem(HOME_SRC_MODE_KEY, sel.value); } catch (e) {} showWarn(); if (typeof schedulePush === 'function') schedulePush(); });
     const row = el('div', 'settings-row'); row.appendChild(sel); sec.appendChild(row);
+    showWarn(); sec.appendChild(warn);
     sec.appendChild(el('p', 'settings-hint', 'Your own model is the one on your computer or mini PC (Settings, Local model). It is slower, and a question for it waits until that computer is on.'));
   };
 }
