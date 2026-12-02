@@ -13,7 +13,9 @@
    where it sits. The bar's pill moves between the two tabs as far as the finger has gone.
    Drawing the next page takes a moment, and nothing can move until it is there. So a page is copied as it is left
    (tab-ghost.js), and a drag back towards it brings the copy in at once, the real page taking its place when it
-   lands. A page not yet left since the app opened has no copy, and waits that moment the first time. */
+   lands. A page not yet left since the app opened has no copy, and waits that moment the first time.
+   With the phone's animations turned off the two pages still ride under a finger; when it lifts they are put
+   where they are going at once. A tap or a scroll then changes the tab with no move at all. */
 'use strict';
 
 const TAB_SLIDE_PAGES='main>.composer,main>[id$="View"]'; // what changes from tab to tab, so what moves
@@ -58,6 +60,10 @@ if (typeof document !== 'undefined') (function(){
   let s=null, passing=false;      // s: the two-page slide under way; passing: a tab click of our own, let through
   let gh=null;                    // the slide under way that a copy of the next page is riding in on
   function calm(){ return typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion:reduce)').matches; }
+  // with the phone's animations off the two pages still ride under a finger (that is the finger's move, not one of
+  // ours); it is only once it lifts that they are put where they are going at once, with no glide
+  function settleMs(left){ return calm()?0:tabSlideSettleMs(left); }
+  function rides(){ return VT&&!document.hidden; }
   function shown(){ return [].filter.call(document.querySelectorAll(TAB_SLIDE_PAGES),function(n){ return !n.hidden; }); }
   function tabBtns(){ return [].filter.call(document.querySelectorAll('.tabs .tab'),function(b){ return !b.hidden&&!b.classList.contains('tab-off'); }); }
   function fade(x){ return Math.max(.3,1-Math.abs(x)/Math.max(1,innerWidth)*1.1); }
@@ -169,7 +175,7 @@ if (typeof document !== 'undefined') (function(){
   }
   // let go: the rest of the way across, or back to where it started
   function settle(me){
-    const W=me.W, d=me.dir, yes=me.end.commit, held=me.anims, ms=tabSlideSettleMs(yes?1-me.p:me.p);
+    const W=me.W, d=me.dir, yes=me.end.commit, held=me.anims, ms=settleMs(yes?1-me.p:me.p);
     const a=run(me,'out',-d*W*me.p,yes?-d*W:0,ms,SETTLE), b=run(me,'in',d*W*(1-me.p),yes?0:d*W,ms,SETTLE);
     me.anims=a.concat(b); held.forEach(function(h){ try{ h.cancel(); }catch(e){} });
     me.anims=runBox(me,me.p,yes?1:0,ms,SETTLE).concat(me.anims); // the pages last: after() waits on the last one
@@ -251,7 +257,7 @@ if (typeof document !== 'undefined') (function(){
   // start it, if there is a copy of the page that way. Null when there isn't: the two pictures are made instead
   function ghBegin(dir,btn,pane){
     const from=activeBtn(), to=btn||from;
-    if(!from||calm()||typeof tabGhostShow!=='function'||state.activeTab==='finance'||to.id==='tabFinance')return null;
+    if(!from||typeof tabGhostShow!=='function'||state.activeTab==='finance'||to.id==='tabFinance')return null;
     const key=keyOf(to,pane), g=tabGhostShow(key,stays(pane)); if(!g)return null;
     const me=gh={ghost:true,dir:dir,btn:to,from:from,pane:pane||'',key:key,frame:g.frame,y:g.y,W:innerWidth,p:0,end:null,dead:false,anims:[],
       els:movers(pane),foot:homeChat()?document.querySelector('.home-foot'):null};
@@ -264,7 +270,7 @@ if (typeof document !== 'undefined') (function(){
   // let go: the rest of the way, then the real tab under the copy; or back, and nothing has changed
   function ghRelease(me,yes){
     me.end={commit:yes};
-    const W=me.W, d=me.dir, ms=tabSlideSettleMs(yes?1-me.p:me.p), a=-d*W*me.p, b=yes?-d*W:0, o={duration:ms,easing:SETTLE,fill:'forwards'};
+    const W=me.W, d=me.dir, ms=settleMs(yes?1-me.p:me.p), a=-d*W*me.p, b=yes?-d*W:0, o={duration:ms,easing:SETTLE,fill:'forwards'};
     me.anims=me.foot?[me.foot.animate([{opacity:boxAt('out',me.p)},{opacity:boxAt('out',yes?1:0)}],o)]:[];
     me.els.forEach(function(n){ me.anims.push(n.animate([{transform:px(a)},{transform:px(b)}],o)); });
     me.anims.push(me.frame.animate([{transform:px(d*W+a)},{transform:px(d*W+b)}],o));
@@ -279,7 +285,7 @@ if (typeof document !== 'undefined') (function(){
     if(me.end&&me.end.commit){
       keepNow(); // the page being left, for the way back (back in its place first, or the copy would be of it pushed aside)
       if(me.pane)homePane(me.pane); else open(me.btn);
-      if(homeChat()){ const f=document.querySelector('.home-foot'); if(f)f.animate([{opacity:0},{opacity:1}],{duration:140,easing:'ease-out'}); } // its message box wasn't on the copy
+      if(homeChat()){ const f=document.querySelector('.home-foot'); if(f&&!calm())f.animate([{opacity:0},{opacity:1}],{duration:140,easing:'ease-out'}); } // its message box wasn't on the copy
       else window.scrollTo(0,me.y); // as far down as the copy shows it; the chat keeps to its newest message
     }
     tabGhostHide(me.key); pillFree();
@@ -344,11 +350,11 @@ if (typeof document !== 'undefined') (function(){
         const dir=dx<0?1:-1, chat=homeChat(), pane=chat?(dir===1?'dash':''):(homeLists()&&dir===-1?'chat':''); // the other side of Home, when that is what lies this way
         // up and down scrolls; in the chat a drag to the right is a reply to that message (home.js); and where the two
         // sides of Home can't ride together, home.js changes them over itself when the finger lifts
-        if((chat&&!pane)||(pane&&!smooth())){ drop(); return; }
+        if((chat&&!pane)||(pane&&!rides())){ drop(); return; }
         t.on=true; t.dir=dir; stopAnims();
         const btn=pane?null:target(dir);
         if(pane)t.s=ghBegin(dir,null,pane)||begin(dir,null,true,false,pane);
-        else if(btn&&smooth()&&state.activeTab!=='finance')t.s=ghBegin(dir,btn,'')||begin(dir,btn,true); // leaving Finance closes it, so that waits for the finger to lift
+        else if(btn&&rides()&&state.activeTab!=='finance')t.s=ghBegin(dir,btn,'')||begin(dir,btn,true); // leaving Finance closes it, so that waits for the finger to lift
       }
       if(t.s){ t.s.p=Math.max(0,Math.min(1,-dx*t.dir/t.s.W)); if(t.s.ghost){ if(!t.s.dead)ghPut(t.s); } else if(t.s.ready&&!t.s.dead)scrub(t.s); }
       else drag(dx);
