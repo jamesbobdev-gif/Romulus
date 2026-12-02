@@ -31,17 +31,24 @@ console.log('Releasing ' + pkg.version);
 
 // the public repo's README (install steps, what the repo is) travels with each release
 try { require('./releases-readme').syncReadme(); } catch (e) { console.log('releases README not updated: ' + e.message); }
-run('npx electron-builder --win --publish always', { stdio: 'inherit', env: Object.assign({}, process.env, { GH_TOKEN: token }) });
-// installed copies find the new version only through latest.yml; v1.0.4 went out without it, so check, and
-// attach this build's own copy if electron-builder didn't
+// electron-builder only builds; this script makes the release and attaches the files. electron-builder finds an
+// existing release by reading the first 30 of the releases list, and every release there has the same date (its
+// tags all point to one commit), so it stopped finding new ones (v1.3.135 on) and failed trying to create them again.
+run('npx electron-builder --win --publish never', { stdio: 'inherit' });
 const tag = 'v' + pkg.version;
-const assets = run(`gh release view ${tag} --repo ${owner}/${repo} --json assets --jq ".assets[].name"`).split(/\r?\n/);
-if (!assets.includes('latest.yml')) {
-  const yml = path.join(root, 'dist', 'latest.yml');
-  if (!fs.readFileSync(yml, 'utf8').includes(`version: ${pkg.version}`)) { console.error(`dist/latest.yml is not for ${pkg.version}; the release has no latest.yml, so installed copies won't update`); process.exit(1); }
-  run(`gh release upload ${tag} "${yml}" --repo ${owner}/${repo}`, { stdio: 'inherit' });
-  console.log('latest.yml was missing from the release: attached');
+const dist = path.join(root, 'dist');
+// installed copies find the new version only through latest.yml (v1.0.4 went out without it): it must be this build's
+const yml = path.join(dist, 'latest.yml');
+if (!fs.existsSync(yml) || !fs.readFileSync(yml, 'utf8').includes(`version: ${pkg.version}`)) { console.error(`dist/latest.yml is not for ${pkg.version}; nothing published`); process.exit(1); }
+const files = [`Romulus-Setup-${pkg.version}.exe`, `Romulus-Setup-${pkg.version}.exe.blockmap`, 'latest.yml'].map((f) => path.join(dist, f));
+const absent = files.filter((f) => !fs.existsSync(f));
+if (absent.length) { console.error('Not built: ' + absent.map((f) => path.basename(f)).join(', ') + '; nothing published'); process.exit(1); }
+const gh = { stdio: 'inherit', env: Object.assign({}, process.env, { GH_TOKEN: token }) };
+// the tag's release workflow may already have made it (it makes the release before building)
+try { run(`gh release view ${tag} --repo ${owner}/${repo}`, { stdio: 'ignore' }); } catch (e) {
+  run(`gh release create ${tag} --repo ${owner}/${repo} --title ${pkg.version} --notes ""`, gh);
 }
+run(`gh release upload ${tag} ${files.map((f) => '"' + f + '"').join(' ')} --repo ${owner}/${repo} --clobber`, gh);
 // the release page: say which file to download (GitHub adds source archives of its own that hold only the README)
 try { require('./releases-readme').writeNotes(pkg.version); } catch (e) { console.log('release notes not written: ' + e.message); }
 console.log(`Done: ${pkg.version} is on https://github.com/${owner}/${repo}/releases — Windows copies update within a few hours.`);
