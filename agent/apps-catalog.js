@@ -5,7 +5,7 @@
      match   the words in a task that mean this app (kept tight: a run with app tools has no web)
      final   every change in it waits for his yes (money, databases, and Zapier, which can reach anything)
      auth    'token': this one has no browser sign-in for new clients, he pastes a token made in the app
-   Every url here answered with a browser sign-in a new client can register for (checked 2026-11-25), bar the
+   Every url here answered with a browser sign-in a new client can register for (checked again 2026-12-01), bar the
    'token' ones. VIA_ZAPIER are apps with no such server yet: they are reached through Zapier once that is connected.
    No Electron here, so the tests can load it. */
 
@@ -36,7 +36,6 @@ const APPS = [
   { id: 'wix', name: 'Wix', url: 'https://mcp.wix.com/mcp', group: 'Design and sites', about: 'Sites and stores', match: word('wix') },
   { id: 'wordpress', name: 'WordPress.com', url: 'https://public-api.wordpress.com/wpcom/v2/mcp/v1', group: 'Design and sites', about: 'Posts and pages', match: /\bword ?press\b/i },
   // customers and money
-  { id: 'salesforce', name: 'Salesforce', url: 'https://api.salesforce.com/platform/mcp/v1-beta.2/platform/sobject-all', group: 'Customers and money', about: 'Records', match: word('salesforce'), final: true },
   { id: 'attio', name: 'Attio', url: 'https://mcp.attio.com/mcp', group: 'Customers and money', about: 'Contacts and deals', match: word('attio') },
   { id: 'close', name: 'Close', url: 'https://mcp.close.com/mcp', group: 'Customers and money', about: 'Leads and calls', match: /\bclose\.com\b|\bclose crm\b|\bin close\b/i },
   { id: 'intercom', name: 'Intercom', url: 'https://mcp.intercom.com/mcp', group: 'Customers and money', about: 'Customer conversations', match: word('intercom') },
@@ -56,7 +55,6 @@ const APPS = [
   { id: 'posthog', name: 'PostHog', url: 'https://mcp.posthog.com/mcp', group: 'Building', about: 'Product numbers', match: /\bpost ?hog\b/i },
   { id: 'huggingface', name: 'Hugging Face', url: 'https://huggingface.co/mcp', group: 'Building', about: 'Models and datasets', match: /\bhugging ?face\b/i },
   // other
-  { id: 'strava', name: 'Strava', url: 'https://mcp.strava.com/mcp', group: 'Other', about: 'Runs and rides', match: word('strava') },
   { id: 'bitly', name: 'Bitly', url: 'https://api-ssl.bitly.com/v4/mcp', group: 'Other', about: 'Short links', match: /\bbit\.?ly\b/i },
   { id: 'zapier', name: 'Zapier', url: 'https://mcp.zapier.com/api/mcp/mcp', group: 'Other', about: 'Reaches thousands of other apps you turn on at zapier.com', match: word('zapier'), final: true },
 ];
@@ -98,6 +96,9 @@ const VIA_ZAPIER = [
   { name: 'Telegram', match: word('telegram') },
   { name: 'WhatsApp', match: /\bwhats ?app\b/i },
   { name: 'Figma', match: word('figma') },
+  // these two have a server, but it turns away new apps (checked 2026-12-01)
+  { name: 'Salesforce', match: word('salesforce') },
+  { name: 'Strava', match: word('strava') },
 ];
 
 const byId = (id) => id === FOLDER.id ? FOLDER : APPS.find((a) => a.id === id) || null;

@@ -19,7 +19,7 @@
 'use strict';
 
 const SHARED_KEYS=['tasks.themeMode.v1','tasks.theme.v1','tasks.themes.v1','tabsOff','tabsTouched','tabsOrder',
-  'kitchen.week.v1','kitchen.week.slots.v1','kitchen.aims.v1','ebt.on','tasks.cloudAgent',
+  'kitchen.week.v1','kitchen.week.slots.v1','kitchen.aims.v1','ebt.on','tasks.cloudAgent','home.askMode.v1',
   // the EBT low-balance alert amount, and how he left the Finance tab looking (chart range, stock sort, the mix
   // and statement shown): choices, not money. Each is read when its card is drawn, so nothing has to redraw
   'ebt.low','finStockRange','finStockSort','finMixView','finStmt'];

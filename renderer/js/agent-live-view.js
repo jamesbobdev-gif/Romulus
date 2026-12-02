@@ -7,6 +7,7 @@
    once the browser has a real page up; ⤢ makes it big. */
 let liveView=null; // { box, img, ws, page, pages, meta, nextId, timer, touchedAt, host, forId, big }
 const liveHidden={}; // task id → he closed its embedded view: a button brings it back
+const liveAsked={}; // task id → on Home, he asked to see the local model's browser (it starts folded there)
 
 function liveViewAvailable(){ return !!(window.desktop&&window.desktop.livePages); }
 // Watch on a task: that task's own tabs only (agent/task-tabs.js), as its run left them. page: where the
@@ -72,9 +73,10 @@ function drawLupaStuck(show,human){
   if(inCard)box.appendChild(el('div','lupa-stuck-why','Its browser is open in the task below.'));
   else if(liveViewAvailable()&&!busyHere){
     const slot=el('div','live-slot lupa-stuck-live'); box.appendChild(slot);
-    if(liveHidden[key]){
+    if(liveHidden[key]||(home&&!liveAsked[key])){ // on Home it stays one small line until he asks for the browser
+      if(liveView&&liveView.src==='lupa'&&!liveView.big)closeLiveView();
       const b=el('button','btn-ghost agent-watch','◉ Show the browser');
-      b.addEventListener('click',function(){ delete liveHidden[key]; render(); });
+      b.addEventListener('click',function(){ delete liveHidden[key]; liveAsked[key]=true; render(); });
       slot.appendChild(b);
     } else openLiveView(slot,key,null,'lupa');
   } else if(liveView&&liveView.src==='lupa')closeLiveView();

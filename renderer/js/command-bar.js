@@ -73,7 +73,6 @@ function cmdCommands(){
   });
   out.push({label:'Settings',hint:'Open',words:'preferences options',run:function(){ setSettingsOpen(true); }});
   [['AI connections','agentGroup','aiSection','claude chatgpt gemini key model'],
-   ['Apps the Agent can use','agentGroup','appsSection','notion todoist zapier connect'],
    ['Who does Agent tasks','agentGroup','routingSection','routing lane'],
    ['Local model','agentGroup','localSection','mini pc'],
    ['Morning look-ahead','agentGroup','lookAheadSection','briefing'],
@@ -86,6 +85,7 @@ function cmdCommands(){
     const p=$(s[2]); if(!p||p.hidden)return;
     out.push({label:s[0],hint:'Settings',words:s[3],run:function(){ openSettingsAt(s[1],s[2]); }});
   });
+  if(window.openApps)out.push({label:'Apps the Agent can use',hint:'Open',words:'notion todoist zapier connect connectors',run:function(){ window.openApps(); }});
   [['light','Light'],['dark','Dark'],['system','Match the computer']].forEach(function(m){
     out.push({label:'Theme: '+m[1],hint:'Look',words:m[0]+' mode',run:function(){ setThemeMode(m[0]); }});
   });

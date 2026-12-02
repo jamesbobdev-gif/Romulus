@@ -47,11 +47,13 @@ function buildRow(t,canDrag){
   }
   let dueDiff=null;
   const today=formatDate(new Date());
+  // swiped to tomorrow's deck (swipe.js); with a due date it rides on the date chip instead of a second chip
+  const movedLater=!t.done&&t.plan&&t.plan>today;
   if(t.due){
     const info=dateInfo(t.due,t.dueTime);
     dueDiff=info.diff;
-    const dateBtn=el('button','chip date'+(info.cls?' '+info.cls:''),info.text);
-    dateBtn.title='View in calendar';
+    const dateBtn=el('button','chip date'+(info.cls?' '+info.cls:''),info.text+(movedLater?' · tmrw':''));
+    dateBtn.title=movedLater?'You swiped this to tomorrow. It comes back in tomorrow’s deck. Click to view in calendar':'View in calendar';
     dateBtn.addEventListener('click',function(e){
       e.stopPropagation();
       const p=t.due.split('-').map(Number);
@@ -67,6 +69,12 @@ function buildRow(t,canDrag){
   }
   if(workConfigured()&&taskWs(t)==='work'&&state.wsFilter!=='work'&&state.activeTab!=='work'){
     chips.appendChild(el('span','chip ws','work'));
+  }
+  // what Plan your day decided: picked for today, or pushed to tomorrow's deck. Worded as a decision, not a
+  // date, so it can't read as a second due date; and nothing when it would just repeat the due chip
+  if(!t.done&&t.plan){
+    if(t.plan===today&&t.planSet===today&&t.due!==today){ const c=el('span','chip plan','doing today'); c.title='You picked this for today'; chips.appendChild(c); }
+    else if(movedLater&&!t.due){ const c=el('span','chip plan later','moved to tomorrow'); c.title='You swiped this to tomorrow. It comes back in tomorrow’s deck'; chips.appendChild(c); }
   }
   if(taskWs(t)==='school'){
     if(state.activeTab!=='school')chips.appendChild(el('span','chip school','school'));
@@ -884,6 +892,7 @@ function fmenuDraw(box,tags,wsOn){
   box.appendChild(wrap);
 }
 function render(){
+  if(typeof updatePlanBtn==='function')updatePlanBtn(); // swipe.js: how many cards wait in Plan your day
   if(state.activeTab==='home'&&typeof renderHome==='function')renderHome(); // home.js: its thread and lists are drawn from the same tasks
   if(typeof drawSyncNudge==='function')drawSyncNudge(); // welcome.js: nothing syncing yet → recommend it
   if(typeof demoDraw==='function')demoDraw(); // demo.js: the example to-dos are on the list → say so

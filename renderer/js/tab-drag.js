@@ -1,4 +1,4 @@
-/* The phone tab bar's bubble: the pill behind the open tab slides to the tab you pick, and can be held and dragged along the bar.
+/* The tab bar's bubble, on a phone and a computer alike: the pill behind the open tab slides to the tab you pick, and can be held and dragged along the bar.
    One of the page scripts in renderer/js: they share one global scope and load in the order index.html lists them. */
 'use strict';
 
@@ -32,7 +32,6 @@ if(typeof document!=='undefined')(function(){
   const bar=document.querySelector('.tabs'); if(!bar)return;
   const bubble=document.createElement('span'); bubble.className='tab-bubble'; bubble.setAttribute('aria-hidden','true');
   bar.insertBefore(bubble,bar.firstChild);
-  const phone=window.matchMedia('(max-width:520px)'); // the same line styles.css draws the floating bar at
   const shown=function(){ return Array.prototype.filter.call(bar.querySelectorAll('.tab'),function(t){ return t.offsetWidth>0; }); };
   let drag=null, swallowUntil=0, follow=false; // follow: tab-slide.js has the bubble, part way between two tabs
 
@@ -40,7 +39,7 @@ if(typeof document!=='undefined')(function(){
   function place(jump){
     if(drag||follow)return;
     const act=bar.querySelector('.tab.active');
-    if(!phone.matches||!act||!act.offsetWidth){ if(bar.classList.contains('has-bubble'))bar.classList.remove('has-bubble'); return; }
+    if(!act||!act.offsetWidth){ if(bar.classList.contains('has-bubble'))bar.classList.remove('has-bubble'); return; }
     if(jump)bubble.style.transition='none';
     bubble.style.top=act.offsetTop+'px';
     bubble.style.width=act.offsetWidth+'px'; bubble.style.height=act.offsetHeight+'px';

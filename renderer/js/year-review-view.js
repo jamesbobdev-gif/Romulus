@@ -130,11 +130,11 @@ function drawReview(){
   const soFar=new Date(now).getFullYear()===y;
 
   const head=el('div','settings-head yr-head');
-  const back=el('button','settings-back','← Back'); back.addEventListener('click',closeReview);
+  const back=el('button','settings-back','← Back'); back.addEventListener('click',function(){ buzz('tap'); closeReview(); });
   head.appendChild(back);
   const h=el('h2',null,y+(soFar?' so far':' in review')); head.appendChild(h);
   if(s)head.appendChild(el('span','chip yr-sample','made-up data'));
-  const replay=el('button','settings-back yr-replay','Play it'); replay.addEventListener('click',yrStoryPlay); head.appendChild(replay);
+  const replay=el('button','settings-back yr-replay','Play it'); replay.addEventListener('click',function(){ buzz('tap'); yrStoryPlay(); }); head.appendChild(replay);
   p.appendChild(head);
 
   const t=tasksYear(tasks,log,y), a=agentYear(tasks,log,y), hr=hoursYear(hours,y);
@@ -308,10 +308,10 @@ function reviewBannerCheck(){
   b.hidden=hide;
   if(!hide)$('reviewBannerText').textContent='Your '+y+' in review is ready: what you got done, what the Agent did, your hours'+(finApi?' and your money':'')+'.';
 }
-$('reviewBannerOpen').addEventListener('click',function(){ openReview({}); });
+$('reviewBannerOpen').addEventListener('click',function(){ buzz('tap'); openReview({}); });
 $('reviewBannerLater').addEventListener('click',function(){ const y=reviewYearFor(Date.now()); try{ localStorage.setItem('review.seen.'+y,'1'); }catch(e){} reviewBannerCheck(); });
-$('reviewOpenBtn').addEventListener('click',function(){ openReview({}); });
-$('reviewSampleBtn').addEventListener('click',function(){ openReview({sample:true,year:reviewYearFor(Date.now())||new Date().getFullYear()}); });
+$('reviewOpenBtn').addEventListener('click',function(){ buzz('tap'); openReview({}); });
+$('reviewSampleBtn').addEventListener('click',function(){ buzz('tap'); openReview({sample:true,year:reviewYearFor(Date.now())||new Date().getFullYear()}); });
 $('reviewOpenBtn').textContent=reviewYearFor(Date.now())?'Open your '+reviewYearFor(Date.now()):'Your '+new Date().getFullYear()+' so far';
 document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&yr.open){ e.preventDefault(); closeReview(); } });
 setInterval(reviewBannerCheck,3600000); // the morning of January 1 with the app left open

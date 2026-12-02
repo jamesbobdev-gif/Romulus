@@ -16,10 +16,11 @@
 <body>
 <main>
   <header class="top">
-    <!-- every tab: the apps the Agent may use, at the top left (wiring.js) -->
+    <!-- every tab: the apps the Agent may use, at the top left (wiring.js); it opens their own page (apps.js) -->
     <button id="appsBtn" class="settings-btn" type="button" aria-label="Apps" title="Apps" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></svg></button>
     <h1>Romulus</h1>
     <div class="top-right">
+      <button class="plan-btn" id="planBtn" hidden>Plan today</button>
       <button class="mono stamp" id="stamp" title="Calendar view" aria-label="Open calendar view"></button>
       <button id="settingsBtn" class="settings-btn" aria-label="Settings" title="Settings"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     </div>
@@ -218,23 +219,8 @@
       </div>
       <div class="settings-sub" id="aiPhoneSection" hidden></div>
       <div class="settings-sub" id="cloudAgSection" hidden></div>
-      <!-- apps.js: the apps the Agent may use; each row signs in to that app in the browser -->
-      <div class="settings-sub" id="appsSection" hidden>
-        <h3 class="settings-subhead">Apps</h3>
-        <p class="settings-hint">Connect the apps you use, then name one in a task: “add this to Notion”, “what’s due in Todoist”. The Agent can look things up in a connected app. It asks before it changes anything, unless you let it for that app, and it always asks before it deletes, sends or pays.</p>
-        <input id="appsSearch" class="settings-inp" type="search" placeholder="Find an app" autocomplete="off">
-        <div id="appsList"></div>
-        <p class="settings-hint" id="appsZapier" style="margin-top:12px"></p>
-        <details class="apps-other">
-          <summary>Another app</summary>
-          <p class="settings-hint">An app that isn’t listed may have its own address for AI assistants (often called an MCP server). Paste it here.</p>
-          <input id="appsAddUrl" class="settings-inp" placeholder="https://…" autocomplete="off">
-          <input id="appsAddName" class="settings-inp" placeholder="What to call it, e.g. Acme" maxlength="40" autocomplete="off">
-          <input id="appsAddToken" class="settings-inp" type="password" placeholder="A token, only if the app gave you one" autocomplete="off">
-          <div class="settings-row"><button id="appsAddBtn" class="ghost mono">Add and sign in</button></div>
-        </details>
-        <span id="appsStatusLine" class="mono" style="font-size:11px;color:var(--muted)"></span>
-      </div>
+      <!-- home-sources.js: which AI may read what Home answers from -->
+      <div class="settings-sub" id="homeAskSection" hidden></div>
       <div class="settings-sub" id="agentBrowserSection" hidden>
         <h3 class="settings-subhead">The Agent’s browser</h3>
         <p class="settings-hint">Watch it work, or log in to sites.</p>
@@ -498,6 +484,35 @@
   <!-- Year in review (year-review-view.js): replaces the lists while open, like Settings -->
   <section id="reviewPanel" class="yr-panel" hidden></section>
 
+  <!-- Apps (apps.js): the apps the Agent may use, each row signing in to that app in the browser. Its own page like
+       Settings, opened by the button at the top left of Home; replaces the lists while open -->
+  <section id="appsPanel" hidden style="margin-top:16px">
+    <div class="settings-head">
+      <button id="appsBack" class="settings-back" aria-label="Back to tasks">← Back</button>
+      <h2>Apps</h2>
+    </div>
+    <div class="apps-bar">
+      <label class="apps-find"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="appsSearch" type="search" placeholder="Find an app" autocomplete="off"></label>
+      <div class="apps-seg" id="appsSeg" role="group" aria-label="Which apps to show">
+        <button type="button" data-show="all" class="on" aria-pressed="true">All</button>
+        <button type="button" data-show="on" aria-pressed="false">Connected</button>
+        <button type="button" data-show="off" aria-pressed="false">Not connected</button>
+      </div>
+    </div>
+    <p class="apps-intro">Connect an app, then name it in a task: “add this to Notion”. It asks before changing anything.</p>
+    <span id="appsStatusLine" class="apps-status" role="status"></span>
+    <div id="appsList"></div>
+    <p class="apps-intro" id="appsZapier" style="margin-top:22px"></p>
+    <details class="apps-other">
+      <summary>Another app</summary>
+      <p class="settings-hint">Paste the app’s MCP server address.</p>
+      <input id="appsAddUrl" class="settings-inp" placeholder="https://…" autocomplete="off">
+      <input id="appsAddName" class="settings-inp" placeholder="What to call it, e.g. Acme" maxlength="40" autocomplete="off">
+      <input id="appsAddToken" class="settings-inp" type="password" placeholder="A token, only if the app gave you one" autocomplete="off">
+      <div class="settings-row"><button id="appsAddBtn" class="ghost mono">Add and sign in</button></div>
+    </details>
+  </section>
+
   <div class="rule" aria-hidden="true"></div>
 
   <!-- Tab bar replaces the rule. On a phone it floats at the bottom as a rounded bar, each tab an icon over its name,
@@ -516,6 +531,8 @@
     <button id="tabHealth" class="tab"      role="tab" aria-selected="false"><svg class="tab-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ti-f" d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span class="tab-name">Health</span></button>
     <button id="tabFamily" class="tab"      role="tab" aria-selected="false" hidden><svg class="tab-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="ti-f" cx="9" cy="8" r="3.2"/><path class="ti-f" d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.8M18 14.3c1.8.9 3 2.9 3 5.7"/></svg><span class="tab-name">Group</span></button>
   </div>
+  <!-- a phone: Plan your day, when cards wait (swipe.js); the header button is hidden there -->
+  <button id="navPlan" class="plan-btn nav-plan" type="button" hidden>Plan</button>
   <button id="navSettings" class="nav-round" type="button" aria-label="Settings" title="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
 
   <button id="navApps" class="nav-round" type="button" aria-label="Apps" title="Apps" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></svg></button>
@@ -567,13 +584,13 @@
     </div>
     <button id="homeChatBtn" class="home-bar-btn home-back" type="button" title="Back to the chat. Or swipe right.">Chat</button>
     <div class="home-main">
+      <!-- a local task it stopped on: the local model's browser, live, to click into and sign in (agent-live-view.js drawLupaStuck) -->
+      <div id="homeStuck" class="lupa-stuck home-stuck" hidden></div>
       <div id="homeThread" class="home-thread" aria-live="polite"></div>
       <div class="home-foot">
       <div id="homeTry" class="home-try"></div>
       <div id="homeReplyBar" class="home-reply" hidden><span class="mono">Replying to</span><span id="homeReplyText" class="home-reply-text"></span><button id="homeReplyX" class="home-reply-x" type="button" aria-label="Stop replying to this" title="Stop replying to this">&times;</button></div>
       <div class="home-box">
-      <!-- a local task it stopped on: the local model's browser, live, to click into and sign in (agent-live-view.js drawLupaStuck) -->
-      <div id="homeStuck" class="lupa-stuck home-stuck" hidden></div>
         <input id="homeInput" placeholder="Message Romulus" aria-label="Message Romulus" autocomplete="off">
         <button id="homeMicBtn" class="home-mic" type="button" aria-label="Talk to Romulus" title="Talk to Romulus" hidden></button>
         <button id="homeSendBtn" class="home-send" type="button" aria-label="Send" title="Send"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M7 11.5v-9M3 6.2l4-4 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -770,6 +787,8 @@
 <script src="js/finance-bills.js"></script>
 <script src="js/finance-insights.js"></script>
 <script src="js/finance-ebt.js"></script>
+<script src="js/finance-spend.js"></script>
+<script src="js/finance-pages.js"></script>
 <script src="js/ebt-alerts.js"></script>
 <script src="js/finance.js"></script>
 <script src="js/year-review-view.js"></script>
@@ -786,6 +805,7 @@
 <script src="js/tab-picker.js"></script>
 <script src="js/home-sync.js"></script>
 <script src="js/home-ask.js"></script>
+<script src="js/home-sources.js"></script>
 <script src="js/home.js"></script>
 <script src="js/home-menu.js"></script>
 <script src="js/tab-ghost.js"></script>
@@ -817,6 +837,7 @@
 <script src="js/goals.js"></script>
 <script src="js/local-sites.js"></script>
 <script src="js/card-step.js"></script>
+<script src="js/swipe.js"></script>
 <script src="js/update-sync.js"></script>
 <script src="js/update-desktop.js"></script>
 <script src="js/command-bar.js"></script>

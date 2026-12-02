@@ -426,13 +426,13 @@ if(typeof document!=='undefined'){
   }
   window.cloudAgQuick={
     ready:function(){ return !!cloudAgProfile()&&cloudAgPref()==='always'; },
-    ask:async function(title,notes,waitMs){
+    ask:async function(title,notes,waitMs,plain){
       const p=cloudAgProfile(); if(!p)return {why:cloudAgWhyText('no_account')};
       try{
         const keys=await cloudAgKeyPair(false), key=await cloudAgId(p);
         const today=new Date().toLocaleString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
         // the quick door first; null when this server doesn't have it
-        const q=await cloudAgQuickCall(p,{syncKey:key,pub:keys.pub,question:String(title||'').slice(0,500),notes:String(notes||'').slice(0,12000),today:today});
+        const q=await cloudAgQuickCall(p,{syncKey:key,pub:keys.pub,question:String(title||'').slice(0,500),notes:String(notes||'').slice(0,12000),today:today,plain:!!plain});
         if(q&&!(q.ok===false&&q.why==='failed')){ // one the quick door couldn't answer goes the slower way below
           cloudAgUI.status=null;
           if(!q.ok)return {why:cloudAgWhyText(q.why,q)};

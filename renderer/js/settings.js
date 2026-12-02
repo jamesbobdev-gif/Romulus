@@ -115,6 +115,7 @@ const SETTINGS_OPEN_KEY='tasks.settingsOpen';
 function setSettingsOpen(open){
   const p=$('settingsPanel'); if(p.hidden===!open)return;
   p.hidden=!open;
+  if(open&&window.closeApps)window.closeApps(); // the Apps page steps aside (apps.js)
   if(open)drawHowtos(); // new ones since it was last open
   document.body.classList.toggle('settings-open',open);
   $('settingsBtn').classList.toggle('active',open);
@@ -126,6 +127,7 @@ function setSettingsOpen(open){
     if(gcalRefreshFn)gcalRefreshFn();
     if(typeof drawSetupList==='function')drawSetupList();
     if(typeof window.cloudAgDraw==='function')window.cloudAgDraw(); // Romulus cloud's choice and this month's use (cloud-agent.js)
+    if(typeof window.homeSrcDraw==='function')window.homeSrcDraw(); // which AI may read what Home answers from (home-sources.js)
     prefsLoad();
   }
   window.scrollTo(0,0);

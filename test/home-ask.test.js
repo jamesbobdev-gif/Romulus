@@ -9,7 +9,8 @@ const at = (d, h, m) => new Date(2026, 10, d, h, m || 0).toISOString();
 
 test('questions about his own day get a quick answer', () => {
   ['what is next for my agenda today', 'what is my agenda for tommorow', 'whats due this week', 'am i free friday afternoon',
-    'do I have class tomorrow', 'Romulus, what do I have tonight', 'when is my next meeting'].forEach((s) => assert.strictEqual(homeQuick(s), true, s));
+    'do I have class tomorrow', 'Romulus, what do I have tonight', 'when is my next meeting',
+    'what is my to dos for teh week and place that i travel to indecember', 'where am I traveling in December', 'what am i doing in december', 'what are my to dos'].forEach((s) => assert.strictEqual(homeQuick(s), true, s));
 });
 
 test('look-ups, his own to-dos and jobs for the Agent do not', () => {
@@ -121,4 +122,14 @@ test('the quick door on Romulus cloud takes longer notes, so fewer tasks are lef
   assert.ok(short.length <= homeAsk.NOTES_MAX && long.length <= homeAsk.NOTES_QUICK);
   assert.ok((long.match(/^- Task number/gm) || []).length > (short.match(/^- Task number/gm) || []).length);
   assert.strictEqual((long.match(/^- Task number/gm) || []).length, 120);
+});
+
+test('a plain question carries none of his lists', () => {
+  const text = homeAsk.prompt({ question: 'how many ounces in a cup', now: NOW, plain: true, tasks: [{ title: 'Call the dentist', ws: 'personal' }],
+    events: [{ start: at(30, 9), end: at(30, 10), title: 'Lab' }], history: [{ q: 'thanks', a: 'Anytime.' }] });
+  assert.ok(text.startsWith(homeAsk.PLAIN));
+  assert.match(text, /## His message\nhow many ounces in a cup$/);
+  assert.match(text, /He asked: thanks/);
+  assert.doesNotMatch(text, /dentist|Lab|calendar\n/);
+  assert.doesNotMatch(homeAsk.notes({ question: 'x', now: NOW, plain: true, tasks: [{ title: 'Call the dentist' }] }), /dentist|TASK/);
 });

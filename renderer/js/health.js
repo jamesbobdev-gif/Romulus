@@ -15,7 +15,8 @@
    Sleep counts toward the morning it ended. The days sync through their own row next to the personal list
    (syncKey+':health') so the computer can tick tasks off and show them too. That row always goes up sealed
    (sync-crypto.js), whether or not the lists themselves are end-to-end encrypted, so the server never holds a
-   health number it can read. They are never put in front of any AI.
+   health number it can read. No AI sees them, with one exception he asks for: a question about them on Home is
+   answered by his own model on his own computer (home-sources.js), or by another AI only if he chose that in Settings.
    The Health tab shows today's numbers, the goals and how far along each is, and, everywhere, the Food plan: his
    per-day macros (calories, protein, carbs, fat) for a week, two weeks, a month or until he changes it, which the
    Agent builds grocery orders to add up to (agent/grocery.js macroBrief, groceries skill). It's kept on this device

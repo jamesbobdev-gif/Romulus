@@ -5,7 +5,7 @@
    One of the page scripts in renderer/js: they share one global scope and load in the order index.html lists them. */
 'use strict';
 
-const fin={ data:null, query:'', account:'', shown:50, busy:false, msg:'', msgErr:false };
+const fin={ data:null, query:'', account:'', cat:'', shown:50, busy:false, msg:'', msgErr:false };
 // SimpleFIN through the computer or the phone when there is one; CSV files (finance-csv.js) everywhere else,
 // or when he picked CSV files over SimpleFIN (remembered on this device)
 const finNative=window.desktop&&window.desktop.financeStatus?window.desktop:(window.phoneFinance||null);
@@ -30,7 +30,7 @@ if(finNative){
     if(state.activeTab==='finance'&&!fin.data&&!fin.invalidated&&!inFlight){ fin.autoAsked=false; renderFinance(); }
   });
 }
-function financeLeave(){ fin.allowCapture=false; if(finApi&&finApi.financeScreen&&fin.screen){ fin.screen=false; finApi.financeScreen(false); } if(typeof finStopStocks==='function')finStopStocks(); fin.autoAsked=false; fin.data=null; fin.query=''; fin.stockQuery=''; fin.account=''; fin.shown=50; fin.msg=''; const v=$('financeView'); if(v)v.textContent=''; }
+function financeLeave(){ fin.allowCapture=false; if(finApi&&finApi.financeScreen&&fin.screen){ fin.screen=false; finApi.financeScreen(false); } if(typeof finStopStocks==='function')finStopStocks(); fin.autoAsked=false; fin.data=null; fin.query=''; fin.stockQuery=''; fin.account=''; fin.cat=''; fin.spendMonth=null; fin.shown=50; fin.msg=''; const v=$('financeView'); if(v){ v.textContent=''; v.classList.remove('fp-on'); } }
 
 function finMoney(n,cur){
   try{ return new Intl.NumberFormat(undefined,{style:'currency',currency:cur||'USD'}).format(n); }catch(e){ return (n<0?'-':'')+'$'+Math.abs(n).toFixed(2); }
@@ -57,6 +57,7 @@ async function renderFinance(){
   if(finApi.financeScreen&&!fin.screen&&!fin.allowCapture){ fin.screen=true; finApi.financeScreen(true); }
   let st; try{ st=await finApi.financeStatus(); }catch(e){ v.textContent=''; v.appendChild(el('p','empty','Finance isn’t available.')); return; }
   if(state.activeTab!=='finance')return;
+  v.classList.remove('fp-on'); // the pages' wider layout (drawFinMain puts it back)
   if(!st.setUp)return drawFinSetup(v,st);
   if(!st.unlocked){ fin.data=null; return drawFinLocked(v,st); }
   const d=await finApi.financeData();
@@ -472,9 +473,9 @@ function finMailLine(m){
   return p;
 }
 
-/* any section folds up to its title, with a one-line summary while it's folded. Closed to start, so the tab opens as the tiles and
-   a list of summaries and you open what you came for (a section inside an open one starts open); remembered on this computer */
-function finOpen(id,openFirst){ try{ const v=localStorage.getItem('finOpen.'+id); return v==null?!!openFirst:v!=='0'; }catch(e){ return !!openFirst; } }
+/* any section folds up to its title, with a one-line summary while it's folded. Open to start, now that each sits on its own
+   page (finance-pages.js), unless it asks to start closed (openFirst false); remembered on this computer */
+function finOpen(id,openFirst){ try{ const v=localStorage.getItem('finShow.'+id); return v==null?openFirst!==false:v!=='0'; }catch(e){ return openFirst!==false; } }
 function finFoldable(card,id,title,summary,openFirst){
   const h=card.querySelector(':scope > h3'); if(h)h.remove();
   const body=el('div','fin-fold-body');
@@ -489,7 +490,7 @@ function finFoldable(card,id,title,summary,openFirst){
     body.hidden=!open; chev.classList.toggle('open',open); sum.hidden=open||!summary; t.setAttribute('aria-expanded',String(open));
     if(open)body.querySelectorAll('.fin-line').forEach(function(h){ if(h._draw)h._draw(); }); // charts drawn while folded had no width
   };
-  t.addEventListener('click',function(){ open=!open; try{ localStorage.setItem('finOpen.'+id,open?'1':'0'); }catch(e){} show(); });
+  t.addEventListener('click',function(){ open=!open; try{ localStorage.setItem('finShow.'+id,open?'1':'0'); }catch(e){} show(); });
   show();
   card.appendChild(t); card.appendChild(body);
   return card;
@@ -951,7 +952,7 @@ const FIN_KINDS={fixed:'fixed',variable:'variable',skip:'not spending'};
 function finFixedChart(c,cur){
   const box=el('div','fin-card fin-chart');
   box.appendChild(el('h3',null,'Fixed costs'));
-  box.appendChild(el('p','fin-note',c.fixed.length?'About '+finMoney(c.fixedTotal,cur)+' a month in bills that come back every month.':'No monthly bills found yet. Tag a charge as fixed in the list below.'));
+  box.appendChild(el('p','fin-note',c.fixed.length?'About '+finMoney(c.fixedTotal,cur)+' a month in bills that come back every month.':'No monthly bills found yet. Tag a charge as fixed in Transactions.'));
   const rows=c.fixed.slice(0,8);
   if(c.fixed.length>8){ const rest=c.fixed.slice(8); rows.push({name:rest.length+' smaller bills',monthly:rest.reduce(function(s,f){ return s+f.monthly; },0),many:rest}); }
   const top=Math.max.apply(null,rows.map(function(f){ return f.monthly; }).concat([1]));
@@ -1217,8 +1218,7 @@ function finSubsCard(s,cur,deals){
     box.appendChild(r);
   });
   const flags=s.raised.length+s.fresh.length+(s.trials||[]).length+(deals||[]).length;
-  // open the first time there's something to look at (right after connecting a bank, say)
-  return finFoldable(box,'subs','Subscriptions',(flags?flags+(flags===1?' to look at · ':' to look at · '):'')+finMoney(s.total,cur)+'/mo',flags>0);
+  return finFoldable(box,'subs','Subscriptions',(flags?flags+(flags===1?' to look at · ':' to look at · '):'')+finMoney(s.total,cur)+'/mo');
 }
 /* who he is, for discounts (finance-insights.js discountCheck), from what's already on this device: a student
    when he paid tuition this year, uses the School list, or his notes about himself (Settings, synced ':prefs')
@@ -1538,12 +1538,12 @@ function finPairFold(fold){
 
 /* ── unlocked: balances, this month, transactions ── */
 function drawFinMain(v){
-  const d=fin.data; v.textContent='';
+  const d=fin.data; v.textContent=''; v.classList.remove('fp-on');
   const bar=el('div','fin-bar');
   bar.appendChild(el('span','mono fin-ago',d.csv?'from CSV files · '+finAgo(d.fetchedAt).replace('updated','last added'):finAgo(d.fetchedAt)));
   const refresh=el('button','ghost mono',d.csv?'add a csv':fin.busy?'refreshing…':'refresh'); refresh.disabled=fin.busy;
   refresh.addEventListener('click',async function(){
-    if(d.csv){ fin.csvOpen=true; const f=v.querySelector('.fin-csv-fold'); if(f){ f.open=true; f.scrollIntoView({block:'center'}); } return; }
+    if(d.csv){ fin.csvOpen=true; fpSetPage('more'); drawFinMain(v); const f=v.querySelector('.fin-csv-fold'); if(f){ f.open=true; f.scrollIntoView({block:'center'}); } return; }
     fin.busy=true; drawFinMain(v);
     const r=await finApi.financeRefresh().catch(function(e){ return {ok:false,error:e.message}; });
     fin.busy=false; finSay(r.ok?'':r.error,!r.ok); renderFinance(); if(r.ok)finSyncSoon();
@@ -1562,122 +1562,18 @@ function drawFinMain(v){
   if(d.csv&&!d.accounts.length){ v.appendChild(el('p','empty','No accounts yet. Add a CSV file from your bank.')); const f=finCsvFold(d); f.classList.add('fin-csv-fold'); f.open=true; v.appendChild(f); v.appendChild(finForgetFold('remove Finance from here','This deletes the bank data saved here.')); return; }
   if(!d.accounts.length){ v.appendChild(el('p','empty',d.fetchedAt?'SimpleFIN didn’t send any accounts.':'Nothing downloaded yet. Press refresh.')); return; }
 
-  // totals (in the first account's currency; SimpleFIN gives card debt as a negative balance)
-  const cur=d.accounts[0].currency;
-  const net=d.accounts.reduce(function(s,a){ return s+a.balance; },0);
-  // in/out this month: the income statement's this-month column, so transfers between his accounts,
-  // card payments and brokerage moves don't count, and refunds come off spending
-  const incM=incomeStatement(d.accounts,d.kinds), nowCol=incM.net.length-1;
-  const inM=incM.incomeTotal[nowCol], outM=incM.expenseTotal[nowCol];
-  const tiles=el('div','fin-tiles');
-  [['Net',finMoney(net,cur)],['In this month',finMoney(inM,cur)],['Out this month',finMoney(outM,cur)]].forEach(function(p){
-    const t=el('div','fin-tile'); t.appendChild(el('span','mono fin-label',p[0])); t.appendChild(el('b',null,p[1])); tiles.appendChild(t);
+  // the pages (finance-pages.js): Dashboard, Recurring, Spending, Transactions, Net worth, More.
+  // In the first account's currency; SimpleFIN gives card debt as a negative balance
+  v.classList.add('fp-on');
+  finPages(v,d,d.accounts[0].currency,function(){
+    const folds=[];
+    if(d.csv){ const f=finCsvFold(d); f.classList.add('fin-csv-fold'); folds.push(f); }
+    if(finApi.financeScreen)folds.push(finCaptureFold());
+    if(finApi.financeSetHello)folds.push(finHelloFold(d.hello));
+    if(finApi.financeSharePayload)folds.push(finShareFold());
+    if(fin.phoneShareNeed&&finApi.financeMakeShareBox)folds.push(finPhoneShareFold());
+    folds.push(d.csv?finForgetFold('remove Finance from here','This deletes the bank data from your CSV files saved here. You can add the files again.'):finApi.phone?finForgetFold('remove Finance from this phone','This deletes Finance from this phone only. You can pair again from the computer.')
+      :finForgetFold('connection settings','Forgetting deletes the saved bank data and up to a year of history from this computer. You’d connect again with a new SimpleFIN token, starting over at 90 days.'));
+    return folds;
   });
-  v.appendChild(tiles);
-  v.appendChild(finInOutChart(d,cur));
-
-  // accounts by bank
-  const accts=el('div','fin-card');
-  const byOrg={};
-  d.accounts.forEach(function(a){ (byOrg[a.org||'Other']=byOrg[a.org||'Other']||[]).push(a); });
-  Object.keys(byOrg).sort().forEach(function(org){
-    accts.appendChild(el('div','mono fin-label fin-org',org));
-    byOrg[org].forEach(function(a){
-      const r=el('div','fin-acct');
-      r.appendChild(el('span',null,a.name));
-      const amt=el('span','fin-amt'+(a.balance<0?' neg':''),finMoney(a.balance,a.currency));
-      if(a.available!=null&&a.available!==a.balance)amt.title='available: '+finMoney(a.available,a.currency);
-      r.appendChild(amt); accts.appendChild(r);
-    });
-  });
-  v.appendChild(finFoldable(accts,'accounts','Accounts',d.accounts.length+(d.accounts.length===1?' account':' accounts')));
-  v.appendChild(finWorthChart(d.accounts,cur));
-  const debts=finDebtsCard(d,cur); if(debts)v.appendChild(debts);
-  v.appendChild(finEbtCard(d)); // off: one line to turn it on (grocery-list.js ebtOn)
-  if(!d.csv)v.appendChild(finStocksCard(cur)); // a CSV has no holdings
-
-  // fixed and variable costs (finance-costs.js): drawn again when he corrects a payee below
-  const costBox=el('div','fin-charts');
-  v.appendChild(costBox);
-  const subsBox=el('div'); v.appendChild(subsBox);
-  costMarkInvestMoves(d.accounts); // money sent to his brokerage isn't spending
-  const allTxs=[];
-  d.accounts.forEach(function(a){ a.transactions.forEach(function(t){ allTxs.push(t); }); });
-  let costs=null;
-  const drawCosts=function(){
-    costs=costsOf(allTxs,d.kinds); costBox.textContent=''; costBox.appendChild(finFixedChart(costs,cur)); costBox.appendChild(finVariableChart(costs,cur));
-    const deals=discountCheck(allTxs,finWho(allTxs));
-    subsBox.textContent=''; subsBox.appendChild(finSubsCard(subscriptionCheck(allTxs,d.kinds),cur,deals));
-    finTellDeals(deals,cur);
-  };
-  drawCosts();
-
-  let stmtCard=null;
-  const redrawStatements=function(){ const n=finStatements(d,cur,function(){ redrawAll(); }); if(stmtCard)stmtCard.replaceWith(n); stmtCard=n; };
-  const redrawAll=function(){ drawCosts(); drawList(); redrawStatements(); };
-  redrawStatements(); v.appendChild(stmtCard);
-
-  // transactions
-  let all=[];
-  d.accounts.forEach(function(a){ a.transactions.forEach(function(t){ all.push({t:t,a:a}); }); });
-  all.sort(function(x,y){ return (y.t.posted||Infinity)-(x.t.posted||Infinity); });
-  const filt=el('div','fin-row');
-  const q=finInput('search','Search transactions…'); q.value=fin.query;
-  const sel=el('select','fin-input fin-select');
-  const optAll=el('option',null,'All accounts'); optAll.value=''; sel.appendChild(optAll);
-  d.accounts.forEach(function(a){ const o=el('option',null,(a.org?a.org+' · ':'')+a.name); o.value=a.id; sel.appendChild(o); });
-  sel.value=fin.account;
-  filt.appendChild(q); filt.appendChild(sel);
-  const txSection=el('div','fin-section');
-  v.appendChild(txSection);
-  txSection.appendChild(filt);
-  const mail=d.csv?null:finMailLine(d.mail); if(mail)txSection.appendChild(mail);
-  const list=el('div','fin-card fin-txs');
-  txSection.appendChild(list);
-  const more=el('button','ghost mono','show more');
-  txSection.appendChild(more);
-  finFoldable(txSection,'transactions','Transactions',all.length+(all.length===1?' transaction':' transactions'));
-  // what the Agent bought with it (order-match.js), and everything a search can find in a row
-  const agentBought=agentOrders(state.tasks);
-  const bought=matchOrders(all.map(function(x){ return x.t; }),agentBought.concat(emailOrders(d.receipts,agentBought)));
-  // a food store's charge nothing explains: he ordered in the store's own app, so the Agent looks (grocery-list.js)
-  if(typeof lookForOwnOrders==='function')lookForOwnOrders(storesToCheck(all.map(function(x){ return x.t; }),bought,state.tasks));
-  const findable=function(x){
-    const m=bought[x.t.id];
-    return [x.t.description,x.t.bank,x.t.memo].concat(m?[m.order.title].concat(m.order.items.map(function(it){ return it.name; })):[]).join('\n').toLowerCase();
-  };
-  const drawList=function(){
-    list.textContent='';
-    const words=fin.query.toLowerCase();
-    const rows=all.filter(function(x){ return (!fin.account||x.a.id===fin.account)&&(!words||findable(x).indexOf(words)!==-1); });
-    rows.slice(0,fin.shown).forEach(function(x){
-      const r=el('div','fin-tx'+(x.t.pending?' pending':''));
-      r.appendChild(el('span','mono fin-date',finDate(x.t.posted)));
-      const what=el('span','fin-desc'); what.appendChild(el('span',null,x.t.description||'(no description)'));
-      const raw=[x.t.bank,x.t.memo].filter(Boolean).join(' · ');
-      if(raw)what.appendChild(el('span','mono fin-bank',raw));
-      const sub=el('span','fin-sub',(x.a.org?x.a.org+' · ':'')+x.a.name+(x.t.pending?' · pending':''));
-      if(x.t.amount<0)sub.appendChild(finKindTag(x.t,costs.kindOf(x.t),redrawAll));
-      else if(x.t.amount>0)sub.appendChild(finIncomeTag(x.t,stmtIncomeKind(x.t,x.a,d.kinds),redrawAll));
-      what.appendChild(sub);
-      if(bought[x.t.id])what.appendChild(finOrderEl(bought[x.t.id]));
-      r.appendChild(what);
-      r.appendChild(el('span','fin-amt'+(x.t.amount<0?'':' pos'),(x.t.amount>0?'+':'')+finMoney(x.t.amount,x.a.currency)));
-      list.appendChild(r);
-    });
-    if(!rows.length)list.appendChild(el('p','fin-note','No transactions match.'));
-    more.hidden=rows.length<=fin.shown;
-  };
-  q.addEventListener('input',function(){ fin.query=q.value.trim(); fin.shown=50; drawList(); });
-  sel.addEventListener('change',function(){ fin.account=sel.value; fin.shown=50; drawList(); });
-  more.addEventListener('click',function(){ fin.shown+=100; drawList(); });
-  drawList();
-
-  if(d.csv){ const f=finCsvFold(d); f.classList.add('fin-csv-fold'); v.appendChild(f); }
-  if(finApi.financeScreen)v.appendChild(finCaptureFold());
-  if(finApi.financeSetHello)v.appendChild(finHelloFold(d.hello));
-  if(finApi.financeSharePayload)v.appendChild(finShareFold());
-  if(fin.phoneShareNeed&&finApi.financeMakeShareBox)v.appendChild(finPhoneShareFold());
-  v.appendChild(d.csv?finForgetFold('remove Finance from here','This deletes the bank data from your CSV files saved here. You can add the files again.'):finApi.phone?finForgetFold('remove Finance from this phone','This deletes Finance from this phone only. You can pair again from the computer.')
-    :finForgetFold('connection settings','Forgetting deletes the saved bank data and up to a year of history from this computer. You’d connect again with a new SimpleFIN token, starting over at 90 days.'));
 }
