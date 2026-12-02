@@ -221,6 +221,7 @@ h3{font-size:17px;letter-spacing:-.01em}
 
 .shot.demo{max-width:680px;margin:56px auto 0}
 .shot.demo video{display:block;width:100%;height:auto}
+@media (min-width:641px){.shot.demo{max-width:min(680px,calc((100vh - 120px) * 680 / 860))}}
 .shot{background:var(--surface);border:1px solid var(--hairline);border-radius:20px;box-shadow:var(--shadow);overflow:hidden}
 .shot figcaption{padding:11px 18px;border-top:1px solid var(--hairline);display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:13px;color:var(--muted)}
 .shot figcaption b{color:var(--ink);font-weight:600}
