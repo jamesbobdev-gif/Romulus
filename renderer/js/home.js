@@ -670,6 +670,7 @@ function homeCard(t,entry,answered){
   card.appendChild(top);
   const sub=(entry&&entry.same&&!t.done?'You already had this one. ':'')+st.sub;
   if(sub)card.appendChild(el('div','home-sub',sub));
+  if(st.cart&&typeof cartStrip==='function'){ const c=cartStrip(t); c.classList.add('home-cart'); card.appendChild(c); } // an order waiting on his yes: its picture cards, sizes and ideas (grocery-list.js)
   const acts=el('div','home-acts');
   st.acts.forEach(function(a){ const b=el('button',a[2]?'btn-accent':'ghost home-ghost',a[0]); b.type='button'; b.addEventListener('click',a[1]); acts.appendChild(b); });
   // wrong side? one tap moves it
@@ -751,7 +752,9 @@ function homeDrawThread(){
       acts.appendChild(ok); box.appendChild(acts); return;
     }
     // Romulus brings a task back at the bottom (home-flow.js homeNudges): a line from him over its card
-    if(x.e.nudge)box.appendChild(homeFrom(x.e.nudge==='wait'?'Still waiting on you for this one.':x.e.nudge==='done'?'Finished this one.':'I need you on this one.'));
+    if(x.e.nudge)box.appendChild(homeFrom(x.e.nudge==='wait'?'Still waiting on you for this one.':x.e.nudge==='done'?'Finished this one.'
+      :typeof groceryTimerTask==='function'&&groceryTimerTask(x.t)?'It’s been 2 weeks since your last grocery order, so I built this one from your usual list. Change anything you like, then say yes and I’ll place it.' // grocery-list.js runGroceryTimer
+      :'I need you on this one.'));
     // two messages sent before one answer share it: it is written under the later one (Romulus's own included)
     const ans=homeAnswer(x.t,x.e), mine=ans&&!shown.some(function(y,j){ return j>i&&y.t===x.t&&y.e.at<=ans.at; });
     if(!x.e.reply)box.appendChild(mark(homeCard(x.t,x.e,!!mine),x.t,x.t.title));
