@@ -1,4 +1,4 @@
-/* Takes the eleven still pictures on the website and in the README, from the same demo page as the walkthrough
+/* Takes the twelve still pictures on the website and in the README, from the same demo page as the walkthrough
    (scripts/demo/build, from build.js, with scripts/demo/demo-bridge.js's made-up data):
      home.png   the Home tab: a to-do sent as a message, and the 2-week grocery order with its cart
      human.png  the To do tab, the whole list
@@ -11,6 +11,7 @@
      hours.png     the Hours tab: the week's total, a bar per day and the entries
      school.png    the School tab: assignments with their class and due date
      work.png      the Work tab: the second list
+     group.png     the Group tab: shared lists and to-dos sent between three people
    Each is the full page at the app's width, saved to docs/images/ and site/img/.
    `node scripts/demo/build.js && npx electron scripts/demo/shots.js` (npm run demo:shots). The window is drawn off screen. */
 'use strict';
@@ -121,6 +122,10 @@ async function main() {
   await js('switchTab("work")');
   await sleep(600);
   await shot('work.png');
+
+  await js('switchTab("family")');
+  await sleep(800);
+  await shot('group.png');
 
   win.close();
 }

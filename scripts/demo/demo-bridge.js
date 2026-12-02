@@ -117,6 +117,21 @@
     ev('demo|personal', 'Study group', 0, 18, 0, 19, 30, 'Library, 3rd floor'));
   calEvents.push({ id: id(), ref: 'demo|personal', title: 'Mom’s birthday', allDay: true, start: inDays(5), end: inDays(6), where: '', notes: '', recurring: false, ours: false, invite: null, canEdit: true });
 
+  /* ── Group: a made-up group of three, kept only in this page's cache (family.js FAM_CACHE_KEY), with no group
+     key, so nothing syncs ── */
+  const rec = function (o) { return Object.assign({ created: now - 6 * DAY, updatedAt: now - DAY }, o); };
+  try {
+    localStorage.setItem('tasks.family.v1', JSON.stringify({ me: 'p-alex', doc: { v: 1,
+      people: [rec({ id: 'p-alex', name: 'Alex', owner: true }), rec({ id: 'p-jordan', name: 'Jordan' }), rec({ id: 'p-riley', name: 'Riley' })],
+      lists: [rec({ id: 'l-groc', name: 'Groceries' }), rec({ id: 'l-house', name: 'House' })],
+      items: [rec({ id: 'i1', list: 'l-groc', text: 'Oat milk', by: 'p-jordan' }), rec({ id: 'i2', list: 'l-groc', text: 'Paper towels', by: 'p-riley' }),
+        rec({ id: 'i3', list: 'l-groc', text: 'Lemons', by: 'p-alex' }), rec({ id: 'i4', list: 'l-groc', text: 'Coffee filters', by: 'p-jordan', done: true }),
+        rec({ id: 'i5', list: 'l-house', text: 'Replace the hallway bulb', by: 'p-riley' }), rec({ id: 'i6', list: 'l-house', text: 'Take the recycling out Thursday', by: 'p-alex' })],
+      offers: [rec({ id: 'o1', from: 'p-jordan', to: 'p-riley', title: 'Pick up the cake for Saturday', due: inDays(3), answer: 'added', answeredAt: now - DAY }),
+        rec({ id: 'o2', from: 'p-alex', to: 'p-jordan', title: 'Book the campsite for Thanksgiving weekend', due: inDays(5) })],
+      tombstones: [] } }));
+  } catch (e) {}
+
   /* ── the bank: five months of made-up transactions ── */
   const txs = { chk: [], sav: [], card: [], brk: [] };
   const add = function (acct, daysAgo, amount, description, extra) {
