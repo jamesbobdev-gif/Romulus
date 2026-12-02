@@ -112,6 +112,9 @@ h1{font-size:26px;font-weight:650;letter-spacing:-.02em;margin:0}
 .lupa-stuck-shot img{max-height:420px}
 .lupa-stuck-live:has(.live-view:not([hidden]))~.lupa-stuck-shot{display:none}
 /* on Home it shares the column with the chat: a couple of small lines, the browser only when he asks for it (⤢ makes it big) */
+/* suggestions at the top of Home (lists.js drawSuggestions): they share the column with the chat, so a long stack scrolls on its own */
+.home-suggest{flex:none;max-height:40vh;overflow-y:auto;margin:0 0 8px;scrollbar-width:thin}
+.md-link.md-task{cursor:pointer}
 .home-stuck{flex:none;align-self:flex-start;width:min(480px,100%);box-sizing:border-box;border-radius:14px;margin:0 0 8px;padding:6px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}
 .home-stuck>*{flex:1 1 100%;min-width:0}
 .home-stuck .lupa-stuck-head{font-size:12.5px}

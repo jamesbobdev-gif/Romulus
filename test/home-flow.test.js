@@ -56,11 +56,15 @@ test('homeNudges: a task from somewhere else that needs him comes in; one waitin
 
 test('homeBrief: what is due, late and waiting, from his lists', () => {
   const d = new Date(now); const today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const tasks = [{ title: 'Pay rent', due: today }, { title: 'Return books', due: '2020-01-01' },
+  const tasks = [{ id: 'a1', title: 'Pay rent', due: today }, { title: 'Return books', due: '2020-01-01' },
     { title: 'Order tent', ws: 'agent', status: 'needs-you', history: [] }, { title: 'Done one', done: true, due: today }];
   const b = homeBrief(tasks, now);
   assert.match(b, /^(?:Morning|Afternoon|Evening)\. 1 thing due today, 1 needs you\./);
-  assert.match(b, /Due today: Pay rent\./); assert.match(b, /Late: Return books\./); assert.match(b, /Waiting on you: Order tent\./);
+  assert.match(b, /\*\*Due today\*\*\n- \[Pay rent\]\(task:a1\)/, 'one a line, a link to the task');
+  assert.match(b, /\*\*Late\*\*\n- Return books/); assert.match(b, /\*\*Waiting on you\*\*\n- Order tent/);
+  const old = [{ said: '', at: now - 1000, from: 'romulus', brief: today, text: 'old shape' }];
+  const re = homeBriefAdd(old, tasks, now);
+  assert.strictEqual(re.length, 1); assert.notStrictEqual(re[0].text, 'old shape', 'the old one-line brief is written again');
   assert.ok(!/Done one/.test(b));
   assert.strictEqual(homeBrief([], now), '');
   const th = homeBriefAdd([], tasks, now);

@@ -7,7 +7,8 @@
      the thread, the task comes back at the bottom with its answer. A task that has waited on him for a day comes
      back once with "Still waiting on you". Only answers from after this was first run, and from the last 3 days.
    - Each morning (from 5 am), the first time Home is drawn, a short brief from his own lists: what is due today,
-     what is late, what needs him, what the Agent is on, what it finished overnight (homeBrief). No AI reads it.
+     what is late, what needs him, what the Agent is on, what it finished overnight (homeBrief), one task a line,
+     each a link that opens it. No AI reads it.
    These are thread messages like any other, so they reach his other devices on the next sync (home-sync.js). A
    message has a fixed time (an answer's own time), so two devices make the same one and the join keeps one.
    Loads after home.js and uses its words (HOME_LEAD, homeOwn...); a test loads it in Node. No DOM here. */
@@ -83,10 +84,16 @@ function homeNudges(thread,tasks,since,now){
 
 /* ── the morning brief: from his own lists, no AI ── */
 function homeBriefDay(now){ const d=new Date(now); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-function homeBriefNames(list,n){
-  const names=list.slice(0,n).map(function(t){ return String(t.title||'').replace(/(^|\s)#\w+/g,' ').replace(/\s+/g,' ').trim(); }).filter(Boolean);
-  const more=list.length-names.length;
-  return names.join(', ')+(more>0?' and '+more+' more':'');
+// a heading, then one task per line, each a link that opens it (markdown.js reads task:<id>)
+function homeBriefGroup(label,list,n){
+  const rows=list.slice(0,n).map(function(t){
+    const name=String(t.title||'').replace(/(^|\s)#\w+/g,' ').replace(/[\[\]*`_]/g,'').replace(/\s+/g,' ').trim();
+    if(!name)return '';
+    return '- '+(t.id&&/^[\w-]+$/.test(t.id)?'['+name+'](task:'+t.id+')':name);
+  }).filter(Boolean);
+  const more=list.length-rows.length;
+  if(more>0)rows.push('- and '+more+' more');
+  return '**'+label+'**\n'+rows.join('\n');
 }
 // → the brief's text, or '' when there is nothing to say
 function homeBrief(tasks,now){
@@ -102,24 +109,28 @@ function homeBrief(tasks,now){
   const going=agent.filter(function(t){ return t.status==='working'||t.status==='queued'; });
   const ready=agent.filter(function(t){ const a=homeLastWord(t); return t.status==='done'&&a&&a.at>=night; });
   const lines=[];
-  if(due.length)lines.push('- Due today: '+homeBriefNames(due,4)+'.');
-  if(late.length)lines.push('- Late: '+homeBriefNames(late,3)+'.');
-  if(needs.length)lines.push('- Waiting on you: '+homeBriefNames(needs,3)+'.');
-  if(ready.length)lines.push('- I finished: '+homeBriefNames(ready,3)+'.');
-  if(going.length)lines.push('- I’m on: '+homeBriefNames(going,3)+'.');
+  if(due.length)lines.push(homeBriefGroup('Due today',due,6));
+  if(late.length)lines.push(homeBriefGroup('Late',late,6));
+  if(needs.length)lines.push(homeBriefGroup('Waiting on you',needs,6));
+  if(ready.length)lines.push(homeBriefGroup('I finished',ready,4));
+  if(going.length)lines.push(homeBriefGroup('I’m on',going,4));
   if(!lines.length)return '';
   const head=[due.length?due.length+(due.length===1?' thing':' things')+' due today':'',needs.length?needs.length+' need'+(needs.length===1?'s':'')+' you':''].filter(Boolean).join(', ');
   const hr=new Date(now).getHours();
-  return (hr<12?'Morning.':hr<17?'Afternoon.':'Evening.')+(head?' '+head.charAt(0).toUpperCase()+head.slice(1)+'.':'')+'\n\n'+lines.join('\n');
+  return (hr<12?'Morning.':hr<17?'Afternoon.':'Evening.')+(head?' '+head.charAt(0).toUpperCase()+head.slice(1)+'.':'')+'\n\n'+lines.join('\n\n');
 }
-// → the thread with today's brief in, or null when it is there already, too early, or nothing to say
+const HOME_BRIEF_V=2; // 2: one task per line, each a link
+// → the thread with today's brief in, or null when it is there already, too early, or nothing to say.
+// Today's brief in the old shape (all on one line) is written again in place.
 function homeBriefAdd(thread,tasks,now){
   now=now||Date.now();
   if(new Date(now).getHours()<5)return null;
   const day=homeBriefDay(now);
-  if((thread||[]).some(function(e){ return e&&e.brief===day; }))return null;
+  const was=(thread||[]).find(function(e){ return e&&e.brief===day; });
+  if(was&&was.v>=HOME_BRIEF_V)return null;
   const text=homeBrief(tasks,now); if(!text)return null;
-  return (thread||[]).concat([{said:'',at:now,from:'romulus',brief:day,text:text}]);
+  if(was)return thread.map(function(e){ return e===was?Object.assign({},e,{text:text,v:HOME_BRIEF_V}):e; });
+  return (thread||[]).concat([{said:'',at:now,from:'romulus',brief:day,text:text,v:HOME_BRIEF_V}]);
 }
 // two devices that each made today's brief before they synced: only the newer shows
 function homeBriefDupe(list,e){ return !!e.brief&&list.some(function(x){ return x&&x.brief===e.brief&&x.at>e.at; }); }

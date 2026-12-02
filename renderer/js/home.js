@@ -783,6 +783,7 @@ function renderHome(){
   let grown=homeAdopt(homeThreadLoad(),state.tasks,homeSince()); if(grown)homeThreadSave(grown);
   if(typeof homeNudgeRun==='function'&&homeNudgeRun())grown=true; // Romulus speaks first: the brief, a task finished or waiting (home-flow.js)
   homeDrawThread(); homeDrawRail();
+  if(typeof drawSuggestions==='function')drawSuggestions(true,$('homeSuggest')); // lists.js: suggestions sit at the top of the chat
   if(typeof homeMadeDraw==='function')homeMadeDraw(); // the Chat / Tasks / Made switch and the Made view (home-made.js)
   if(grown)homeToEnd();
 }

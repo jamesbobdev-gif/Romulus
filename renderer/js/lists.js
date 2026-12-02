@@ -1118,8 +1118,9 @@ function acceptSuggestion(t){
   lt.status='queued'; lt.reply='yes'; agentSay(lt,'you','yes'); // its note offered the work: this is his go
   buzz('send'); touch();
 }
-function drawSuggestions(show){
-  const box=$('suggestPrompts'); box.innerHTML='';
+// box: where they go (the To do tab's by default; Home has its own, at the top of the chat)
+function drawSuggestions(show,box){
+  box=box||$('suggestPrompts'); if(!box)return; box.innerHTML='';
   const list=show?state.tasks.filter(function(t){ return taskWs(t)==='agent'&&!t.done&&t.status==='suggested'; })
     .sort(function(a,b){ return String(a.due||'9999').localeCompare(String(b.due||'9999')); }):[];
   box.hidden=!list.length;
