@@ -31,7 +31,9 @@
 'use strict';
 
 /* ── who does it: 'agent' or 'me' (test/home.test.js) ── */
-const HOME_LEAD=/^(?:(?:hey\s+)?romulus[,:]?\s+)?(?:(?:please|can you|could you|will you|would you|i need you to|i want you to|help me)\s+)*/i;
+// filler before the words ("hmm when is my next class", "ok so what's due"): comes off like "romulus," does.
+// "wait" only with a comma after it, so "wait for the plumber" keeps its words
+const HOME_LEAD=/^(?:(?:hm+|um+|uh+|ah+|oh+|ok(?:ay)?|alright|so|also|actually|btw|yeah|well|wait(?=,))[,.!]*\s+)*(?:(?:hey\s+)?romulus[,:]?\s+)?(?:(?:hm+|um+|uh+|ah+|oh+|ok(?:ay)?|so|also|actually|btw|wait(?=,))[,.!]*\s+)*(?:(?:please|can you|could you|will you|would you|i need you to|i want you to|help me)\s+)*/i;
 const HOME_AGENT_START=new RegExp('^(?:'+[
   'find','look up','look for','look into','search','research','compare','summari[sz]e','draft','translate','order','reorder',
   'get me','show me','tell me','recommend','suggest','figure out','price out',
