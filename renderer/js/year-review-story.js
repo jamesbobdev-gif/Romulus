@@ -1,14 +1,15 @@
 /* Year in review, the story: the year told one full screen at a time before the page of numbers
    (year-review-view.js), the way Spotify Wrapped does it: one big moment per screen in its own color, numbers
    that count up, bars that grow, a name for the kind of year it was (yearPersona in year-review.js), and one
-   last screen with the whole year at a glance. It moves on by itself; tap the right side to go on, the left to
+   last screen with the whole year at a glance. Each screen is a tall card (the whole screen on a phone) in a
+   flat, loud pair of colors with big shapes that pop in; the card's look is all in styles.css (.yrs). It moves on by itself; tap the right side to go on, the left to
    go back, hold to pause, and Skip (or Esc) drops to the numbers. With "reduce motion" on, nothing moves and
    it waits for a tap. Money screens show only with made-up data or with Finance already unlocked, hidden from
    screenshots like the page's own money cards, and the story closes if Finance locks.
    One of the page scripts in renderer/js: they share one global scope and load in the order index.html lists them. */
 'use strict';
 
-const yrStory={ open:false, slides:[], i:0, root:null, stage:null, segs:[], raf:0, elapsed:0, last:0, paused:false, downAt:0, money:false };
+const yrStory={ open:false, slides:[], i:0, root:null, card:null, stage:null, segs:[], prev:null, next:null, raf:0, elapsed:0, last:0, paused:false, downAt:0, money:false };
 const YRS_MS=7000; // how long one screen stays
 
 // a tick on the phone (core.js buzz)
@@ -46,11 +47,12 @@ function yrStorySlides(d){
   const month=t.busiestMonth>=0?YR_MONTH_NAMES[t.busiestMonth]:'';
 
   add('ink',function(s){
-    yrsLine(s,'yrs-eyebrow','Romulus');
+    yrsLine(s,'yrs-eyebrow','Romulus presents');
     yrsLine(s,'yrs-huge',String(y));
     yrsLine(s,'yrs-line',d.soFar?'Your year so far.':'Your year, looked back on.');
     yrsLine(s,'yrs-small',yrsCalm()?'Tap the right side to go on, the left to go back.':'Tap to go on. Hold to pause.');
   });
+  out[0].roll=String(y);
   add('blue',function(s){
     yrsLine(s,'yrs-eyebrow',d.soFar?'Since January 1':'In twelve months');
     yrsCount(s,'yrs-huge',t.total);
@@ -124,17 +126,28 @@ function yrStorySlides(d){
     yrsLine(s,'yrs-line',d.persona.line);
   });
   add('ink',function(s){
-    yrsLine(s,'yrs-eyebrow',y+(d.soFar?' so far':' at a glance'));
-    const grid=yrsLine(s,'yrs-grid');
-    [['Things done',yrNum(t.total)],t.streak.days>1&&['Best run',t.streak.days+' days'],month&&['Busiest month',month],['Best day',YR_DAYS[wd]+'s'],
-      a.answers&&['Agent answers',yrNum(a.answers)],hr.total&&['Hours',yrNum(hr.total)]].filter(Boolean).forEach(function(x){
-      const tile=el('div','yrs-tile'); tile.appendChild(el('span',null,x[0])); tile.appendChild(el('b',null,x[1])); grid.appendChild(tile);
+    s.classList.add('end');
+    const head=yrsLine(s,'yrs-sum-head');
+    head.appendChild(el('div','yrs-big',String(y))); head.appendChild(el('span',null,d.soFar?'So far':'In review'));
+    if(d.persona)yrsLine(s,'yrs-persona',d.persona.name);
+    const cols=yrsLine(s,'yrs-sum-cols');
+    const list=function(title,rows){
+      const box=el('div'); box.appendChild(el('h4',null,title));
+      const ol=el('ol'); rows.slice(0,5).forEach(function(r,k){ const li=el('li'); li.appendChild(el('em',null,String(k+1))); li.appendChild(el('span',null,r)); ol.appendChild(li); });
+      box.appendChild(ol); cols.appendChild(box);
+    };
+    if(t.topTags.length)list('Top tags',t.topTags.map(function(g){ return '#'+g.name; }));
+    else list('Top lists',lists.map(function(l){ return l.name; }));
+    list('Best of',[month,YR_DAYS[wd]+'s',t.streak.days>1&&t.streak.days+'-day run',t.bestDay&&t.bestDay.count>1&&t.bestDay.count+' on '+yrDayText(t.bestDay.day)].filter(Boolean));
+    const nums=yrsLine(s,'yrs-sum-nums');
+    [['Things done',yrNum(t.total)],a.answers&&['Agent answers',yrNum(a.answers)],hr.total&&['Hours',yrNum(hr.total)],['Days active',yrNum(t.activeDays)]].filter(Boolean).slice(0,4).forEach(function(x){
+      const tile=el('div'); tile.appendChild(el('span',null,x[0])); tile.appendChild(el('b',null,x[1])); nums.appendChild(tile);
     });
-    if(d.persona)yrsLine(s,'yrs-small','You were '+d.persona.name+'.');
     const acts=yrsLine(s,'yrs-acts');
     const all=el('button',null,'See all the numbers'); all.addEventListener('click',function(){ yrsBuzz('tap'); yrStoryClose(); }); acts.appendChild(all);
     const again=el('button','quiet','Play it again'); again.addEventListener('click',function(){ yrsBuzz('tap'); yrStoryShow(0); }); acts.appendChild(again);
   });
+  out[out.length-1].plain=true;
   return out;
 }
 
@@ -144,20 +157,25 @@ function yrStoryOpen(d){
   const root=el('div','yrs'); root.setAttribute('role','dialog'); root.setAttribute('aria-label','Your '+d.y+', one screen at a time'); root.tabIndex=-1;
   const segs=el('div','yrs-segs');
   slides.forEach(function(){ const sg=el('span'); sg.appendChild(el('i')); segs.appendChild(sg); });
-  const skip=el('button','yrs-close','Skip'); skip.addEventListener('click',function(){ yrsBuzz('tap'); yrStoryClose(); });
-  const stage=el('div','yrs-stage');
-  root.appendChild(el('div','yrs-glow')); root.appendChild(segs); root.appendChild(skip); root.appendChild(stage);
-  // a quick tap moves on (the left third goes back); holding pauses
+  const top=el('div','yrs-top'); top.appendChild(el('span',null,'Your '+d.y));
+  const skip=el('button','yrs-close','Skip'); skip.addEventListener('click',function(){ yrsBuzz('tap'); yrStoryClose(); }); top.appendChild(skip);
+  const card=el('div','yrs-card'), stage=el('div','yrs-stage');
+  card.appendChild(el('div','yrs-shapes')); card.appendChild(segs); card.appendChild(top); card.appendChild(stage);
+  // on a computer, arrows either side of the card
+  const arrow=function(dir,text,label){ const b=el('button','yrs-nav',text); b.setAttribute('aria-label',label); b.addEventListener('click',function(){ yrStoryGo(dir,true); }); return b; };
+  const prev=arrow(-1,'\u2039','Back'), next=arrow(1,'\u203A','Next');
+  root.appendChild(prev); root.appendChild(card); root.appendChild(next);
+  // a quick tap moves on (the left third of the card goes back); holding pauses
   root.addEventListener('pointerdown',function(e){ if(e.target.closest('button'))return; st.downAt=Date.now(); st.paused=true; root.classList.add('held'); });
   const up=function(e){
     if(!st.downAt)return;
     const held=Date.now()-st.downAt;
     st.downAt=0; st.paused=false; root.classList.remove('held');
-    if(e.type==='pointerup'&&held<300)yrStoryGo(e.clientX<root.getBoundingClientRect().width*0.3?-1:1,true);
+    if(e.type==='pointerup'&&held<300){ const r=card.getBoundingClientRect(); yrStoryGo(e.clientX<r.left+r.width*0.3?-1:1,true); }
   };
   root.addEventListener('pointerup',up); root.addEventListener('pointercancel',up);
   document.body.appendChild(root); document.body.classList.add('yrs-open');
-  st.open=true; st.slides=slides; st.root=root; st.stage=stage; st.segs=Array.prototype.slice.call(segs.children); st.money=!!d.money; st.paused=false; st.downAt=0;
+  st.open=true; st.slides=slides; st.root=root; st.card=card; st.stage=stage; st.prev=prev; st.next=next; st.segs=Array.prototype.slice.call(segs.children); st.money=!!d.money; st.paused=false; st.downAt=0;
   yrStoryShow(0);
   root.focus();
 }
@@ -165,13 +183,26 @@ function yrStoryShow(i,byHand){
   const st=yrStory; if(!st.open)return;
   const s=st.slides[i], last=i===st.slides.length-1;
   if(last)yrsBuzz('done'); else if(byHand)yrsBuzz('tab'); // the end lands; a tap to the next slide ticks, the timer's own moves don't
+  st.root.classList.toggle('back',i<st.i);
   st.i=i; st.elapsed=0; st.last=0; st.paused=!!st.downAt;
-  st.root.dataset.tone=s.tone;
+  st.root.dataset.tone=s.tone; st.card.dataset.shape=i%4;
+  st.prev.disabled=i===0; st.next.disabled=last;
+  yrsShapes(st.card.querySelector('.yrs-shapes'),s);
   st.stage.textContent=''; st.stage.appendChild(s.el); // back in the page: its lines come in again
   st.segs.forEach(function(sg,k){ sg.firstChild.style.width=k<i||(k===i&&(last||yrsCalm()))?'100%':'0%'; });
   Array.prototype.forEach.call(s.el.querySelectorAll('.yrs-count'),yrsRunCount);
   cancelAnimationFrame(st.raf);
   if(!last&&!yrsCalm())st.raf=requestAnimationFrame(yrStoryTick);
+}
+// the shapes behind a screen, new each time so they pop in again; the first screen has its year rolling past instead
+function yrsShapes(box,s){
+  box.textContent='';
+  if(s.plain)return;
+  if(s.roll){
+    ['r1','r2'].forEach(function(r){ const row=el('div','yrs-roll '+r); row.appendChild(el('span',null,(s.roll+' ').repeat(8))); box.appendChild(row); });
+    return;
+  }
+  ['s1','s2','s3'].forEach(function(c){ box.appendChild(el('i',c)); });
 }
 function yrStoryTick(now){
   const st=yrStory; if(!st.open)return;
@@ -201,7 +232,7 @@ function yrStoryGo(dir,byHand){
 function yrStoryClose(){
   const st=yrStory; if(!st.open)return;
   st.open=false; cancelAnimationFrame(st.raf);
-  st.root.remove(); st.root=null; st.stage=null; st.slides=[]; st.segs=[];
+  st.root.remove(); st.root=null; st.card=null; st.stage=null; st.prev=null; st.next=null; st.slides=[]; st.segs=[];
   document.body.classList.remove('yrs-open');
 }
 
