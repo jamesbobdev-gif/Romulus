@@ -1,12 +1,21 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
-  "version": "1.3.163",
+  "version": "1.3.164",
   "notes": [
-   "What's new: tap a note to see"
+   "iPhone: the Agent's notifications"
   ],
   "details": [
-   "What's new: tap a note to see its details underneath. A note with details opens and closes under itself with a small arrow; one with nothing more stays plain text. The notes for the last 20 versions are regenerated with details."
+   "IPhone: the Agent's notifications, with a reply typed in them. Straight from Apple's push service, no Firebase on iPhone. Tapping opens the task."
+  ]
+ },
+ {
+  "version": "1.3.163",
+  "notes": [
+   "Home: asked what you can make"
+  ],
+  "details": [
+   "Home: asked what you can make, suggest meals from the pantry, not only saved recipes."
   ]
  },
  {
@@ -175,15 +184,6 @@ window.ROMULUS_NOTES=[
   ],
   "details": [
    "Hours: cards and quieter labels, in the app's new style. The hours not turned in, the next time sheet and each day's entries sit in cards like the rest of the app; School and Work and the amounts are plain words instead of small capitals; the week card is rounder and the boxes are pills."
-  ]
- },
- {
-  "version": "1.3.144",
-  "notes": [
-   "Notes: calmer groups in the app's new style"
-  ],
-  "details": [
-   "Notes: calmer groups in the app's new style. Groups are plain cards with their name in title case, not tinted boxes with capitals; the notes keep their colour. With a mouse, a group's grip, colour and remove wait for the pointer. The search box is wider, New group is an outlined pill beside it, and \"Take a note\" is quiet text instead of a box."
   ]
  }
 ];
