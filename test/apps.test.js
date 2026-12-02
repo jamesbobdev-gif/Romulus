@@ -235,6 +235,10 @@ test('connected apps come first, then each group; the search box narrows it', ()
   assert.deepStrictEqual(appsShown(apps, '').map((r) => r.head || r.name), ['Connected', 'Todoist', 'Notes', 'Notion', 'Dropbox']);
   assert.deepStrictEqual(appsShown(apps, 'drop').map((r) => r.head || r.name), ['Notes', 'Dropbox']);
   assert.deepStrictEqual(appsShown(apps, 'zzz'), []);
+  assert.deepStrictEqual(appsShown(apps, '', 'on').map((r) => r.head || r.name), ['Connected', 'Todoist']);
+  assert.deepStrictEqual(appsShown(apps, '', 'off').map((r) => r.head || r.name), ['Notes', 'Notion', 'Dropbox']);
+  const out = apps.concat([{ id: 'd', name: 'Canva', group: 'Design', about: 'Designs', problem: 'Its sign-in ran out. Connect it again.' }]);
+  assert.deepStrictEqual(appsShown(out, '').map((r) => r.head || r.name), ['Needs attention', 'Canva', 'Connected', 'Todoist', 'Notes', 'Notion', 'Dropbox']);
 });
 
 test('each app says in plain words what the Agent may do in it', () => {

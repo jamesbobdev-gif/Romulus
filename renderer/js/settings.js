@@ -115,6 +115,7 @@ const SETTINGS_OPEN_KEY='tasks.settingsOpen';
 function setSettingsOpen(open){
   const p=$('settingsPanel'); if(p.hidden===!open)return;
   p.hidden=!open;
+  if(open&&window.closeApps)window.closeApps(); // the Apps page steps aside (apps.js)
   if(open)drawHowtos(); // new ones since it was last open
   document.body.classList.toggle('settings-open',open);
   $('settingsBtn').classList.toggle('active',open);

@@ -16,7 +16,7 @@
 <body>
 <main>
   <header class="top">
-    <!-- Home only: the apps the Agent may use, at the top left (wiring.js); on every other tab they are in Settings -->
+    <!-- Home only: the apps the Agent may use, at the top left (wiring.js); it opens their own page (apps.js) -->
     <button id="appsBtn" class="settings-btn" type="button" aria-label="Apps" title="Apps" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></svg></button>
     <h1>Romulus</h1>
     <div class="top-right">
@@ -220,23 +220,6 @@
       <div class="settings-sub" id="cloudAgSection" hidden></div>
       <!-- home-sources.js: which AI may read what Home answers from -->
       <div class="settings-sub" id="homeAskSection" hidden></div>
-      <!-- apps.js: the apps the Agent may use; each row signs in to that app in the browser -->
-      <div class="settings-sub" id="appsSection" hidden>
-        <h3 class="settings-subhead">Apps</h3>
-        <p class="settings-hint">Connect the apps you use, then name one in a task: “add this to Notion”, “what’s due in Todoist”. The Agent can look things up in a connected app. It asks before it changes anything, unless you let it for that app, and it always asks before it deletes, sends or pays.</p>
-        <input id="appsSearch" class="settings-inp" type="search" placeholder="Find an app" autocomplete="off">
-        <div id="appsList"></div>
-        <p class="settings-hint" id="appsZapier" style="margin-top:12px"></p>
-        <details class="apps-other">
-          <summary>Another app</summary>
-          <p class="settings-hint">An app that isn’t listed may have its own address for AI assistants (often called an MCP server). Paste it here.</p>
-          <input id="appsAddUrl" class="settings-inp" placeholder="https://…" autocomplete="off">
-          <input id="appsAddName" class="settings-inp" placeholder="What to call it, e.g. Acme" maxlength="40" autocomplete="off">
-          <input id="appsAddToken" class="settings-inp" type="password" placeholder="A token, only if the app gave you one" autocomplete="off">
-          <div class="settings-row"><button id="appsAddBtn" class="ghost mono">Add and sign in</button></div>
-        </details>
-        <span id="appsStatusLine" class="mono" style="font-size:11px;color:var(--muted)"></span>
-      </div>
       <div class="settings-sub" id="agentBrowserSection" hidden>
         <h3 class="settings-subhead">The Agent’s browser</h3>
         <p class="settings-hint">Watch it work, or log in to sites.</p>
@@ -499,6 +482,35 @@
 
   <!-- Year in review (year-review-view.js): replaces the lists while open, like Settings -->
   <section id="reviewPanel" class="yr-panel" hidden></section>
+
+  <!-- Apps (apps.js): the apps the Agent may use, each row signing in to that app in the browser. Its own page like
+       Settings, opened by the button at the top left of Home; replaces the lists while open -->
+  <section id="appsPanel" hidden style="margin-top:16px">
+    <div class="settings-head">
+      <button id="appsBack" class="settings-back" aria-label="Back to tasks">← Back</button>
+      <h2>Apps</h2>
+    </div>
+    <div class="apps-bar">
+      <label class="apps-find"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="appsSearch" type="search" placeholder="Find an app" autocomplete="off"></label>
+      <div class="apps-seg" id="appsSeg" role="group" aria-label="Which apps to show">
+        <button type="button" data-show="all" class="on" aria-pressed="true">All</button>
+        <button type="button" data-show="on" aria-pressed="false">Connected</button>
+        <button type="button" data-show="off" aria-pressed="false">Not connected</button>
+      </div>
+    </div>
+    <p class="apps-intro">Connect the apps you use, then name one in a task: “add this to Notion”, “what’s due in Todoist”. The Agent can look things up in a connected app. It asks before it changes anything, unless you let it for that app, and it always asks before it deletes, sends or pays.</p>
+    <span id="appsStatusLine" class="apps-status" role="status"></span>
+    <div id="appsList"></div>
+    <p class="apps-intro" id="appsZapier" style="margin-top:22px"></p>
+    <details class="apps-other">
+      <summary>Another app</summary>
+      <p class="settings-hint">An app that isn’t listed may have its own address for AI assistants (often called an MCP server). Paste it here.</p>
+      <input id="appsAddUrl" class="settings-inp" placeholder="https://…" autocomplete="off">
+      <input id="appsAddName" class="settings-inp" placeholder="What to call it, e.g. Acme" maxlength="40" autocomplete="off">
+      <input id="appsAddToken" class="settings-inp" type="password" placeholder="A token, only if the app gave you one" autocomplete="off">
+      <div class="settings-row"><button id="appsAddBtn" class="ghost mono">Add and sign in</button></div>
+    </details>
+  </section>
 
   <div class="rule" aria-hidden="true"></div>
 
