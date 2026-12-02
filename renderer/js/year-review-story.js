@@ -11,6 +11,8 @@
 const yrStory={ open:false, slides:[], i:0, root:null, stage:null, segs:[], raf:0, elapsed:0, last:0, paused:false, downAt:0, money:false };
 const YRS_MS=7000; // how long one screen stays
 
+// a tick on the phone (core.js buzz)
+function yrsBuzz(kind){ if(typeof buzz==='function')buzz(kind); }
 function yrsCalm(){ return typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches; }
 // one line of a screen; they come in one after another
 function yrsLine(slide,cls,text){ const n=el('div','yrs-in '+cls,text); n.style.setProperty('--i',slide.childElementCount); slide.appendChild(n); return n; }
@@ -130,8 +132,8 @@ function yrStorySlides(d){
     });
     if(d.persona)yrsLine(s,'yrs-small','You were '+d.persona.name+'.');
     const acts=yrsLine(s,'yrs-acts');
-    const all=el('button',null,'See all the numbers'); all.addEventListener('click',yrStoryClose); acts.appendChild(all);
-    const again=el('button','quiet','Play it again'); again.addEventListener('click',function(){ yrStoryShow(0); }); acts.appendChild(again);
+    const all=el('button',null,'See all the numbers'); all.addEventListener('click',function(){ yrsBuzz('tap'); yrStoryClose(); }); acts.appendChild(all);
+    const again=el('button','quiet','Play it again'); again.addEventListener('click',function(){ yrsBuzz('tap'); yrStoryShow(0); }); acts.appendChild(again);
   });
   return out;
 }
@@ -142,7 +144,7 @@ function yrStoryOpen(d){
   const root=el('div','yrs'); root.setAttribute('role','dialog'); root.setAttribute('aria-label','Your '+d.y+', one screen at a time'); root.tabIndex=-1;
   const segs=el('div','yrs-segs');
   slides.forEach(function(){ const sg=el('span'); sg.appendChild(el('i')); segs.appendChild(sg); });
-  const skip=el('button','yrs-close','Skip'); skip.addEventListener('click',yrStoryClose);
+  const skip=el('button','yrs-close','Skip'); skip.addEventListener('click',function(){ yrsBuzz('tap'); yrStoryClose(); });
   const stage=el('div','yrs-stage');
   root.appendChild(el('div','yrs-glow')); root.appendChild(segs); root.appendChild(skip); root.appendChild(stage);
   // a quick tap moves on (the left third goes back); holding pauses
@@ -151,7 +153,7 @@ function yrStoryOpen(d){
     if(!st.downAt)return;
     const held=Date.now()-st.downAt;
     st.downAt=0; st.paused=false; root.classList.remove('held');
-    if(e.type==='pointerup'&&held<300)yrStoryGo(e.clientX<root.getBoundingClientRect().width*0.3?-1:1);
+    if(e.type==='pointerup'&&held<300)yrStoryGo(e.clientX<root.getBoundingClientRect().width*0.3?-1:1,true);
   };
   root.addEventListener('pointerup',up); root.addEventListener('pointercancel',up);
   document.body.appendChild(root); document.body.classList.add('yrs-open');
@@ -159,9 +161,10 @@ function yrStoryOpen(d){
   yrStoryShow(0);
   root.focus();
 }
-function yrStoryShow(i){
+function yrStoryShow(i,byHand){
   const st=yrStory; if(!st.open)return;
   const s=st.slides[i], last=i===st.slides.length-1;
+  if(last)yrsBuzz('done'); else if(byHand)yrsBuzz('tab'); // the end lands; a tap to the next slide ticks, the timer's own moves don't
   st.i=i; st.elapsed=0; st.last=0; st.paused=!!st.downAt;
   st.root.dataset.tone=s.tone;
   st.stage.textContent=''; st.stage.appendChild(s.el); // back in the page: its lines come in again
@@ -190,10 +193,10 @@ function yrsRunCount(n){
   };
   n.textContent=c.fmt(0); requestAnimationFrame(step);
 }
-function yrStoryGo(dir){
+function yrStoryGo(dir,byHand){
   const st=yrStory; if(!st.open)return;
   const n=Math.max(0,st.i+dir);
-  if(n<st.slides.length)yrStoryShow(n);
+  if(n<st.slides.length)yrStoryShow(n,byHand);
 }
 function yrStoryClose(){
   const st=yrStory; if(!st.open)return;
@@ -222,8 +225,8 @@ window.addEventListener('keydown',function(e){
   const onButton=e.target&&e.target.closest&&e.target.closest('button');
   let hit=true;
   if(e.key==='Escape')yrStoryClose();
-  else if(e.key==='ArrowRight'||((e.key===' '||e.key==='Enter')&&!onButton))yrStoryGo(1);
-  else if(e.key==='ArrowLeft')yrStoryGo(-1);
+  else if(e.key==='ArrowRight'||((e.key===' '||e.key==='Enter')&&!onButton))yrStoryGo(1,true);
+  else if(e.key==='ArrowLeft')yrStoryGo(-1,true);
   else hit=false;
   if(hit){ e.preventDefault(); e.stopPropagation(); }
 },true);

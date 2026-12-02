@@ -1490,7 +1490,7 @@ body.apps-open .top-right{display:none!important}
 .yr-head .yr-sample+.yr-replay{margin-left:0}
 /* Year in review, the story (year-review-story.js): one full screen per moment, in its own colors in both themes */
 body.yrs-open{overflow:hidden}
-.yrs{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;color:#fff;background:#0D0E14;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;outline:0;cursor:pointer;animation:yrsFade .35s both}
+.yrs{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;color:#fff;background:#0D0E14;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;outline:0;cursor:pointer;-webkit-tap-highlight-color:transparent;animation:yrsFade .35s both}
 .yrs[data-tone=ink]{background:linear-gradient(160deg,#22253A,#0D0E14)}
 .yrs[data-tone=blue]{background:linear-gradient(160deg,#3350E0,#161A6B)}
 .yrs[data-tone=ember]{background:linear-gradient(160deg,#C23A22,#6E1444)}
@@ -1509,8 +1509,8 @@ body.yrs-open{overflow:hidden}
 .yrs.held .yrs-segs{opacity:.4}
 .yrs-segs span{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.28);overflow:hidden}
 .yrs-segs i{display:block;height:100%;width:0;background:#fff}
-.yrs-close{position:absolute;top:30px;right:max(16px,calc(50% - 280px));z-index:2;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:999px;padding:6px 14px;font-family:var(--mono);font-size:11.5px;cursor:pointer}
-.yrs-close:hover{background:rgba(255,255,255,.26)}
+.yrs-close{position:absolute;top:30px;right:max(16px,calc(50% - 280px));z-index:2;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:999px;padding:6px 14px;font-family:var(--mono);font-size:11.5px;cursor:pointer;-webkit-tap-highlight-color:transparent;transform:translateZ(0);will-change:transform} /* its own layer: over the drifting glow the see-through pill flickered on phones */
+@media(hover:hover){.yrs-close:hover{background:rgba(255,255,255,.26)}}
 .yrs-stage{position:relative;flex:1;min-height:0;width:min(560px,calc(100% - 48px));display:flex}
 .yrs-slide{margin:auto 0;width:100%;padding:60px 0 36px;display:flex;flex-direction:column;gap:10px}
 .yrs-in{animation:yrsUp .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*150ms + 100ms)}
