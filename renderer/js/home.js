@@ -509,6 +509,13 @@ function homeToEnd(){
   const th=$('homeThread'); th.scrollTop=th.scrollHeight; // a computer: the thread scrolls inside the window
   const last=th.lastElementChild; if(last&&last.scrollIntoView)last.scrollIntoView({block:'nearest'});
 }
+// is the newest message in view (or close)? false when he has scrolled up
+function homeNearEnd(){
+  if(homePhone()&&homePaneNow()==='chat'){ const d=document.documentElement; return d.scrollHeight-window.scrollY-window.innerHeight<120; }
+  const th=$('homeThread'); if(!th)return true;
+  if(th.scrollHeight>th.clientHeight+4)return th.scrollHeight-th.scrollTop-th.clientHeight<120;
+  const d=document.documentElement; return d.scrollHeight-window.scrollY-window.innerHeight<120; // the page scrolls, not the thread
+}
 /* ── on a phone: the chat fills the screen; a swipe left shows the lists and tabs, a swipe right comes back ── */
 function homePhone(){ return typeof matchMedia==='function'&&matchMedia('(max-width:520px)').matches; }
 // 'chat', 'dash' (Tasks: the lists) or 'made' (what the Agent made, home-made.js: it rides on home-dash, so the chat's own layout is off)
@@ -780,12 +787,13 @@ function homeDrawRail(){
 }
 function renderHome(){
   const view=$('homeView'); if(!view||view.hidden)return;
+  const near=homeNearEnd(); // scrolled up to read: a new message does not pull him back down
   let grown=homeAdopt(homeThreadLoad(),state.tasks,homeSince()); if(grown)homeThreadSave(grown);
   if(typeof homeNudgeRun==='function'&&homeNudgeRun())grown=true; // Romulus speaks first: the brief, a task finished or waiting (home-flow.js)
   homeDrawThread(); homeDrawRail();
   if(typeof drawSuggestions==='function')drawSuggestions(true,$('homeSuggest')); // lists.js: suggestions sit at the top of the chat
   if(typeof homeMadeDraw==='function')homeMadeDraw(); // the Chat / Tasks / Made switch and the Made view (home-made.js)
-  if(grown)homeToEnd();
+  if(grown&&near)homeToEnd();
 }
 
 if (typeof document !== 'undefined') {

@@ -126,3 +126,12 @@ test('a question asked of a computer travels before it has its answer, and the a
   const passed = Object.assign({}, asked, { pass: 1, mod: T + 4000 });
   assert.deepStrictEqual(homeSyncMerge([passed], [asked]).send, [passed]);
 });
+
+test('Romulus bringing a task back ("still waiting on you") is kept, so Home does not add it again on every draw', () => {
+  const made = said('do X', T, { id: 'a' }), other = said('other', T + 1000, { id: 'b' });
+  const nudge = said('do X', T + 5000, { id: 'a', from: 'task', nudge: 'wait' });
+  const history = said('do X', T + 6000, { id: 'a', from: 'task' });
+  const r = homeSyncMerge([made, other, nudge, history], []);
+  assert.ok(r.list.includes(nudge));
+  assert.ok(!r.list.includes(history)); // a card made from the task's history still goes when the first message is here
+});

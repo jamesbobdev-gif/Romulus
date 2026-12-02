@@ -43,9 +43,10 @@ function homeSyncTidy(list,max){
     if(e.id&&out.some(function(o){ return o.id===e.id&&o.said===e.said&&!o.reply===!e.reply&&!o.from===!e.from&&e.at-o.at<HOME_SYNC_SAME_MS; }))return;
     out.push(e);
   });
-  // a card made from the task's history, when the message that made the task is here too
+  // a card made from the task's history, when the message that made the task is here too. Romulus's own messages
+  // (a task finished or waiting, "Sign in again") stay: dropped here, home-flow.js would only add them back
   return out.filter(function(e){
-    return !(e.from==='task'&&out.some(function(o){ return o!==e&&o.id===e.id&&!o.reply&&!o.from; }));
+    return !(e.from==='task'&&!e.nudge&&!e.signin&&out.some(function(o){ return o!==e&&o.id===e.id&&!o.reply&&!o.from; }));
   }).slice(-max);
 }
 /* local: this device's thread. remote: the shared one. → {list: the thread to keep here, send: the thread to
