@@ -156,13 +156,12 @@ if(typeof module!=='undefined'&&module.exports){
     const p=sharedProfile(); if(!p||sharedState.unsupported)return false;
     let changed=false;
     try{
-      for(let attempt=0;attempt<4;attempt++){
-        const row=await syncPullRow(p);
+      await syncRowEdit(p,function(rowDoc){ // the one sync loop (sync.js)
         const keys=sharedKeys(), values={};
         keys.forEach(function(k){ try{ values[k]=localStorage.getItem(k); }catch(e){ values[k]=null; } });
         // unsent replies to the Agent (core.js replyDrafts), one name each
         const drafts=typeof replyDrafts==='object'&&replyDrafts?replyDrafts:{};
-        const old=sharedDraftForget(sharedStampsLoad(),row.doc,Date.now());
+        const old=sharedDraftForget(sharedStampsLoad(),rowDoc,Date.now());
         const draftKeys=sharedDraftKeys(drafts,old.stamps,old.doc);
         draftKeys.forEach(function(k){ const v=drafts[k.slice(SHARED_DRAFT.length)]; values[k]=v?String(v):null; });
         const all=keys.concat(draftKeys);
@@ -177,12 +176,11 @@ if(typeof module!=='undefined'&&module.exports){
         if(gotDrafts.length)sharedDraftsApply(gotDrafts,r.set);
         try{ localStorage.setItem(SHARED_STAMPS_KEY,JSON.stringify(r.stamps)); }catch(e){}
         if(got.length){ changed=true; sharedApply(got); }
-        if(!r.changedRemote)break;
-        if(await syncPushCas(p,r.doc,row.updatedAt))break;
-        if(attempt===0){ // refused outright: a database without the ':settings' key yet
-          try{ const u=await syncRpc(p,'sync_usage',{p_sync_key:await syncRowKey(p)}); if(Array.isArray(u)&&u.length===0){ sharedState.unsupported=true; break; } }catch(e){}
-        }
-      }
+        return r.changedRemote?r.doc:null;
+      },{onRefused:async function(row,attempt){ // refused outright: a database without the ':settings' key yet
+        if(attempt!==0||!await syncRowMissing(p))return false;
+        sharedState.unsupported=true; return true;
+      }});
       sharedState.err=null;
     }catch(e){ sharedState.err=String((e&&e.message)||e); }
     return changed;

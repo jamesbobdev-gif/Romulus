@@ -40,13 +40,14 @@ async function updateChoiceWrite(answer,version){
   if(syncState.ready)await syncState.ready;
   const p=updatesProfile(); if(!p||!version)return false;
   try{
-    for(let attempt=0;attempt<4;attempt++){ // compare-and-swap, so a yes from another device meanwhile isn't lost
-      const row=await syncPullRow(p);
-      const doc=Object.assign({v:1,yes:null,no:null},row.doc||{});
-      if(answer==='yes'){ if(updateAnswer(doc,version)==='yes')return true; doc.yes=version; }
-      else{ if(updateAnswer(doc,version))return true; doc.no=version; } // a yes from elsewhere beats a later Not now
-      if(await syncPushCas(p,doc,row.updatedAt))return true;
-    }
+    // the one sync loop (sync.js): compare-and-swap, so a yes from another device meanwhile isn't lost
+    const r=await syncRowEdit(p,function(rowDoc){
+      const doc=Object.assign({v:1,yes:null,no:null},rowDoc||{});
+      if(answer==='yes'){ if(updateAnswer(doc,version)==='yes')return null; doc.yes=version; }
+      else{ if(updateAnswer(doc,version))return null; doc.no=version; } // a yes from elsewhere beats a later Not now
+      return doc;
+    });
+    if(r.done)return true;
   }catch(e){}
   return false;
 }

@@ -11,6 +11,7 @@
    Everything is put in one fixed order before it is compared, so two computers that agree write nothing.
    Keys and sign-ins are not here and never sync. No Electron here, so it can be tested on its own. */
 const fs = require('fs');
+const { editRow } = require('./supabase');
 const path = require('path');
 
 const SUFFIX = ':learned';
@@ -150,21 +151,22 @@ async function sync(o) {
   const { a, supabase, howtos, files } = o;
   if (!a) return { ok: false, error: 'sync isn’t set up on this computer' };
   try {
-    for (let i = 0; i < 3; i++) {
-      const row = await supabase.readRow(a, SUFFIX);
+    let got = [], base = null;
+    // the one sync loop (agent/supabase.js editRow). A write that lost the race leaves the ids remembered as they were
+    const done = await editRow(a, SUFFIX, (doc) => {
       // from here to the files being written nothing waits, so a how-to learned meanwhile is not lost
       const state = readJson(files.state, {});
       const local = { howtos: howtos.load(files.howtos), tips: readTips(files.tipsDir), classLog: readJson(files.classLog, []) };
-      const r = merge(local, row ? row.doc : null, Array.isArray(state.howtoIds) ? state.howtoIds : null);
-      const got = [];
+      const r = merge(local, doc, Array.isArray(state.howtoIds) ? state.howtoIds : null);
+      got = [];
       if (r.changed.howtos) { howtos.save(files.howtos, r.local.howtos); got.push('how-tos'); }
       r.changed.tips.forEach((host) => writeTips(files.tipsDir, host, r.local.tips[host]));
       if (r.changed.tips.length) got.push('site tips');
       if (r.changed.classLog) { writeJson(files.classLog, r.local.classLog, 1); got.push('class log'); }
-      if (!r.changedRemote) { writeJson(files.state, { howtoIds: r.base }); return { ok: true, got, sent: false }; }
-      if (await supabase.writeRow(a, SUFFIX, r.doc, row ? row.updated_at : null)) { writeJson(files.state, { howtoIds: r.base }); return { ok: true, got, sent: true }; }
-      // the row changed meanwhile: the ids remembered stay as they were, and the next read merges again
-    }
+      base = r.base;
+      return r.changedRemote ? r.doc : null;
+    }, { api: supabase, tries: 3 });
+    if (done.done) { writeJson(files.state, { howtoIds: base }); return { ok: true, got, sent: done.wrote }; }
     return { ok: false, error: 'the row kept changing while it was being written' };
   } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
 }

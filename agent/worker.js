@@ -73,13 +73,10 @@ function mergeActions(local, doc) {
 let beatErr = ''; // why the last heartbeat didn't go out ('' when it did), for the log
 async function beat(a, info) {
   if (!a) { beatErr = 'sync isn’t set up on this computer'; return false; }
-  for (let i = 0; i < 2; i++) {
-    try {
-      const row = await supabase.readRow(a, SUFFIX);
-      if (await supabase.writeRow(a, SUFFIX, heartbeat(info), row ? row.updated_at : null)) { beatErr = ''; return true; }
-      beatErr = 'the row changed while it was being written';
-    } catch (e) { beatErr = String((e && e.message) || e); return false; }
-  }
+  try {
+    if ((await supabase.editRow(a, SUFFIX, () => heartbeat(info), { tries: 2 })).done) { beatErr = ''; return true; }
+    beatErr = 'the row changed while it was being written';
+  } catch (e) { beatErr = String((e && e.message) || e); }
   return false;
 }
 const lastBeatError = () => beatErr;

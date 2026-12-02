@@ -345,8 +345,9 @@ function prefsBox(t,h){
 async function appendPrefs(lines){
   const p=prefsProfile(); if(!p)return;
   try{
-   for(let attempt=0;attempt<4;attempt++){ // compare-and-swap: never overwrite a change made meanwhile
-    const row=await syncPullRow(p), d=row.doc; let text=((d&&d.text)||'').replace(/\s+$/,'');
+   // the one sync loop (sync.js): compare-and-swap, never overwrite a change made meanwhile
+   const r=await syncRowEdit(p,function(d){
+    let text=((d&&d.text)||'').replace(/\s+$/,'');
     const norm=function(x){ return String(x).toLowerCase().replace(/[^a-z0-9$]+/g,' ').trim(); };
     let changed=false;
     lines.forEach(function(l){
@@ -361,8 +362,8 @@ async function appendPrefs(lines){
       else { let end=h+1; while(end<rows.length&&!/^##\s+/.test(rows[end]))end++; while(end>h+1&&!rows[end-1].trim())end--; rows.splice(end,0,'- '+item); }
       text=rows.join('\n').replace(/^\n+/,''); changed=true;
     });
-    if(!changed||await syncPushCas(p,{v:1,text:text},row.updatedAt))return;
-   }
-   console.error('prefs append: the list kept changing');
+    return changed?{v:1,text:text}:null;
+   });
+   if(!r.done)console.error('prefs append: the list kept changing');
   }catch(e){ console.error('prefs append failed',e); }
 }

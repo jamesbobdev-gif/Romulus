@@ -72,7 +72,10 @@ function loadShared(row) {
     syncPullRow: async (p) => { box.key = p.syncKey; return { doc: box.row, updatedAt: 't' }; },
     syncPushCas: async (_p, doc) => { box.row = doc; box.pushes++; return true; },
   };
-  vm.runInNewContext(src + '\nthis.api={versionNewer,updateAnswer,updateChoiceRead,updateChoiceWrite};', sandbox);
+  // the real one sync loop from sync.js, over the stand-ins above
+  const syncSrc = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'js', 'sync.js'), 'utf8');
+  const rowEdit = syncSrc.slice(syncSrc.indexOf('async function syncRowEdit('), syncSrc.indexOf('// a database that doesn\'t take this row'));
+  vm.runInNewContext(rowEdit + src + '\nthis.api={versionNewer,updateAnswer,updateChoiceRead,updateChoiceWrite};', sandbox);
   return Object.assign(sandbox.api, { box });
 }
 

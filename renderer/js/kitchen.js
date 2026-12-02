@@ -591,19 +591,16 @@ async function kitchenSync(){
   let changed=kAnswers(); // a meal photo's to-do he checked off, maybe on his phone (synced in just before this)
   const p=kitchenProfile(); if(!p||kitchenSyncState.unsupported)return changed;
   try{
-    for(let attempt=0;attempt<4;attempt++){
-      const row=await syncPullRow(p);
-      const r=mergeKitchenDocs(state.kitchen,row.doc);
+    await syncRowEdit(p,function(doc){ // the one sync loop (sync.js)
+      const r=mergeKitchenDocs(state.kitchen,doc);
       state.kitchen=r.merged;
       if(r.changedLocal)changed=true;
       const empty=!state.kitchen.items.length&&!state.kitchen.recipes.length;
-      if(!(r.changedRemote||(!row.doc&&!empty)))break;
-      if(!row.doc&&empty)break;
-      if(await syncPushCas(p,kitchenDoc(state.kitchen),row.updatedAt))break;
-      if(attempt===0){
-        try{ const u=await syncRpc(p,'sync_usage',{p_sync_key:await syncRowKey(p)}); if(Array.isArray(u)&&u.length===0){ kitchenSyncState.unsupported=true; break; } }catch(e){}
-      }
-    }
+      return doc?(r.changedRemote?kitchenDoc(state.kitchen):null):(empty?null:kitchenDoc(state.kitchen));
+    },{onRefused:async function(row,attempt){ // refused outright: a database without the ':kitchen' key yet
+      if(attempt!==0||!await syncRowMissing(p))return false;
+      kitchenSyncState.unsupported=true; return true;
+    }});
     kitchenSyncState.err=null;
   }catch(e){ kitchenSyncState.err=String((e&&e.message)||e); }
   if(state.activeTab==='kitchen'&&!changed)kSyncNote();

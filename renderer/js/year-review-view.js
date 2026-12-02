@@ -30,16 +30,14 @@ async function reviewLogSync(){
   const p={url:c.url,key:c.key,syncKey:c.syncKey+YR_LOG_SFX};
   let changed=false;
   try{
-    for(let attempt=0;attempt<4;attempt++){
-      const row=await syncPullRow(p);
-      const r=reviewLogMerge(reviewLog(),row.doc&&row.doc.log,Date.now());
+    await syncRowEdit(p,function(doc){ // the one sync loop (sync.js)
+      const r=reviewLogMerge(reviewLog(),doc&&doc.log,Date.now());
       if(r.changedLocal){ try{ localStorage.setItem(YR_LOG_KEY,JSON.stringify(r.log)); changed=true; }catch(e){} }
-      if(!r.changedRemote||(!row.doc&&!r.log.length))break;
-      if(await syncPushCas(p,{v:1,log:r.log},row.updatedAt))break;
-      if(attempt===0){ // refused outright: a database without the ':review' key yet (supabase/migrations/20261129_sync_review_key.sql)
-        try{ const u=await syncRpc(p,'sync_usage',{p_sync_key:await syncRowKey(p)}); if(Array.isArray(u)&&u.length===0){ yrLogState.unsupported=true; break; } }catch(e){}
-      }
-    }
+      return !r.changedRemote||(!doc&&!r.log.length)?null:{v:1,log:r.log};
+    },{onRefused:async function(row,attempt){ // refused outright: a database without the ':review' key yet (supabase/migrations/20261129_sync_review_key.sql)
+      if(attempt!==0||!await syncRowMissing(p))return false;
+      yrLogState.unsupported=true; return true;
+    }});
     yrLogState.err=null;
   }catch(e){ yrLogState.err=String((e&&e.message)||e); }
   return changed;

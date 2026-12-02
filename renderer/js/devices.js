@@ -170,25 +170,23 @@ if(typeof module!=='undefined'&&module.exports){
   window.devicesProfileOf=function(p){ return validProfile(p)?Object.assign({},p,{syncKey:p.syncKey+DEVICES_SFX}):null; };
   function devicesProfile(){ return devicesProfileOf(syncState.cfg&&syncState.cfg.personal); }
 
-  // the server takes no ':devices' row until supabase/migrations/20261106_sync_devices_key.sql is in
-  async function devicesRowRefused(p){
-    try{ const r=await syncRpc(p,'sync_usage',{p_sync_key:await syncRowKey(p)}); return Array.isArray(r)&&r.length===0; }catch(e){ return false; }
-  }
   /* Called at the start of each sync (sync.js syncOnce). → 'moved' (this device switched to a new sync key: sync
      again), 'off' (it was removed: sync is off now), or null. Never throws: the lists sync either way. */
   window.devicesTick=async function(){
     const p=devicesProfile(); if(!p||devState.unsupported)return null;
     try{
       const id=deviceId(), me=await deviceMe();
-      for(let attempt=0;attempt<3;attempt++){
-        const row=await syncPullRow(p);
-        if(row.doc&&row.doc.rotated)return await devicesFollow(row.doc,id);
-        devState.doc=row.doc;
-        if(!devicesNeedBeat(row.doc,id,me,Date.now()))break;
-        const next=devicesWithMe(row.doc,id,me,Date.now());
-        if(await syncPushCas(p,next,row.updatedAt)){ devState.doc=next; break; }
-        if(attempt===0&&await devicesRowRefused(p)){ devState.unsupported=true; break; }
-      }
+      let rotated=null;
+      const r=await syncRowEdit(p,function(doc){ // the one sync loop (sync.js)
+        if(doc&&doc.rotated){ rotated=doc; return null; }
+        devState.doc=doc;
+        return devicesNeedBeat(doc,id,me,Date.now())?devicesWithMe(doc,id,me,Date.now()):null;
+      },{tries:3,onRefused:async function(row,attempt){ // the server takes no ':devices' row until supabase/migrations/20261106_sync_devices_key.sql is in
+        if(attempt!==0||!await syncRowMissing(p))return false;
+        devState.unsupported=true; return true;
+      }});
+      if(rotated)return await devicesFollow(rotated,id);
+      if(r.wrote)devState.doc=r.doc;
     }catch(e){ /* the devices list is a nicety; the lists sync without it */ }
     devicesDraw();
     return null;

@@ -12,6 +12,7 @@
    two share the row. No Electron here, so it can be tested on its own. */
 const fs = require('fs');
 const path = require('path');
+const { editRow } = require('./supabase');
 const providers = require('./providers');
 const accounts = require('./ai-accounts');
 const { sharedNote, sharedMerge } = require('../renderer/js/shared-settings');
@@ -72,8 +73,9 @@ async function sync(o) {
   try {
     const p = personal(o.readConfig());
     if (!p) return { ok: false, error: 'sync isn’t set up on this computer' };
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const row = await o.supabase.readRow(p, SUFFIX);
+    let got = [], save = () => {};
+    // the one sync loop (agent/supabase.js editRow); what came in is kept even when the write loses the race
+    const done = await editRow(p, SUFFIX, (doc) => {
       // from here to the config being written nothing waits, so a choice he makes meanwhile is not lost
       const c = o.readConfig(), now = o.now ? o.now() : Date.now();
       const kept = readJson(o.stamps, {}), stamps = kept.stamps || {}, held = kept.held || {};
@@ -81,8 +83,8 @@ async function sync(o) {
       // shorter form: while it is still held that way, it counts as the choice that came in, not a change made here
       const mine = pick(c.ai);
       KEYS.forEach((k) => { if (k in held && stamps[k] && mine[k] === held[k]) mine[k] = stamps[k].seen; });
-      const r = sharedMerge(sharedNote(stamps, mine, KEYS, now), row ? row.doc : null, KEYS);
-      const got = Object.keys(r.set);
+      const r = sharedMerge(sharedNote(stamps, mine, KEYS, now), doc, KEYS);
+      got = Object.keys(r.set);
       if (got.length) {
         c.ai = apply(c.ai, r.set);
         o.writeConfig(c);
@@ -90,12 +92,11 @@ async function sync(o) {
         got.forEach((k) => { if (now2[k] !== r.stamps[k].seen) held[k] = now2[k]; else delete held[k]; });
       }
       KEYS.forEach((k) => { if (k in held && pick(c.ai)[k] !== held[k]) delete held[k]; }); // he has changed it here since
-      const save = () => { try { fs.mkdirSync(path.dirname(o.stamps), { recursive: true }); fs.writeFileSync(o.stamps, JSON.stringify({ stamps: r.stamps, held })); } catch (e) {} };
-      if (!r.changedRemote) { save(); return { ok: true, got, sent: false }; }
+      save = () => { try { fs.mkdirSync(path.dirname(o.stamps), { recursive: true }); fs.writeFileSync(o.stamps, JSON.stringify({ stamps: r.stamps, held })); } catch (e) {} };
       // only the two names here are this file's to write: everything else in the row is carried as it was read
-      if (await o.supabase.writeRow(p, SUFFIX, Object.assign({}, row ? row.doc : null, r.doc), row ? row.updated_at : null)) { save(); return { ok: true, got, sent: true }; }
-      save(); // what came in is kept; what goes up is worked out again from the row as it is now
-    }
+      return r.changedRemote ? Object.assign({}, doc, r.doc) : null;
+    }, { api: o.supabase, tries: 3, onLost: () => save() }); // what came in is kept; what goes up is worked out again from the row as it is now
+    if (done.done) { save(); return { ok: true, got, sent: done.wrote }; }
     return { ok: false, error: 'the shared settings kept changing while they were being written' };
   } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
 }
