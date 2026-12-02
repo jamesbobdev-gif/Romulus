@@ -559,6 +559,8 @@ function lupaThink(c, prompt, { schema, ms } = {}) {
     options: { temperature: 0.2, num_predict: 4000 } }, (m) => { if (m.content) out += m.content; }, ms)
     .then(() => { if (!out.trim()) throw new Error('the model gave no answer'); return out; });
 }
+// one prompt to his own model, set up or not → its answer (agent/task-compress.js); throws when there's none
+function localThink(prompt, opts) { const c = localCfg(); return c ? lupaThink(c, prompt, opts) : Promise.reject(new Error('no local model is set up')); }
 /* c: the local model; null when there isn't one to lead (not set up, or out of reach): then the cloud AI with
    the most usage left leads (legion.cloudLead) and the rest of the pool takes the pieces. If the lead fails
    mid-run the next AI with room takes over, so it may see the request too. */
@@ -1128,4 +1130,4 @@ const isBusy = () => localBusy || howtoCompacting;
 let activity = null;
 function doing(a) { activity = a ? Object.assign({ since: Date.now() }, a, a.title ? { title: String(a.title).slice(0, 80) } : {}) : null; }
 const nowDoing = () => activity ? Object.assign({}, activity) : howtoCompacting ? { what: 'tidying how-to notes' } : null;
-module.exports = { init, handlers, runHelperOn, localStatus, workerBeat, mergeLocalModel, plainHttpRisk, OLLAMA_DEFAULT, scheduleLocalRun, compactHowtos, staleMarked, forModel, localApproved, cleanStuck, isBusy, checkSignins, claimableWhileDown, LOCAL_HOLD_MS, WORKER_HOLD_MS };
+module.exports = { init, handlers, runHelperOn, localThink, localStatus, workerBeat, mergeLocalModel, plainHttpRisk, OLLAMA_DEFAULT, scheduleLocalRun, compactHowtos, staleMarked, forModel, localApproved, cleanStuck, isBusy, checkSignins, claimableWhileDown, LOCAL_HOLD_MS, WORKER_HOLD_MS };

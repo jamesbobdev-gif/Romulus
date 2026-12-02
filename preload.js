@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('desktop', {
   onSyncDone: (cb) => ipcRenderer.on('gcal:sync-done', (_event, tasks) => cb(tasks)),
   onAgentWorking: (cb) => ipcRenderer.on('agent:working', (_event, ids) => cb(ids)),
   onAgentResults: (cb) => ipcRenderer.on('agent:results', (_event, updates) => cb(updates)),
+  onTasksCompressed: (cb) => ipcRenderer.on('agent:compressed', (_event, items) => cb(items)), // agent/task-compress.js
   onAgentWaiting: (cb) => ipcRenderer.on('agent:waiting', (_event, info) => cb(info)),
   // the mini PC lane: what his own model is doing right now on a task, and whether it's reachable
   onAgentLive: (cb) => ipcRenderer.on('agent:live', (_event, info) => cb(info)),

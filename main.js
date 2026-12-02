@@ -223,6 +223,17 @@ if (!gotLock) {
     // weekly memory tidy: looked at a few minutes after start and every 6 hours; it runs only when due and idle
     setTimeout(() => maybeTidyMemory().catch(() => {}), 5 * 60 * 1000);
     setInterval(() => maybeTidyMemory().catch(() => {}), 6 * 60 * 60 * 1000);
+    // idle compression: his own model summarizes long finished Agent tasks while nothing else runs (agent/task-compress.js)
+    const taskCompress = require('./agent/task-compress');
+    taskCompress.init({ readConfig, readTasks: ctx.readTasks, agentLog, sendToRenderer: win.sendToRenderer,
+      think: (prompt, opts) => localLane.localThink(prompt, opts),
+      // the whole conversation stays on this computer, sealed like the tasks file
+      archive: (id, history) => tasksFile.write(path.join(app.getPath('userData'), 'compressed', String(id).replace(/[^A-Za-z0-9_-]/g, '_') + '.json'), JSON.stringify(history)),
+      privateTask: (t) => memoryTidy.privateTask(t),
+      idle: () => (readConfig().agentRunner || {}).enabled !== false && !require('./agent/worker').isWorker(readConfig()) &&
+        !runner.isBusy() && !localLane.isBusy() && !memoryTidy.isTidying() && !queuedAgentTasks().length });
+    setTimeout(() => taskCompress.maybeCompress().catch(() => {}), 10 * 60 * 1000);
+    setInterval(() => taskCompress.maybeCompress().catch(() => {}), 30 * 60 * 1000);
     // agent photos and screenshots older than 30 days come out of the public bucket: asked once a day
     const sb = require('./agent/supabase');
     const cleanAttachments = () => sb.cleanupAttachments(sb.channel(readConfig())).then((n) => { if (n) agentLog('attachments cleanup: removed ' + n + ' old file(s)'); });

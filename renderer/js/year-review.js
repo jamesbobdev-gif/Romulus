@@ -75,8 +75,9 @@ function reviewLogMerge(local,remote,now){
 }
 // an Agent task's answers: [[at, who]] — who is 'local' (his own model) or the cloud that wrote it
 function yrRuns(t){
-  if(!Array.isArray(t.history))return [];
-  return t.history.filter(function(h){ return h&&h.who==='claude'&&h.at; }).map(function(h){ return [h.at,h.lane==='local'?'local':h.via||'claude']; });
+  const kept=Array.isArray(t.runs)?t.runs:[]; // a compressed task keeps them here (history-trim.js compressApply)
+  if(!Array.isArray(t.history))return kept;
+  return kept.concat(t.history.filter(function(h){ return h&&h.who==='claude'&&h.at; }).map(function(h){ return [h.at,h.lane==='local'?'local':h.via||'claude']; }));
 }
 // tasks still in the list and cleared ones from the log, one each
 function yrAll(tasks,log){

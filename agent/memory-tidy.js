@@ -151,4 +151,4 @@ async function maybeTidyMemory() {
 }
 const isTidying = () => memoryTidying;
 
-module.exports = { init, maybeTidyMemory, recentReplies, isTidying, tidyProblem, MEMORY_LONG, MEMORY_MAX };
+module.exports = { init, maybeTidyMemory, recentReplies, isTidying, privateTask, tidyProblem, MEMORY_LONG, MEMORY_MAX };
