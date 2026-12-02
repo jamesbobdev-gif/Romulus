@@ -9,7 +9,8 @@ const at = (d, h, m) => new Date(2026, 10, d, h, m || 0).toISOString();
 
 test('questions about his own day get a quick answer', () => {
   ['what is next for my agenda today', 'what is my agenda for tommorow', 'whats due this week', 'am i free friday afternoon',
-    'do I have class tomorrow', 'Romulus, what do I have tonight', 'when is my next meeting'].forEach((s) => assert.strictEqual(homeQuick(s), true, s));
+    'do I have class tomorrow', 'Romulus, what do I have tonight', 'when is my next meeting',
+    'what is my to dos for teh week and place that i travel to indecember', 'where am I traveling in December', 'what am i doing in december', 'what are my to dos'].forEach((s) => assert.strictEqual(homeQuick(s), true, s));
 });
 
 test('look-ups, his own to-dos and jobs for the Agent do not', () => {

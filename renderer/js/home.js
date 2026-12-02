@@ -100,8 +100,8 @@ function homeAnswer(t,entry){
 const homeTopicsOf=typeof homeSrcTopics==='function'?homeSrcTopics:require('./home-sources').topics;
 const homeTopicsFor=typeof homeSrcTopicsFor==='function'?homeSrcTopicsFor:require('./home-sources').topicsFor;
 const HOME_MINE=/\b(?:my|i|i'm|im|me|we|our)\b/i;
-const HOME_DAY=/\b(?:agenda|schedule|calendar|plans?|today|tonight|tomm?orr?ow|this (?:week|weekend|morning|afternoon|evening)|next week|(?:mon|tues|wednes|thurs|fri|satur|sun)day|due|deadlines?|overdue|to-?dos?|tasks?|plate|free|busy|next|assignments?|homework|class(?:es)?|meetings?|appointments?|events?)\b/i;
-const HOME_DAY_SURE=/\b(?:agenda|due|overdue|deadlines?|to-?dos?)\b/i; // about his own things even without a "my"
+const HOME_DAY=/\b(?:agenda|schedule|calendar|plans?|today|tonight|tomm?orr?ow|this (?:morning|afternoon|evening)|(?:this|the|next) (?:week|weekend|month)|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|june|july|august|september|october|november|december|trips?|travel(?:s|ing|ling)?|vacation|due|deadlines?|overdue|to[- ]?dos?|tasks?|plate|free|busy|next|assignments?|homework|class(?:es)?|meetings?|appointments?|events?)\b/i;
+const HOME_DAY_SURE=/\b(?:agenda|due|overdue|deadlines?|to[- ]?dos?)\b/i; // about his own things even without a "my"
 function homeQuick(text){
   const s=String(text||'').trim().replace(HOME_LEAD,'');
   if(!s||homeOwn(text)||/\bnear me\b/i.test(s))return false;

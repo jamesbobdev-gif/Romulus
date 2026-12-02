@@ -46,7 +46,7 @@ async function ask(_e, req) {
     const history = (Array.isArray(req.history) ? req.history : []).filter((h) => h && (local || (!h.home && !routing.privateMatch({ title: String(h.q || '') + '\n' + String(h.a || '') }))));
     // a week of calendar, or as far as the question reaches ("in December": to the end of December)
     const ahead = homeAsk.daysAhead(his, now);
-    const cal = await calendarForAgent({ back: 1, days: ahead + 2 });
+    const cal = await calendarForAgent({ back: 1, days: ahead + 2, max: 400 });
     const text = homeAsk.prompt({ question, now, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       tasks, events: cal ? cal.events : null, history, held, ahead, sections });
     const r = local ? await ctx.readPicture(text, null, 1500, null, { lane: 'local', plain: true })
