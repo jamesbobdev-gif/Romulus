@@ -310,6 +310,9 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 .survey .card{max-height:calc(100dvh - 32px);overflow-y:auto}
 .survey .done-text{color:var(--muted);margin-bottom:16px}
 .survey .skip{display:block;margin:14px auto 0;font:inherit;font-size:14px;color:var(--muted);background:none;border:0;cursor:pointer;padding:6px}
+.survey .skip[hidden],.survey .done-text[hidden]{display:none}
+.survey .opts .go{display:flex;justify-content:center;width:100%;box-sizing:border-box;font:inherit;font-size:15px;font-weight:600;text-align:center;text-decoration:none;padding:13px 14px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.survey .opts .go:hover{background:var(--accent-dim);border-color:var(--accent-dim)}
 </style>
 </head>
 <body>
@@ -675,35 +678,79 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
         ['now-notes', 'A notes app on my phone'], ['now-app', 'Another to-do app'],
         ['now-paper', 'Paper'], ['now-head', 'In my head']] },
       { q: 'Will you try it?', a: [
-        ['try-now', 'Yes, I will download it now'], ['try-later', 'Maybe later'], ['try-no', 'Probably not']] }
+        ['try-now', 'Yes, I will download it now'], ['try-later', 'Maybe later'], ['try-no', 'Probably not']] },
+      // the answer picks the download the thanks screen offers (dev-<the data-os of its card>)
+      { q: 'What would you use it on?', a: [
+        ['dev-android', 'Android phone'], ['dev-iphone', 'iPhone'], ['dev-windows', 'Windows computer'],
+        ['dev-mac', 'Mac'], ['dev-linux', 'Linux computer']] }
     ];
+    var NAMES = { android: 'Android', iphone: 'iPhone', windows: 'Windows', mac: 'Mac', linux: 'Linux' };
+    var onPhone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
     var box = document.getElementById('survey');
     var step = document.getElementById('survey-step'), q = document.getElementById('survey-q');
     var opts = document.getElementById('survey-opts'), done = document.getElementById('survey-done');
     var skip = document.getElementById('survey-skip');
     if (!box) return;
-    var i = 0, answered = 0, goDownload = false;
+    var i = 0, answered = 0, device = '', toCard = false;
+    function cardFor(d) { return document.querySelector('#dl a[data-os="' + d + '"]'); }
+    // the download card for the device they picked: marked as theirs, and the big button at the top points to it
+    function pointTo(d) {
+      var card = cardFor(d);
+      if (!card) return;
+      Array.prototype.forEach.call(document.querySelectorAll('#dl a[data-os]'), function (a) {
+        a.classList.toggle('here', a === card);
+        var you = a.querySelector('.you'); if (you) you.hidden = a !== card;
+      });
+      var main = document.getElementById('main-dl'), label = document.getElementById('main-dl-label');
+      if (main && label) {
+        main.href = card.href;
+        main.setAttribute('data-count', 'download:' + d);
+        var ver = (/ · (\S+)$/.exec(label.textContent) || [])[1] || '';
+        label.textContent = 'Download for ' + (d === 'mac' ? 'macOS' : NAMES[d]) + (ver ? ' · ' + ver : '');
+      }
+    }
     function close() {
       box.hidden = true;
       document.removeEventListener('keydown', onKey);
-      if (goDownload) { var d = document.getElementById('download'); if (d) d.scrollIntoView(); }
+      if (toCard && cardFor(device)) cardFor(device).scrollIntoView({ block: 'center' });
     }
     function onKey(e) { if (e.key === 'Escape') { if (!answered) count('survey:' + poster + ':skip'); close(); } }
+    // the end: a download for the device they picked. On the device itself the button is the file; a computer picked
+    // on a phone gets its card and a note to open the page there; an iPhone gets told there is no app for it yet.
+    function finish() {
+      step.textContent = '';
+      q.textContent = 'Thanks.';
+      skip.hidden = true;
+      var card = cardFor(device), b;
+      var msg = 'That helps a lot. Only your answers were saved, nothing about you.';
+      if (device === 'iphone') {
+        msg += ' There is no iPhone app yet. Romulus runs on Android, Windows, Mac and Linux.';
+      } else if (card && onPhone && device !== 'android') {
+        msg += ' To install it, open getromulus.app on your ' + NAMES[device] + ' computer.';
+        pointTo(device);
+        toCard = true;
+      } else if (card) {
+        pointTo(device);
+        b = document.createElement('a');
+        b.className = 'go'; b.href = card.href;
+        b.setAttribute('data-count', 'download:' + device);
+        b.textContent = 'Download for ' + (device === 'mac' ? 'macOS' : NAMES[device]);
+        b.onclick = function () { toCard = true; close(); };
+      }
+      done.textContent = msg;
+      done.hidden = false;
+      if (!b) {
+        b = document.createElement('button');
+        b.type = 'button'; b.className = 'go';
+        b.textContent = toCard ? 'See the ' + NAMES[device] + ' download' : 'See Romulus';
+        b.onclick = close;
+      }
+      opts.appendChild(b);
+      b.focus();
+    }
     function render() {
       opts.textContent = '';
-      if (i >= QS.length) {
-        step.textContent = '';
-        q.textContent = 'Thanks.';
-        done.hidden = false;
-        skip.hidden = true;
-        var b = document.createElement('button');
-        b.type = 'button'; b.className = 'btn btn-primary'; b.textContent = goDownload ? 'Go to the download' : 'See Romulus';
-        b.style.width = '100%'; b.style.justifyContent = 'center';
-        b.onclick = close;
-        opts.appendChild(b);
-        b.focus();
-        return;
-      }
+      if (i >= QS.length) return finish();
       step.textContent = (i + 1) + ' of ' + QS.length;
       q.textContent = QS[i].q;
       if (QS[i].multi) return renderMulti(QS[i]);
@@ -713,7 +760,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
         b.onclick = function () {
           count('survey:' + poster + ':' + pair[0]);
           answered++;
-          if (pair[0] === 'try-now') goDownload = true;
+          if (pair[0].indexOf('dev-') === 0) device = pair[0].slice(4);
           i++;
           render();
         };

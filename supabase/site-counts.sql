@@ -23,8 +23,8 @@ select split_part(event, ':', 2) as poster,
  order by scans desc nulls last;
 
 -- The survey a poster's code opens (site/index.html): how many picked each answer, per poster. help-* is what
--- they want help with, now-* where their to-dos live now, try-* whether they'll try it; skip is closed without
--- answering. Answers from before 2026-12-04 have no poster and show as "(none)".
+-- they want help with, now-* where their to-dos live now, try-* whether they'll try it, dev-* the device they'd use
+-- it on; skip is closed without answering. Answers from before 2026-12-04 have no poster and show as "(none)".
 select case when event like 'survey:%:%' then split_part(event, ':', 2) else '(none)' end as poster,
        case when event like 'survey:%:%' then split_part(event, ':', 3) else split_part(event, ':', 2) end as answer,
        sum(n) as total
