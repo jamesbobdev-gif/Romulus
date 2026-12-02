@@ -47,7 +47,15 @@ function homeRoute(said,thread,tasks,now){
 /* ── Romulus speaks first ── */
 // a task the app runs on its own in the background (a look at his orders, order-match.js quietLook): never in the
 // thread or the brief unless it needs him
-function homeQuiet(t){ return typeof quietLook==='function'?quietLook(t):!!(t&&t.orderLook)&&t.status!=='needs-you'; }
+// (one that needs him, a sign-in, shows as a card at the top of Home instead: homeSignInLooks)
+function homeQuiet(t){ return !!(t&&t.orderLook); }
+const HOME_SIGNIN_RE=/\b(sign[\s-]?in|log[\s-]?in|signed out|logged out)\b/i;
+// the background looks stopped by a sign-in: waiting on him, or finished saying the page wanted one
+function homeSignInLooks(tasks){
+  return (tasks||[]).filter(function(t){
+    return t&&t.ws==='agent'&&t.orderLook&&!t.done&&(t.status==='needs-you'||(t.status==='done'&&HOME_SIGNIN_RE.test(t.note||'')));
+  });
+}
 const HOME_WAIT_MS=24*60*60*1000; // waiting on him this long: said once more
 const HOME_NUDGE_AGE=3*24*60*60*1000; // nothing older than this comes back
 function homeLastWord(t){
@@ -138,7 +146,7 @@ function homeBriefAdd(thread,tasks,now){
 // two devices that each made today's brief before they synced: only the newer shows
 function homeBriefDupe(list,e){ return !!e.brief&&list.some(function(x){ return x&&x.brief===e.brief&&x.at>e.at; }); }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { homeRoute, homeQuiet, homeNudges, homeBrief, homeBriefAdd, homeBriefDupe, homeBuried, HOME_ROUTE_MS, HOME_WAIT_MS };
+if (typeof module !== 'undefined' && module.exports) module.exports = { homeRoute, homeQuiet, homeSignInLooks, homeNudges, homeBrief, homeBriefAdd, homeBriefDupe, homeBuried, HOME_ROUTE_MS, HOME_WAIT_MS };
 
 /* ── on the page: run on every draw of Home (home.js renderHome) ── */
 // nothing from before this version first ran here comes back as a message

@@ -304,8 +304,9 @@ belongs in his Kitchen pantry, so look at his order history (signed in, only loo
   orders from a grocery or convenience store count: a restaurant meal isn't pantry food, so leave
   those out (no `ordered` for them). Open
   that store's orders page and look at the last week's orders not in `knownOrders`. That's the whole task: don't build a cart or ask what to order. Found some: send
-  them in `ordered`, status done. None (it was in the store, or the page wants a sign-in): status
-  done, and say so in one line.
+  them in `ordered`, status done. None (it was in the store): status done, and say so in one line.
+  The page wants a sign-in: status needs-you, note "Sign in to <store>, then tap Try again." (Home
+  shows it as a card at the top; nothing else of this task shows there).
 - he says he ordered it himself ("I already ordered it", "got it on Instacart", "got it on DoorDash").
 - the task has `pantryFill`: he asked in his own words for an order to go into his pantry ("check my
   Instacart orders for the pantry", "put it into the pantry"). Do it now, without asking which items:

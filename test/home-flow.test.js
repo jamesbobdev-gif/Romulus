@@ -1,7 +1,7 @@
 // Home as one conversation Romulus also starts (renderer/js/home-flow.js) and the Made view's list (home-made.js).
 const test = require('node:test');
 const assert = require('node:assert');
-const { homeRoute, homeQuiet, homeNudges, homeBrief, homeBriefAdd, homeBriefDupe, HOME_ROUTE_MS, HOME_WAIT_MS } = require('../renderer/js/home-flow.js');
+const { homeRoute, homeQuiet, homeSignInLooks, homeNudges, homeBrief, homeBriefAdd, homeBriefDupe, HOME_ROUTE_MS, HOME_WAIT_MS } = require('../renderer/js/home-flow.js');
 const { homeMadeList } = require('../renderer/js/home-made.js');
 
 const now = Date.UTC(2026, 11, 2, 15, 0);
@@ -83,12 +83,14 @@ test('homeMadeList: the Agent\'s finished work, newest first, no failures', () =
   assert.deepStrictEqual(list.map((m) => [m.id, m.kind]), [['2', 'Order'], ['1', 'Answer']]);
 });
 
-test('homeQuiet: a background look at his orders stays out of the thread and the brief unless it needs him', () => {
+test('homeQuiet: a background look at his orders stays out of the thread and the brief; a sign-in it hit goes on top', () => {
   const now = new Date(2026, 11, 2, 9).getTime();
   const look = { id: 'L', ws: 'agent', status: 'done', title: 'Check my DoorDash orders for the pantry', orderLook: 'doordash', history: [{ who: 'claude', text: 'DoorDash asked for a sign-in', at: now - 1000 }] };
-  assert.ok(homeQuiet(look) && !homeQuiet({ ...look, status: 'needs-you' }) && !homeQuiet({ ws: 'agent', status: 'done' }));
+  assert.ok(homeQuiet(look) && homeQuiet({ ...look, status: 'needs-you' }) && !homeQuiet({ ws: 'agent', status: 'done' }));
   const busy = [{ said: 'x', at: now - 5000, id: 'other' }, { said: 'y', at: now - 500, id: 'other' }];
   assert.strictEqual(homeNudges(busy, [look], 0, now), null);
   assert.ok(!/DoorDash/.test(homeBrief([look], now)));
-  assert.ok(homeNudges(busy, [{ ...look, status: 'needs-you' }], 0, now));
+  assert.strictEqual(homeNudges(busy, [{ ...look, status: 'needs-you' }], 0, now), null);
+  assert.deepStrictEqual(homeSignInLooks([{ ...look, note: 'DoorDash asked for a sign-in, so I couldn’t check' }, { ...look, id: 'N', status: 'needs-you', note: 'Log in to DoorDash' },
+    { ...look, id: 'S', note: 'Skipped for now.' }, { ...look, id: 'F', note: 'Found 2 orders' }, { ...look, id: 'D', done: true, note: 'sign in' }]).map((t) => t.id), ['L', 'N']);
 });

@@ -672,7 +672,7 @@ function homeDrawThread(){
   const wasTop=box.scrollTop, atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<40;
   box.textContent='';
   const all=homeThreadLoad().map(function(e){ return {e:e,t:e.id?state.tasks.find(function(t){ return t.id===e.id; }):null}; })
-    .filter(function(x,i,l){ return x.t?!x.t.done&&!homeQuiet(x.t):(!x.e.id&&(x.e.text||(x.e.quick&&!x.e.pass))&&!(typeof homeBriefDupe==='function'&&homeBriefDupe(l.map(function(y){ return y.e; }),x.e))); }); // ticked off: it leaves the conversation (unticking it brings it back)
+    .filter(function(x,i,l){ return x.t?!x.t.done&&!homeQuiet(x.t)&&!x.e.signin:(!x.e.id&&(x.e.text||(x.e.quick&&!x.e.pass))&&!(typeof homeBriefDupe==='function'&&homeBriefDupe(l.map(function(y){ return y.e; }),x.e))); }); // ticked off: it leaves the conversation (unticking it brings it back)
   const shown=homeShowAll?all:all.slice(-HOME_SHOW);
   if(!all.length){
     const intro=el('div','home-from'); intro.appendChild(el('span','mono','Romulus'));
@@ -785,6 +785,39 @@ function homeDrawRail(){
   homeRailGroup(box,'Done today',done,4,false,'done');
   if(!box.childNodes.length)box.appendChild(el('div','home-empty','Nothing open.'));
 }
+// Where he has to sign in, as cards at the top of Home with the suggestions (not in the conversation):
+// an AI or a site that signed him out (the to-dos agent-results.js makes, homeSignIn), and a background look
+// at his orders that hit a sign-in page (home-flow.js homeSignInLooks)
+function homeDrawSignIns(box){
+  if(!box)return;
+  const card=function(title,ctx){
+    const c=el('div','yes-card suggest-card'), head=el('div','yes-head');
+    head.appendChild(el('span','yes-who','Sign in needed'));
+    if(typeof title==='string')head.appendChild(el('b','yes-title',title)); else{ title.className='yes-title'; head.appendChild(title); }
+    c.appendChild(head); if(ctx)c.appendChild(el('p','yes-ctx',ctx));
+    const row=el('div','yes-btns'); c.appendChild(row); box.appendChild(c); box.hidden=false;
+    return row;
+  };
+  const btn=function(row,cls,words,fn){ const b=el('button',cls,words); b.type='button'; b.addEventListener('click',fn); row.appendChild(b); };
+  const seen={};
+  homeThreadLoad().forEach(function(e){
+    if(!e||!e.signin||seen[e.id])return; seen[e.id]=1;
+    const t=state.tasks.find(function(x){ return x.id===e.id; }); if(!t||t.done)return;
+    const words=typeof titleWithSettingsLinks==='function'?titleWithSettingsLinks(t.title):t.title; // lists.js: links to the spot in Settings
+    const row=card(words,'');
+    btn(row,'btn-accent','I signed in',function(){ setDone(liveTask(t),true); touch(); });
+  });
+  homeSignInLooks(state.tasks).forEach(function(t){
+    const name=(typeof LOOK_NAMES==='object'&&LOOK_NAMES[t.orderLook])||t.orderLook;
+    const row=card('Sign in to '+name,'So I can check your '+name+' orders for the pantry. Open it, tap Watch, sign in there, then Try again.');
+    btn(row,'btn-accent','Open',function(){ openTaskById(t.id); });
+    btn(row,'btn-ghost','Try again',function(){
+      const l=liveTask(t); l.status='queued'; l.note=null; l.reply=null; l.lookAt=Date.now();
+      agentSay(l,'sys','Looking at your recent '+name+' orders again'); touch();
+    });
+    btn(row,'btn-ghost','Not now',function(){ const l=liveTask(t); l.status='done'; l.note='Skipped for now.'; touch(); });
+  });
+}
 function renderHome(){
   const view=$('homeView'); if(!view||view.hidden)return;
   const near=homeNearEnd(); // scrolled up to read: a new message does not pull him back down
@@ -792,6 +825,8 @@ function renderHome(){
   if(typeof homeNudgeRun==='function'&&homeNudgeRun())grown=true; // Romulus speaks first: the brief, a task finished or waiting (home-flow.js)
   homeDrawThread(); homeDrawRail();
   if(typeof drawSuggestions==='function')drawSuggestions(true,$('homeSuggest')); // lists.js: suggestions sit at the top of the chat
+  homeDrawSignIns($('homeSuggest')); // and with them, anywhere he has to sign in
+  if(typeof drawYesPrompts==='function')drawYesPrompts(state.tasks.filter(function(t){ return taskWs(t)==='agent'&&!t.done&&t.status==='needs-you'&&!t.parked; }),$('homeSuggest')); // lists.js: what the Agent asks him, as on the To do tab
   if(typeof homeMadeDraw==='function')homeMadeDraw(); // the Chat / Tasks / Made switch and the Made view (home-made.js)
   if(grown&&near)homeToEnd();
 }
