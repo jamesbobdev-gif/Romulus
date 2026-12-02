@@ -166,3 +166,13 @@ test('standsIn: only the worker, unless turned off', () => {
   assert.strictEqual(worker.standsIn({ localModel: { worker: true } }), true);
   assert.strictEqual(worker.standsIn({ localModel: { worker: true, cloudStandIn: false } }), false);
 });
+
+test('a worker someone is using takes cloud tasks right away; Lupa (Linux) still waits', () => {
+  assert.strictEqual(worker.inUse(10, 'win32'), true);
+  assert.strictEqual(worker.inUse(worker.IN_USE_S + 1, 'win32'), false);
+  assert.strictEqual(worker.inUse(0, 'linux'), false);
+  assert.strictEqual(worker.inUse(NaN, 'darwin'), false);
+  const now = 1_800_000_000_000, t = { id: 'a', updatedAt: now - 5000 };
+  assert.deepStrictEqual(worker.standIn([t], { now, waitMs: 0 }).ready, [t]);
+  assert.deepStrictEqual(worker.standIn([t], { now }).ready, []);
+});

@@ -32,6 +32,7 @@ const liveText={};        // task id → what the mini PC's model is doing right
 const livePlan={};        // task id → Claude's checklist while it works: [{text, status}]
 const liveHeard={};       // task id → times of his messages Claude has already taken mid-run
 const runLimit={};        // task id → when the desktop runner kills its current try (the stuck-run watchdog waits till then)
+const runTried={};        // task id → the AIs this run asked before the one on it now: [{name, why}] (its card lists them)
 // Claude's checklist, live: ✓ done, ▸ on it now, ○ still to do
 function fillPlan(box,items){
   box.textContent='';

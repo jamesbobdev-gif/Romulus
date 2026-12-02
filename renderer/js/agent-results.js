@@ -37,6 +37,7 @@ if(window.desktop&&window.desktop.onAgentResults){
       // Claude taking over doesn't pin the task to Claude (only his pick on the pill does), so with "Save Claude for last" his next reply tries the others first
       if(t&&p&&p.cloud&&t.lane!=='local'&&t.status==='working'&&t.cloud!==p.cloud){ if(p.cloud!=='claude')t.cloud=p.cloud; else delete t.cloud; changed=true; }
       if(t&&p&&p.limitMs)runLimit[id]=Date.now()+p.limitMs; // a grocery run gets 40 min, not 15: the watchdog waits for it
+      if(t&&p&&Array.isArray(p.tried)){ if((runTried[id]||[]).length!==p.tried.length)changed=true; runTried[id]=p.tried; }
     });
     if(changed)touch();
   });

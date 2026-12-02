@@ -264,7 +264,7 @@ function buildPanel(t){
         :t.status==='working'?'Your own model'+(localStat&&localStat.model?' ('+localStat.model+')':'')+' is slower than Claude: usually a few minutes. Watch it work below.'
         :localWaitText(localStat)||'Starts in seconds while Romulus is open on your computer.')
       :t.status==='working'
-      ?(cloudName==='Claude'?'Write below to steer it.':'Usually under a minute.')
+      ?(agentTriedText(runTried[t.id])||(cloudName==='Claude'?'Write below to steer it.':'Its answer shows up here when it’s done.'))
       :outOfUsage?'Picks this up automatically '+fmtWhen(t.waitUntil)+', when your usage resets. Nothing for you to do.'
       :localStat&&localStat.via==='worker'&&!localStat.quiet
       ?'Starts in seconds while Romulus is open on your computer. If it’s off, '+(localStat.name||'your local model’s computer')+' takes it after about 3 minutes.'

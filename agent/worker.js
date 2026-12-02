@@ -154,6 +154,12 @@ function standIn(tasks, { isMail = () => false, now = Date.now(), waitMs = STAND
   }
   return { ready, wait };
 }
+/* Someone is using this computer (a key or the mouse in the last few minutes): it isn't sitting alone in a
+   corner, it's the computer he's at, so it takes cloud tasks right away like any other computer instead of
+   waiting STANDIN_MS for one to turn up. Only on Windows and Mac: the local model's own computer is Linux,
+   often with no screen, where the idle time can't be trusted. idleSec = powerMonitor.getSystemIdleTime() */
+const IN_USE_S = 5 * 60;
+const inUse = (idleSec, platform = process.platform) => platform !== 'linux' && Number.isFinite(idleSec) && idleSec >= 0 && idleSec < IN_USE_S;
 const standsIn = (cfg) => isWorker(cfg) && ((cfg && cfg.localModel) || {}).cloudStandIn !== false;
 
-module.exports = { SUFFIX, BEAT_MS, FRESH_MS, GRACE_MS, MONEY_WAIT_MS, STANDIN_MS, standIn, standsIn, isWorker, freshWorker, returningWorker, quietSince, heartbeat, beat, lastBeatError, nextBeatIn, BEAT_RETRY_MS, present, lastSeen, forget, lookAgain, share, workerState, stateNotice, lastDoc, actionsForBeat, mergeActions, ACTIONS_MAX };
+module.exports = { SUFFIX, BEAT_MS, FRESH_MS, GRACE_MS, MONEY_WAIT_MS, STANDIN_MS, IN_USE_S, standIn, standsIn, inUse, isWorker, freshWorker, returningWorker, quietSince, heartbeat, beat, lastBeatError, nextBeatIn, BEAT_RETRY_MS, present, lastSeen, forget, lookAgain, share, workerState, stateNotice, lastDoc, actionsForBeat, mergeActions, ACTIONS_MAX };

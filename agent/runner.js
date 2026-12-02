@@ -52,7 +52,11 @@ const CLAUDE_AFTER_BROWSER_NOTE = '\n\n## Handing over\nClaude (with his photos)
   'everything you can do, do.\n';
 
 let ctx = null; // { userData, documents, readConfig, dataFile, agentLog, sendToRenderer, memoryTidying }
-function init(c) { ctx = c; }
+function init(c) {
+  ctx = c;
+  // the AIs sitting out after a failure stay out across a restart (agent/sit-out.js)
+  try { sitOut.useFile(path.join(c.userData(), 'sit-out.json')); } catch (e) {}
+}
 const readConfig = () => ctx.readConfig();
 const dataFile = () => ctx.dataFile();
 // the tasks file's text: it is encrypted on disk (main/tasks-file.js), so main.js hands the reader in
@@ -176,13 +180,16 @@ function groceryDone(raw) {
 const workerMod = require('./worker');
 let standInTimer = null, standInLogged = '';
 function standInQueued(queued, timed) {
-  const { ready, wait } = workerMod.standIn(queued, { isMail: (t) => wantsInbox(t) });
+  // he's at this computer: no waiting for another one to show up (agent/worker.js inUse)
+  let idle = NaN; try { idle = ctx.powerMonitor.getSystemIdleTime(); } catch (e) {}
+  const here = workerMod.inUse(idle);
+  const { ready, wait } = workerMod.standIn(queued, { isMail: (t) => wantsInbox(t), waitMs: here ? 0 : workerMod.STANDIN_MS });
   if (timed) {
     clearTimeout(standInTimer); standInTimer = null;
     if (wait) standInTimer = setTimeout(() => { standInTimer = null; scheduleAgentRun(); }, wait + 2000);
   }
   const key = ready.map((t) => t.id).sort().join(',');
-  if (key && timed && key !== standInLogged) agentLog('stand-in: ' + ready.length + ' cloud task(s) unclaimed for ' + (workerMod.STANDIN_MS / 60000) + ' min, taking them');
+  if (key && timed && key !== standInLogged) agentLog('stand-in: ' + ready.length + ' cloud task(s) ' + (here ? 'taken now: someone is using this computer' : 'unclaimed for ' + (workerMod.STANDIN_MS / 60000) + ' min, taking them'));
   if (timed) standInLogged = key;
   return ready;
 }
@@ -457,6 +464,7 @@ async function runQueuedTasks() {
   const answered = []; // every update gets {_via, _sawMail} from the try that answered it
   // an answer saying it couldn't do the task waits here while the next AI tries; it's what he gets if none can
   const held = {}, gaveUp = {};
+  const tried = []; // the AIs asked before the one on it now, and why each passed it on: the task's card shows them
   // its own tabs (agent/task-tabs.js): tabs of tasks he hasn't finished stay open for ◉ Watch
   const openIds = allTasks.filter((t) => t.ws === 'agent' && !t.done && t.status !== 'done').map((t) => t.id);
   const startTab = browserCfg ? await taskTabs.startRun(ids, openIds).catch(() => null) : null;
@@ -485,7 +493,7 @@ async function runQueuedTasks() {
       if (extra && accounts.heldUntil(id)) continue; // out of usage earlier in this run
       agentLog('asking ' + name + ' (' + pending.length + ' task(s))');
       // its pill moves to this AI, and the task stays on it; limitMs = when this try gets killed (the app's watchdog waits that long)
-      sendToRenderer('agent:working', { ids: pending, lane: 'claude', cloud: base, limitMs: runTimeoutMs });
+      sendToRenderer('agent:working', { ids: pending, lane: 'claude', cloud: base, limitMs: runTimeoutMs, tried: tried.slice() });
       try { fs.rmSync(mailSeenFile(), { force: true }); } catch (e) {} // each try starts with his mail unseen
       const prompt = promptFor(pending, base);
       // live steps: Claude's come from its own stream; the others' from what the browser launcher writes down
@@ -536,7 +544,8 @@ async function runQueuedTasks() {
         answered.push(...ok);
         pending = pending.filter((x) => !ok.some((u) => u.id === x));
         if (!pending.length) break;
-        if (cant.length) agentLog(name + ' couldn’t do ' + cant.length + ' task(s), trying the next one');
+        if (cant.length) { agentLog(name + ' couldn’t do ' + cant.length + ' task(s), trying the next one'); tried.push({ name, why: 'couldn’t do it' }); }
+        else tried.push({ name, why: 'skipped it' });
         // what it said, so a later look at the log shows why it was passed on (its own run log gets overwritten)
         cant.forEach((u) => agentLog('  ' + name + ' said: ' + String(u.cant || u.note || '').replace(/\s+/g, ' ').slice(0, 400)));
         if (pending.length === cant.length) continue;
@@ -555,7 +564,9 @@ async function runQueuedTasks() {
         : (r.why || 'no usable answer');
       if (!offline(r)) wasOnline = true;
       if (runRetried) { agentLog(name + ' stopped: he pressed Retry'); break; }
-      if (base !== 'claude') sitOut.note(id, r, { offline: offline(r) });
+      // Gemini's free tier says it's used up but not when it resets: that's midnight Pacific, so it sits out until then
+      if (base !== 'claude') sitOut.note(id, base === 'gemini' && r.limit && !r.resetAt ? Object.assign({}, r, { resetAt: meter.nextPacificMidnight() }) : r, { offline: offline(r) });
+      tried.push({ name, why: sitOut.shortWhy(r, { offline: offline(r) }) });
       agentLog(name + ': ' + lastWhy + (isLast ? '' : ', trying the next one'));
     }
   } finally {

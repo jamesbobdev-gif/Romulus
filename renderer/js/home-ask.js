@@ -55,7 +55,9 @@ const HOME_ASK_PLAIN = 'You are Romulus, the assistant inside the user\'s own to
   '- No greeting before an answer, no sign-off, no offer of more help, no emoji.\n' +
   '- Answer with the single word TASK and nothing else when it needs anything you do not have: something that changes ' +
   '(news, prices, weather, opening hours, scores, what is in stock, anything recent), a web page, a file, his email, ' +
-  'his own tasks or calendar, or something done for him (find, book, buy, write and send, remind). Also when you are not sure of the answer.';
+  'his own tasks or calendar, or something done for him (find, book, buy, write and send, remind).\n' +
+  '- A fact you do not know exactly (how many of something, how tall, how old, a detail of a building, place or person): ' +
+  'do not answer TASK. Give your best answer or estimate at once, say plainly that it is an estimate and what it is based on, in a sentence or two.';
 
 const homeAskClock = (d) => { const h = d.getHours(); return (h % 12 || 12) + ':' + homeAskPad(d.getMinutes()) + ' ' + (h < 12 ? 'AM' : 'PM'); };
 const homeAskDayName = (d) => HOME_ASK_DAYS[d.getDay()] + ', ' + HOME_ASK_MONTHS[d.getMonth()] + ' ' + d.getDate();
