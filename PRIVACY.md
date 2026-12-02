@@ -78,7 +78,7 @@ including its Limited Use requirements.
 
 The download page ([getromulus.app](https://getromulus.app/)) keeps a
 private tally of what visitors do: how many times a day the page was opened and each button used (a download,
-a plan, the source link), and, when you arrive from a poster's QR code, which poster it was and the answers you tap in its short survey (each answer is one more tick on that answer's count; nothing links your answers to each other or to you). If you type something in the survey's write-in box, that text is kept with the poster's name and the day, and nothing else, for a year. It is a count per day, not a record per person: no cookies, no IP address is kept with
+a plan, the source link), and, when you arrive from a poster's QR code, which poster it was and the answers you tap in its short survey (each answer is one more tick on that answer's count; nothing links your answers to each other or to you). If you type something in the survey's write-in box, that text is kept with the poster's name and the day, and nothing else, for a year. If you are on Android and leave your email, it is kept with the poster's name and the day, only to invite you to the Google Play test, and deleted once Romulus is public on Google Play. It is a count per day, not a record per person: no cookies, no IP address is kept with
 it (only the same one-day hash of your IP address the Romulus server keeps to limit abuse), and nothing is
 counted when your browser sends Do Not Track or Global Privacy Control. The counts are not public.
 

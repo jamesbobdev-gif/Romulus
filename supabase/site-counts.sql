@@ -39,3 +39,8 @@ select day, poster, note
   from public.site_notes
  where day >= current_date - 30
  order by id desc;
+
+-- Emails for the Google Play test, from Android answers in the survey
+-- (supabase/migrations/20261206_site_testers.sql), as one comma list to paste into the Play Console's tester list.
+select count(*) as testers, string_agg(email, ',' order by id) as emails
+  from public.site_testers;

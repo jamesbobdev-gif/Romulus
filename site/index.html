@@ -313,6 +313,8 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 .survey .skip{display:block;margin:14px auto 0;font:inherit;font-size:14px;color:var(--muted);background:none;border:0;cursor:pointer;padding:6px}
 .survey .skip[hidden],.survey .done-text[hidden]{display:none}
 .survey .opts .go{display:flex;justify-content:center;width:100%;box-sizing:border-box;font:inherit;font-size:15px;font-weight:600;text-align:center;text-decoration:none;padding:13px 14px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.survey .opts .skip{text-align:center;border:0;background:none;color:var(--muted);font-size:14px;padding:6px;margin:4px auto 0}
+.survey .opts .skip:hover{background:none;color:var(--ink)}
 .survey .opts .go:hover{background:var(--accent-dim);border-color:var(--accent-dim)}
 </style>
 </head>
@@ -692,7 +694,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
     var opts = document.getElementById('survey-opts'), done = document.getElementById('survey-done');
     var skip = document.getElementById('survey-skip');
     if (!box) return;
-    var i = 0, answered = 0, device = '', toCard = false;
+    var i = 0, answered = 0, device = '', toCard = false, emailed = false;
     function cardFor(d) { return document.querySelector('#dl a[data-os="' + d + '"]'); }
     // the download card for the device they picked: marked as theirs, and the big button at the top points to it
     function pointTo(d) {
@@ -719,11 +721,13 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
     // the end: a download for the device they picked. On the device itself the button is the file; a computer picked
     // on a phone gets its card and a note to open the page there; an iPhone gets told there is no app for it yet.
     function finish() {
+      opts.textContent = '';
       step.textContent = '';
       q.textContent = 'Thanks.';
       skip.hidden = true;
       var card = cardFor(device), b;
       var msg = 'That helps a lot. Only your answers were saved, nothing about you.';
+      if (device === 'android') msg = emailed ? 'Invite coming. Or get it free now.' : 'You can still get it free now.';
       if (device === 'iphone') {
         msg += ' There is no iPhone app yet. Romulus runs on Android, Windows, Mac and Linux.';
       } else if (card && onPhone && device !== 'android') {
@@ -763,6 +767,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
           answered++;
           if (pair[0].indexOf('dev-') === 0) device = pair[0].slice(4);
           i++;
+          if (device === 'android' && i >= QS.length) return askEmail();
           render();
         };
         opts.appendChild(b);
@@ -813,6 +818,50 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
       hint.className = 'write-hint';
       hint.textContent = 'If you type something, please leave out your name and contact details.';
       opts.appendChild(hint);
+    }
+    // Android only: an email for the Google Play test, kept with the poster's name and the day and nothing else
+    // (site_tester, supabase/migrations/20261206_site_testers.sql). 'email-yes' or 'email-no' ticks either way.
+    function askEmail() {
+      opts.textContent = '';
+      step.textContent = '';
+      q.textContent = 'Want it on Google Play?';
+      skip.hidden = true;
+      var hint = document.createElement('p');
+      hint.className = 'write-hint';
+      hint.textContent = 'Leave your Gmail and get an invite when it is there.';
+      opts.appendChild(hint);
+      var f = document.createElement('form');
+      f.className = 'write';
+      var inp = document.createElement('input');
+      inp.type = 'email'; inp.maxLength = 120; inp.placeholder = 'you@gmail.com'; inp.autocomplete = 'email';
+      inp.setAttribute('aria-label', 'Your email for the Google Play invite');
+      var go = document.createElement('button');
+      go.type = 'submit'; go.textContent = 'Send';
+      f.appendChild(inp); f.appendChild(go);
+      f.onsubmit = function (e) {
+        e.preventDefault();
+        var mail = inp.value.trim().toLowerCase();
+        if (!/^[^\s@]{1,64}@[^\s@]+\.[a-z]{2,}$/.test(mail)) { inp.focus(); return; }
+        tester(mail);
+        count('survey:' + poster + ':email-yes');
+        emailed = true;
+        finish();
+      };
+      opts.appendChild(f);
+      var no = document.createElement('button');
+      no.type = 'button'; no.className = 'skip'; no.textContent = 'No thanks';
+      no.onclick = function () { count('survey:' + poster + ':email-no'); finish(); };
+      opts.appendChild(no);
+      inp.focus();
+    }
+    function tester(mail) {
+      try {
+        fetch(String(s.url).replace(/\/+$/, '') + '/rest/v1/rpc/site_tester', {
+          method: 'POST', keepalive: true,
+          headers: { apikey: s.key, Authorization: 'Bearer ' + s.key, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p_poster: poster, p_email: mail })
+        }).catch(function () {});
+      } catch (e) {}
     }
     function note(text) {
       try {
