@@ -40,6 +40,11 @@
     task('Reading response: chapters 5–6', { ws: 'school', kind: 'regular', tag: 'ENGL 110', due: inDays(4) }),
     task('Send the Q4 numbers to Priya', { ws: 'work', due: inDays(1), dueTime: '11:00' })
   ];
+  // the last grocery order, 15 days ago: the 2-week timer (grocery-list.js runGroceryTimer) opens the next one from its list
+  const LAST = now - 15 * DAY, lastDay = ymd(new Date(LAST));
+  tasks.push(task('Groceries', { ws: 'agent', status: 'done', done: true, doneAt: LAST, created: LAST - 3600000, updatedAt: LAST,
+    list: ['Whole milk', 'Eggs', 'Bananas', 'Chicken thighs', 'Jasmine rice', 'Baby spinach', 'Ground coffee'].map(function (name) { return { name: name, every: 2, last: lastDay, out: false }; }),
+    history: [said('sys', '2-week grocery order', 15 * DAY + 3600000), said('claude', 'Order placed: Walmart order 200013-8810, pickup 10–11am, $31.87.', 15 * DAY)] }));
   const doc = { v: 1, tasks: tasks, tombstones: [], ideas: null, hours: null };
 
   /* ── the bank: five months of made-up transactions ── */
@@ -123,14 +128,21 @@
   // the pictures: free photos from Wikimedia Commons, loaded from there (milk, eggs: public domain; bananas: CC0;
   // chicken, spinach: CC BY 3.0; rice: CC BY-SA 3.0; coffee: CC BY 4.0; each file's page names its author)
   const pic = function (file) { return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + file + '?width=330'; };
+  // his usual items (bought 2 weeks ago), then two ideas for the week, off until he taps them; eggs, milk and coffee
+  // have other sizes and brands in their menu
   const cart = [
-    { name: 'Great Value Whole Milk, 1 gal', qty: 1, price: '$3.48', url: 'https://www.walmart.com/ip/10450114', image: pic('Square_milk_jug_side.JPG') },
-    { name: 'Large Grade A Eggs, 18 ct', qty: 1, price: '$4.12', url: 'https://www.walmart.com/ip/172844767', image: pic('6-Pack-Chicken-Eggs.jpg') },
-    { name: 'Bananas, about 3 lb', qty: 1, price: '$1.62', unit: '$0.54/lb', url: 'https://www.walmart.com/ip/44390948', image: pic('Bunch_of_bananas_on_sale.jpg') },
-    { name: 'Chicken Thighs, bone-in, 2.3 lb', qty: 1, price: '$7.59', url: 'https://www.walmart.com/ip/27935840', image: pic('Raw_chicken_thighs.jpg') },
-    { name: 'Jasmine Rice, 5 lb', qty: 1, price: '$6.98', url: 'https://www.walmart.com/ip/10315695', image: pic('Thai_jasmine_rice_uncooked.jpg') },
-    { name: 'Baby Spinach, 10 oz', qty: 1, price: '$3.24', url: 'https://www.walmart.com/ip/44391185', image: pic('Spinach_leaves.jpg') },
-    { name: 'Café Bustelo Ground Coffee, 10 oz', qty: 1, price: '$5.48', url: 'https://www.walmart.com/ip/10291331', image: pic('Grounded_coffee_beans_in_white_bowl.png') }
+    { name: 'Great Value Whole Milk, 1 gal', qty: 1, price: '$3.48', url: 'https://www.walmart.com/ip/10450114', image: pic('Square_milk_jug_side.JPG'), food: true,
+      options: [{ name: 'Great Value Whole Milk, half gal', price: '$2.28', url: 'https://www.walmart.com/ip/10450115', image: pic('Square_milk_jug_side.JPG') }] },
+    { name: 'Large Grade A Eggs, 18 ct', qty: 1, price: '$4.12', url: 'https://www.walmart.com/ip/172844767', image: pic('6-Pack-Chicken-Eggs.jpg'), food: true,
+      options: [{ name: 'Large Grade A Eggs, 12 ct', price: '$2.87', url: 'https://www.walmart.com/ip/145051970', image: pic('6-Pack-Chicken-Eggs.jpg') }, { name: 'Eggland’s Best Large Eggs, 12 ct', price: '$4.47', url: 'https://www.walmart.com/ip/10535114', image: pic('6-Pack-Chicken-Eggs.jpg') }] },
+    { name: 'Bananas, about 3 lb', qty: 1, price: '$1.62', unit: '$0.54/lb', url: 'https://www.walmart.com/ip/44390948', image: pic('Bunch_of_bananas_on_sale.jpg'), food: true },
+    { name: 'Chicken Thighs, bone-in, 2.3 lb', qty: 1, price: '$7.59', url: 'https://www.walmart.com/ip/27935840', image: pic('Raw_chicken_thighs.jpg'), food: true },
+    { name: 'Jasmine Rice, 5 lb', qty: 1, price: '$6.98', url: 'https://www.walmart.com/ip/10315695', image: pic('Thai_jasmine_rice_uncooked.jpg'), food: true },
+    { name: 'Baby Spinach, 10 oz', qty: 1, price: '$3.24', url: 'https://www.walmart.com/ip/44391185', image: pic('Spinach_leaves.jpg'), food: true },
+    { name: 'Café Bustelo Ground Coffee, 10 oz', qty: 1, price: '$5.48', url: 'https://www.walmart.com/ip/10291331', image: pic('Grounded_coffee_beans_in_white_bowl.png'), food: true,
+      options: [{ name: 'Folgers Classic Roast, 25.9 oz', price: '$9.97', url: 'https://www.walmart.com/ip/10312256', image: pic('Grounded_coffee_beans_in_white_bowl.png') }] },
+    { name: 'Hass Avocados, 4 ct', qty: 1, price: '$3.97', url: 'https://www.walmart.com/ip/51259211', image: pic('Avocado_Hass_-_single_and_halved.jpg'), food: true, suggested: true, why: 'goes with the chicken and rice' },
+    { name: 'Broccoli Crowns, about 1 lb', qty: 1, price: '$1.94', url: 'https://www.walmart.com/ip/44390944', image: pic('Broccoli_and_cross_section_edit.jpg'), food: true, suggested: true, why: 'a second vegetable for the week' }
   ];
   const stage = function (t) {
     if (!/grocer/i.test(t.title)) return;
@@ -140,14 +152,16 @@
       setTimeout(function () { emit('agent:working', [t.id]); }, 900);
       setTimeout(function () {
         emit('agent:results', [{ id: t.id, status: 'needs-you', cart: cart,
-          note: 'All 7 are in stock at the Walmart Supercenter on Ridge Rd, for pickup tomorrow between 10 and 11am. The cart comes to $32.51, no substitutions. Reply **yes** and I’ll place the order.' }]);
-      }, 4200);
+          note: 'Your usual 7 are in stock at the Walmart Supercenter on Ridge Rd, for pickup tomorrow between 10 and 11am: $32.51, no substitutions. Two ideas for the week are at the end. Reply **yes** and I’ll place the order.' }]);
+      }, 3800);
     } else if (step === 1 && /yes/i.test(t.reply || '')) {
       staged[t.id] = 2;
+      const kept = cart.filter(function (c) { return c.suggested ? (t.reply || '').indexOf(c.name) !== -1 : (t.cartOff || []).indexOf(c.name) === -1; });
+      const total = kept.reduce(function (s, c) { return s + Number(c.price.slice(1)); }, 0);
       setTimeout(function () { emit('agent:working', [t.id]); }, 700);
       setTimeout(function () {
-        emit('agent:results', [{ id: t.id, status: 'done', list: { bought: cart.map(function (c) { return c.name; }) },
-          note: 'Order placed: Walmart order 200014-3391, pickup tomorrow 10–11am, $32.51 on the card ending 4471. The confirmation email is in your inbox.' }]);
+        emit('agent:results', [{ id: t.id, status: 'done', list: { bought: kept.map(function (c) { return c.name; }) },
+          note: 'Order placed: Walmart order 200014-3391, ' + kept.length + ' items, pickup tomorrow 10–11am, $' + total.toFixed(2) + ' on the card ending 4471. The confirmation email is in your inbox. Your next order opens in 2 weeks.' }]);
       }, 3600);
     }
   };

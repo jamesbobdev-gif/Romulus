@@ -1,6 +1,7 @@
 /* Records the demo walkthrough: opens the demo page (scripts/demo/build, from build.js) in an Electron window the
-   size of the app's, plays the story (a to-do and then a grocery order sent from Home, the cart with its pictures,
-   the yes typed on Home and the Agent tab placing the order, the To do list, then the Finance tab) and films it:
+   size of the app's, plays the story (a to-do sent from Home, then the 2-week grocery order Romulus opens on its own:
+   its cart on Home with pictures, an idea added and a size switched, his yes, the Agent tab placing the order, the
+   To do list, then the Finance tab) and films it:
    every repaint of the window at up to 30 a second goes into scripts/demo/frames/, with how long it stayed up.
    ffmpeg joins them into demo.mp4 (30 fps) and demo.gif (25 fps) in docs/images/ and site/img/.
    `npm run demo` (needs `ffmpeg` on the PATH). The window is drawn off screen, so nothing shows while it records.
@@ -21,8 +22,6 @@ const FRAMES = path.join(__dirname, 'frames');
 const OUTS = [path.join(ROOT, 'docs', 'images'), path.join(ROOT, 'site', 'img')];
 const W = 680, H = 860, FPS = 30, GIF_FPS = 25;
 const TODO = 'Remind me to renew my passport on Friday';
-const TASK = 'Order this week’s groceries from Walmart: milk, eggs, bananas, chicken thighs, rice, spinach and coffee';
-const YES = 'Yes, place it';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const frames = []; // {file, at}: each repaint and when it came
@@ -88,37 +87,42 @@ async function main() {
   await caption('A to-do goes on your list, date and all.', true);
   await hold(2200);
 
-  // 2. a job for the Agent, sent the same way
-  await caption('');
-  await say(TASK, 600);
-  taskId = await js('state.tasks.filter(function(t){ return t.ws==="agent"&&/grocer/i.test(t.title); }).sort(function(a,b){ return b.created-a.created; })[0].id');
-  await waitFor(task() + '.status==="working"', 5000);
-  await hold(200);
-  await caption('A job goes to the Agent. It builds the cart itself.', true);
-  await waitFor(task() + '.status==="needs-you"', 8000);
-  await hold(1800);
-  await caption('It never buys until you say yes.', true);
-  await hold(2000);
-
-  // 3. the cart, with its pictures
-  await js('openTaskById(' + task() + '.id)');
-  await hold(150);
-  await js('window.scrollTo(0, 0)');
-  await caption('');
+  // 2. the 2-week grocery order: Romulus opens it on its own (grocery-list.js runGroceryTimer; the demo's last
+  // order was 15 days ago) and brings the cart to Home
+  await caption('Every 2 weeks, Romulus builds your grocery order on its own.', true);
+  await js('runGroceryTimer()');
+  taskId = await js('state.tasks.filter(function(t){ return t.ws==="agent"&&!t.done&&/grocer/i.test(t.title); }).sort(function(a,b){ return b.created-a.created; })[0].id');
+  await waitFor(task() + '.status==="needs-you"', 10000);
+  await waitFor('!!document.querySelector("#homeThread .home-cart")', 5000);
   await waitFor(picsIn, 15000).catch(() => console.error('some cart pictures did not load (offline?): their letters show'));
-  await hold(700);
-  await scrollTo('document.querySelector(".cart-box").getBoundingClientRect().top + scrollY - 70', 900);
-  await caption('The cart, item by item, with the price of each.');
+  await hold(1400);
+  const thread = (expr, at) => js('(function(){ var e=' + expr + '; if(e) e.scrollIntoView({behavior:"smooth", block:"' + (at || 'center') + '"}); return true; })()');
+  // Romulus's line over the card, then the cart under it
+  await thread('[].slice.call(document.querySelectorAll("#homeThread .home-from")).filter(function(e){ return /2 weeks since/.test(e.textContent); }).pop()', 'start');
+  await hold(2400);
+  await thread('document.querySelector("#homeThread .home-cart")');
+  await caption('Your usual items, with pictures and prices. Ideas come last.', true);
   await hold(2600);
 
-  // 4. the yes, typed on Home, and the Agent tab placing the order
-  await caption('');
-  await js('switchTab("home")');
-  await hold(500);
-  await caption('Say yes right in the chat.', true);
-  await hold(900);
-  await say(YES, 500);
-  await hold(500);
+  // 3. he makes it his: an idea added, a size switched
+  const card = (name) => 'document.querySelector("#homeThread .home-cart .cart-card[data-name^=\\"' + name + '\\"]")';
+  await thread(card('Hass Avocados'));
+  await caption('Tap an idea to add it, or a card to leave it out.', true);
+  await hold(1200);
+  await js(card('Hass Avocados') + '.click()');
+  await hold(1600);
+  await thread(card('Large Grade A Eggs'));
+  await caption('Switch sizes and brands from the card.', true);
+  await hold(1000);
+  await js('(function(){ var s=' + card('Large Grade A Eggs') + '.querySelector("select"); s.value=s.options[1].value; s.dispatchEvent(new Event("change",{bubbles:true})); return true; })()');
+  await hold(2000);
+
+  // 4. the yes is his, on Home, and the Agent tab placing the order
+  await thread('document.querySelector("#homeThread .home-cart .agent-yes")');
+  await caption('Nothing is bought until you say yes.', true);
+  await hold(1800);
+  await js('document.querySelector("#homeThread .home-cart .agent-yes").click()');
+  await hold(700);
   await js('switchTab("agent")');
   await hold(150);
   await js('window.scrollTo(0, 0)');

@@ -31,10 +31,18 @@ test('the next message goes on with a quick chat, until it goes quiet or turns i
   assert.strictEqual(homeQuickFollows('and the day after?', { said: 'x', at: 1000, id: 't1' }, 3000), false);
 });
 
-test('homeQuickTalk: only the answered questions the thread ends on', () => {
-  const thread = [{ said: 'a', quick: true, text: 'A' }, { said: 'task', id: 't1' }, { said: 'b', quick: true, text: 'B' }, { said: 'c', quick: true, text: 'C' }];
-  assert.deepStrictEqual(homeQuickTalk(thread), [{ q: 'b', a: 'B' }, { q: 'c', a: 'C' }]);
-  assert.deepStrictEqual(homeQuickTalk(thread.concat({ said: 'd', quick: true, text: 'D', closed: true })), []);
+test('homeQuickTalk: reads back past a task, which comes as its title and what came of it', () => {
+  const tasks = [{ id: 't1', ws: 'agent', title: 'Find a plumber', status: 'needs-you', history: [{ who: 'claude', text: 'Two plumbers are free Friday.', at: 50 }] },
+    { id: 't2', ws: 'personal', title: 'Call mom' }, { id: 't3', ws: 'agent', lane: 'local', title: 'Sort notes', note: 'Sorted.', done: true }];
+  const thread = [{ said: 'a', quick: true, text: 'A' }, { said: 'find a plumber', id: 't1', at: 10 }, { said: '', from: 'romulus', text: 'Morning' },
+    { said: 'b', quick: true, text: 'B' }, { said: 'oops', quick: true, text: 'Failed', failed: true }];
+  assert.deepStrictEqual(homeQuickTalk(thread, tasks), [{ q: 'a', a: 'A' },
+    { q: 'find a plumber', a: 'Made it a task: "Find a plumber" (waiting on you). Two plumbers are free Friday.' }, { q: 'b', a: 'B' }]);
+  assert.deepStrictEqual(homeQuickTalk([{ said: 'call mom', id: 't2' }, { said: 'sort my notes', id: 't3' }], tasks),
+    [{ q: 'call mom', a: 'Added it to your list: "Call mom".' }, { q: 'sort my notes', a: 'Made it a task: "Sort notes" (done). Sorted.', home: 1 }]);
+  assert.deepStrictEqual(homeQuickTalk([{ said: 'gone', id: 'tx' }, { said: 'c', quick: true, text: 'C' }], tasks), [{ q: 'c', a: 'C' }]);
+  assert.strictEqual(homeQuickTalk(thread.concat([{ said: 'x', quick: true, text: 'X' }, { said: 'y', quick: true, text: 'Y' }]), tasks).length, 4);
+  assert.deepStrictEqual(homeQuickTalk(thread.concat({ said: 'd', quick: true, text: 'D', closed: true }), tasks), []);
 });
 
 test('homeQuickTasks: open tasks and today\'s ticked ones, without the family list or suggestions', () => {

@@ -3,8 +3,9 @@
      (home.js homeDrawRail; a wide window shows them beside the chat already, so its button is hidden there),
      Made what the Agent has made for him: answers, documents, drafts and orders, newest first (homeMadeList).
    - A task waiting on his yes shows what it will do and Approve / Not now right on its card in the chat
-     (homeApproveActs). An order is placed from the card ("Place the order", or a typed yes) with "See the order"
-     beside it; a post or an email it drafted opens to be read first. Not now sets the
+     (homeApproveActs). An order shows its picture cards on the card, as on the Agent tab: leave things out,
+     switch a size, add an idea, then place it from there (or a typed yes); a post or an email it drafted
+     opens to be read first. Not now sets the
      task aside; it stays on the Agent tab until he answers.
    Loads after home.js. homeMadeList has no DOM, so test/home-made.test.js can load it in Node. */
 'use strict';
@@ -44,9 +45,8 @@ function homeApproveActs(t,out,open){
   out.sub=(typeof yesContext==='function'&&yesContext(t))||'I’m ready to go ahead.'; // lists.js: what it will do, without the "reply yes" line
   const cart=Array.isArray(t.cart)&&t.cart.length;
   const yes=function(){ const lt=liveTask(t); lt.reply='yes'; agentSay(lt,'you','yes'); lt.status='queued'; buzz('send'); touch(); };
-  if(cart){ // the yes from here; the order itself one tap away
-    out.acts.push(['Place the order',yes,true]);
-    out.acts.push(['See the order',open]);
+  if(cart){ // the order itself on the card (home.js homeCard: grocery-list.js cartStrip), its own button the yes
+    out.cart=true;
   } else if((typeof hasDraft==='function'&&hasDraft(t))||(typeof hasEmail==='function'&&hasEmail(t))){
     out.acts.push(['Read it first',open,true]);
   } else {

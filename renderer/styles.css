@@ -2012,6 +2012,8 @@ body.home-mode #syncNudge{display:none} /* Home's first message offers sync itse
 .home-sub{color:var(--muted);font-size:13px;line-height:1.5;margin:6px 0 0 28px;overflow-wrap:anywhere}
 .home-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:9px 0 1px 28px}
 .home-acts .btn-accent{margin-left:0;padding:6px 14px}
+.home-cart{margin:10px 0 2px}
+.home-cart .cart-strip{max-height:none}
 .home-ghost{border:1.5px solid var(--accent);color:var(--ink);border-radius:8px;padding:4.5px 13px;font-family:var(--display);font-weight:600;font-size:12.5px}
 .home-link{background:none;border:0;padding:0;color:var(--muted);font-family:var(--display);font-size:12.5px;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .home-link:hover{color:var(--ink)}

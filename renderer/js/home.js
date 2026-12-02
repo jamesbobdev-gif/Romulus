@@ -196,13 +196,33 @@ function homeQuickFollows(said,entry,now){
   return /\?\s*$/.test(s)||HOME_ASKS.test(s)||/^(?:and|what about|how about|is|are|am|does|do|did|can|could|should|will|have|has)\b/i.test(s);
 }
 // the quick chat so far, for the AI: the answered questions the thread ends on, oldest first
-function homeQuickTalk(thread){
-  const out=[];
+// The last 4 things said, read back past a message that became a task: that one comes as its title and what came
+// of it, so a task in between does not wipe the chat. tasks: state.tasks (a test passes its own)
+function homeQuickTalk(thread,tasks){
+  const all=tasks||(typeof state!=='undefined'&&state&&state.tasks)||[], out=[];
   for(let i=(thread||[]).length-1;i>=0&&out.length<4;i--){
-    const e=thread[i]; if(!e||!e.quick||!e.text||e.failed||e.closed)break;
-    out.unshift(e.home?{q:e.said,a:e.text,home:1}:{q:e.said,a:e.text}); // home: his own model answered it, so no other AI is shown it
+    const e=thread[i]; if(!e)continue;
+    if(e.closed)break;
+    if(e.from||!e.said)continue; // Romulus's own word (the brief, a task finished): not something he asked
+    if(e.quick){
+      if(!e.text||e.failed)continue; // still waiting, passed to the Agent, or failed
+      out.unshift(e.home?{q:e.said,a:e.text,home:1}:{q:e.said,a:e.text}); // home: his own model answered it, so no other AI is shown it
+      continue;
+    }
+    const t=e.id?all.find(function(x){ return x&&x.id===e.id; }):null, a=homeTaskTold(t,e);
+    if(!a)continue;
+    out.unshift(t&&t.lane==='local'?{q:e.said,a:a,home:1}:{q:e.said,a:a}); // worked by his own model: kept from other AIs too
   }
   return out;
+}
+// what a message that became a task came to, said as Romulus's answer: '' when there is nothing to say
+function homeTaskTold(t,e){
+  if(!t)return e.text&&!/^That didn.t go through/.test(e.text)?String(e.text):'';
+  if(t.ws!=='agent')return 'Added it to your list: "'+t.title+'"'+(t.done?' (done).':'.');
+  const h=Array.isArray(t.history)?t.history:[];
+  let last=null; h.forEach(function(x){ if(x&&x.who==='claude'&&x.text&&x.at>=(e.at||0))last=x; });
+  const said=(last&&last.text)||t.note||'';
+  return 'Made it a task: "'+t.title+'"'+(t.done?' (done)':t.status==='needs-you'?' (waiting on you)':'')+'.'+(said?' '+homePlain(said,1200):'');
 }
 // what the answer is read from: his open tasks and what he ticked off today, only the parts that matter
 function homeQuickTasks(tasks,dayStart){
