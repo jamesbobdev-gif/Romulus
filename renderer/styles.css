@@ -55,7 +55,7 @@ h1{font-size:26px;font-weight:650;letter-spacing:-.02em;margin:0}
 .welcome-choices{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-start;margin:0 0 16px}
 .welcome-choices button{margin:0}
 /* the other choices read as buttons too, not loose text: outlined, same size as the filled one */
-.welcome-choices .ghost{border:1.5px solid var(--accent);color:var(--ink);background:transparent;border-radius:8px;padding:6px 14px;font-family:var(--display);font-weight:600;font-size:12.5px;transition:background .15s,color .15s}
+.welcome-choices .ghost{border:1.5px solid var(--accent);color:var(--ink);background:transparent;border-radius:999px;padding:6px 15px;font-family:var(--display);font-weight:600;font-size:12.5px;transition:background .15s,color .15s}
 .welcome-choices .ghost:hover{background:var(--accent);color:#fff}
 .connect-card.welcome>.welcome-choices:last-child{margin-bottom:0}
 .welcome-foot{font-size:12px;margin:12px 0 0 !important;color:var(--faint)}
@@ -197,7 +197,7 @@ select option,select optgroup{color:var(--ink);background:var(--surface)}
 .lane-slider .lane-word:not(.on):hover{color:var(--ink)}
 .rule{margin:18px 0 22px;height:3px;border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline)}
 
-.composer{background:var(--surface);border:1px solid var(--hairline);border-radius:12px;padding:6px 8px 8px;box-shadow:0 1px 2px rgba(20,20,20,.03);transition:border-color .15s,box-shadow .15s}
+.composer{background:var(--surface);border:1px solid var(--hairline);border-radius:20px;padding:6px 10px 8px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.08);transition:border-color .15s,box-shadow .15s}
 .composer:focus-within{border-color:#B9C2F2;box-shadow:0 0 0 3px rgba(39,66,200,.07)}
 .composer-line{display:flex;align-items:center;gap:6px;padding-right:4px}
 #newTitle{flex:1;min-width:0;width:auto;border:0;outline:0;background:transparent;font-family:var(--display);font-size:15.5px;font-weight:500;padding:10px 8px;color:var(--ink)}
@@ -229,7 +229,7 @@ select option,select optgroup{color:var(--ink);background:var(--surface)}
 .due-hint{font-size:11px;color:var(--faint);padding:8px 8px 4px}
 input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-calendar-picker-indicator{opacity:.45;cursor:pointer}
 .sm:disabled{opacity:.4;cursor:not-allowed}
-.btn-accent{margin-left:auto;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:7px 15px;font-family:var(--display);font-weight:600;font-size:12.5px;cursor:pointer}
+.btn-accent{margin-left:auto;background:var(--accent);color:#fff;border:0;border-radius:999px;padding:7px 16px;font-family:var(--display);font-weight:600;font-size:12.5px;cursor:pointer}
 .btn-accent:hover{background:var(--accent-dim)}
 
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin:18px 2px 0}
@@ -260,7 +260,7 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
 .fmenu-item.on{font-weight:600}
 .fmenu-item.on::after{content:'';float:right;width:6px;height:6px;margin-top:6px;border-radius:50%;background:var(--accent)}
 
-.search{display:block;width:100%;margin:14px 0 0;border:1px solid var(--hairline);border-radius:9px;padding:8px 11px;font-family:var(--display);font-size:13.5px;background:var(--surface);color:var(--ink);outline:0;transition:border-color .15s,box-shadow .15s}
+.search{display:block;width:100%;margin:14px 0 0;border:1px solid var(--hairline);border-radius:999px;padding:8px 15px;font-family:var(--display);font-size:13.5px;background:var(--surface);color:var(--ink);outline:0;transition:border-color .15s,box-shadow .15s}
 .search[hidden]{display:none}
 .search::placeholder{color:#A9A9A3}
 .search:focus{border-color:#B9C2F2;box-shadow:0 0 0 3px rgba(39,66,200,.07)}
@@ -345,8 +345,8 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
 .cloud-sched-row{flex-wrap:wrap}
 .cloud-sched-row label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .cloud-sched-row .next{flex-basis:100%;white-space:normal}
-.tab.busy{position:relative;padding-right:13px} /* room for the dot, so it never sits on the last letter */
-.tab.busy::after{content:'';position:absolute;top:50%;right:3px;width:6px;height:6px;margin-top:-4px;border-radius:50%;background:var(--accent);animation:tabpulse 1.2s ease-in-out infinite}
+.tab.busy{position:relative;padding-right:20px} /* room for the dot, so it never sits on the last letter */
+.tab.busy::after{content:'';position:absolute;top:50%;right:9px;width:6px;height:6px;margin-top:-4px;border-radius:50%;background:var(--accent);animation:tabpulse 1.2s ease-in-out infinite}
 @keyframes tabpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.7)}}
 @media(prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}.tab.busy::after{animation:none}}
 .chip.st.needs{background:#FFF3D6;border-color:#F0D9A0;color:#8A5A00}
@@ -582,53 +582,50 @@ html.tab-sliding::view-transition-group(tab-bar),html.tab-sliding::view-transiti
 /* a rubber band: however many tabs are on, they share the bar in equal widths (two fill it in halves, three in thirds);
    a label never shrinks below its own width, so when too many are on for the space the bar scrolls sideways instead,
    fading at whichever edge has more (wiring.js tabsEdge); the tab you pick is scrolled into view (calendar-view.js switchTab) */
-.tabs{display:flex;gap:0;border-bottom:2px solid var(--hairline);margin:18px 0 22px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+/* one rounded bar on every screen, an icon with each name, the open tab a lighter pill. On a computer it sits under the
+   title with the icon beside the name; on a phone it floats at the bottom with the icon over the name (further down) */
+.tabs{position:relative;z-index:0;display:flex;gap:2px;padding:4px;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.08);margin:18px 0 24px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .tabs::-webkit-scrollbar{display:none}
-.tabs.more-right{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
-.tabs.more-left{-webkit-mask-image:linear-gradient(90deg,transparent,#000 36px);mask-image:linear-gradient(90deg,transparent,#000 36px)}
-.tabs.more-left.more-right{-webkit-mask-image:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 36px),transparent)}
-.tab{flex:1 1 0;min-width:max-content;text-align:center;font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;padding:8px 5px;border:0;border-radius:0;background:transparent;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px;transition:color .15s,border-color .15s;white-space:nowrap}
+.tab{flex:1 1 0;min-width:max-content;display:flex;align-items:center;justify-content:center;gap:7px;font-family:var(--display);font-size:12.5px;font-weight:600;padding:8px 12px;margin:0;border:1px solid transparent;border-radius:999px;background:transparent;cursor:pointer;color:var(--muted);transition:color .15s;white-space:nowrap;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .tab:hover{color:var(--ink)}
-.tab.active{color:var(--ink);border-bottom-color:var(--ink)}
+.tab.active{color:var(--ink);background:var(--chip);border-color:var(--faint)}
 .tab.tab-off{display:none} /* switched off in Settings > Tabs (tab-picker.js) */
-.tab-ico,.nav-round,.tab-bubble,.nav-plan{display:none}
-@media(max-width:520px){ /* a phone: the tabs float at the bottom as one rounded bar, an icon over each name, the open tab a lighter pill;
+.nav-round,.tab-bubble,.nav-plan{display:none}
+.tab-ico{display:block;flex:none;width:16px;height:16px}
+/* more tabs than fit: fading the bar itself would fade its rounded ends away, so the ends are covered in the bar's own colour instead */
+.tabs::before,.tabs::after{content:'';position:sticky;z-index:1;flex:none;width:30px;pointer-events:none;opacity:0;transition:opacity .15s}
+.tabs::before{left:-5px;margin-right:-32px;border-radius:999px 0 0 999px;background:linear-gradient(90deg,var(--surface) 25%,transparent)}
+.tabs::after{right:-5px;margin-left:-32px;border-radius:0 999px 999px 0;background:linear-gradient(270deg,var(--surface) 25%,transparent)}
+.tabs.more-left::before,.tabs.more-right::after{opacity:1}
+/* the pill is its own piece (tab-drag.js): it slides to the tab picked, and held it follows the finger along the bar.
+   Below the tabs (z-index -1 inside the bar), so the names and the edge covers stay on top of it */
+.tabs.has-bubble .tab-bubble{display:block;position:absolute;left:0;z-index:-1;box-sizing:border-box;border:1px solid var(--faint);border-radius:999px;background:var(--chip);pointer-events:none;transform:translateX(var(--x,0)) scale(var(--s,1));transition:transform .34s cubic-bezier(.3,1.4,.5,1),width .2s,box-shadow .2s;will-change:transform}
+.tabs.has-bubble .tab.active{background:transparent;border-color:transparent;touch-action:none}
+/* a faint glow round the pill, and now and then a thin band of light crossing it */
+.tabs.has-bubble .tab-bubble{overflow:hidden;box-shadow:0 0 10px color-mix(in srgb,var(--accent) 26%,transparent)}
+.tab-bubble::after{content:"";position:absolute;top:0;bottom:0;left:0;width:38%;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 24%,transparent),transparent);transform:translateX(-160%) skewX(-20deg);animation:tabSheen 6s ease-in-out infinite}
+@keyframes tabSheen{0%,70%{transform:translateX(-160%) skewX(-20deg)}100%{transform:translateX(330%) skewX(-20deg)}}
+.tab-bubble.held{--s:1.06}
+.tabs.dragging .tab-bubble{--s:1.1;transition:width .15s,box-shadow .2s;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.tabs.dragging .tab{color:var(--muted)}
+.tabs.dragging .tab.drag-over{color:var(--ink)}
+.tabs.dragging .tab-ico{transition:transform .15s}
+.tabs.dragging .tab.drag-over .tab-ico{transform:scale(1.12)}
+@media(prefers-reduced-motion:reduce){.tabs.has-bubble .tab-bubble{transition:none}.tab-bubble::after{display:none}}
+/* the open tab's icon is the filled one, as phone apps do: its shape goes solid (ti-f), the lines inside it are cut out
+   in the pill's colour (ti-d, ti-k); an icon that is only lines gets a solid tile behind them (ti-b) */
+.tab-ico .ti-b{display:none}
+/* while the bubble is dragged the filled icon goes with it: the tab it is over, not the one still open */
+.tabs:not(.dragging) .tab.active .tab-ico .ti-b,.tabs.dragging .tab.drag-over .tab-ico .ti-b{display:block;fill:currentColor;stroke:none}
+.tabs:not(.dragging) .tab.active .tab-ico .ti-f,.tabs.dragging .tab.drag-over .tab-ico .ti-f{fill:currentColor}
+.tabs:not(.dragging) .tab.active .tab-ico .ti-d,.tabs:not(.dragging) .tab.active .tab-ico .ti-k,.tabs.dragging .tab.drag-over .tab-ico .ti-d,.tabs.dragging .tab.drag-over .tab-ico .ti-k{stroke:var(--chip)}
+@media(min-width:521px) and (max-width:999px){.tab{padding:8px 10px}.tab:not(.active):not(.drag-over) .tab-ico{display:none}} /* a narrow window: only the open tab keeps its icon, so more names fit */
+@media(max-width:520px){ /* a phone: the bar floats at the bottom, an icon over each name;
     Settings is the round button at the top right, the only thing up there: no title bar, the page fades out under it.
     More tabs than fit: the bar scrolls sideways. The bar steps aside while he types. */
-  .tabs{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:6;margin:0;gap:2px;padding:5px;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);box-shadow:0 6px 22px rgba(0,0,0,.16)}
-  .tab{flex:1 0 68px;min-width:68px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 6px 6px;margin:0;border:1px solid transparent;border-radius:999px;font-family:var(--display);font-size:11px;font-weight:600;text-transform:none;letter-spacing:0}
-  /* the bar floats over the page here, so fading the bar itself would let the page show through its ends;
-     the ends are covered in the bar's own colour instead */
-  .tabs.more-left,.tabs.more-right,.tabs.more-left.more-right{-webkit-mask-image:none;mask-image:none}
-  .tabs::before,.tabs::after{content:'';position:sticky;z-index:1;flex:none;width:30px;pointer-events:none;opacity:0;transition:opacity .15s}
-  .tabs::before{left:-5px;margin-right:-32px;border-radius:999px 0 0 999px;background:linear-gradient(90deg,var(--surface) 25%,transparent)}
-  .tabs::after{right:-5px;margin-left:-32px;border-radius:0 999px 999px 0;background:linear-gradient(270deg,var(--surface) 25%,transparent)}
-  .tabs.more-left::before,.tabs.more-right::after{opacity:1}
-  .tab-ico{display:block}
-  .tab.active{background:var(--chip);border-color:var(--faint)}
-  /* the pill is its own piece (tab-drag.js): it slides to the tab picked, and held it follows the finger along the bar.
-     Below the tabs (z-index -1 inside the bar), so the names and the edge covers stay on top of it */
-  .tab{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-  .tabs.has-bubble .tab-bubble{display:block;position:absolute;left:0;z-index:-1;box-sizing:border-box;border:1px solid var(--faint);border-radius:999px;background:var(--chip);pointer-events:none;transform:translateX(var(--x,0)) scale(var(--s,1));transition:transform .34s cubic-bezier(.3,1.4,.5,1),width .2s,box-shadow .2s;will-change:transform}
-  .tabs.has-bubble .tab.active{background:transparent;border-color:transparent;touch-action:none}
-  /* a faint glow round the pill, and now and then a thin band of light crossing it */
-  .tabs.has-bubble .tab-bubble{overflow:hidden;box-shadow:0 0 10px color-mix(in srgb,var(--accent) 26%,transparent)}
-  .tab-bubble::after{content:"";position:absolute;top:0;bottom:0;left:0;width:38%;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 24%,transparent),transparent);transform:translateX(-160%) skewX(-20deg);animation:tabSheen 6s ease-in-out infinite}
-  @keyframes tabSheen{0%,70%{transform:translateX(-160%) skewX(-20deg)}100%{transform:translateX(330%) skewX(-20deg)}}
-  .tab-bubble.held{--s:1.06}
-  .tabs.dragging .tab-bubble{--s:1.1;transition:width .15s,box-shadow .2s;box-shadow:0 4px 14px rgba(0,0,0,.2)}
-  .tabs.dragging .tab{color:var(--muted)}
-  .tabs.dragging .tab.drag-over{color:var(--ink)}
-  .tabs.dragging .tab-ico{transition:transform .15s}
-  .tabs.dragging .tab.drag-over .tab-ico{transform:scale(1.12)}
-  @media(prefers-reduced-motion:reduce){.tabs.has-bubble .tab-bubble{transition:none}.tab-bubble::after{display:none}}
-  /* the open tab's icon is the filled one, as phone apps do: its shape goes solid (ti-f), the lines inside it are cut out
-     in the pill's colour (ti-d, ti-k); an icon that is only lines gets a solid tile behind them (ti-b) */
-  .tab-ico .ti-b{display:none}
-  /* while the bubble is dragged the filled icon goes with it: the tab it is over, not the one still open */
-  .tabs:not(.dragging) .tab.active .tab-ico .ti-b,.tabs.dragging .tab.drag-over .tab-ico .ti-b{display:block;fill:currentColor;stroke:none}
-  .tabs:not(.dragging) .tab.active .tab-ico .ti-f,.tabs.dragging .tab.drag-over .tab-ico .ti-f{fill:currentColor}
-  .tabs:not(.dragging) .tab.active .tab-ico .ti-d,.tabs:not(.dragging) .tab.active .tab-ico .ti-k,.tabs.dragging .tab.drag-over .tab-ico .ti-d,.tabs.dragging .tab.drag-over .tab-ico .ti-k{stroke:var(--chip)}
+  .tabs{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:6;margin:0;padding:5px;box-shadow:0 6px 22px rgba(0,0,0,.16)}
+  .tab{flex:1 0 68px;min-width:68px;flex-direction:column;gap:3px;padding:7px 6px 6px;font-size:11px}
+  .tab-ico{width:22px;height:22px}
   .tab.busy{padding-right:6px}
   .tab.busy::after{top:9px;right:calc(50% - 17px);margin-top:0}
   .nav-round{display:flex;align-items:center;justify-content:center;position:fixed;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:7;width:38px;height:38px;padding:0;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);color:var(--muted);box-shadow:0 6px 22px rgba(0,0,0,.16);cursor:pointer}
