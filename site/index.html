@@ -694,7 +694,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
     var opts = document.getElementById('survey-opts'), done = document.getElementById('survey-done');
     var skip = document.getElementById('survey-skip');
     if (!box) return;
-    var i = 0, answered = 0, device = '', toCard = false, emailed = false;
+    var i = 0, answered = 0, device = '', target = '', toCard = false, emailed = false;
     function cardFor(d) { return document.querySelector('#dl a[data-os="' + d + '"]'); }
     // the download card for the device they picked: marked as theirs, and the big button at the top points to it
     function pointTo(d) {
@@ -715,7 +715,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
     function close() {
       box.hidden = true;
       document.removeEventListener('keydown', onKey);
-      if (toCard && cardFor(device)) cardFor(device).scrollIntoView({ block: 'center' });
+      if (toCard && cardFor(target || device)) cardFor(target || device).scrollIntoView({ block: 'center' });
     }
     function onKey(e) { if (e.key === 'Escape') { if (!answered) count('survey:' + poster + ':skip'); close(); } }
     // the end: a download for the device they picked. On the device itself the button is the file; a computer picked
@@ -729,10 +729,15 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
       var msg = 'That helps a lot. Only your answers were saved, nothing about you.';
       if (device === 'android') msg = emailed ? 'Invite coming. Or get it free now.' : 'You can still get it free now.';
       if (device === 'iphone') {
-        msg += ' There is no iPhone app yet. Romulus runs on Android, Windows, Mac and Linux.';
+        // the Android card, never the file: an APK is no use on the iPhone they are holding
+        msg = (emailed ? 'You are on the list.' : 'No iPhone app yet.') + ' Have an Android? It is free now.';
+        pointTo('android');
+        target = 'android';
+        toCard = true;
       } else if (card && onPhone && device !== 'android') {
         msg += ' To install it, open getromulus.app on your ' + NAMES[device] + ' computer.';
         pointTo(device);
+        target = device;
         toCard = true;
       } else if (card) {
         pointTo(device);
@@ -747,7 +752,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
       if (!b) {
         b = document.createElement('button');
         b.type = 'button'; b.className = 'go';
-        b.textContent = toCard ? 'See the ' + NAMES[device] + ' download' : 'See Romulus';
+        b.textContent = toCard ? 'See the ' + NAMES[target] + ' download' : 'See Romulus';
         b.onclick = close;
       }
       opts.appendChild(b);
@@ -767,7 +772,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
           answered++;
           if (pair[0].indexOf('dev-') === 0) device = pair[0].slice(4);
           i++;
-          if (device === 'android' && i >= QS.length) return askEmail();
+          if ((device === 'android' || device === 'iphone') && i >= QS.length) return askEmail();
           render();
         };
         opts.appendChild(b);
@@ -819,47 +824,50 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
       hint.textContent = 'If you type something, please leave out your name and contact details.';
       opts.appendChild(hint);
     }
-    // Android only: an email for the Google Play test, kept with the poster's name and the day and nothing else
-    // (site_tester, supabase/migrations/20261206_site_testers.sql). 'email-yes' or 'email-no' ticks either way.
+    // An email, kept with the poster's name, the day and which list, nothing else (site_tester,
+    // supabase/migrations/20261206_site_testers.sql, 20261207_site_iphone_waitlist.sql). Android: the Google Play test,
+    // ticking 'email-yes' or 'email-no'. iPhone: the waitlist for the iPhone app, ticking 'wait-yes' or 'wait-no'.
     function askEmail() {
+      var ios = device === 'iphone';
       opts.textContent = '';
       step.textContent = '';
-      q.textContent = 'Want it on Google Play?';
+      q.textContent = ios ? 'Get told the second it is out?' : 'Want it on Google Play?';
       skip.hidden = true;
       var hint = document.createElement('p');
       hint.className = 'write-hint';
-      hint.textContent = 'Leave your Gmail and get an invite when it is there.';
+      hint.textContent = ios ? 'No iPhone app yet. Join the waitlist.' : 'Leave your Gmail and get an invite when it is there.';
       opts.appendChild(hint);
       var f = document.createElement('form');
       f.className = 'write';
       var inp = document.createElement('input');
-      inp.type = 'email'; inp.maxLength = 120; inp.placeholder = 'you@gmail.com'; inp.autocomplete = 'email';
-      inp.setAttribute('aria-label', 'Your email for the Google Play invite');
+      inp.type = 'email'; inp.maxLength = 120; inp.autocomplete = 'email';
+      inp.placeholder = ios ? 'you@icloud.com' : 'you@gmail.com';
+      inp.setAttribute('aria-label', ios ? 'Your email for the iPhone waitlist' : 'Your email for the Google Play invite');
       var go = document.createElement('button');
-      go.type = 'submit'; go.textContent = 'Send';
+      go.type = 'submit'; go.textContent = ios ? 'Join' : 'Send';
       f.appendChild(inp); f.appendChild(go);
       f.onsubmit = function (e) {
         e.preventDefault();
         var mail = inp.value.trim().toLowerCase();
         if (!/^[^\s@]{1,64}@[^\s@]+\.[a-z]{2,}$/.test(mail)) { inp.focus(); return; }
-        tester(mail);
-        count('survey:' + poster + ':email-yes');
+        tester(mail, ios ? 'iphone' : 'play');
+        count('survey:' + poster + (ios ? ':wait-yes' : ':email-yes'));
         emailed = true;
         finish();
       };
       opts.appendChild(f);
       var no = document.createElement('button');
       no.type = 'button'; no.className = 'skip'; no.textContent = 'No thanks';
-      no.onclick = function () { count('survey:' + poster + ':email-no'); finish(); };
+      no.onclick = function () { count('survey:' + poster + (ios ? ':wait-no' : ':email-no')); finish(); };
       opts.appendChild(no);
       inp.focus();
     }
-    function tester(mail) {
+    function tester(mail, list) {
       try {
         fetch(String(s.url).replace(/\/+$/, '') + '/rest/v1/rpc/site_tester', {
           method: 'POST', keepalive: true,
           headers: { apikey: s.key, Authorization: 'Bearer ' + s.key, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ p_poster: poster, p_email: mail })
+          body: JSON.stringify({ p_poster: poster, p_email: mail, p_list: list })
         }).catch(function () {});
       } catch (e) {}
     }

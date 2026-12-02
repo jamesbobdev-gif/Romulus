@@ -40,7 +40,10 @@ select day, poster, note
  where day >= current_date - 30
  order by id desc;
 
--- Emails for the Google Play test, from Android answers in the survey
--- (supabase/migrations/20261206_site_testers.sql), as one comma list to paste into the Play Console's tester list.
-select count(*) as testers, string_agg(email, ',' order by id) as emails
-  from public.site_testers;
+-- Emails left in the survey, one comma list per list (supabase/migrations/20261206_site_testers.sql,
+-- 20261207_site_iphone_waitlist.sql): play is the Google Play test (paste into the Play Console's tester list),
+-- iphone is the waitlist to tell when the iPhone app is out.
+select list, count(*) as people, string_agg(email, ',' order by id) as emails
+  from public.site_testers
+ group by list
+ order by list;
