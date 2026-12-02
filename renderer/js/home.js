@@ -248,6 +248,9 @@ async function homeSend(){
   // the conversation goes on: this is his next word on the Agent task the thread ends with
   const thread=homeThreadLoad(), lastE=thread[thread.length-1], lastT=lastE&&lastE.id?state.tasks.find(function(t){ return t.id===lastE.id; }):null;
   const reT=homeReplyTask(); // he picked the message this answers: it goes on that task, wherever the thread ends
+  // "stop the daily internship thing": turns off that task's repeat (after a yes), no task made (home-stop.js)
+  const stop=!reT&&typeof homeStopFind==='function'&&window.homeStopSend&&homeStopFind(said,state.tasks);
+  if(stop)return window.homeStopSend(said,thread,stop);
   // a question about his own day: answered at once, no task
   if(!reT&&homeQuickOn()&&homeQuick(said))return homeQuickSend(said,thread);
   if(!reT&&homeQuickOn()&&homeQuickFollows(said,lastE,Date.now()))return homeQuickSend(said,thread,lastE.plain?'ask':'');
