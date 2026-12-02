@@ -174,4 +174,4 @@ function connect({ url, name, saved, openExternal, fetch: f = fetch, timeoutMs =
   return p;
 }
 
-module.exports = { discover, register, authorizeUrl, tokenRequest, exchange, refresh, stale, connect, metadataUrls };
+module.exports = { discover, register, authorizeUrl, tokenRequest, exchange, refresh, stale, connect, metadataUrls, listen, PAGE };

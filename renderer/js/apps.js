@@ -7,7 +7,8 @@
    (deleting, sending and paying always wait for a yes, and so does every change in the apps marked that way).
    "Another app" takes the address of an app that isn't listed. One row is no company's app: "Folder on this
    computer", a folder he picks that the Agent may read and sort files in (agent/folder-tools.js). Shopify takes
-   his store's address and the client ID and secret of an app he made for it at dev.shopify.com (agent/shopify-tools.js). Only names and on/off come from the main
+   his store's address and the client ID and secret of an app he made for it at dev.shopify.com (agent/shopify-tools.js).
+   Spotify takes the Client ID of an app he made at developer.spotify.com, then signs in in his browser (agent/spotify-auth.js). Only names and on/off come from the main
    process (agent/apps.js through preload.js), never a token. Computer only: the phone has no window.desktop.
    appsShown() and appsLine() are plain and load in node for the tests (test/apps-page.test.js).
    One of the page scripts in renderer/js: they share one global scope and load in the order index.html lists them. */
@@ -48,6 +49,9 @@ function appsLine(a){
   if(a.store)return 'Connected to '+(a.storeName||'your store')+(a.shop?' ('+a.shop+')':'')+'. Name it in a task, like “how did my Shopify store do this week”. It can look up products, stock, orders and customers. '+(a.changes
     ?'It can make and edit products, prices, stock, collections and draft orders; putting a product on sale, cancelling, refunding, fulfilling and deleting wait for your yes.'
     :'Any change waits for your yes.');
+  if(a.music)return 'Connected'+(a.account?' as '+a.account:'')+'. Name it in a task, like “play some jazz on Spotify” or “skip this song”. It can play, pause, skip, queue and search, and read your playlists. Playing needs Spotify Premium and Spotify open on a device. '+(a.changes
+    ?'It can make playlists and add songs; taking songs out waits for your yes.'
+    :'Making or changing a playlist waits for your yes.');
   if(a.final)return 'Connected. It can look things up; every change waits for your yes.';
   return a.changes?'Connected. It can look things up and make or edit things; deleting and sending wait for your yes.'
     :'Connected. It can look things up; any change waits for your yes.';
@@ -73,9 +77,10 @@ else if(typeof document!=='undefined'&&window.desktop&&window.desktop.appsStatus
   const pickFolder=function(a){ run(a.id,'Pick a folder in the window that opened…',function(){ return window.desktop.appsConnect(a.id); },'The Agent can use that folder now'); };
 
   function row(a){
-    const busy=busyId===a.id, token=!a.connected&&!a.problem&&a.auth==='token', shopForm=a.auth==='shopify'&&!a.connected&&(!busy||!!a.problem);
+    const busy=busyId===a.id, token=!a.connected&&!a.problem&&a.auth==='token', shopForm=a.auth==='shopify'&&!a.connected&&(!busy||!!a.problem),
+      spotForm=a.auth==='spotify'&&!a.connected&&(!busy||!!a.problem);
     // the three dots open the rest: what it may do, Check, Disconnect, the switches
-    const hasMore=!!(a.connected||a.custom||token||shopForm), open=hasMore&&openId===a.id;
+    const hasMore=!!(a.connected||a.custom||token||shopForm||spotForm), open=hasMore&&openId===a.id;
     const box=el('div','apps-row'+(a.connected?' on':'')+(open?' open':''));
     const top=el('div','apps-top'); box.appendChild(top);
     const ico=el('span','apps-ico'); ico.setAttribute('aria-hidden','true');
@@ -90,12 +95,12 @@ else if(typeof document!=='undefined'&&window.desktop&&window.desktop.appsStatus
     top.appendChild(ico);
     const text=el('div','apps-text'); top.appendChild(text);
     text.appendChild(el('b','',a.name));
-    text.appendChild(el('span','apps-line',a.local&&a.connected&&a.dir?a.dir:a.store&&a.connected&&a.shop?(a.storeName?a.storeName+' · ':'')+a.shop:(a.about||a.group)));
+    text.appendChild(el('span','apps-line',a.local&&a.connected&&a.dir?a.dir:a.store&&a.connected&&a.shop?(a.storeName?a.storeName+' · ':'')+a.shop:a.music&&a.connected&&a.account?a.account:(a.about||a.group)));
     const acts=el('div','apps-acts'); top.appendChild(acts);
     acts.addEventListener('click',function(e){ e.stopPropagation(); });
     if(a.problem){
       acts.appendChild(el('span','apps-pill','Sign-in ran out'));
-      btn(acts,'apps-btn',busy?'Finish in your browser…':'Reconnect',function(){ if(a.store){ openId=a.id; draw(); } else connect(a); }).disabled=!!busyId;
+      btn(acts,'apps-btn',busy?'Finish in your browser…':'Reconnect',function(){ if(a.store||a.music){ openId=a.id; draw(); } else connect(a); }).disabled=!!busyId;
     } else if(busy){
       acts.appendChild(el('span','apps-wait',a.local?'Pick it in the window…':a.store?'Asking your store…':'Finish in your browser…'));
     } else {
@@ -111,7 +116,7 @@ else if(typeof document!=='undefined'&&window.desktop&&window.desktop.appsStatus
           run(a.id,'Disconnecting…',function(){ return window.desktop.appsDisconnect(a.id); },a.local?'The Agent no longer uses that folder. Your files are untouched.':a.name+' disconnected');
         } else if(a.local)pickFolder(a);
         // no browser sign-in for this one: a token made in the app itself, pasted under the row
-        else if(token||shopForm){ i.checked=false; openId=a.id; draw(); const k=document.querySelector('#appsList .apps-row.open input[type=password]'); if(k)k.focus(); }
+        else if(token||shopForm||spotForm){ i.checked=false; openId=a.id; draw(); const k=document.querySelector('#appsList .apps-row.open input[type=password]')||document.querySelector('#appsList .apps-row.open input'); if(k)k.focus(); }
         else connect(a);
       });
     }
@@ -133,6 +138,19 @@ else if(typeof document!=='undefined'&&window.desktop&&window.desktop.appsStatus
       const r=el('div','settings-row'); more.appendChild(r);
       btn(r,'apps-btn','Connect',function(){ if(!shop.value.trim()||!sec.value.trim()){ say('Fill in the store address and the secret'); return; }
         run(a.id,'Asking your store…',function(){ return window.desktop.appsShopify(shop.value,id.value,sec.value); },function(x){ return 'Connected to '+(x.storeName||'your store'); }); }).disabled=!!busyId;
+      return box;
+    }
+    if(spotForm){
+      // his Spotify: the Client ID of an app he made at developer.spotify.com, then Spotify's own sign-in
+      more.appendChild(el('p','apps-say','Spotify needs an app of your own first. At developer.spotify.com open the Dashboard, choose Create app, tick Web API, and add this redirect URI exactly:'));
+      const uri=el('div','settings-row'); const u=el('input','settings-inp'); u.readOnly=true; u.value=a.redirect||''; u.style.cssText='flex:1;margin:0'; uri.appendChild(u);
+      btn(uri,'apps-btn','Copy',function(){ if(navigator.clipboard)navigator.clipboard.writeText(u.value).then(function(){ say('Copied'); }).catch(function(){}); });
+      more.appendChild(uri);
+      more.appendChild(el('p','apps-say','Save it, then paste the app’s Client ID here. Your browser opens Spotify to allow it. Playing music needs Spotify Premium.'));
+      const r=el('div','settings-row'); more.appendChild(r);
+      const k=el('input','settings-inp'); k.type='text'; k.placeholder='Client ID'; k.autocomplete='off'; k.spellcheck=false; k.style.cssText='flex:1;margin:0'; r.appendChild(k);
+      btn(r,'apps-btn','Connect',function(){ if(!k.value.trim()){ say('Paste the Client ID first'); return; }
+        run(a.id,'Finish signing in to Spotify in your browser…',function(){ return window.desktop.appsSpotify(k.value); },function(x){ return 'Spotify connected'+(x.account?' as '+x.account:''); }); }).disabled=!!busyId;
       return box;
     }
     if(token){

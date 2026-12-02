@@ -118,8 +118,8 @@ async function prepareAppTools(ids, final, taskIds) {
   fs.mkdirSync(dir, { recursive: true });
   const script = path.join(dir, 'apps-mcp.js'), appsFile = path.join(dir, 'apps.json'), cfgFile = path.join(dir, 'mcp.json');
   fs.writeFileSync(script, fs.readFileSync(path.join(__dirname, 'apps-mcp.js')));
-  // his folder's tools run inside it (agent/folder-tools.js, with the Office reader it uses), and his Shopify store's
-  for (const f of ['folder-tools.js', 'office-text.js', 'folder-code.js', 'shopify-tools.js']) fs.writeFileSync(path.join(dir, f), fs.readFileSync(path.join(__dirname, f)));
+  // his folder's tools run inside it (agent/folder-tools.js, with the Office reader it uses), and his Shopify store's and Spotify's
+  for (const f of ['folder-tools.js', 'office-text.js', 'folder-code.js', 'shopify-tools.js', 'spotify-tools.js']) fs.writeFileSync(path.join(dir, f), fs.readFileSync(path.join(__dirname, f)));
   const list = await apps.forRun(ids);
   agentLog(list.length ? 'app tools: ' + list.map((a) => a.name).join(', ') + (final ? ', changes unlocked by his yes' : '')
     : 'apps: none of the apps this task names could be reached (the Apps page): the run will say so');

@@ -71,6 +71,11 @@ const FOLDER = { id: 'folder', name: 'Folder on this computer', local: true, gro
 const SHOP = { id: 'shopify', name: 'Shopify', store: true, auth: 'shopify', group: 'Customers and money',
   about: 'Your own store: products, prices, stock, orders and customers',
   match: /#shopify\b|\b(my|our) (shopify|online) (store|shop)\b|\b(my|our) shopify\b|\bshopify (admin|orders?|products?|inventory|stock|customers?|sales|collections?)\b|\bin shopify\b/i };
+/* Nor this: his Spotify, through Spotify's own Web API with an app he made at developer.spotify.com
+   (agent/spotify-tools.js does the work, inside agent/apps-mcp.js). Named, or asked to play, skip or queue music. */
+const SPOTIFY = { id: 'spotify', name: 'Spotify', music: true, auth: 'spotify', group: 'Music',
+  about: 'Play, pause, skip and queue songs, search, and your playlists',
+  match: /#spotify\b|#music\b|\bspotify\b|\b(play|put on|queue( up)?|listen to)\b.{0,40}\b(songs?|music|playlists?|album|tracks?|podcast)\b|\b(skip|next|previous|last)( this| the)? (song|track)\b|\b(pause|stop|resume) (the )?(music|song|track)\b|\bwhat('s| is) (this song|playing)\b/i };
 // the store's own name or address in a task ("Acme Goods orders", "acme-goods.myshopify.com")
 function storeNamed(s, saved) {
   const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -114,7 +119,7 @@ const VIA_ZAPIER = [
   { name: 'Strava', match: word('strava') },
 ];
 
-const byId = (id) => id === FOLDER.id ? FOLDER : id === SHOP.id ? SHOP : APPS.find((a) => a.id === id) || null;
+const byId = (id) => id === FOLDER.id ? FOLDER : id === SHOP.id ? SHOP : id === SPOTIFY.id ? SPOTIFY : APPS.find((a) => a.id === id) || null;
 
 /* One he added himself by its address (the Apps page → Another app): https only, never this computer or the
    home network. → { id, name, url } or { error } */
@@ -146,9 +151,9 @@ function wanted(t, connected) {
     const name = String((have[id] || {}).name || '').trim();
     if (name.length >= 3 && new RegExp('\\b' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(s)) out.push(id);
   }
-  // Shopify connected on its own: it doesn't go through Zapier as well
-  if (have.zapier && !out.includes('zapier') && VIA_ZAPIER.some((v) => !(v.name === 'Shopify' && have.shopify) && v.match.test(s))) out.push('zapier');
+  // Shopify or Spotify connected on its own: it doesn't go through Zapier as well
+  if (have.zapier && !out.includes('zapier') && VIA_ZAPIER.some((v) => !(v.name === 'Shopify' && have.shopify) && !(v.name === 'Spotify' && have.spotify) && v.match.test(s))) out.push('zapier');
   return out;
 }
 
-module.exports = { APPS, VIA_ZAPIER, FOLDER, SHOP, byId, customApp, wanted, folderNamed, storeNamed };
+module.exports = { APPS, VIA_ZAPIER, FOLDER, SHOP, SPOTIFY, byId, customApp, wanted, folderNamed, storeNamed };

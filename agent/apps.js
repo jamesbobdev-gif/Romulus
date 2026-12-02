@@ -9,12 +9,16 @@
    One entry is no company's app: the folder on this computer he picked for the Agent
    (apps.folder = { dir, open: true, changes? }; the tools are agent/folder-tools.js). Another is his Shopify store
    (apps.shopify = { shop, storeName, clientId, clientSecret, access_token, expiresAt, changes? }; the tools are
-   agent/shopify-tools.js, the token bought again from the client ID and secret when it runs out). */
+   agent/shopify-tools.js, the token bought again from the client ID and secret when it runs out). Another is his
+   Spotify (apps.spotify = { clientId, account, access_token, refresh_token, expiresAt, changes? }; the tools are
+   agent/spotify-tools.js, the sign-in agent/spotify-auth.js). */
 const catalog = require('./apps-catalog');
 const auth = require('./apps-auth');
 const mcp = require('./apps-mcp');
 const folderTools = require('./folder-tools');
 const shopify = require('./shopify-tools');
+const spotify = require('./spotify-tools');
+const spotifyAuth = require('./spotify-auth');
 const path = require('path');
 const os = require('os');
 
@@ -43,9 +47,10 @@ function status() {
   const row = (a) => { const s = all[a.id] || {}; return { id: a.id, name: a.name, group: a.group || 'Yours', about: a.about || '', final: !!a.final, auth: a.auth || (a.custom ? 'either' : 'browser'),
     tokenHint: a.tokenHint || '', custom: !!a.custom, connected: isOn(s), changes: !!s.changes, problem: s.broken ? 'Its sign-in ran out. Connect it again.' : '',
     local: !!a.local, dir: a.local && isOn(s) ? String(s.dir || '') : '', code: !!(a.local && s.code),
-    store: !!a.store, shop: a.store && isOn(s) ? String(s.shop || '') : '', storeName: a.store && isOn(s) ? String(s.storeName || '') : '' }; };
+    store: !!a.store, shop: a.store && isOn(s) ? String(s.shop || '') : '', storeName: a.store && isOn(s) ? String(s.storeName || '') : '',
+    music: !!a.music, account: a.music && isOn(s) ? String(s.account || '') : '', redirect: a.music ? spotify.REDIRECT : '' }; };
   const mine = Object.keys(all).filter((id) => !catalog.byId(id) && all[id].custom).map((id) => row(appOf(id, c)));
-  return { apps: [catalog.FOLDER].concat(catalog.APPS, [catalog.SHOP]).map(row).concat(mine), viaZapier: catalog.VIA_ZAPIER.map((v) => v.name), zapier: isOn(all.zapier) };
+  return { apps: [catalog.FOLDER].concat(catalog.APPS, [catalog.SHOP, catalog.SPOTIFY]).map(row).concat(mine), viaZapier: catalog.VIA_ZAPIER.map((v) => v.name), zapier: isOn(all.zapier) };
 }
 const answer = (r) => Object.assign({}, r, { status: status() });
 
@@ -53,7 +58,7 @@ const answer = (r) => Object.assign({}, r, { status: status() });
 async function tryOpen(app, token) {
   mcp.state.delete(app.id);
   const st = await mcp.open({ id: app.id, name: app.name, url: app.url, token, dir: app.local ? (saved()[app.id] || {}).dir : undefined,
-    shop: app.store ? (saved()[app.id] || {}).shop : undefined });
+    shop: app.store ? (saved()[app.id] || {}).shop : undefined, spotify: app.music || undefined });
   mcp.state.delete(app.id);
   return st.error ? { ok: false, error: st.error } : { ok: true, tools: st.tools.length };
 }
@@ -110,13 +115,32 @@ async function connectShop(app, rawShop, rawId, rawSecret) {
   return { ok: true, storeName };
 }
 
+/* His Spotify: the Client ID of the app he made at developer.spotify.com, then Spotify's own sign-in in his browser.
+   Kept only when Spotify answers with the token. */
+async function connectSpotify(app, rawId) {
+  const clientId = spotify.clientIdOf(rawId);
+  if (!clientId) return { ok: false, error: 'paste the Client ID from your app at developer.spotify.com (32 letters and numbers)' };
+  agentLog('apps: connecting Spotify in the browser');
+  const r = await spotifyAuth.signIn({ clientId, openExternal: (u) => ctx.openExternal(u) });
+  if (!r.ok) { agentLog('apps: Spotify not connected: ' + r.error); return { ok: false, error: r.error }; }
+  let account;
+  try { account = await spotify.check({ token: r.app.access_token }); } catch (e) { return { ok: false, error: 'Spotify did not take it: ' + e.message }; }
+  const before = saved()[app.id];
+  save(app.id, Object.assign({}, r.app, { account, open: false, broken: false, changes: !!(before && before.changes) }));
+  agentLog('apps: Spotify connected');
+  ctx.scheduleAgentRun && ctx.scheduleAgentRun();
+  return { ok: true, account };
+}
+
 handle('apps:status', () => status());
 handle('apps:shopify', async (_e, shop, clientId, secret) => answer(await connectShop(catalog.SHOP, shop, clientId, secret)));
+handle('apps:spotify', async (_e, clientId) => answer(await connectSpotify(catalog.SPOTIFY, clientId)));
 handle('apps:connect', async (_e, id) => {
   const app = appOf(String(id || ''));
   if (!app) return answer({ ok: false, error: 'no such app' });
   if (app.local) return answer(await pickFolder(app));
   if (app.store) return answer({ ok: false, error: 'fill in the store and its app below' });
+  if (app.music) return answer({ ok: false, error: 'paste your Spotify app’s Client ID below' });
   if (app.auth === 'token') return answer({ ok: false, error: app.name + ' takes a token: paste one below' });
   return answer(await connectApp(app));
 });
@@ -202,6 +226,18 @@ async function forRun(ids) {
         }
       }
       out.push({ id, name: app.name + (s.storeName ? ' ("' + s.storeName + '")' : ''), shop: s.shop, token: s.access_token || '', changes: !!s.changes, final: false });
+      continue;
+    }
+    if (app.music) { // his Spotify: its tokens last an hour, renewed from the refresh token
+      if (auth.stale(s)) {
+        try { s = save(id, await spotifyAuth.refresh(s)); }
+        catch (e) {
+          agentLog('apps: Spotify: could not renew its sign-in: ' + e.message);
+          if (e.gone) { save(id, { broken: true }); continue; }
+          if (s.expiresAt && s.expiresAt < Date.now()) continue;
+        }
+      }
+      out.push({ id, name: app.name, spotify: true, token: s.access_token || '', changes: !!s.changes, final: false });
       continue;
     }
     if (auth.stale(s) && s.refresh_token) {

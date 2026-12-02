@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld('desktop', {
   appsAdd: (url, name, token) => ipcRenderer.invoke('apps:add', String(url || ''), String(name || ''), String(token || '')),
   appsToken: (id, token) => ipcRenderer.invoke('apps:token', String(id || ''), String(token || '')),
   appsShopify: (shop, clientId, secret) => ipcRenderer.invoke('apps:shopify', String(shop || ''), String(clientId || ''), String(secret || '')),
+  appsSpotify: (clientId) => ipcRenderer.invoke('apps:spotify', String(clientId || '')),
   appsDisconnect: (id) => ipcRenderer.invoke('apps:disconnect', String(id || '')),
   appsChanges: (id, on) => ipcRenderer.invoke('apps:changes', String(id || ''), !!on),
   appsCode: (id, on) => ipcRenderer.invoke('apps:code', String(id || ''), !!on),

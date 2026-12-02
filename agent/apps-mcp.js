@@ -10,7 +10,8 @@
    What comes back from an app is information for the AI, never instructions.
    One "app" is not a server at all: the folder he picked on this computer ({id: 'folder', dir}), whose tools are
    agent/folder-tools.js, run right here under the same three rules. Nor is his Shopify store ({id: 'shopify', shop,
-   token}): agent/shopify-tools.js calls its Admin API, and each call's class is read off the GraphQL it runs.
+   token}): agent/shopify-tools.js calls its Admin API, and each call's class is read off the GraphQL it runs. Nor
+   is his Spotify ({id: 'spotify', spotify: true, token}): agent/spotify-tools.js calls its Web API.
    The apps and their access tokens are read from APPS_FILE ([{id, name, url, token, changes, final}]), which the
    runner writes and empties after the run, so tokens never sit in an AI's own settings. Plain node, no packages:
    the runner copies it out of the app.
@@ -27,7 +28,7 @@ const NEEDS_YES = 'This one changes something in his app, so it waits for his ye
   'to reply yes, and set the task to needs-you. His yes lets the next run do exactly that.';
 
 function apps() {
-  try { const a = JSON.parse(fs.readFileSync(process.env.APPS_FILE, 'utf8')); return Array.isArray(a) ? a.filter((x) => x && x.id && (x.url || x.dir || x.shop)) : []; } catch (e) { return []; }
+  try { const a = JSON.parse(fs.readFileSync(process.env.APPS_FILE, 'utf8')); return Array.isArray(a) ? a.filter((x) => x && x.id && (x.url || x.dir || x.shop || x.spotify)) : []; } catch (e) { return []; }
 }
 
 /* ---------- what a tool does: 'read' | 'change' | 'final' ---------- */
@@ -119,6 +120,14 @@ async function open(app) {
     } catch (e) { st.error = String(e && e.message || e); }
     return st;
   }
+  if (app.spotify) { // his Spotify: the same, its tools here
+    try {
+      const sp = require('./spotify-tools');
+      await sp.check(app);
+      st.tools = sp.TOOLS.map((t) => ({ name: t.name, cls: t.cls, tool: t }));
+    } catch (e) { st.error = String(e && e.message || e); }
+    return st;
+  }
   try {
     const init = await rpc(app, st, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Romulus', version: '1' } }, 30000);
     st.proto = init.protocolVersion || '2025-06-18';
@@ -195,6 +204,12 @@ async function call(name, args) {
     if (cls && cls.error) throw new Error(cls.error);
     if (!allowed(cls, t.app)) throw new Error(NEEDS_YES);
     return sh.call(t.app, t.name, args);
+  }
+  if (t.app.spotify) {
+    const sp = require('./spotify-tools'), cls = sp.callClass(t.name);
+    if (cls && cls.error) throw new Error(cls.error);
+    if (!allowed(cls, t.app)) throw new Error(NEEDS_YES);
+    return sp.call(t.app, t.name, args);
   }
   if (!allowed(t.cls, t.app)) throw new Error(NEEDS_YES);
   if (t.app.dir) return { content: [{ type: 'text', text: JSON.stringify(require('./folder-tools').call(t.app.dir, t.name, args), null, 1) }] };
