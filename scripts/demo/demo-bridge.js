@@ -82,6 +82,33 @@
     tombstones: []
   };
 
+  /* ── Hours: two weeks of a part-time job and study time, the older week turned in ── */
+  const hourEntries = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(today); d.setDate(d.getDate() - i); const wd = d.getDay();
+    if (wd === 2 || wd === 4 || wd === 6) hourEntries.push({ id: id(), date: ymd(d), kind: 'work', hours: wd === 6 ? 6 : 4.5, note: wd === 6 ? 'Front desk, Saturday shift' : 'Front desk', updatedAt: d.getTime(), turnedIn: i > 6 ? now - 5 * DAY : undefined });
+    if (wd === 1 || wd === 3) hourEntries.push({ id: id(), date: ymd(d), kind: 'school', hours: 2, note: wd === 1 ? 'Library, problem sets' : 'Study group', updatedAt: d.getTime() });
+  }
+  doc.hours = { entries: hourEntries.map(function (e) { if (e.turnedIn === undefined) delete e.turnedIn; return e; }), tombstones: [] };
+
+  /* ── the Calendar tab: two made-up calendars and this week's events ── */
+  const CALS = [{ ref: 'demo|personal', name: 'Personal', color: '#2742C8', canWrite: true, canEdit: true, account: 'demo', provider: 'google', primary: true, shown: true },
+    { ref: 'demo|work', name: 'Work', color: '#1E8E5A', canWrite: true, canEdit: true, account: 'demo', provider: 'google', primary: false, shown: true }];
+  const at = function (dayOff, hh, mm) { const d = new Date(today); d.setDate(d.getDate() + dayOff); d.setHours(hh, mm || 0, 0, 0); return d.toISOString(); };
+  const ev = function (ref, title, dayOff, h1, m1, h2, m2, where) { return { id: id(), ref: ref, title: title, allDay: false, start: at(dayOff, h1, m1), end: at(dayOff, h2, m2), where: where || '', notes: '', recurring: false, ours: false, invite: null, canEdit: true }; };
+  const calEvents = [];
+  for (let off = -7; off <= 14; off++) {
+    const d = new Date(today); d.setDate(d.getDate() + off); const wd = d.getDay();
+    if (wd === 2 || wd === 4) calEvents.push(ev('demo|work', 'Front desk shift', off, 13, 0, 17, 30, 'Riverside Library'));
+    if (wd === 6) calEvents.push(ev('demo|work', 'Front desk shift', off, 10, 0, 16, 0, 'Riverside Library'));
+    if (wd === 1 || wd === 3 || wd === 5) calEvents.push(ev('demo|personal', 'MATH 221', off, 9, 30, 10, 45, 'Hall B, room 204'));
+    if (wd === 2 || wd === 4) calEvents.push(ev('demo|personal', 'ENGL 110', off, 11, 0, 12, 15, 'Hall A, room 12'));
+    if (wd === 1 || wd === 3) calEvents.push(ev('demo|personal', 'Gym', off, 7, 0, 8, 0));
+  }
+  calEvents.push(ev('demo|personal', 'Dentist', 1, 15, 0, 16, 0, 'Maple Dental'), ev('demo|personal', 'Dinner with Sam', 2, 19, 0, 21, 0, 'Luca’s'),
+    ev('demo|personal', 'Study group', 0, 18, 0, 19, 30, 'Library, 3rd floor'));
+  calEvents.push({ id: id(), ref: 'demo|personal', title: 'Mom’s birthday', allDay: true, start: inDays(5), end: inDays(6), where: '', notes: '', recurring: false, ours: false, invite: null, canEdit: true });
+
   /* ── the bank: five months of made-up transactions ── */
   const txs = { chk: [], sav: [], card: [], brk: [] };
   const add = function (acct, daysAgo, amount, description, extra) {
@@ -218,6 +245,7 @@
 
   window.desktop = {
     load: async function () { return JSON.stringify(doc); },
+    calRange: async function (from, to) { return { ok: true, calendars: CALS, errors: [], events: calEvents.filter(function (e) { return e.start < to && e.end > from; }) }; },
     loadRestored: async function () { return null; },
     hostName: async function () { return 'demo'; },
     save: async function (raw) {
