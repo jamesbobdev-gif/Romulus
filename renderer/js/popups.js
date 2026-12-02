@@ -125,6 +125,27 @@ function closeDayPop(){
   const n=document.getElementById('dayPop'); if(n)n.remove();
   document.removeEventListener('keydown',dayPopKey);
 }
+/* a phone's calendar events on one day (mobile/cal-phone.js calEvents) → [{time, title, where}], time null for
+   all day; null on a computer or with no calendar switched on */
+async function dayPopEvents(ds){
+  if(!(window.phoneCal&&window.phoneCal.calEvents))return null;
+  const p=ds.split('-').map(Number), day=new Date(p[0],p[1]-1,p[2]);
+  const diff=Math.round((day-todayStart())/86400000);
+  let all;
+  try{ all=await window.phoneCal.calEvents(diff<0?-diff:0,diff<0?1:diff+1); }catch(e){ return null; }
+  return dayEventsOn(all,ds);
+}
+function dayEventsOn(all,ds){
+  return (all||[]).filter(function(e){
+    const s=new Date(e.start), en=e.end?new Date(e.end):s;
+    const allDay=s.getHours()===0&&s.getMinutes()===0&&en-s>=86400000-60000;
+    return allDay?formatDate(s)<=ds&&ds<=formatDate(new Date(en-1)):formatDate(s)===ds;
+  }).map(function(e){
+    const s=new Date(e.start), en=e.end?new Date(e.end):s;
+    const allDay=s.getHours()===0&&s.getMinutes()===0&&en-s>=86400000-60000;
+    return {time:allDay?null:fmtTime(String(s.getHours()).padStart(2,'0')+':'+String(s.getMinutes()).padStart(2,'0')),title:e.title,where:e.where||''};
+  });
+}
 function openDayPop(ds){
   closeDayPop();
   const backdrop=el('div','day-pop-backdrop'); backdrop.id='dayPop';
@@ -132,11 +153,14 @@ function openDayPop(ds){
   const p=ds.split('-').map(Number);
   card.appendChild(el('h3',null,new Date(p[0],p[1]-1,p[2]).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})));
   const listWrap=el('div');
+  const evWrap=el('div','day-pop-events');
+  let events=[]; // the phone's own calendars (classes, meetings): shown, not made to-dos
   function fill(){
     listWrap.innerHTML='';
     const dayTasks=state.tasks.filter(function(t){ return t.due===ds; })
       .sort(function(a,b){ return Number(a.done)-Number(b.done)||getSortKey(a)-getSortKey(b); });
-    if(!dayTasks.length){ closeDayPop(); return; }
+    fillEvents(dayTasks);
+    if(!dayTasks.length&&!events.length){ listWrap.appendChild(el('div','day-pop-none','Nothing on this day.')); return; }
     dayTasks.forEach(function(t){
       const row=el('div','day-pop-row'+(t.done?' done':''));
       const c=el('button','check'+(t.done?' on':'')); c.innerHTML=I.check;
@@ -151,8 +175,31 @@ function openDayPop(ds){
       listWrap.appendChild(row);
     });
   }
+  function fillEvents(dayTasks){
+    evWrap.innerHTML='';
+    const have=dayTasks.map(function(t){ return String(t.title).toLowerCase(); });
+    events.filter(function(e){ return have.indexOf(e.title.toLowerCase())<0; }).forEach(function(e){
+      const row=el('div','day-pop-row day-pop-ev');
+      row.appendChild(el('span','day-pop-when',e.time||'All day'));
+      row.appendChild(el('span','day-pop-title',e.title+(e.where?' · '+e.where:'')));
+      evWrap.appendChild(row);
+    });
+  }
   fill();
+  card.appendChild(evWrap);
   card.appendChild(listWrap);
+  const add=el('button','day-pop-add','Add a task on this day');
+  add.addEventListener('click',function(){
+    closeDayPop();
+    $('newDue').value=ds; $('newTime').disabled=false;
+    $('newTitle').placeholder='Add a task on '+new Date(p[0],p[1]-1,p[2]).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+'…';
+    $('newTitle').focus();
+  });
+  card.appendChild(add);
+  dayPopEvents(ds).then(function(list){
+    if(!list||!list.length||!document.getElementById('dayPop'))return;
+    events=list; fill();
+  });
   backdrop.appendChild(card);
   backdrop.addEventListener('click',function(e){ if(e.target===backdrop)closeDayPop(); });
   document.addEventListener('keydown',dayPopKey);
@@ -190,10 +237,8 @@ function buildDayCell(date,otherMonth,todayStr){
   const num=el('span','cal-num',String(date.getDate())); cell.appendChild(num);  if(otherMonth) return cell;
   const dayTasks=state.tasks.filter(function(t){ return t.due===ds; })
     .sort(function(a,b){ return Number(a.done)-Number(b.done); });
-  if(dayTasks.length){
-    cell.classList.add('has-tasks');
-    cell.addEventListener('click',function(){ openDayPop(ds); });
-  }
+  if(dayTasks.length)cell.classList.add('has-tasks');
+  cell.addEventListener('click',function(){ openDayPop(ds); }); // any day: its tasks, its calendar events, or a way to add one
   const MAX=3;
   dayTasks.slice(0,MAX).forEach(function(t){
     const isLate=!t.done&&dateInfo(ds).diff<0;

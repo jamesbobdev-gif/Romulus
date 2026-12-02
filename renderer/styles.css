@@ -793,6 +793,12 @@ body.ideas-mode .ideas-bar{justify-content:center}
 .day-pop-row:last-child{border-bottom:0}
 .day-pop-title{flex:1;font-size:14px;cursor:pointer;min-width:0;overflow-wrap:anywhere}
 .day-pop-title:hover{color:var(--accent)}
+.cal-grid .cal-cell:not(.other){cursor:pointer}
+.day-pop-none{color:var(--muted);font-size:13.5px;padding:6px 0 10px}
+.day-pop-when{font-family:var(--mono);font-size:11px;color:var(--muted);min-width:56px}
+.day-pop-ev .day-pop-title{cursor:default;color:var(--ink)}
+.day-pop-events:not(:empty){border-bottom:1px solid var(--hairline);margin-bottom:4px}
+.day-pop-add{margin-top:10px;width:100%;padding:10px;border:1px solid var(--hairline);border-radius:10px;background:var(--chip);color:var(--ink);font-size:13.5px;cursor:pointer}
 .day-pop-row.done .day-pop-title{color:var(--muted);text-decoration:line-through;text-decoration-color:#C9C9C3}
 
 /* ── settings panel ── */
