@@ -32,6 +32,8 @@ Romulus is a single narrow window (or a phone screen) with tabs along the top: H
 - [Notes tab](https://getromulus.app/img/notes.png): a board of note cards in colored groups (gift ideas, a trip, the apartment), one pinned.
 - [Calendar tab](https://getromulus.app/img/calendar.png): a week of events from two connected calendars (classes, shifts, a dentist appointment), with the to-dos due each day beside them.
 - [Hours tab](https://getromulus.app/img/hours.png): the week's total of school and work hours, a bar per day, hours still to turn in, and each day's entries.
+- [School tab](https://getromulus.app/img/school.png): assignments with their class as the tag and the due date, one with subtasks half done.
+- [Work tab](https://getromulus.app/img/work.png): the second list, for work to-dos, with due dates and tags.
 - [One-minute walkthrough](https://getromulus.app/img/demo.gif): a to-do and a grocery order sent as messages on Home, the cart with a picture of each item, the yes typed on Home, the Agent tab placing the order, the To do list, then the Finance tab. Also as [video](https://getromulus.app/img/demo.mp4).
 - [Welcome card](https://raw.githubusercontent.com/jamesbobdev-gif/Romulus/main/docs/images/welcome.jpg) on first launch.
 

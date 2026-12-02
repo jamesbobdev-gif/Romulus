@@ -38,7 +38,15 @@
     task('Summarize this week’s tech news in 5 bullets', { ws: 'agent', status: 'queued', created: now - 3600000, history: [] }),
     task('Problem set 4', { ws: 'school', kind: 'regular', tag: 'MATH 221', due: inDays(2) }),
     task('Reading response: chapters 5–6', { ws: 'school', kind: 'regular', tag: 'ENGL 110', due: inDays(4) }),
-    task('Send the Q4 numbers to Priya', { ws: 'work', due: inDays(1), dueTime: '11:00' })
+    task('Lab report 3: pendulum', { ws: 'school', kind: 'regular', tag: 'PHYS 150', due: inDays(1), dueTime: '23:59', subs: [{ id: id(), title: 'Graph the data', done: true, due: null }, { id: id(), title: 'Write the discussion', done: false, due: null }] }),
+    task('Midterm: MATH 221', { ws: 'school', kind: 'regular', tag: 'MATH 221', due: inDays(9), dueTime: '09:30' }),
+    task('Discussion post: week 12', { ws: 'school', kind: 'regular', tag: 'ENGL 110', due: inDays(6) }),
+    task('Quiz 7', { ws: 'school', kind: 'regular', tag: 'PHYS 150', done: true, doneAt: now - DAY, due: inDays(-1) }),
+    task('Send the Q4 numbers to Priya', { ws: 'work', due: inDays(1), dueTime: '11:00' }),
+    task('Update the shift schedule for December', { ws: 'work', due: inDays(3), tag: 'front desk' }),
+    task('Order more printer paper', { ws: 'work', tag: 'front desk' }),
+    task('Training video: new checkout system', { ws: 'work', due: inDays(7) }),
+    task('Ask about holiday hours', { ws: 'work', done: true, doneAt: now - 2 * DAY })
   ];
   // the last grocery order, 15 days ago: the 2-week timer (grocery-list.js runGroceryTimer) opens the next one from its list
   const LAST = now - 15 * DAY, lastDay = ymd(new Date(LAST));
