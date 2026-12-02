@@ -323,7 +323,7 @@ async function homeSend(){
   const thread=homeThreadLoad(), lastE=thread[thread.length-1];
   const reT=homeReplyTask(); // he picked the message this answers: it goes on that task, wherever the thread ends
   // plain arithmetic: worked out here, no AI to wait on
-  const sum=!reT&&homeMath(said);
+  const sum=!reT&&(homeMath(said)||(typeof homeSenseClock==='function'&&homeSenseClock(said))); // the date or time too (home-sense.js)
   if(sum){
     const entry={said:said,at:Date.now(),quick:true,plain:'ask',text:sum,ansAt:Date.now()};
     thread.push(entry); homeThreadSave(thread);
@@ -368,10 +368,13 @@ async function homeSend(){
     inp.value=''; touch(); renderHome(); homeToEnd(); inp.focus();
     return entry;
   }
-  // a plain question or small talk, not about his things and nothing to do: answered in the chat, no task made
-  const light=homeQuickOn()?homeLight(said):'';
-  if(light)return homeQuickSend(said,thread,light);
-  return homeTaskSend(said);
+  // a plain question or small talk, not about his things and nothing to do: answered in the chat, no task made.
+  // One that could go either way is asked about first (home-sense.js): answer it now, or give it to the Agent
+  let light=homeQuickOn()?(typeof window.homeSensePick==='function'?window.homeSensePick(said):homeLight(said)):'';
+  if(light==='unsure'&&!agentAvailable())light='answer';
+  if(light==='unsure')return window.homeSenseAsk(said,thread);
+  if(light==='answer'||light==='ask'||light==='chat')return homeQuickSend(said,thread,light==='chat'?'chat':'ask');
+  return homeTaskSend(said,false,light==='agent'?'agent':'');
 }
 /* his calendar question → the answer's text, or null (cal-answer.js calAnswer). Reads three months of events, kept
    a couple of minutes (cal-data.js), so this is at once when Home has been open. A message that may be his next word
@@ -543,12 +546,13 @@ async function homeQuickSend(said,thread,plain){
   renderHome(); homeToEnd();
   return entry;
 }
-// what he sent becomes a task: his own, or the Agent's. keepBox: the box may hold his next message already
-async function homeTaskSend(said,keepBox){
+// what he sent becomes a task: his own, or the Agent's. keepBox: the box may hold his next message already.
+// whoIs: 'agent' when that is settled already (home-sense.js), else homeWho decides
+async function homeTaskSend(said,keepBox,whoIs){
   const inp=$('homeInput');
   if(homeBusy)return;
   homeBusy=true; homeReplyTo=null;
-  const who=agentAvailable()?homeWho(said):'me';
+  const who=agentAvailable()?(whoIs||homeWho(said)):'me';
   const before={}; state.tasks.forEach(function(t){ before[t.id]=1; });
   const mine=who==='me'?homeMine(said):null;
   $('newTitle').value=mine?mine.title:said;
@@ -739,7 +743,7 @@ function homeDrawThread(){
   const wasTop=box.scrollTop, atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<40;
   box.textContent='';
   const all=homeThreadLoad().map(function(e){ return {e:e,t:e.id?state.tasks.find(function(t){ return t.id===e.id; }):null}; })
-    .filter(function(x,i,l){ return x.t?!x.t.done&&!homeQuiet(x.t)&&!x.e.signin:(!x.e.id&&(x.e.text||(x.e.quick&&!x.e.pass))&&!(typeof homeBriefDupe==='function'&&homeBriefDupe(l.map(function(y){ return y.e; }),x.e))); }); // ticked off: it leaves the conversation (unticking it brings it back)
+    .filter(function(x,i,l){ return x.t?!x.t.done&&!homeQuiet(x.t)&&!x.e.signin:(!x.e.id&&(x.e.text||(x.e.quick&&!x.e.pass)||(x.e.pick&&!x.e.picked))&&!(typeof homeBriefDupe==='function'&&homeBriefDupe(l.map(function(y){ return y.e; }),x.e))); }); // ticked off: it leaves the conversation (unticking it brings it back)
   const shown=homeShowAll?all:all.slice(-HOME_SHOW);
   if(!all.length){
     const intro=el('div','home-from'); intro.appendChild(el('span','mono','Romulus'));
@@ -771,6 +775,7 @@ function homeDrawThread(){
       const me=el('div','home-me'); if(x.e.re)me.appendChild(el('div','home-re',x.e.re));
       me.appendChild(document.createTextNode(x.e.said)); homeMsg(box,mark(me,x.t,x.e.said,true),x,'me',x.e.said); // homeMsg (home-menu.js): a hold opens the message's menu
     }
+    if(!x.t&&x.e.pick){ if(typeof window.homeSenseDraw==='function')window.homeSenseDraw(box,x.e); return; } // answer now or the Agent? (home-sense.js)
     if(!x.t&&x.e.quick){ // a quick answer, written out the way the Agent's are
       if(!x.e.text){ box.appendChild(homeAsking[x.e.at]==='cloud'?homeThinking('Asking Romulus cloud'):homeAsking[x.e.at]||(x.e.ask&&Math.abs(Date.now()-x.e.ask)<HOME_SERVE_MS)?homeThinking():el('div','home-thinking','That didn’t go through. Try it again.')); return; }
       if(x.e.pantry&&typeof window.homePantryDraw==='function'){ homeMsg(box,window.homePantryDraw(x.e),x,'from',x.e.text,x.e.ansAt); return; } // picture tiles (home-pantry.js)
