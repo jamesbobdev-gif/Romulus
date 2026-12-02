@@ -577,12 +577,14 @@
 
   <!-- Home (home.js): message Romulus like a person; each message becomes a task card, with everything open beside it -->
   <div id="homeView" class="home-view" hidden>
-    <!-- the chat fills the screen (home.js homePane): on a phone this bar is all that shows above it; a computer shows only its Lists button, until the window is wide enough for the lists to sit beside the chat -->
+    <!-- Chat / Tasks / Made (home-made.js): the conversation, the lists, and what the Agent has made. A wide window has the lists beside the chat, so Tasks is hidden there -->
     <div class="home-bar">
-      <span class="home-bar-name">Romulus</span>
-      <button id="homeDashBtn" class="home-bar-btn" type="button" title="Your lists and tabs. Or swipe left.">Lists</button>
+      <div id="homeSeg" class="home-seg" role="tablist" aria-label="Home">
+        <button type="button" role="tab" data-pane="chat" class="on" aria-selected="true">Chat</button>
+        <button type="button" role="tab" data-pane="dash" aria-selected="false" title="Your lists. Or swipe left.">Tasks</button>
+        <button type="button" role="tab" data-pane="made" aria-selected="false" title="What the Agent has made for you">Made</button>
+      </div>
     </div>
-    <button id="homeChatBtn" class="home-bar-btn home-back" type="button" title="Back to the chat. Or swipe right.">Chat</button>
     <div class="home-main">
       <!-- a local task it stopped on: the local model's browser, live, to click into and sign in (agent-live-view.js drawLupaStuck) -->
       <div id="homeStuck" class="lupa-stuck home-stuck" hidden></div>
@@ -595,10 +597,10 @@
         <button id="homeMicBtn" class="home-mic" type="button" aria-label="Talk to Romulus" title="Talk to Romulus" hidden></button>
         <button id="homeSendBtn" class="home-send" type="button" aria-label="Send" title="Send"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M7 11.5v-9M3 6.2l4-4 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
-      <button id="homeNewTopic" class="home-link home-newtopic" type="button" title="Your next message starts something new" hidden>New topic</button>
       </div>
     </div>
     <aside id="homeRail" class="home-rail" aria-label="Everything open"></aside>
+    <section id="homeMade" class="home-made" aria-label="What the Agent made" hidden></section>
   </div>
 
   <!-- List view -->
@@ -808,6 +810,8 @@
 <script src="js/home-sources.js"></script>
 <script src="js/home-stop.js"></script>
 <script src="js/home.js"></script>
+<script src="js/home-flow.js"></script>
+<script src="js/home-made.js"></script>
 <script src="js/home-menu.js"></script>
 <script src="js/tab-ghost.js"></script>
 <script src="js/tab-slide.js"></script>

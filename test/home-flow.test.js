@@ -1,0 +1,80 @@
+// Home as one conversation Romulus also starts (renderer/js/home-flow.js) and the Made view's list (home-made.js).
+const test = require('node:test');
+const assert = require('node:assert');
+const { homeRoute, homeNudges, homeBrief, homeBriefAdd, homeBriefDupe, HOME_ROUTE_MS, HOME_WAIT_MS } = require('../renderer/js/home-flow.js');
+const { homeMadeList } = require('../renderer/js/home-made.js');
+
+const now = Date.UTC(2026, 11, 2, 15, 0);
+const tent = () => ({ id: 'a', title: 'find a tent', ws: 'agent', status: 'done', history: [{ who: 'claude', text: 'Three tents', at: now - 60000 }] });
+const thread = [{ said: 'find a tent', at: now - 120000, id: 'a' }];
+
+test('homeRoute: a reply goes on the task the thread last talked about', () => {
+  ['which one is lightest', 'the second one', 'make it under $200', 'yes', 'cheaper', 'what about REI'].forEach((s) => {
+    assert.strictEqual((homeRoute(s, thread, [tent()], now) || {}).id, 'a', s);
+  });
+});
+
+test('homeRoute: a new ask or a to-do of his own starts something new', () => {
+  ['find 3 easy dinner recipes', 'compare prices for AirPods Pro', 'call mom tomorrow at 5', 'remind me to buy milk',
+    'add eggs to my list', 'book a table for two on Friday'].forEach((s) => {
+    assert.strictEqual(homeRoute(s, thread, [tent()], now), null, s);
+  });
+  assert.strictEqual((homeRoute('find a cheaper one', thread, [tent()], now) || {}).id, 'a', 'a new ask that points back is a reply');
+});
+
+test('homeRoute: no topics, but an old finished task does not take the next message', () => {
+  const old = tent(); old.history[0].at = now - HOME_ROUTE_MS - 1;
+  const oldThread = [{ said: 'find a tent', at: now - HOME_ROUTE_MS - 5000, id: 'a' }];
+  assert.strictEqual(homeRoute('the second one', oldThread, [old], now), null);
+  old.status = 'needs-you'; // still waiting on him: it takes the reply however old
+  assert.strictEqual((homeRoute('the second one', oldThread, [old], now) || {}).id, 'a');
+  assert.strictEqual(homeRoute('yes', thread.concat([{ at: now - 1000, from: 'romulus', brief: 'x', text: 'Morning.' }]), [tent()], now), null, 'the brief came after it');
+  assert.strictEqual(homeRoute('yes', thread, [Object.assign(tent(), { done: true })], now), null, 'ticked off');
+});
+
+test('homeNudges: a finished task lost up the thread comes back at the bottom, once', () => {
+  const t = tent(); t.history = [{ who: 'claude', text: 'Three tents', at: now - 1000 }];
+  const busy = thread.concat([{ said: 'buy milk', at: now - 60000, id: 'm' }]);
+  const out = homeNudges(busy, [t], 0, now);
+  assert.ok(out);
+  const last = out[out.length - 1];
+  assert.deepStrictEqual([last.id, last.at, last.nudge, last.from], ['a', now - 1000, 'done', 'task']);
+  assert.strictEqual(homeNudges(out, [t], 0, now), null, 'said already');
+  assert.strictEqual(homeNudges(thread, [t], 0, now), null, 'the answer is at the bottom already');
+  assert.strictEqual(homeNudges(busy, [t], now, now), null, 'from before this was first run');
+});
+
+test('homeNudges: a task from somewhere else that needs him comes in; one waiting a day is said once more', () => {
+  const t = { id: 'b', title: 'renew the passport', ws: 'agent', status: 'needs-you', history: [{ who: 'claude', text: 'Reply yes to pay $130', at: now - HOME_WAIT_MS - 5000 }] };
+  const out = homeNudges([{ said: 'hi', at: now - 60000, quick: true, text: 'Hey.' }], [t], 0, now); // he moved on after it asked
+  const mine = out.filter((e) => e.id === 'b').map((e) => e.nudge);
+  assert.deepStrictEqual(mine, ['needs', 'wait']);
+  assert.strictEqual(homeNudges(out, [t], 0, now), null);
+  assert.strictEqual(homeNudges([], [Object.assign({}, t, { parked: true, history: [{ who: 'claude', text: 'x', at: now - 2 * HOME_WAIT_MS }] })], 0, now)
+    && null, null, 'set aside: no reminder');
+});
+
+test('homeBrief: what is due, late and waiting, from his lists', () => {
+  const d = new Date(now); const today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const tasks = [{ title: 'Pay rent', due: today }, { title: 'Return books', due: '2020-01-01' },
+    { title: 'Order tent', ws: 'agent', status: 'needs-you', history: [] }, { title: 'Done one', done: true, due: today }];
+  const b = homeBrief(tasks, now);
+  assert.match(b, /^(?:Morning|Afternoon|Evening)\. 1 thing due today, 1 needs you\./);
+  assert.match(b, /Due today: Pay rent\./); assert.match(b, /Late: Return books\./); assert.match(b, /Waiting on you: Order tent\./);
+  assert.ok(!/Done one/.test(b));
+  assert.strictEqual(homeBrief([], now), '');
+  const th = homeBriefAdd([], tasks, now);
+  assert.strictEqual(th.length, 1); assert.strictEqual(th[0].from, 'romulus');
+  assert.strictEqual(homeBriefAdd(th, tasks, now + 60000), null, 'once a day');
+  assert.ok(homeBriefDupe(th.concat([Object.assign({}, th[0], { at: th[0].at + 5 })]), th[0]), 'two devices: the older one goes');
+});
+
+test('homeMadeList: the Agent\'s finished work, newest first, no failures', () => {
+  const list = homeMadeList([
+    { id: '1', ws: 'agent', status: 'done', title: 'Dinner ideas', history: [{ who: 'claude', text: 'Three dinners', at: now - 5000 }] },
+    { id: '2', ws: 'agent', done: true, title: 'Order towels', lastOrder: {}, history: [{ who: 'claude', text: 'Placed', at: now - 1000 }] },
+    { id: '3', ws: 'agent', status: 'done', title: 'Flights', history: [{ who: 'claude', text: 'I couldn’t reach the site', at: now }] },
+    { id: '4', ws: 'agent', status: 'working', title: 'Busy', history: [{ who: 'claude', text: 'x', at: now }] },
+    { id: '5', ws: 'personal', done: true, title: 'Mine' }], now);
+  assert.deepStrictEqual(list.map((m) => [m.id, m.kind]), [['2', 'Order'], ['1', 'Answer']]);
+});

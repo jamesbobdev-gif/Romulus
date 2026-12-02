@@ -11,8 +11,10 @@
      or a question that must stay on his own model, passes the question to one of his computers through the synced conversation
      (homeRelayAsk; the computer answers in homeServe), and when none answers in a few seconds, to Romulus cloud if
      he has said it may always be used (homeCloudAsk). Failing all of those it makes a task as before.
-   - It is a conversation: the Agent's answer is written out under the card, and what you send next (within
-     half an hour, until "New topic") is your reply on that same task, so it knows what was said (homeFollows).
+   - It is a conversation: the Agent's answer is written out under the card, and what you send next is
+     your reply on that same task when it reads like one, so it knows what was said (home-flow.js homeRoute). One
+     thread, no topics. Romulus also speaks first there: a morning brief, a task finished or waiting on him (home-flow.js).
+   - Chat / Tasks / Made at the top: Tasks is the lists below, Made what the Agent has made (home-made.js).
    - On a phone the chat fills the screen with the box at the bottom; a swipe left shows the lists and tabs, a
      swipe right comes back (homePane). A computer has the same chat under its tabs, sized to the window, with
      the lists behind the Lists button (beside the chat when the window is wide). What he tells the Agent anywhere else, a reply typed into a notification
@@ -200,7 +202,7 @@ function homeReplyPull(dx){
   const x=Math.max(0,Math.min(HOME_PULL_MAX,(+dx||0)*0.7));
   return {x:x,go:x>=HOME_PULL_GO};
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { homeQuick, homeLight, homeQuickFollows, homeQuickTalk, homeQuickTasks, homeReplyable, homeReplyPull, HOME_PULL_MAX, HOME_PULL_GO, homeWho, homeMine,homePlain, homeHuman, homeOwn, homeFollows, homeAnswer, homeLastAt, homeAdopt, homeSwipeTo, HOME_CHAT_MS };
+if (typeof module !== 'undefined' && module.exports) module.exports = { homeQuick, homeLight, homeQuickFollows, homeQuickTalk, homeQuickTasks, homeReplyable, homeReplyPull, HOME_PULL_MAX, HOME_PULL_GO, homeWho, homeMine,homePlain, homeHuman, homeOwn, homeFollows, homeAnswer, homeLastAt, homeAdopt, homeSwipeTo, HOME_CHAT_MS, HOME_LEAD, HOME_AGENT_START };
 
 /* ── the thread: what was sent from here ── */
 const HOME_THREAD_KEY='home.thread.v1';
@@ -246,7 +248,7 @@ async function homeSend(){
   const inp=$('homeInput'); const said=inp.value.trim();
   if(!said||homeBusy)return;
   // the conversation goes on: this is his next word on the Agent task the thread ends with
-  const thread=homeThreadLoad(), lastE=thread[thread.length-1], lastT=lastE&&lastE.id?state.tasks.find(function(t){ return t.id===lastE.id; }):null;
+  const thread=homeThreadLoad(), lastE=thread[thread.length-1];
   const reT=homeReplyTask(); // he picked the message this answers: it goes on that task, wherever the thread ends
   // "stop the daily internship thing": turns off that task's repeat (after a yes), no task made (home-stop.js)
   const stop=!reT&&typeof homeStopFind==='function'&&window.homeStopSend&&homeStopFind(said,state.tasks);
@@ -254,8 +256,10 @@ async function homeSend(){
   // a question about his own day: answered at once, no task
   if(!reT&&homeQuickOn()&&homeQuick(said))return homeQuickSend(said,thread);
   if(!reT&&homeQuickOn()&&homeQuickFollows(said,lastE,Date.now()))return homeQuickSend(said,thread,lastE.plain?'ask':'');
-  if(agentAvailable()&&(reT||homeFollows(said,lastE,lastT,Date.now()))){
-    const lt=liveTask(reT||lastT), busy=lt.status==='working'||lt.status==='queued';
+  // one thread: a reply goes on the task it answers (home-flow.js homeRoute), anything else starts something new
+  const goOn=reT||(agentAvailable()&&typeof homeRoute==='function'?homeRoute(said,thread,state.tasks,Date.now()):null);
+  if(agentAvailable()&&goOn){
+    const lt=liveTask(goOn), busy=lt.status==='working'||lt.status==='queued';
     const entry={said:said,at:Date.now(),id:lt.id,reply:true};
     if(reT){ if(homeReplyTo.quote)entry.re=homeReplyTo.quote; delete lt.parked; delete lt.askSeen; homeReplyTo=null; }
     lt.reply=(busy&&lt.reply)?lt.reply+'\n'+said:said; // mid-run additions stack onto what he already sent
@@ -449,25 +453,20 @@ function homeToEnd(){
 }
 /* ── on a phone: the chat fills the screen; a swipe left shows the lists and tabs, a swipe right comes back ── */
 function homePhone(){ return typeof matchMedia==='function'&&matchMedia('(max-width:520px)').matches; }
-function homePaneNow(){ return document.body.classList.contains('home-dash')?'dash':'chat'; }
+// 'chat', 'dash' (Tasks: the lists) or 'made' (what the Agent made, home-made.js: it rides on home-dash, so the chat's own layout is off)
+function homePaneNow(){ const c=document.body.classList; return !c.contains('home-dash')?'chat':c.contains('home-made')?'made':'dash'; }
 // the little glide in when Home changes over, unless tab-slide.js is sliding the pages across itself
 function homeAnim(){ document.body.classList.toggle('home-anim',!document.documentElement.classList.contains('tab-sliding')); }
 function homePane(to){
   if(homePaneNow()===to)return;
   homeAnim();
-  document.body.classList.toggle('home-dash',to==='dash');
+  document.body.classList.toggle('home-dash',to!=='chat'); document.body.classList.toggle('home-made',to==='made');
   renderHome(); if(to==='chat')homeToEnd(); else window.scrollTo(0,0);
 }
 // replies typed into a notification or a task's own box join the thread; nothing from before this was first run
 function homeSince(){
   let s=0; try{ s=+localStorage.getItem('home.since.v1')||0; if(!s){ s=Date.now(); localStorage.setItem('home.since.v1',String(s)); } }catch(e){}
   return s||Date.now();
-}
-// "New topic": the next message starts something new instead of going on with the last task
-function homeNewTopic(){
-  const list=homeThreadLoad(); if(!list.length)return;
-  homeReplyTo=null;
-  list[list.length-1].closed=true; homeThreadSave(list); renderHome(); $('homeInput').focus();
 }
 
 /* ── talking: say it, hear the answer, say the next thing. The same conversation as typing. ── */
@@ -543,7 +542,8 @@ function homeStatus(t){
   }
   const note=homePlain(homeHuman(t.note));
   if(t.done){ out.chip=['','done']; out.sub=note; if(t.note)out.acts.push(['See it',open]); return out; }
-  if(t.status==='needs-you'&&!t.parked){ out.chip=['needs','needs you']; out.need=true; out.sub=note||'I need something from you.'; out.acts.push(['Answer',open,true]); }
+  if(t.status==='needs-you'&&!t.parked&&typeof homeApproveActs==='function'&&homeApproveActs(t,out,open)){} // a yes it waits on: Approve / Not now right on the card (home-made.js)
+  else if(t.status==='needs-you'&&!t.parked){ out.chip=['needs','needs you']; out.need=true; out.sub=note||'I need something from you.'; out.acts.push(['Answer',open,true]); }
   else if(t.status==='needs-you'){ out.chip=['','set aside']; out.sub=note; out.acts.push(['See it',open]); }
   else if(t.status==='working'){ out.chip=['working','working']; out.sub='On it.'; out.acts.push(['Watch',open]); }
   else if(t.status==='done'){ out.chip=['ready','finished']; out.sub=note||'All done.'; out.acts.push(['See it',open]); }
@@ -599,7 +599,7 @@ function homeDrawThread(){
   const wasTop=box.scrollTop, atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<40;
   box.textContent='';
   const all=homeThreadLoad().map(function(e){ return {e:e,t:e.id?state.tasks.find(function(t){ return t.id===e.id; }):null}; })
-    .filter(function(x){ return x.t||(!x.e.id&&(x.e.text||(x.e.quick&&!x.e.pass))); });
+    .filter(function(x,i,l){ return x.t||(!x.e.id&&(x.e.text||(x.e.quick&&!x.e.pass))&&!(typeof homeBriefDupe==='function'&&homeBriefDupe(l.map(function(y){ return y.e; }),x.e))); }); // the same day's brief from two devices: one
   const shown=homeShowAll?all:all.slice(-HOME_SHOW);
   if(!all.length){
     const intro=el('div','home-from'); intro.appendChild(el('span','mono','Romulus'));
@@ -626,7 +626,7 @@ function homeDrawThread(){
     return n;
   };
   shown.forEach(function(x,i){
-    if(x.e.from!=='task'){
+    if(x.e.from!=='task'&&x.e.from!=='romulus'){ // romulus: a message Romulus started (the morning brief, home-flow.js)
       const me=el('div','home-me'); if(x.e.re)me.appendChild(el('div','home-re',x.e.re));
       me.appendChild(document.createTextNode(x.e.said)); homeMsg(box,mark(me,x.t,x.e.said,true),x,'me',x.e.said); // homeMsg (home-menu.js): a hold opens the message's menu
     }
@@ -634,19 +634,18 @@ function homeDrawThread(){
       if(!x.e.text){ box.appendChild(el('div','home-thinking',homeAsking[x.e.at]==='cloud'?'Asking Romulus cloud…':homeAsking[x.e.at]||(x.e.ask&&Math.abs(Date.now()-x.e.ask)<HOME_SERVE_MS)?'One sec…':'That didn’t go through. Try it again.')); return; }
       homeMsg(box,homeFrom(x.e.text,!x.e.failed),x,'from',x.e.text,x.e.ansAt); return;
     }
-    if(!x.t){ homeMsg(box,homeFrom(x.e.text),x,'from',x.e.text); return; }
-    // two messages sent before one answer share it: it is written under the later one
-    const nx=shown[i+1], ans=homeAnswer(x.t,x.e), mine=ans&&!(nx&&nx.t===x.t&&nx.e.at<=ans.at);
+    if(!x.t){ homeMsg(box,homeFrom(x.e.text,x.e.from==='romulus'),x,'from',x.e.text); return; }
+    // Romulus brings a task back at the bottom (home-flow.js homeNudges): a line from him over its card
+    if(x.e.nudge)box.appendChild(homeFrom(x.e.nudge==='wait'?'Still waiting on you for this one.':x.e.nudge==='done'?'Finished this one.':'I need you on this one.'));
+    // two messages sent before one answer share it: it is written under the later one (Romulus's own included)
+    const ans=homeAnswer(x.t,x.e), mine=ans&&!shown.some(function(y,j){ return j>i&&y.t===x.t&&y.e.at<=ans.at; });
     if(!x.e.reply)box.appendChild(mark(homeCard(x.t,x.e,!!mine),x.t,x.t.title));
-    if(mine){ const says=homeHuman(ans.text); homeMsg(box,mark(homeFrom(says,true),x.t,says,true),x,'from',says); if(homeTalk.waitFor===x.e.at)spoken=says; }
+    if(mine){ const says=typeof homeYesWords==='function'?homeYesWords(x.t,homeHuman(ans.text)):homeHuman(ans.text); homeMsg(box,mark(homeFrom(says,true),x.t,says,true),x,'from',says); if(homeTalk.waitFor===x.e.at)spoken=says; }
     else if(x.e.reply&&!ans&&!x.t.done&&(x.t.status==='queued'||x.t.status==='working'))box.appendChild(el('div','home-thinking',homeAiMissing()?'I need an AI connected first.':'One sec…'));
   });
   box.scrollTop=atEnd?box.scrollHeight:wasTop;
-  // the conversation is open: the box says so, and "New topic" ends it
-  const lastX=all[all.length-1], open=!!(lastX&&agentAvailable()&&(lastX.t?homeFollows('x',lastX.e,lastX.t,Date.now()):homeQuickOn()&&homeQuickFollows('x?',lastX.e,Date.now())));
   homeReplyDraw();
-  if(!homeTalk.on)$('homeInput').placeholder=open||homeReplyTo?'Reply to Romulus':'Message Romulus';
-  if($('homeNewTopic'))$('homeNewTopic').hidden=!open;
+  if(!homeTalk.on)$('homeInput').placeholder=homeReplyTo?'Reply to Romulus':'Message Romulus';
   if(spoken&&homeTalk.on){ homeTalk.waitFor=0; $('homeInput').placeholder='Message Romulus'; homeSpeak(spoken,homeListen); }
   // things to try, only while the thread is empty
   const tryBox=$('homeTry'); tryBox.textContent=''; tryBox.hidden=all.length>0;
@@ -706,15 +705,15 @@ function homeDrawRail(){
 }
 function renderHome(){
   const view=$('homeView'); if(!view||view.hidden)return;
-  const grown=homeAdopt(homeThreadLoad(),state.tasks,homeSince()); if(grown)homeThreadSave(grown);
+  let grown=homeAdopt(homeThreadLoad(),state.tasks,homeSince()); if(grown)homeThreadSave(grown);
+  if(typeof homeNudgeRun==='function'&&homeNudgeRun())grown=true; // Romulus speaks first: the brief, a task finished or waiting (home-flow.js)
   homeDrawThread(); homeDrawRail();
+  if(typeof homeMadeDraw==='function')homeMadeDraw(); // the Chat / Tasks / Made switch and the Made view (home-made.js)
   if(grown)homeToEnd();
 }
 
 if (typeof document !== 'undefined') {
-$('tabHome').addEventListener('click',function(){ if(state.activeTab!=='home'||homePaneNow()!=='chat')homeAnim(); document.body.classList.remove('home-dash'); switchTab('home'); homeToEnd(); }); // on a phone, Home is the chat
-$('homeDashBtn').addEventListener('click',function(){ homePane('dash'); });
-$('homeChatBtn').addEventListener('click',function(){ homePane('chat'); });
+$('tabHome').addEventListener('click',function(){ if(state.activeTab!=='home'||homePaneNow()!=='chat')homeAnim(); document.body.classList.remove('home-dash','home-made'); switchTab('home'); homeToEnd(); }); // on a phone, Home is the chat
 homeSince();
 (function(){ // the swipe between the chat and the lists (phone only, Home only)
   let sx=null, sy=0;
@@ -757,7 +756,6 @@ homeSince();
 $('homeReplyX').addEventListener('click',function(){ homeReplyClear(); $('homeInput').focus(); });
 $('homeInput').addEventListener('keydown',function(e){ if(e.key==='Escape'&&homeReplyTo){ e.stopPropagation(); homeReplyClear(); } });
 $('homeSendBtn').addEventListener('click',homeSend);
-$('homeNewTopic').addEventListener('click',homeNewTopic);
 $('homeMicBtn').addEventListener('click',homeTalkToggle);
 if(voiceEngine()){ $('homeMicBtn').hidden=false; homeTalkBtn(); }
 $('homeInput').addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); homeSend(); } });
