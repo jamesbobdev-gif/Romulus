@@ -179,22 +179,32 @@ h2{font-size:30px;margin-bottom:10px}
 h3{font-size:17px;letter-spacing:-.01em}
 .sub{color:var(--muted);max-width:60ch;margin-bottom:28px}
 
-/* top bar */
-/* the links sit in one rounded bar, like the app's tabs; the bar stays at the top as the page scrolls */
-.bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:14px;max-width:1040px;margin:0 auto;background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-.brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-family:'Cinzel',Georgia,serif;font-weight:600;font-size:17px;letter-spacing:.14em;text-transform:uppercase}
+/* top: the app's own header, the wordmark with a small status line under it and a stamp on the right, then a hairline */
+.bar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;max-width:1040px;margin:0 auto;padding:34px 0 16px;border-bottom:1px solid var(--hairline)}
+.brand{display:flex;align-items:center;gap:12px;color:var(--ink);font-family:'Cinzel',Georgia,serif;font-weight:600;font-size:24px;letter-spacing:.14em;text-transform:uppercase;line-height:1}
 .brand img{width:28px;height:28px;border-radius:7px}
 .brand:hover{text-decoration:none}
-.nav{display:flex;gap:2px;padding:4px;min-width:0;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.08);overflow-x:auto;scrollbar-width:none}
+.bar .status{margin-top:9px}
+.bar .stamp{color:var(--muted);padding:2px 6px;border-radius:5px;transition:background .15s,color .15s;white-space:nowrap}
+.bar .stamp:hover{background:var(--chip);color:var(--ink);text-decoration:none}
+/* the links are the app's tab bar: one rounded bar, the tabs share its width, an icon beside each name; it stays at the top */
+.nav{position:sticky;top:10px;z-index:20;display:flex;gap:2px;padding:4px;max-width:1040px;margin:18px auto 0;border:1px solid var(--hairline);border-radius:999px;background:color-mix(in srgb,var(--surface) 90%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.08);overflow-x:auto;scrollbar-width:none}
 .nav::-webkit-scrollbar{display:none}
-.nav a{flex:none;padding:7px 13px;border:1px solid transparent;border-radius:999px;color:var(--muted);font-size:13px;font-weight:600;white-space:nowrap;transition:background .15s,color .15s}
-.nav a:hover{color:var(--ink);background:var(--chip);border-color:var(--faint);text-decoration:none}
-@media (max-width:640px){.bar{flex-wrap:wrap;gap:10px}.nav{width:100%}.nav a{padding:7px 11px}}
+.nav a{flex:1 1 0;min-width:max-content;display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 12px;border:1px solid transparent;border-radius:999px;color:var(--muted);font-size:12.5px;font-weight:600;white-space:nowrap;transition:background .15s,color .15s,border-color .15s}
+.nav a svg{flex:none}
+[id]{scroll-margin-top:76px} /* a jump to a section lands below the bar */
+.nav a:hover{color:var(--ink);text-decoration:none}
+.nav a.on{color:var(--ink);background:var(--chip);border-color:var(--faint);box-shadow:0 0 10px color-mix(in srgb,var(--accent) 26%,transparent)}
+@media (max-width:640px){.bar{padding-top:22px}.brand{font-size:20px}.bar .stamp{display:none}.nav a{flex:none;padding:8px 11px}}
 
 /* hero */
 .hero{padding-block:40px 64px}
-.hero h1{font-size:clamp(38px,6.4vw,66px);font-weight:800;letter-spacing:-.035em;max-width:16ch}
+.hero h1{font-size:clamp(36px,6vw,60px);font-weight:700;letter-spacing:-.035em;max-width:16ch}
 .hero .lede{margin-top:20px}
+/* the hero reads like Home: who is talking in small capitals, then the message, then the app's example chips */
+.hero .who{margin-bottom:14px}
+.asks{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.asks span{background:var(--surface);border:1px solid var(--hairline);border-radius:999px;padding:6px 13px;font-size:13.5px;color:var(--ink)}
 .cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:30px}
 .btn{display:inline-flex;align-items:center;gap:10px;border-radius:999px;padding:13px 20px;font-weight:600;font-size:15px;line-height:1;border:1px solid transparent;cursor:pointer;font-family:inherit;transition:transform .12s ease,background .12s ease}
 .btn:hover{text-decoration:none;transform:translateY(-1px)}
@@ -210,7 +220,7 @@ h3{font-size:17px;letter-spacing:-.01em}
 .others .sep{color:var(--faint)}
 
 .shot.demo{max-width:680px;margin:56px auto 0}
-.shot{background:var(--surface);border:1px solid var(--hairline);border-radius:20px;box-shadow:var(--shadow);overflow:hidden}
+.shot{background:var(--surface);border:1px solid var(--hairline);border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.04);overflow:hidden}
 .shot figcaption{padding:11px 18px;border-top:1px solid var(--hairline);display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:13px;color:var(--muted)}
 .shot figcaption b{color:var(--ink);font-weight:600}
 .demo-note{font-size:12px;color:var(--faint);margin-top:12px;text-align:center}
@@ -220,8 +230,8 @@ h3{font-size:17px;letter-spacing:-.01em}
 @media (max-width:760px){.rule{grid-template-columns:1fr}}
 /* the rule: a mock conversation on Home, your message and the Agent's question */
 .chat{display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--hairline);border-radius:24px;box-shadow:var(--shadow);padding:18px}
-.chat .me{align-self:flex-end;max-width:85%;background:var(--ink);color:var(--bg);border-radius:18px 18px 6px 18px;padding:9px 15px;font-size:15px;line-height:1.4}
-.chat .from{align-self:flex-start;max-width:90%;background:var(--chip);border-radius:18px 18px 18px 6px;padding:10px 15px;font-size:15px;line-height:1.5}
+.chat .me{align-self:flex-end;max-width:85%;background:var(--ink);color:var(--bg);border-radius:16px 18px 6px 18px;padding:9px 15px;font-size:15px;line-height:1.4}
+.chat .from{align-self:flex-start;max-width:90%;background:var(--chip);border-radius:16px 18px 18px 6px;padding:10px 15px;font-size:15px;line-height:1.5}
 .chat .from b{font-weight:600}
 .chat .st{display:inline-block;margin:0 0 4px;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:999px;background:var(--late-bg);color:var(--late)}
 .chat .reply{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
@@ -235,7 +245,7 @@ h3{font-size:17px;letter-spacing:-.01em}
 @media (max-width:860px){.novel{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.novel{grid-template-columns:1fr}}
 @media (min-width:561px) and (max-width:860px){.novel div:last-child:nth-child(odd){grid-column:span 2}}
-.novel div{background:var(--surface);border:1px solid var(--hairline);border-radius:18px;padding:18px 20px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.novel div{background:var(--surface);border:1px solid var(--hairline);border-radius:16px;padding:18px 20px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .novel h3{margin-bottom:6px}
 .novel p{color:var(--muted);font-size:14.5px;line-height:1.5}
 .novel kbd{font-size:.82em}
@@ -243,7 +253,7 @@ h3{font-size:17px;letter-spacing:-.01em}
 /* downloads */
 .dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 @media (max-width:640px){.dl{grid-template-columns:1fr}}
-.dl a{display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--hairline);border-radius:18px;padding:18px 20px;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.04);transition:border-color .12s ease,transform .12s ease}
+.dl a{display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--hairline);border-radius:16px;padding:18px 20px;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.04);transition:border-color .12s ease,transform .12s ease}
 .dl a:hover{text-decoration:none;border-color:var(--accent);transform:translateY(-1px)}
 .dl a.here{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .dl .os{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px}
@@ -256,7 +266,7 @@ h3{font-size:17px;letter-spacing:-.01em}
 
 /* plans: free first and plainest, the paid ones quieter (most people never need one) */
 .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:4px}
-.plan{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--hairline);border-radius:20px;padding:22px 22px 20px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.plan{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--hairline);border-radius:16px;padding:22px 22px 20px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .plan[hidden],.solo-only[hidden]{display:none} /* the card's flex display would otherwise beat the hidden attribute */
 .plan.pick{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .plan .tag{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);background:var(--accent-soft);padding:3px 8px;border-radius:999px;align-self:flex-start}
@@ -274,12 +284,12 @@ h3{font-size:17px;letter-spacing:-.01em}
 /* questions: a short conversation, each question your bubble on the right, the answer Romulus's on the left (the app's Home) */
 .faq{display:grid;gap:18px}
 .faq>div{display:flex;flex-direction:column;gap:6px}
-.faq h3{align-self:flex-end;max-width:85%;background:var(--ink);color:var(--bg);border-radius:18px 18px 6px 18px;padding:9px 15px;font-size:15px;font-weight:600;line-height:1.4;letter-spacing:0}
-.faq p{align-self:flex-start;max-width:min(66ch,88%);background:var(--chip);color:var(--ink);border-radius:18px 18px 18px 6px;padding:10px 15px;font-size:15px;line-height:1.5}
+.faq h3{align-self:flex-end;max-width:85%;background:var(--ink);color:var(--bg);border-radius:16px 18px 6px 18px;padding:9px 15px;font-size:15px;font-weight:600;line-height:1.4;letter-spacing:0}
+.faq p{align-self:flex-start;max-width:min(66ch,88%);background:var(--chip);color:var(--ink);border-radius:16px 18px 18px 6px;padding:10px 15px;font-size:15px;line-height:1.5}
 .faq p+p{margin-top:-2px;border-top-left-radius:6px}
 
 /* open source */
-.repo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 28px;align-items:center;background:var(--surface);border:1px solid var(--hairline);border-radius:20px;padding:22px 24px;box-shadow:var(--shadow)}
+.repo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 28px;align-items:center;background:var(--surface);border:1px solid var(--hairline);border-radius:16px;padding:22px 24px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 @media (max-width:640px){.repo{grid-template-columns:1fr}}
 .repo .name{font-weight:700;font-size:18px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
 .repo .name svg{width:22px;height:22px}
@@ -315,26 +325,27 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 </div>
 
 <header class="bar">
-  <a class="brand" href="#"><img src="img/icon.png" alt="" width="28" height="28">Romulus</a>
-  <nav class="nav">
-    <a href="#new">What's new</a>
-    <a href="#download">Download</a>
-    <a href="#plans">Plans</a>
-    <a href="how-it-works/">How it works</a>
-    <a href="#faq">Questions</a>
-    <a href="https://github.com/jamesbobdev-gif/Romulus">GitHub</a>
-  </nav>
+  <div>
+    <a class="brand" href="#"><img src="img/icon.png" alt="" width="28" height="28">Romulus</a>
+    <div class="mono status"><span id="ver">v1.3.108</span> · Open source · MIT</div>
+  </div>
+  <a class="mono stamp" href="https://getromulus.app/">getromulus.app</a>
 </header>
+<nav class="nav" aria-label="Site">
+  <a href="#new" data-sec="new"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16v4M17 18h4"/></svg><span>What's new</span></a>
+  <a href="#download" data-sec="download"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span>Download</span></a>
+  <a href="#plans" data-sec="plans"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.5"/></svg><span>Plans</span></a>
+  <a href="how-it-works/" data-sec="how"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>How it works</span></a>
+  <a href="#faq" data-sec="faq"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Questions</span></a>
+  <a href="https://github.com/jamesbobdev-gif/Romulus" data-sec="github"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2.17c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.13v3.16c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg><span>GitHub</span></a>
+</nav>
 
 <main>
 <section class="hero wide">
-  <div class="eyebrow">
-    <span class="mono">Open source · MIT</span>
-    <span class="mono" id="ver">v1.3.108</span>
-    <span class="mono">Windows · macOS · Linux · Android</span>
-  </div>
+  <p class="mono who">Romulus</p>
   <h1>A to-do list with an agent in it.</h1>
   <p class="lede">Write a task the way you'd tell a person. The Agent does it, and asks before anything final.</p>
+  <div class="asks" aria-label="Things to ask it"><span>Call the dentist tomorrow at 9</span><span>Order this week's groceries</span><span>Find 10 open internships in Chicago</span></div>
   <div class="cta">
     <a class="btn btn-primary" id="main-dl" data-count="download:latest" href="https://github.com/jamesbobdev-gif/romulus-releases/releases/latest">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
@@ -493,13 +504,28 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 </main>
 
 <footer>
-  <span>Romulus · MIT · <a href="https://github.com/jamesbobdev-gif/Romulus">Source</a> · <a href="https://github.com/jamesbobdev-gif/romulus-releases/releases">All releases</a></span>
+  <span><a href="https://getromulus.app/">getromulus.app</a> · MIT · <a href="https://github.com/jamesbobdev-gif/Romulus">Source</a> · <a href="https://github.com/jamesbobdev-gif/romulus-releases/releases">All releases</a></span>
   <span><a href="free-ai-agent/">Free AI agent</a> · <a href="ai-to-do-list/">AI to-do list app</a> · <a href="is-romulus-safe/">Is Romulus safe?</a> · <a href="compare/">Compared with other AI agents</a></span>
   <span><a href="privacy/">Privacy</a> · <a href="terms/">Terms</a> · <a href="terms/#contact">Contact</a></span>
   <span>Romulus killed Remus. This should kill your need for Meta Muse.</span>
   <p id="supporters" class="supporters" hidden></p>
 </footer>
 <script src="romulus-server.js"></script>
+<script>
+/* the tab for the section on screen is the open one, like the app's tab bar */
+(function () {
+  var tabs = {}, ids = { new: 'new', download: 'download', plans: 'plans', faq: 'faq' };
+  document.querySelectorAll('.nav a[data-sec]').forEach(function (a) { tabs[a.dataset.sec] = a; });
+  if (!('IntersectionObserver' in window)) return;
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      Object.keys(tabs).forEach(function (k) { tabs[k].classList.toggle('on', ids[k] === e.target.id); });
+    });
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  Object.keys(ids).forEach(function (k) { var s = document.getElementById(ids[k]); if (s) io.observe(s); });
+})();
+</script>
 <script>
 // Everyone on the $5 plan who typed a name at checkout, for as long as they pay (sync_supporters_list in
 // supabase/migrations/20261107_sync_supporter_perks.sql). Names go in as text, never as markup.
