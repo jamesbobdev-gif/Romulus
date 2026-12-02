@@ -288,6 +288,9 @@
       c.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:88%;padding:11px 18px;border-radius:999px;background:rgba(28,28,26,.9);color:#fff;font:500 15px/1.35 "Schibsted Grotesk",system-ui,sans-serif;letter-spacing:.01em;box-shadow:0 6px 24px rgba(0,0,0,.18);z-index:9999;text-align:center;pointer-events:none;white-space:nowrap';
       document.body.appendChild(c);
     }
+    // a phone-size window (record.js --phone): the caption wraps, and always sits at the top, off the message box and tabs
+    const narrow = innerWidth < 500;
+    if (narrow) { top = true; c.style.whiteSpace = 'normal'; c.style.borderRadius = '18px'; c.style.width = 'max-content'; c.style.fontSize = '16px'; }
     c.style.top = top ? '18px' : 'auto'; c.style.bottom = top ? 'auto' : '22px';
     c.textContent = text || ''; c.hidden = !text;
   };
