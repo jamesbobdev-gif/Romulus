@@ -36,7 +36,10 @@ sleep) for the last 60 days, and uses them for one thing: ticking off tasks you 
 "Walk #steps 8000" or "Walk 8,000 steps".
 
 - The individual samples (each walk, each night's stages) are not kept or sent anywhere.
-- The daily totals are never sent to any AI service, cloud or local, and are not used for ads or sold.
+- The daily totals are not used for ads or sold, and no AI service sees them, with one exception you ask for: when
+  you ask Home a question about them ("how did I sleep this week"), the last eight days are read by your own model,
+  on your own computer. A cloud AI reads them only if you choose "Everything: the quickest AI" under Settings,
+  Agent, Home answers.
 - When your lists are end-to-end encrypted, the daily totals sync to your other devices the same way, so a
   computer can tick those tasks off too. The sync server can't read them. Without end-to-end encryption they
   stay on the phone.
@@ -102,8 +105,10 @@ goes until you say yes, on that device ("Always", "Just this once" or "No thanks
 
 - **A question about your day on Home** ("what is on my agenda today") can go there too, on a phone with no AI of
   its own, when none of your computers answers it in a few seconds and you have chosen "Always". What is sent then
-  is the question, your open tasks' names and dates, and your calendar for the days it asks about, with the same
-  private checks. No task is made of it and nothing of it is kept: the answer comes back in the same call, sealed to
+  is the question, your open tasks' names and dates, your calendar for the days it asks about and, when the question
+  is about them, your pantry and recipes, grocery list and last orders, logged hours or group lists, with the same
+  private checks. Your notes, health numbers and email are not sent there unless you chose "Everything: the quickest
+  AI" (email is only ever read on a computer). No task is made of it and nothing of it is kept: the answer comes back in the same call, sealed to
   a key made on your phone for that one question, and the AI gets no web search for it.
 - **What is sent**: that one task (its title, your notes and the conversation on it) and your "What Claude knows
   about you" notes, leaving out any line with one of your private words, a card number or an ID number. The app
@@ -163,7 +168,7 @@ for one thing: ticking off a to-do that names a goal, such as "Walk 8,000 steps"
 - **Biometrics**: to unlock Finance.
 - **Camera** (through Google's code scanner): to scan the pairing code from your computer.
 - **Health Connect** (steps, exercise, sleep; read only): for tasks that tick themselves off, when you turn
-  on Settings → Health. See "Health" above.
+  on Settings → Health. See "Health" above for where those numbers may go.
 
 ## Deleting your data
 

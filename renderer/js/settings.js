@@ -126,6 +126,7 @@ function setSettingsOpen(open){
     if(gcalRefreshFn)gcalRefreshFn();
     if(typeof drawSetupList==='function')drawSetupList();
     if(typeof window.cloudAgDraw==='function')window.cloudAgDraw(); // Romulus cloud's choice and this month's use (cloud-agent.js)
+    if(typeof window.homeSrcDraw==='function')window.homeSrcDraw(); // which AI may read what Home answers from (home-sources.js)
     prefsLoad();
   }
   window.scrollTo(0,0);
