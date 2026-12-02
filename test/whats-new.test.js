@@ -47,6 +47,15 @@ test('a commit merged in after a version commit goes to the next version, not th
   ]);
 });
 
+test('each note has its details: the whole subject and the body, without code or sign-offs', () => {
+  const body = 'home-sense.js sorts a message. His pick is kept so it is not asked again.\n- The date is answered with no AI\n\nCo-Authored-By: X <x@example.com>';
+  const e = notesFromLog(['Home: answer now; remembers the pick\x1f' + body, 'Home: plain\x1f', 'v1.0.1'], '1.0.2')[0];
+  assert.deepStrictEqual(e.notes, ['Home: answer now', 'Home: plain']);
+  assert.deepStrictEqual(e.details, ['Home: answer now. Remembers the pick. Your pick is kept so it is not asked again. The date is answered with no AI', '']);
+  // nothing more to say: no details at all
+  assert.strictEqual(notesFromLog(['Home: plain\x1f', 'v1.0.1'], '1.0.2')[0].details, undefined);
+});
+
 test('the notes talk to him, not about him', () => {
   assert.strictEqual(youVoice('add events to his calendar when he asks'), 'add events to your calendar when you ask');
   assert.strictEqual(youVoice('where he has to sign in'), 'where you have to sign in');

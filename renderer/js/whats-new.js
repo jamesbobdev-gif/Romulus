@@ -44,7 +44,16 @@ if(typeof document!=='undefined'){
       entries.forEach(function(e){
         if(entries.length>1){ const v=document.createElement('div'); v.className='wn-ver'; v.textContent=e.version; body.appendChild(v); }
         const ul=document.createElement('ul'); ul.className='wn-list';
-        e.notes.forEach(function(n){ const li=document.createElement('li'); li.textContent=n; ul.appendChild(li); });
+        e.notes.forEach(function(n,i){
+          const li=document.createElement('li');
+          const more=e.details&&e.details[i];
+          if(!more){ li.textContent=n; ul.appendChild(li); return; }
+          // tap the note for its details underneath
+          const b=document.createElement('button'); b.type='button'; b.className='wn-note'; b.textContent=n; b.setAttribute('aria-expanded','false');
+          const d=document.createElement('div'); d.className='wn-more'; d.textContent=more; d.hidden=true;
+          b.onclick=function(){ d.hidden=!d.hidden; b.setAttribute('aria-expanded',String(!d.hidden)); };
+          li.appendChild(b); li.appendChild(d); ul.appendChild(li);
+        });
         body.appendChild(ul);
       });
       card.appendChild(body);

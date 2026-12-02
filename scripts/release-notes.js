@@ -2,7 +2,9 @@
    commit subjects between version commits ("v1.3.154"). renderer/js/whats-new.js shows them once after an update.
    scripts/release.js runs it right after bumping the version, so the commits since the last version commit become
    the new version's notes and the file goes into the "vX" commit. By hand: node scripts/release-notes.js [version]
-   Commits about the website, releases, builds and tests are left out; "he" and "his" in a subject read "you". */
+   Commits about the website, releases, builds and tests are left out; "he" and "his" in a subject read "you".
+   Each note also gets its details (shown when it is tapped): the whole subject and the commit body's plain sentences,
+   leaving out any that name code (files, functions). */
 const fs = require('fs');
 const path = require('path');
 
@@ -44,6 +46,20 @@ function shortNote(s) {
   return words.join(' ').replace(/[,.;:]+$/, '');
 }
 
+// the details under a note: the whole subject, then the body's sentences that don't name code; '' when that says no more than the note
+const CODE_RE = /\b[\w./-]+\.(js|mjs|ts|json|sql|md|css|html|java|kt|swift|py|sh|yml)\b|`|\b\w+\(\)|\b[a-z]{2,}[A-Z]\w*|\b[a-z]+_[a-z_]+\b|\bv\d+\.\d+\.\d+|\b(commit|npm|tests?)\b/;
+const MAX_DETAIL = 520;
+function detailText(subject, body, note) {
+  const head = youVoice(String(subject).replace(/\s*\([^)]*\)\s*$/, '').trim()).replace(/;\s+(\w)/g, (m, c) => '. ' + c.toUpperCase()).replace(/[,.;:]*$/, '.');
+  const text = String(body || '').split('\n').filter((l) => !/^[\w-]+:\s.*<[^>]*@/.test(l.trim()))
+    .map((l) => /^\s*[-*]\s/.test(l) ? '\n' + l.replace(/^\s*[-*]\s+/, '') : l).join('\n')
+    .split(/\n\s*\n/).map((p) => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean).join(' ');
+  const sentences = text.split(/(?<=[.!?])\s+(?=["(A-Z])/).filter((x) => x && !CODE_RE.test(x)).map(youVoice);
+  let out = head.charAt(0).toUpperCase() + head.slice(1);
+  for (const x of sentences) { if ((out + ' ' + x).length > MAX_DETAIL) break; out += ' ' + x; }
+  return out.replace(/\.$/, '') === String(note).replace(/\.$/, '') ? '' : out;
+}
+
 function newer(a, b) {
   const x = a.split('.').map(Number), y = b.split('.').map(Number);
   for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
@@ -51,9 +67,13 @@ function newer(a, b) {
 }
 
 // whole notes first, newest first; a cut one only when there is no whole one
+// details only when one of the notes has more to say, one for each note ('' for none)
 function pickNotes(e) {
-  const whole = e.all.filter((c) => c.whole).map((c) => c.line);
-  return { version: e.version, notes: (whole.length ? whole : e.all.map((c) => c.line)).slice(0, whole.length ? MAX_NOTES : 1) };
+  const whole = e.all.filter((c) => c.whole);
+  const picked = (whole.length ? whole : e.all).slice(0, whole.length ? MAX_NOTES : 1);
+  const out = { version: e.version, notes: picked.map((c) => c.line) };
+  if (picked.some((c) => c.detail)) out.details = picked.map((c) => c.detail || '');
+  return out;
 }
 
 /* subjects: commit subjects newest first. version: the one being released (commits newer than the newest
@@ -65,13 +85,14 @@ function notesFromLog(subjects, version) {
   const topV = top && String(top).trim().match(VERSION_RE)[1];
   if (version && (!topV || newer(version, topV))) cur = { version, all: [] };
   for (const raw of subjects) {
-    const s = String(raw || '').trim();
+    const [subj, body] = String(raw || '').split('\x1f');
+    const s = subj.trim();
     const v = s.match(VERSION_RE);
     if (v) { if (cur) out.push(cur); cur = { version: v[1], all: [] }; continue; }
     if (!cur || !s || SKIP_RE.test(s)) continue;
     const full = youVoice(s);
     const line = shortNote(full);
-    if (line && !cur.all.some((c) => c.line === line)) cur.all.push({ line, whole: line === full.replace(/\s*\([^)]*\)\s*$/, '').split(/;\s|\s[-–—]\s/)[0].trim().replace(/[,.;:]+$/, '') });
+    if (line && !cur.all.some((c) => c.line === line)) cur.all.push({ line, detail: detailText(s, body, line), whole: line === full.replace(/\s*\([^)]*\)\s*$/, '').split(/;\s|\s[-–—]\s/)[0].trim().replace(/[,.;:]+$/, '') });
   }
   if (cur) out.push(cur);
   return out.map(pickNotes).filter((e) => e.notes.length).slice(0, KEEP_VERSIONS);
@@ -91,8 +112,10 @@ function logInVersionOrder(git, keep = KEEP_VERSIONS) {
     if (m && !versions.some((v) => v.version === m[1])) versions.push({ hash: l.slice(0, sp), version: m[1] });
     if (versions.length > keep) break;
   }
-  const subjects = (tip, not) => lines(git(['log', '--no-merges', '--format=%s', tip].concat(not ? ['^' + not] : ['-300'])))
-    .filter((s) => !VERSION_RE.test(s));
+  // each commit as "subject\x1fbody", records ending in \x1e
+  const records = (out) => out.includes('\x1e') ? out.split('\x1e').map((r) => r.trim()).filter(Boolean) : lines(out);
+  const subjects = (tip, not) => records(git(['log', '--no-merges', '--format=%s%x1f%b%x1e', tip].concat(not ? ['^' + not] : ['-300'])))
+    .filter((s) => !VERSION_RE.test(s.split('\x1f')[0].trim()));
   const out = subjects('HEAD', versions[0] && versions[0].hash);
   versions.slice(0, keep).forEach((v, i) => {
     out.push('v' + v.version);
@@ -117,4 +140,4 @@ function write(version) {
 }
 
 if (require.main === module) write(process.argv[2]);
-module.exports = { notesFromLog, logInVersionOrder, shortNote, youVoice, fileText, write };
+module.exports = { notesFromLog, logInVersionOrder, shortNote, youVoice, detailText, fileText, write };

@@ -2272,4 +2272,10 @@ body.home-mode .home-bar{display:flex;justify-content:center;margin:0 0 10px}
 .wn-ver{margin:12px 0 2px;font-size:12px;color:var(--muted)}
 .wn-list{margin:4px 0;padding-left:18px;line-height:1.45;font-size:14px}
 .wn-list li{margin:4px 0}
+.wn-note{all:unset;cursor:pointer;display:inline;border-radius:4px}
+.wn-note::after{content:'';display:inline-block;width:6px;height:6px;margin:0 0 2px 8px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);transition:transform .15s}
+.wn-note[aria-expanded="true"]::after{transform:rotate(-135deg);margin-bottom:-1px}
+.wn-note:hover{color:var(--accent,inherit)}
+.wn-note:focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:2px}
+.wn-more{margin:4px 0 8px;font-size:13px;line-height:1.5;color:var(--muted)}
 .wn-foot{display:flex;justify-content:flex-end;padding:10px 20px 16px;border-top:1px solid var(--hairline)}
