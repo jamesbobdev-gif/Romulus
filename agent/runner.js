@@ -649,6 +649,9 @@ async function runQueuedTasks() {
     // a case waiting on someone else: when to look again (agent/triggers.js followUp). A run that saw his
     // mail keeps only the day: its words could be an email's, and the next run can reach the web
     u.followUp = triggers.followUp(sawMail && u.followUp ? { on: u.followUp.on, why: 'look at this case again' } : u.followUp);
+    // "tell me when it drops under $40": a product page whose price the computer watches (agent/price-watch.js).
+    // Not from a run that read his mail: the page to watch could be an email's
+    u.watchPrice = sawMail ? null : triggers.watchPrice(u.watchPrice);
     u.seats = sawMail ? null : (cleanSeats(u.seats) || null); // a seat map with its pick, he can tap other seats
     u.showtimes = sawMail ? null : (cleanShowtimes(u.showtimes) || null); // days and times he taps to pick one
     u.theaters = sawMail ? null : (cleanTheaters(u.theaters) || null); // a map of the theaters, he taps one

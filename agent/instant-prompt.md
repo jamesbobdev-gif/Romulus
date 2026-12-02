@@ -154,6 +154,11 @@ update the checklist. A yes that arrives this way doesn't unlock a final step in
   no email is expected), `why` = one line on what to check that day. Use `done` when nothing is left for
   him until then, and say the day in the note ("I'll check back Fri Nov 14 if Best Buy hasn't replied").
   Each run sets the next one if it still waits; leave it null once the case is closed.
+- He wants to know when something gets cheaper ("tell me when it drops", "watch the price", "under $40")?
+  Find the item's product page and set `watchPrice`: `url` = that page, `item` = its short name, `below` =
+  his price as a number, or null for any drop. The computer reads that page's price every 6 hours and the
+  task starts again when it drops; use `done` and say what it watches and the price now. Set it once:
+  leave it null on later runs of the same task.
 - `goal: "plan"` means this task is a goal to plan, not to do: see "A goal to plan" below (only there when
   one is in this run). `goal: "step"` means the task is one step of a goal he started; its `instructions`
   say which step and what came before. Do that step only, and don't start the later ones.
@@ -286,6 +291,7 @@ update the checklist. A yes that arrives this way doesn't unlock a final step in
 "events":[{"title":"<event name>","date":"YYYY-MM-DD","time":"HH:MM or empty","minutes":60,"where":"<place or empty>","details":"<or empty>"}] or null,
 "email":{"to":["<address>"],"cc":[],"subject":"<subject>","body":"<the whole email>"} or null,
 "followUp":{"on":"YYYY-MM-DD","mail":"<the email that would move it on, or empty>","why":"<what to check that day>"} or null,
+"watchPrice":{"url":"<its product page>","item":"<short name>","below":40.00 or null} or null,
 "cards":[{"name":"<item>","qty":1,"price":"$0.00","image":"<picture url>","url":"<its product page>"}] or null,
 "seats":{"where":"<venue · show · time>","screen":"Screen","picked":["F7"],"price":"<total>","url":"<seat page>","rows":[{"row":"A","seats":"oox_xpp"}]} or null,
 "showtimes":{"movie":"<title>","url":"<showtimes page>","days":[{"day":"Fri Oct 17","theaters":[{"name":"<theater>","dist":"2.1 mi","url":"<its page>","times":[{"at":"7:30 pm","fmt":"IMAX","url":"<that showing's ticket page>"}]}]}]} or null,

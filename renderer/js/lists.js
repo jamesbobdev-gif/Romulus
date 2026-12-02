@@ -409,7 +409,11 @@ function buildPanel(t){
         // not when "Send me link" below already does exactly that
         if(!(canPick&&kind==='link')){ const mb=el('button','opt-share'); mb.innerHTML=MAIL_ICON; mb.title='Email this link to yourself'; mb.setAttribute('aria-label','Email to myself');
         mb.addEventListener('click',function(e){ e.stopPropagation(); t.buyEmail={label:label,url:String(o.url),price:o.price||null,rating:o.rating||null,image:(o.image&&/^https:\/\//i.test(String(o.image)))?String(o.image):null,kind:'link',at:Date.now()}; agentSay(t,'sys','Emailing you the link to '+label+'.'); if(typeof linkEmailPick==='function')linkEmailPick(t); buzz('send'); touch(); });
-        btns.appendChild(mb); } }
+        btns.appendChild(mb); }
+        // something with a price: watch it, and the Agent says when it drops (triggers.js watchPriceFrom; a computer looks)
+        if((o.price||kind==='order'||kind==='buy')&&typeof triggerCanWatch==='function'&&triggerCanWatch()){ const wb=el('button','opt-share'); wb.innerHTML=PRICE_ICON; wb.title='Watch the price: tell me when it drops'; wb.setAttribute('aria-label','Watch price');
+          wb.addEventListener('click',function(e){ e.stopPropagation(); watchPriceFrom(o,label); });
+          btns.appendChild(wb); } }
       if(canPick&&isLegionTask(t)){
         const booked=(t.bookedFrom||[]).indexOf(label)!==-1;
         const bb=el('button','opt-pick',booked?'Booking…':'Book this'); bb.disabled=booked;
@@ -610,31 +614,35 @@ function buildPanel(t){
     const tw=el('div','panel-meta repeat-row trigger-row');
     tw.appendChild(el('span','lbl','Starts when'));
     const ks=document.createElement('select'); ks.className='sm'; ks.setAttribute('aria-label','Starts when');
-    [['','You queue it'],['mail','An email arrives about…'],['calendar','Hours before a calendar event…'],['page','A web page says…'],['date','On a day…']].forEach(function(p){ const o=document.createElement('option'); o.value=p[0]; o.textContent=p[1]; ks.appendChild(o); });
+    [['','You queue it'],['mail','An email arrives about…'],['calendar','Hours before a calendar event…'],['page','A web page says…'],['price','The price drops…'],['date','On a day…']].forEach(function(p){ const o=document.createElement('option'); o.value=p[0]; o.textContent=p[1]; ks.appendChild(o); });
     ks.value=t.trigger&&t.trigger.kind?t.trigger.kind:'';
     const hrs=el('input','sm hours'); hrs.type='number'; hrs.min='0'; hrs.max='336'; hrs.value=t.trigger&&t.trigger.before!=null?t.trigger.before:24; hrs.setAttribute('aria-label','Hours before');
     const day=el('input','sm day'); day.type='date'; day.value=t.trigger&&t.trigger.on?t.trigger.on:''; day.setAttribute('aria-label','Day to start');
     const url=el('input','sm url'); url.type='url'; url.placeholder='https://… the page to watch'; url.value=t.trigger&&t.trigger.url?t.trigger.url:''; url.setAttribute('aria-label','Page to watch');
     const what=el('input','sm what'); what.type='text'; what.value=t.trigger&&t.trigger.what?t.trigger.what:''; what.setAttribute('aria-label','What to wait for');
+    // a price watch: starts on any drop, or only at or under this price (agent/price-watch.js)
+    const below=el('input','sm below'); below.style.width='150px'; below.type='number'; below.min='0'; below.step='0.01'; below.placeholder='$ or less (optional)'; below.value=t.trigger&&t.trigger.below?t.trigger.below:''; below.setAttribute('aria-label','Start when the price is at or under');
     const hint=el('span','next','');
-    function showTrigger(){ const k=ks.value; hrs.hidden=k!=='calendar'; url.hidden=k!=='page'; day.hidden=k!=='date'; what.hidden=!k; what.placeholder=TRIGGER_HINTS[k]||'';
-      hint.textContent=!k?'':t.triggered&&t.triggered.at&&!triggerArmed(t)?'set off '+fmtWhen(t.triggered.at):triggerArmed(t)?(triggerChecked?'watching · last looked '+fmtWhen(triggerChecked):'watching'):''; }
+    function showTrigger(){ const k=ks.value; hrs.hidden=k!=='calendar'; url.hidden=k!=='page'&&k!=='price'; below.hidden=k!=='price'; day.hidden=k!=='date'; what.hidden=!k; what.placeholder=TRIGGER_HINTS[k]||'';
+      url.placeholder=k==='price'?'https://… the product page':'https://… the page to watch';
+      const pl=k==='price'&&typeof triggerPriceLine==='function'?triggerPriceLine(triggerPrices[t.id]):'';
+      hint.textContent=!k?'':t.triggered&&t.triggered.at&&!triggerArmed(t)?'set off '+fmtWhen(t.triggered.at):triggerArmed(t)?(pl?'watching · '+pl:triggerChecked?'watching · last looked '+fmtWhen(triggerChecked):'watching'):''; }
     function applyTrigger(){
       const k=ks.value;
       if(!k){ if(t.trigger){ t.trigger=null; t.triggered=null; agentSay(t,'sys','Starts when: off — queue it yourself'); touch(); } showTrigger(); return; }
       const tr={kind:k,what:what.value.replace(/\s+/g,' ').trim().slice(0,200),since:t.trigger&&t.trigger.since?t.trigger.since:Date.now()};
-      if(k==='page')tr.url=url.value.trim().slice(0,500); if(k==='calendar')tr.before=Math.min(336,Math.max(0,Number(hrs.value)||0));
+      if(k==='page'||k==='price')tr.url=url.value.trim().slice(0,500); if(k==='price'&&Number(below.value)>0)tr.below=Math.round(Number(below.value)*100)/100; if(k==='calendar')tr.before=Math.min(336,Math.max(0,Number(hrs.value)||0));
       if(k==='date')tr.on=day.value; if(k==='mail'&&t.trigger&&t.trigger.kind==='mail'&&t.trigger.by)tr.by=t.trigger.by; // a follow-up's "or by" day stays; edited, the trigger is his
       showTrigger();
-      if(!tr.what||(k==='page'&&!/^https?:\/\/\S+\.\S+/i.test(tr.url))||(k==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(tr.on)))return; // half filled: nothing yet
-      const same=function(x){ return x?JSON.stringify([x.kind,x.what,x.url||'',x.before||0,x.on||'',x.by||'']):''; };
+      if((!tr.what&&k!=='price')||((k==='page'||k==='price')&&!/^https?:\/\/\S+\.\S+/i.test(tr.url))||(k==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(tr.on)))return; // half filled: nothing yet (a price watch needs only its page)
+      const same=function(x){ return x?JSON.stringify([x.kind,x.what,x.url||'',x.before||0,x.on||'',x.by||'',x.below||0]):''; };
       if(same(t.trigger)===same(tr))return;
       t.trigger=tr; t.triggered=null;
       if(t.status==='queued'&&!t.done)t.status='done'; // not now: when it happens
       agentSay(t,'sys','Starts '+triggerText(tr)); touch();
     }
-    ks.addEventListener('change',applyTrigger); [what,url,hrs,day].forEach(function(i){ i.addEventListener('change',applyTrigger); });
-    tw.appendChild(ks); tw.appendChild(hrs); tw.appendChild(day); tw.appendChild(url); tw.appendChild(what); tw.appendChild(hint); showTrigger();
+    ks.addEventListener('change',applyTrigger); [what,url,hrs,day,below].forEach(function(i){ i.addEventListener('change',applyTrigger); });
+    tw.appendChild(ks); tw.appendChild(hrs); tw.appendChild(day); tw.appendChild(url); tw.appendChild(below); tw.appendChild(what); tw.appendChild(hint); showTrigger();
     opts.appendChild(tw);
   }
 

@@ -196,6 +196,9 @@ function agentApplyResult(u){
       }
       // a case waiting on someone else (agent/triggers.js followUp): it watches until then. Never over one he set himself
       if(u.followUp&&u.followUp.kind&&(!t.trigger||t.trigger.auto)){ t.trigger=u.followUp; t.triggered=null; agentSay(t,'sys','Following up: starts again '+triggerText(u.followUp)); }
+      // he asked to hear when a price drops (agent/triggers.js watchPrice): this task watches it. Never over a trigger of another kind he set himself
+      if(u.watchPrice&&u.watchPrice.kind==='price'&&(!t.trigger||t.trigger.auto||t.trigger.kind==='price')&&!(t.trigger&&t.trigger.url===u.watchPrice.url&&(t.trigger.below||0)===(u.watchPrice.below||0))){
+        t.trigger=u.watchPrice; t.triggered=null; agentSay(t,'sys','Watching the price: starts again '+triggerText(u.watchPrice)); }
       (Array.isArray(u.asks)?u.asks:[]).forEach(function(q){ agentSay(t,'sys','The local model asked Claude: '+q); });
       const extra=Array.isArray(u.options)&&u.options.length?{options:u.options.map(function(o){ return o.label; })}:{};
       if(u.lane==='local')extra.lane='local';

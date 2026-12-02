@@ -54,6 +54,11 @@ match: \b(buy|order|purchase|shop|shopping|amazon|cheap(est)?|deal|price|gift|re
     done." Once he's in, it remembers him on every Shopify store. No Shop Pay at that store: treat it as
     "every other store" above.
   - Amazon Fresh and Whole Foods groceries follow the groceries skill instead.
+- **A price drop started this task** (`triggered` says "Price drop on …"): open the page and check the
+  price is really that now, for the same item. Say the new price, what it was, and the lowest it has been,
+  with the item as the one option. At a store you order from, offer to get the order ready ("Reply buy
+  and I'll get it ready; you'll see the total first"); never buy on the drop alone. Use `done`, so the
+  watch goes on; his reply starts the task again.
 - **Already have it?** If his photos or conversation show what he owns, match it (compatible size,
   same brand of refills and so on).
 
