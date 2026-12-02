@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { linkKind } = require('../renderer/js/connect-accounts');
+const { linkKind, homeCalLink } = require('../renderer/js/connect-accounts');
 const calendars = require('../agent/calendars');
 
 test('linkKind: nothing pasted is nothing to say', () => {
@@ -56,4 +56,20 @@ test('scopeFor: unticking email leaves only calendar permissions', () => {
   assert.strictEqual(calendars.scopeFor(g, {}), g.scope);
   const ms = { scope: 'openid email profile offline_access User.Read Calendars.ReadWrite Mail.Send' };
   assert.strictEqual(calendars.scopeFor(ms, { noMail: true }), 'openid email profile offline_access User.Read Calendars.ReadWrite');
+});
+
+test('homeCalLink: a calendar link sent on Home is caught', () => {
+  assert.strictEqual(homeCalLink('webcal://p52-caldav.icloud.com/published/2/MTIzNDU2').kind, 'icloud');
+  assert.strictEqual(homeCalLink('add my calendar https://calendar.google.com/calendar/ical/x%40gmail.com/private-abc/basic.ics').kind, 'google');
+  assert.strictEqual(homeCalLink('https://school.instructure.com/feeds/calendars/user_abc.ics').kind, 'school');
+  assert.strictEqual(homeCalLink('webcal://example.org/team').url, 'https://example.org/team');
+  assert.strictEqual(homeCalLink('https://example.org/cal/basic.ics').kind, 'link');
+});
+
+test('homeCalLink: other links and messages are left alone', () => {
+  assert.strictEqual(homeCalLink('Call the dentist tomorrow'), null);
+  assert.strictEqual(homeCalLink('https://school.instructure.com/courses/12/assignments/34'), null);
+  assert.strictEqual(homeCalLink('https://calendar.google.com/calendar/u/0/r'), null);
+  assert.strictEqual(homeCalLink('Compare prices on https://example.com/airpods'), null);
+  assert.strictEqual(homeCalLink('read this and tell me what the reading for my history class this week is about https://example.org/cal.ics please'), null);
 });

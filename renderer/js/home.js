@@ -308,6 +308,9 @@ async function homeSend(){
     inp.value=''; homeWelcomed(); buzz('send'); renderHome(); homeToEnd(); inp.focus();
     return entry;
   }
+  // a calendar link: added to Settings → Calendar & email (connect-accounts.js), no task made
+  const cal=!reT&&typeof homeCalLink==='function'&&window.calAddFromLink&&homeCalLink(said);
+  if(cal)return homeCalSend(said,cal);
   // "stop the daily internship thing": turns off that task's repeat (after a yes), no task made (home-stop.js)
   const stop=!reT&&typeof homeStopFind==='function'&&window.homeStopSend&&homeStopFind(said,state.tasks);
   if(stop)return window.homeStopSend(said,thread,stop);
@@ -330,6 +333,16 @@ async function homeSend(){
   const light=homeQuickOn()?homeLight(said):'';
   if(light)return homeQuickSend(said,thread,light);
   return homeTaskSend(said);
+}
+async function homeCalSend(said,got){
+  const inp=$('homeInput'); inp.value=''; homeWelcomed(); buzz('send');
+  let r; try{ r=await window.calAddFromLink(got); }catch(e){ r={ok:false,error:'Couldn’t add it: '+e.message}; }
+  const text=r.ok?r.msg+(r.school?'':' Its events reach your to-do list in a few minutes.')+' You’ll find it in Settings, under Calendar & email.'
+    :'I couldn’t add that calendar. '+r.error;
+  const thread=homeThreadLoad(), entry={said:said,at:Date.now(),quick:true,plain:'ask',ansAt:Date.now(),text:text};
+  thread.push(entry); homeThreadSave(thread);
+  renderHome(); homeToEnd(); inp.focus();
+  return entry;
 }
 function homeQuickOn(){
   if(window.desktop&&window.desktop.homeAsk)return agentAvailable()&&!homeAiMissing();
