@@ -187,7 +187,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
   const drawPlan=function(){
     const card=el('div','health-plan');
     const head=el('div','health-plan-head');
-    head.appendChild(el('h3','settings-subhead','Food plan'));
+    head.appendChild(el('h3','settings-subhead','Daily targets')); // the page itself is called Food plan
     const spanSel=el('select','health-plan-span'); spanSel.setAttribute('aria-label','How long the plan runs');
     MACRO_SPANS.forEach(function(x){ const o=el('option',null,x[0]==='open'?'Until you change it':'For '+x[1]); o.value=x[0]; spanSel.appendChild(o); });
     spanSel.value=plan?plan.span:'week';
@@ -317,12 +317,8 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
   // every workout from the last two weeks, whichever app or watch recorded it
   const drawWorkouts=function(){
     const list=healthWorkouts(state.health.days,today(),14);
-    // folds away under its title; how he left it is kept on this device
-    const wrap=el('details','health-goals-sec settings-collapse health-fold');
-    let shut=false; try{ shut=localStorage.getItem('health_workouts_shut')==='1'; }catch(e){}
-    wrap.open=!shut;
-    wrap.addEventListener('toggle',function(){ try{ localStorage.setItem('health_workouts_shut',wrap.open?'0':'1'); }catch(e){} });
-    wrap.appendChild(el('summary','settings-subhead','Workouts'+(list.length?' ('+list.length+')':'')));
+    const wrap=el('div','health-goals-sec');
+    wrap.appendChild(el('h3','settings-subhead','Workouts'+(list.length?' ('+list.length+')':'')));
     if(!list.length){ wrap.appendChild(el('p','settings-hint','Workouts from your watch or apps show up here.')); return wrap; }
     const ul=el('div','health-workouts');
     list.slice(0,20).forEach(function(w){
@@ -362,16 +358,28 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
     if(st.length>=2)row('Steps, 30 days',st,function(v){ return v.toLocaleString('en-US'); });
     return wrap;
   };
+  // three pages, a row of names over them like Finance's: Today (the numbers and what he's aiming at), Activity
+  // (the week, workouts and trends) and the Food plan. The one he was on is kept on this device.
+  const PAGES=[['today','Today'],['activity','Activity'],['food','Food plan']];
+  const page=function(){ try{ const p=localStorage.getItem('healthPage'); return PAGES.some(function(x){ return x[0]===p; })?p:'today'; }catch(e){ return 'today'; } };
   const draw=function(){
     view.innerHTML='';
+    const on=page();
+    const nav=el('div','fp-nav health-nav'); nav.setAttribute('role','tablist');
+    PAGES.forEach(function(x){
+      const b=el('button','fp-tab'+(x[0]===on?' on':''),x[1]); b.type='button'; b.setAttribute('role','tab'); b.setAttribute('aria-selected',String(x[0]===on));
+      b.addEventListener('click',function(){ try{ localStorage.setItem('healthPage',x[0]); }catch(e){} draw(); });
+      nav.appendChild(b);
+    });
+    view.appendChild(nav);
     const add=function(n){ if(n)view.appendChild(n); };
-    add(drawNumbers());
-    add(drawWeek());
-    add(drawGoals());
-    add(drawTraining());
-    add(drawWorkouts());
-    add(drawTrends());
-    add(drawPlan());
+    if(on==='today'){ add(drawNumbers()); add(drawGoals()); add(drawTraining()); }
+    else if(on==='activity'){
+      const week=drawWeek(), workouts=drawWorkouts(), trends=drawTrends();
+      add(week); add(workouts); add(trends);
+      if(!week&&!trends)view.insertBefore(el('p','settings-hint','The week, workouts and trends show here once your phone has sent a few days.'),workouts);
+    }
+    else add(drawPlan());
   };
   // the Agent wrote a meal plan (agent/skills/meal-plan.md, `macros`): its targets become the plan, from today;
   // with keep ("1 g of protein per pound") only those numbers change and the rest of the plan stays
