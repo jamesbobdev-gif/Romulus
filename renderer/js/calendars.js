@@ -195,8 +195,21 @@ if(calApi){
         voiceToast(title,true); touch();
       } else if(!st.expired&&open.length){ open.forEach(function(t){ t.done=true; }); touch(); }
     };
-    window.mailRefresh=function(){ window.desktop.mailStatus().then(function(st){ $('mailOn').checked=st.enabled; mailShow(st); }).catch(function(){}); };
+    // who reads the email the app looks at by itself (dates, the morning look-ahead, email triggers)
+    const mailLocalSay=function(st){
+      if(st.localOnly)return st.hasLocal?'Only your local model reads your email. No cloud AI sees it.'
+        :'No local model is set up (Settings → Local model), so dates, the morning look-ahead and email triggers can’t read email until one is.';
+      return st.hasLocal?'Your local model reads your email first. A cloud AI is asked only when it doesn’t answer. Turn this on to never ask one.'
+        :'Your email is read by the first AI in your order that answers. With a local model set up, it reads it first.';
+    };
+    window.mailRefresh=function(){ window.desktop.mailStatus().then(function(st){
+      $('mailOn').checked=st.enabled; $('mailLocalOnly').checked=!!st.localOnly; $('mailLocalHint').textContent=mailLocalSay(st); mailShow(st);
+    }).catch(function(){}); };
     window.mailRefresh();
+    $('mailLocalOnly').addEventListener('change',async function(){
+      await window.desktop.mailSetLocalOnly($('mailLocalOnly').checked);
+      window.mailRefresh();
+    });
     $('mailOn').addEventListener('change',async function(){
       await window.desktop.mailSetEnabled($('mailOn').checked);
       if($('mailOn').checked)mailTick(); else $('mailStatus').textContent='';

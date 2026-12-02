@@ -14,6 +14,9 @@ const callReply = require('../agent/call-reply');
 const agentBrowser = require('../agent/agent-browser');
 const aiJsonAsk = require('../agent/ai-json');
 const aiConnections = require('../agent/ai-connections');
+const supabase = require('../agent/supabase');
+const worker = require('../agent/worker');
+const askRelay = require('../agent/ask-relay');
 
 let ctx = null; // { readConfig, writeConfig, agentLog }
 function init(c) { ctx = c; }
@@ -26,8 +29,19 @@ let mailChecking = false;
 const mailAllowed = () => !!calendars.gmailAccount();
 // one structured answer from the first of his AIs that gives one: messages = [system, user], schema = what
 // the answer must look like (opts: {model, effort} for Claude — the look-ahead thinks a bit harder than the date check)
-function aiJson(messages, schema, opts = {}) {
-  return aiJsonAsk.askJson(readConfig(), messages, schema, { fetch, order: aiConnections.cloudOrder(), claudeJson }, opts);
+// his model's own computer, reached through the sync server when it is the worker and has said it's there lately
+async function lupaRelay(cfg) {
+  const a = supabase.channel(cfg);
+  if (!a || worker.isWorker(cfg)) return null;
+  const w = await worker.present(a);
+  if (!w || !w.asks) return null; // not there, or on a version from before it answered these
+  return (q) => askRelay.ask(a, q);
+}
+async function aiJson(messages, schema, opts = {}) {
+  const cfg = readConfig();
+  // his own model first, so the email stays home; opts.localOnly (Finance receipts) and "Keep email on my own computer" never go further
+  return aiJsonAsk.askJson(cfg, messages, schema, { fetch, order: aiConnections.cloudOrder(), local: aiJsonAsk.localOf(cfg), relay: await lupaRelay(cfg), claudeJson,
+    onAnswer: (name) => agentLog('mail: read by ' + name) }, opts);
 }
 // Claude's turn at it: the claude CLI with --json-schema
 function claudeJson(messages, schema, opts = {}) {
@@ -67,7 +81,13 @@ handle('mail:status', () => {
   const acct = calendars.gmailAccount();
   // expired: Google stopped taking its sign-in; Settings shows a Renew button for that address
   return { connected: (cfg.calAccounts || []).some((a) => a.provider === 'google'), allowed: !!acct, enabled: !(cfg.mailEvents && cfg.mailEvents.enabled === false),
-    last: (cfg.mailEvents && cfg.mailEvents.last) || null, expired: !!(acct && acct.broken), email: (acct && acct.email) || null };
+    last: (cfg.mailEvents && cfg.mailEvents.last) || null, expired: !!(acct && acct.broken), email: (acct && acct.email) || null,
+    localOnly: aiJsonAsk.localOnly(cfg), hasLocal: !!aiJsonAsk.localOf(cfg) || (!worker.isWorker(cfg) && !!(worker.lastSeen() || {}).asks) };
+});
+// "Keep email on my own computer": the app's own mail reading (dates, look-ahead, email triggers) never asks a cloud AI
+handle('mail:set-local-only', (_e, on) => {
+  const cfg = readConfig(); cfg.mailEvents = Object.assign({}, cfg.mailEvents, { localOnly: !!on }); writeConfig(cfg);
+  return true;
 });
 handle('mail:set-enabled', (_e, on) => {
   const cfg = readConfig(); cfg.mailEvents = Object.assign({}, cfg.mailEvents, { enabled: !!on }); writeConfig(cfg);

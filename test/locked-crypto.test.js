@@ -109,7 +109,10 @@ test('the sync key shape the database checks matches every key the app makes', (
   // 20261130_sync_forms_key.sql does the same for forms
   const frm = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261130_sync_forms_key.sql'), 'utf8');
   assert.ok(frm.includes("array['review', 'learned', 'settings', 'kitchen', 'macros', 'health', 'devices']") && frm.includes("'|' || last || '|forms))'"), 'the forms migration adds forms after the last name');
-  assert.ok(mig.includes(m[1].replace('|macros|kitchen|settings|learned|review|forms))', '|macros))')), 'the macros migration plus the ones since make the setup regex');
+  // 20261201_sync_asks_key.sql does the same for asks
+  const asks = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261201_sync_asks_key.sql'), 'utf8');
+  assert.ok(asks.includes("array['forms', 'review', 'learned', 'settings', 'kitchen', 'macros', 'health', 'devices']") && asks.includes("'|' || last || '|asks))'"), 'the asks migration adds asks after the last name');
+  assert.ok(mig.includes(m[1].replace('|macros|kitchen|settings|learned|review|forms|asks))', '|macros))')), 'the macros migration plus the ones since make the setup regex');
   assert.ok(re.test('tk_' + '6f1d2c3b-4a5e-4f60-9b7c-8d9e0f1a2b3c' + ':updates'), 'the shared update answer row (renderer/js/update-sync.js)');
   const uuid = '6f1d2c3b-4a5e-4f60-9b7c-8d9e0f1a2b3c', short = 'm2k9x1a7' + 'q8w3e5r1'; // Generate key, and its fallback without randomUUID
   const personal = ['tk_' + uuid, 'tk_' + short];

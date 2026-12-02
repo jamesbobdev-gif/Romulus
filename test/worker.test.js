@@ -13,7 +13,7 @@ test('isWorker reads localModel.worker', () => {
 test('a heartbeat counts while it is fresh, and not once three are missed', () => {
   const now = 1_000_000_000;
   const doc = worker.heartbeat({ name: 'Lupa', model: 'holo4', busy: true }, now - 60 * 1000);
-  assert.deepStrictEqual(Object.keys(doc).sort(), ['at', 'busy', 'host', 'model', 'name', 'v']);
+  assert.deepStrictEqual(Object.keys(doc).sort(), ['asks', 'at', 'busy', 'host', 'model', 'name', 'v']);
   const w = worker.freshWorker(doc, now);
   assert.strictEqual(w.name, 'Lupa'); assert.strictEqual(w.model, 'holo4'); assert.strictEqual(w.busy, true);
   assert.strictEqual(worker.freshWorker(doc, now - 60 * 1000 + worker.FRESH_MS + 1), null);
