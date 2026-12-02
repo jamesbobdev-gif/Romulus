@@ -5,7 +5,7 @@
    every repaint of the window at up to 30 a second goes into scripts/demo/frames/, with how long it stayed up.
    ffmpeg joins them into demo.mp4 (30 fps) and demo.gif (25 fps) in docs/images/ and site/img/.
    `npm run demo` (needs `ffmpeg` on the PATH). `npm run demo:phone` films it at a phone's size instead (390 by 780,
-   drawn at twice that for sharp text) as demo-phone.mp4, the one the website shows on a phone. The window is drawn off screen, so nothing shows while it records.
+   drawn at three times that for sharp text) as demo-phone.mp4, the one the website shows on a phone. The window is drawn off screen, so nothing shows while it records.
    The page's data is all made up: scripts/demo/demo-bridge.js; the food pictures load from Wikimedia Commons. */
 'use strict';
 const { app, BrowserWindow } = require('electron');
@@ -22,10 +22,10 @@ const BUILD = path.join(__dirname, 'build');
 const FRAMES = path.join(__dirname, 'frames');
 const OUTS = [path.join(ROOT, 'docs', 'images'), path.join(ROOT, 'site', 'img')];
 const PHONE = process.argv.includes('--phone');
-// the film's size. The page is 680 by 860 (390 by 780 on a phone), drawn at twice the pixels (SCALE) so text is
+// the film's size. The page is 680 by 860 (390 by 780 on a phone), drawn at two or three times the pixels (SCALE) so text is
 // sharp on today's screens: a window that size zoomed instead would be cut to the screen's height. The gif stays 680 wide
-const SCALE = 2;
-const W = PHONE ? 780 : 1360, H = PHONE ? 1560 : 1720, FPS = 30, GIF_FPS = 25, GIF_W = 680;
+const SCALE = PHONE ? 3 : 2; // a phone draws at about 3 pixels to the point
+const W = PHONE ? 1170 : 1360, H = PHONE ? 2340 : 1720, FPS = 30, GIF_FPS = 25, GIF_W = 680;
 const MP4 = PHONE ? 'demo-phone.mp4' : 'demo.mp4';
 const TODO = 'Remind me to renew my passport on Friday';
 
