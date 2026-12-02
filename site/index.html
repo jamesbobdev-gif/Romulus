@@ -283,9 +283,31 @@ h3{font-size:17px;letter-spacing:-.01em}
 footer{border-top:1px solid var(--hairline);padding-block:28px 40px;font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 20px;max-width:1040px;margin:0 auto}
 footer a{color:var(--muted);font-weight:500}
 footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
+
+/* The short survey a poster's QR code opens (the script at the bottom); someone who types the address never sees it */
+.survey{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgba(22,22,22,.38);padding:16px}
+.survey[hidden]{display:none}
+.survey .card{width:100%;max-width:440px;background:var(--surface);border:1px solid var(--hairline);border-radius:16px;box-shadow:var(--shadow);padding:22px 20px 18px;margin-bottom:env(safe-area-inset-bottom,0px)}
+@media (min-width:640px){.survey{align-items:center}}
+.survey .step{font-family:var(--mono);font-size:12px;color:var(--faint);letter-spacing:.04em}
+.survey h2{font-size:21px;margin:6px 0 14px}
+.survey .opts{display:grid;gap:8px}
+.survey .opts button{font:inherit;font-size:15px;text-align:left;padding:13px 14px;border-radius:10px;border:1px solid var(--hairline);background:var(--bg);color:var(--ink);cursor:pointer}
+.survey .opts button:hover{border-color:var(--accent);background:var(--accent-soft)}
+.survey .done-text{color:var(--muted);margin-bottom:16px}
+.survey .skip{display:block;margin:14px auto 0;font:inherit;font-size:14px;color:var(--muted);background:none;border:0;cursor:pointer;padding:6px}
 </style>
 </head>
 <body>
+<div class="survey" id="survey" hidden role="dialog" aria-modal="true" aria-labelledby="survey-q">
+  <div class="card">
+    <div class="step" id="survey-step"></div>
+    <h2 id="survey-q"></h2>
+    <p class="done-text" id="survey-done" hidden>That helps a lot. Nothing about you was saved, only a tally of the answers.</p>
+    <div class="opts" id="survey-opts"></div>
+    <button class="skip" id="survey-skip" type="button">Skip to the app</button>
+  </div>
+</div>
 
 <header class="bar">
   <a class="brand" href="#"><img src="img/icon.png" alt="" width="28" height="28">Romulus</a>
@@ -625,7 +647,68 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
     count('poster:' + poster);
     try { sessionStorage.setItem('poster', poster); } catch (e) {}
   }
+  // The short survey: only for a fresh scan of a poster's code, once per tab. Each answer is one more tick on that
+  // answer's tally ('survey:<answer>'), nothing else; skipping counts 'survey:skip'. Typing the address shows nothing.
+  if (poster && poster !== seen) showSurvey();
   if (!poster) poster = seen;
+  function showSurvey() {
+    var QS = [
+      { q: 'What would you want Romulus to help with most?', a: [
+        ['help-school', 'School work and deadlines'], ['help-errands', 'Groceries and errands'],
+        ['help-money', 'Money and bills'], ['help-work', 'Work or a side job'], ['help-curious', 'Just curious']] },
+      { q: 'Where do you keep your to-dos now?', a: [
+        ['now-notes', 'A notes app on my phone'], ['now-app', 'Another to-do app'],
+        ['now-paper', 'Paper'], ['now-head', 'In my head']] },
+      { q: 'Will you try it?', a: [
+        ['try-now', 'Yes, I will download it now'], ['try-later', 'Maybe later'], ['try-no', 'Probably not']] }
+    ];
+    var box = document.getElementById('survey');
+    var step = document.getElementById('survey-step'), q = document.getElementById('survey-q');
+    var opts = document.getElementById('survey-opts'), done = document.getElementById('survey-done');
+    var skip = document.getElementById('survey-skip');
+    if (!box) return;
+    var i = 0, answered = 0, goDownload = false;
+    function close() {
+      box.hidden = true;
+      document.removeEventListener('keydown', onKey);
+      if (goDownload) { var d = document.getElementById('download'); if (d) d.scrollIntoView(); }
+    }
+    function onKey(e) { if (e.key === 'Escape') { if (!answered) count('survey:skip'); close(); } }
+    function render() {
+      opts.textContent = '';
+      if (i >= QS.length) {
+        step.textContent = '';
+        q.textContent = 'Thanks.';
+        done.hidden = false;
+        skip.hidden = true;
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn btn-primary'; b.textContent = goDownload ? 'Go to the download' : 'See Romulus';
+        b.style.width = '100%'; b.style.justifyContent = 'center';
+        b.onclick = close;
+        opts.appendChild(b);
+        b.focus();
+        return;
+      }
+      step.textContent = (i + 1) + ' of ' + QS.length;
+      q.textContent = QS[i].q;
+      QS[i].a.forEach(function (pair) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.textContent = pair[1];
+        b.onclick = function () {
+          count('survey:' + pair[0]);
+          answered++;
+          if (pair[0] === 'try-now') goDownload = true;
+          i++;
+          render();
+        };
+        opts.appendChild(b);
+      });
+    }
+    skip.onclick = function () { if (!answered) count('survey:skip'); close(); };
+    document.addEventListener('keydown', onKey);
+    render();
+    box.hidden = false;
+  }
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
