@@ -1,7 +1,8 @@
 /* The Apps page, opened by the button at the top left of Home (and Ctrl+K): the apps the Agent may use (Notion, Todoist, Zapier and the rest of
    agent/apps-catalog.js). A search box with a filter (All, Connected, Not connected), then sections: Needs
-   attention (a sign-in ran out), Connected, and the rest by kind. Each row is one app: Connect opens its own
-   sign-in in the browser; once connected its three dots open Check and Disconnect, and a switch for whether the
+   attention (a sign-in ran out), Connected, and the rest by kind. Each row is one app, laid out like Claude's
+   plugin list: the switch on the right connects it (its own sign-in in the browser) or, turned off twice,
+   disconnects it; a click on the row opens Check, and a switch for whether the
    Agent may make and edit things there without asking
    (deleting, sending and paying always wait for a yes, and so does every change in the apps marked that way).
    "Another app" takes the address of an app that isn't listed. One row is no company's app: "Folder on this
@@ -63,7 +64,6 @@ else if(typeof document!=='undefined'&&window.desktop&&window.desktop.appsStatus
   };
   const btn=function(box,cls,text,fn){ const b=el('button',cls,text); b.addEventListener('click',function(){ fn(b); }); box.appendChild(b); return b; };
 
-  const DOTS='<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
   const FOLDER='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
   const connect=function(a){ run(a.id,'Finish signing in to '+a.name+' in your browser…',function(){ return window.desktop.appsConnect(a.id); },a.name+' connected'); };
   const pickFolder=function(a){ run(a.id,'Pick a folder in the window that opened…',function(){ return window.desktop.appsConnect(a.id); },'The Agent can use that folder now'); };
@@ -82,20 +82,35 @@ else if(typeof document!=='undefined'&&window.desktop&&window.desktop.appsStatus
     text.appendChild(el('b','',a.name));
     text.appendChild(el('span','apps-line',a.local&&a.connected&&a.dir?a.dir:(a.about||a.group)));
     const acts=el('div','apps-acts'); top.appendChild(acts);
+    acts.addEventListener('click',function(e){ e.stopPropagation(); });
     if(a.problem){
       acts.appendChild(el('span','apps-pill','Sign-in ran out'));
       btn(acts,'apps-btn',busy?'Finish in your browser…':'Reconnect',function(){ connect(a); }).disabled=!!busyId;
-    } else if(a.local&&!a.connected){
-      btn(acts,'apps-btn',busy?'Pick it in the window…':'Pick a folder',function(){ pickFolder(a); }).disabled=!!busyId;
-    } else if(token){
-      // no browser sign-in for this one: a token made in the app itself, pasted under the row
-      btn(acts,'apps-btn','Connect',function(){ openId=open?'':a.id; draw(); });
-    } else if(!a.connected){
-      btn(acts,'apps-btn',busy?'Finish in your browser…':'Connect',function(){ connect(a); }).disabled=!!busyId;
+    } else if(busy){
+      acts.appendChild(el('span','apps-wait',a.local?'Pick it in the window…':'Finish in your browser…'));
+    } else {
+      // on the right, like a plugin list: a switch that is on while it is connected
+      const l=el('label','switch apps-on'); const i=el('input'); i.type='checkbox'; i.checked=!!a.connected; i.disabled=!!busyId;
+      i.setAttribute('aria-label',(a.connected?'Disconnect ':'Connect ')+a.name);
+      const t=el('span','track'); t.setAttribute('aria-hidden','true');
+      l.appendChild(i); l.appendChild(t); acts.appendChild(l);
+      i.addEventListener('change',function(){
+        if(a.connected){
+          i.checked=true;
+          if(l.dataset.sure!=='1'){ l.dataset.sure='1'; say('Turn it off again to '+(a.local?'stop using that folder':'disconnect '+a.name)); return; }
+          run(a.id,'Disconnecting…',function(){ return window.desktop.appsDisconnect(a.id); },a.local?'The Agent no longer uses that folder. Your files are untouched.':a.name+' disconnected');
+        } else if(a.local)pickFolder(a);
+        // no browser sign-in for this one: a token made in the app itself, pasted under the row
+        else if(token){ i.checked=false; openId=a.id; draw(); const k=document.querySelector('#appsList .apps-row.open input[type=password]'); if(k)k.focus(); }
+        else connect(a);
+      });
     }
-    if(hasMore&&!token){
-      const d=btn(acts,'apps-dots','',function(){ openId=open?'':a.id; draw(); });
-      d.innerHTML=DOTS; d.setAttribute('aria-label','More for '+a.name); d.setAttribute('aria-expanded',open?'true':'false');
+    if(hasMore){
+      top.classList.add('more'); top.tabIndex=0; top.setAttribute('role','button');
+      top.setAttribute('aria-label','More for '+a.name); top.setAttribute('aria-expanded',open?'true':'false');
+      const flip=function(){ openId=open?'':a.id; draw(); };
+      top.addEventListener('click',flip);
+      top.addEventListener('keydown',function(e){ if(e.target===top&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); flip(); } });
     }
     if(!open)return box;
 
@@ -128,15 +143,10 @@ else if(typeof document!=='undefined'&&window.desktop&&window.desktop.appsStatus
     if(a.local&&a.connected){
       // his folder: picked in the system's own folder window, no sign-in
       btn(r,'apps-btn',busy?'Pick it in the window…':'Change folder',function(){ pickFolder(a); }).disabled=!!busyId;
-      btn(r,'apps-btn','Stop using it',function(b){
-        if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='Press again to stop'; return; }
-        run(a.id,'',function(){ return window.desktop.appsDisconnect(a.id); },'The Agent no longer uses that folder. Your files are untouched.'); });
     } else if(a.connected){
       btn(r,'apps-btn','Check',function(){ run(a.id,'Asking '+a.name+'…',function(){ return window.desktop.appsTest(a.id); },function(x){ return a.name+' answered: '+x.tools+' things it can do'; }); }).disabled=busy;
-      btn(r,'apps-btn','Disconnect',function(b){
-        if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='Press again to disconnect'; return; }
-        run(a.id,'Disconnecting…',function(){ return window.desktop.appsDisconnect(a.id); },a.name+' disconnected'); });
-    } else if(a.custom){
+    }
+    if(a.custom){
       btn(r,'apps-btn','Remove',function(){ run(a.id,'Removing…',function(){ return window.desktop.appsDisconnect(a.id); },a.name+' removed'); });
     }
     return box;
