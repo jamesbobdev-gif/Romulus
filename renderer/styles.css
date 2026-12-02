@@ -584,7 +584,7 @@ html.tab-sliding::view-transition-group(tab-bar),html.tab-sliding::view-transiti
    fading at whichever edge has more (wiring.js tabsEdge); the tab you pick is scrolled into view (calendar-view.js switchTab) */
 /* one rounded bar on every screen, an icon with each name, the open tab a lighter pill. On a computer it sits under the
    title with the icon beside the name; on a phone it floats at the bottom with the icon over the name (further down) */
-.tabs{position:relative;z-index:0;display:flex;gap:2px;padding:4px;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.08);margin:18px 0 24px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tabs{position:relative;z-index:0;display:flex;gap:2px;padding:4px;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.08);margin:8px 0 24px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .tabs::-webkit-scrollbar{display:none}
 .tab{flex:1 1 0;min-width:max-content;display:flex;align-items:center;justify-content:center;gap:7px;font-family:var(--display);font-size:12.5px;font-weight:600;padding:8px 12px;margin:0;border:1px solid transparent;border-radius:999px;background:transparent;cursor:pointer;color:var(--muted);transition:color .15s;white-space:nowrap;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .tab:hover{color:var(--ink)}
