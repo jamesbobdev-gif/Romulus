@@ -32,3 +32,10 @@ select case when event like 'survey:%:%' then split_part(event, ':', 2) else '(n
  where day >= current_date - 30 and event like 'survey:%'
  group by 1, 2
  order by 1, 2;
+
+-- What people typed in the survey's write-in box ("Something else?"), newest first, with the poster scanned
+-- (supabase/migrations/20261205_site_survey_notes.sql).
+select day, poster, note
+  from public.site_notes
+ where day >= current_date - 30
+ order by id desc;

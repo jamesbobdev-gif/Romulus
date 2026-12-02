@@ -299,6 +299,11 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 .survey .opts{display:grid;gap:8px}
 .survey .opts button{font:inherit;font-size:15px;text-align:left;padding:13px 14px;border-radius:10px;border:1px solid var(--hairline);background:var(--bg);color:var(--ink);cursor:pointer}
 .survey .opts button:hover{border-color:var(--accent);background:var(--accent-soft)}
+.survey .write{display:flex;gap:8px;margin-top:4px}
+.survey .write input{flex:1;min-width:0;font:inherit;font-size:15px;padding:12px 14px;border-radius:10px;border:1px solid var(--hairline);background:var(--bg);color:var(--ink)}
+.survey .write input:focus{outline:none;border-color:var(--accent)}
+.survey .opts .write button{flex:none;width:auto;text-align:center;background:var(--accent);border-color:var(--accent);color:#fff}
+.survey .write-hint{font-size:12px;color:var(--faint);margin:0}
 .survey .done-text{color:var(--muted);margin-bottom:16px}
 .survey .skip{display:block;margin:14px auto 0;font:inherit;font-size:14px;color:var(--muted);background:none;border:0;cursor:pointer;padding:6px}
 </style>
@@ -308,7 +313,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
   <div class="card">
     <div class="step" id="survey-step"></div>
     <h2 id="survey-q"></h2>
-    <p class="done-text" id="survey-done" hidden>That helps a lot. Nothing about you was saved, only a tally of the answers.</p>
+    <p class="done-text" id="survey-done" hidden>That helps a lot. Only your answers were saved, nothing about you.</p>
     <div class="opts" id="survey-opts"></div>
     <button class="skip" id="survey-skip" type="button">Skip to the app</button>
   </div>
@@ -657,8 +662,10 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
   function showSurvey() {
     var QS = [
       { q: 'What would you want Romulus to help with most?', a: [
-        ['help-school', 'School work and deadlines'], ['help-errands', 'Groceries and errands'],
-        ['help-money', 'Money and bills'], ['help-work', 'Work or a side job'], ['help-curious', 'Just curious']] },
+        ['help-school', 'School work and deadlines'], ['help-errands', 'Groceries and shopping'],
+        ['help-admin', 'Cancelling subscriptions, returns and refunds'], ['help-money', 'Bills and a budget'],
+        ['help-plan', 'Planning my day and week'], ['help-work', 'Work or a side job'],
+        ['help-curious', 'Just curious']], write: true },
       { q: 'Where do you keep your to-dos now?', a: [
         ['now-notes', 'A notes app on my phone'], ['now-app', 'Another to-do app'],
         ['now-paper', 'Paper'], ['now-head', 'In my head']] },
@@ -706,6 +713,42 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
         };
         opts.appendChild(b);
       });
+      if (QS[i].write) {
+        // the write-in box: what they type is kept with the poster's name and the day, nothing else
+        // (site_note, supabase/migrations/20261205_site_survey_notes.sql); it also ticks '<poster>:help-other'
+        var f = document.createElement('form');
+        f.className = 'write';
+        var inp = document.createElement('input');
+        inp.type = 'text'; inp.maxLength = 300; inp.placeholder = 'Something else? Type it here';
+        inp.setAttribute('aria-label', 'Something else you would want help with');
+        var go = document.createElement('button');
+        go.type = 'submit'; go.textContent = 'Next';
+        f.appendChild(inp); f.appendChild(go);
+        f.onsubmit = function (e) {
+          e.preventDefault();
+          var text = inp.value.replace(/\s+/g, ' ').trim();
+          if (!text) { inp.focus(); return; }
+          note(text);
+          count('survey:' + poster + ':help-other');
+          answered++;
+          i++;
+          render();
+        };
+        opts.appendChild(f);
+        var hint = document.createElement('p');
+        hint.className = 'write-hint';
+        hint.textContent = 'Please leave out your name and contact details.';
+        opts.appendChild(hint);
+      }
+    }
+    function note(text) {
+      try {
+        fetch(String(s.url).replace(/\/+$/, '') + '/rest/v1/rpc/site_note', {
+          method: 'POST', keepalive: true,
+          headers: { apikey: s.key, Authorization: 'Bearer ' + s.key, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p_poster: poster, p_note: text.slice(0, 300) })
+        }).catch(function () {});
+      } catch (e) {}
     }
     skip.onclick = function () { if (!answered) count('survey:' + poster + ':skip'); close(); };
     document.addEventListener('keydown', onKey);
