@@ -453,6 +453,21 @@ async function putEvent(ref, eventId, ev) {
   if (!a || a.provider === 'ics') throw new Error('Calendar not connected');
   return PROVIDERS[a.provider].put(await tokenFor(acct), cal, eventId, ev, a);
 }
+// where an event the Agent adds goes (agent/calendar-add.js): the calendar tasks go onto, else the first main
+// calendar it can write to (Google, Outlook, CalDAV; a .ics link is read-only)
+async function agentTarget() {
+  const push = pushTarget();
+  if (push) return push;
+  for (const a of accounts(io.readConfig())) {
+    if (a.broken || a.provider === 'ics') continue;
+    try {
+      const cals = await calendarsOf(a);
+      const c = cals.find((x) => x.primary && x.canWrite) || cals.find((x) => x.canWrite);
+      if (c) return a.id + '|' + c.id;
+    } catch (e) {}
+  }
+  return null;
+}
 async function deleteEvent(ref, eventId) {
   const r = splitRef(ref);
   if (!r || !eventId) return;
@@ -559,4 +574,4 @@ function sendAccounts() {
   return { accounts: all.filter(mailSend.canSend), needReconnect: all.filter((a) => !mailSend.canSend(a)) };
 }
 
-module.exports = { init, connect, scopeFor, addLink, addCaldav, removeAccount, overview, setPrefs, pushTarget, putEvent, deleteEvent, pull, upcoming, gmailAccount, receiptAccounts, setReceipts, tokenFor, parseIcs, tagFor, sendAccounts, mailToolAccounts, msRefreshScope };
+module.exports = { init, connect, scopeFor, addLink, addCaldav, removeAccount, overview, setPrefs, pushTarget, agentTarget, putEvent, deleteEvent, pull, upcoming, gmailAccount, receiptAccounts, setReceipts, tokenFor, parseIcs, tagFor, sendAccounts, mailToolAccounts, msRefreshScope };

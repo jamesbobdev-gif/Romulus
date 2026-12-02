@@ -36,6 +36,7 @@ const goals = require('./goals');
 const linkWallet = require('./link-wallet');
 const sitOut = require('./sit-out');
 const calendars = require('./calendars');
+const calendarAdd = require('./calendar-add'); // events it puts on his calendar
 const apps = require('./apps');
 const folderCode = require('./folder-code'); // scripts for his folder: the ones waiting for his yes
 
@@ -608,6 +609,16 @@ async function runQueuedTasks() {
     u.notes = sawMail ? null : (cleanNotes(u.notes) || null); // what he asked to have kept in his Notes tab: the page files it (agent-results.js fileAgentNote)
     // every AI said "added to your notes" and none sent the note: he is told nothing was saved, and it waits on him
     if (saidNotedButDidnt(u)) { u.status = 'needs-you'; u.note = 'Nothing was saved to your notes: the AI said it added a note but didn’t send one. Reply "try again" to have it saved.'; }
+    // events he asked to have on his calendar (agent/calendar-add.js); never from a run that saw his mail
+    const events = calendarAdd.cleanEvents(u.events);
+    if (events && sawMail) { u.status = 'needs-you'; u.note = [String(u.note || '').trim(), calendarAdd.MAIL_HELD].filter(Boolean).join('\n\n'); }
+    else if (events) {
+      const added = await calendarAdd.addEvents(calendars, events);
+      agentLog('calendar: ' + added.filter((r) => r.ok).length + ' of ' + added.length + ' event(s) added for ' + u.id);
+      u.note = calendarAdd.noteWith(u.note, added);
+      if (added.some((r) => !r.ok)) u.status = 'needs-you';
+    } else if (calendarAdd.saidAddedButDidnt(u)) { u.status = 'needs-you'; u.note = calendarAdd.NOT_ADDED; }
+    delete u.events;
     u.ask = cleanAsk(u.ask) || null; // questions he taps through, one at a time
     u.cart = sawMail ? null : (cleanCart(u.cart) || null); // the order, as cards he can deselect
     u.ordered = sawMail ? null : (cleanOrdered(u.ordered) || null); // orders he placed himself: their food goes into the pantry

@@ -32,7 +32,7 @@ that says what it does; read that first, then this for how the pieces fit and th
 | Kitchen | `kitchen.js` | `main/kitchen-ai.js`, `agent/meal-ideas.js` |
 | Family / Group | `family.js` | `supabase/migrations` |
 | Notes, Hours, Calendar, Year in review | `ideas.js`, `hours.js`, `calendar-view.js`, `year-review*.js` | |
-| Calendars and email accounts | `calendars.js`, `connect-accounts.js` | `agent/calendars.js`, `main/calendar-accounts.js`, `main/gcal-sync.js`, `mobile/cal-phone.js` |
+| Calendars and email accounts | `calendars.js`, `connect-accounts.js` | `agent/calendars.js`, `agent/calendar-add.js` (events the Agent adds), `main/calendar-accounts.js`, `main/gcal-sync.js`, `mobile/cal-phone.js` |
 | Settings | `settings.js`, `tab-picker.js`, `local-model.js`, `setup-list.js`, `welcome.js`, `demo.js` (example to-dos), `backup.js` (backup file) | `main/store.js` |
 | Screen helper | `renderer/overlay.*` | `main/overlay.js`, `agent/overlay-ask.js`, `agent/pc-control.js` |
 | Romulus cloud (Agent tasks on the server, repeats with every device off) | `cloud-agent.js` | `supabase/functions/cloud-agent`, `supabase/migrations/2026112*_cloud_agent*.sql` |

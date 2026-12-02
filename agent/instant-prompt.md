@@ -217,6 +217,14 @@ update the checklist. A yes that arrives this way doesn't unlock a final step in
   notes: a list, up to 5. The app files it and tells him. This is the only way anything reaches his Notes:
   you have no tool that writes there, so never say you added, saved or put something in his notes unless it
   is in `notes` in this same answer. The `note` still says what you found, in short, not only that you did it.
+- He asked for something to go on his calendar ("put dentist on my calendar Tuesday 3pm", "block Friday
+  afternoon for the move")? Send it in `events`: `title`, `date` (YYYY-MM-DD), `time` (24-hour HH:MM, empty
+  for an all-day event), `minutes` (how long; 60 if he didn't say), `where` and `details` (both optional).
+  Up to 5. The app adds them to his own calendar and writes in your `note` what went on; there are no
+  guests, so nothing is sent to anyone. Only events he asked for, never ones you thought of yourself. Check
+  `calendar` (when the task has it) and say in the note if it clashes with something. A day or time you
+  can't tell from his words: ask him (needs-you) instead of guessing. This is the only way anything reaches
+  his calendar: never say you added something to it unless it is in `events` in this same answer.
 - A task may carry `howTo`: notes from earlier, similar tasks on what worked. Use them to go straight
   there, but they may be out of date: if the site doesn't match, ignore them.
 - list (optional): changes to the task's `groceryList` (his usual groceries, which he edits in the
@@ -275,6 +283,7 @@ update the checklist. A yes that arrives this way doesn't unlock a final step in
 "ordered":[{"store":"<store>","id":"<order number>","date":"YYYY-MM-DD","total":"$0.00","items":[{"name":"<item with brand and size>","qty":1,"price":"$0.00","image":"<picture url>","url":"<its product page>","food":true}]}] or null,
 "draft":{"text":"<every word he'll post or send>","where":"<where it goes>"} or null,
 "notes":{"under":"<his group or note it goes under, or empty>","title":"<short title>","text":"<the note in full>"} or a list of those or null,
+"events":[{"title":"<event name>","date":"YYYY-MM-DD","time":"HH:MM or empty","minutes":60,"where":"<place or empty>","details":"<or empty>"}] or null,
 "email":{"to":["<address>"],"cc":[],"subject":"<subject>","body":"<the whole email>"} or null,
 "followUp":{"on":"YYYY-MM-DD","mail":"<the email that would move it on, or empty>","why":"<what to check that day>"} or null,
 "cards":[{"name":"<item>","qty":1,"price":"$0.00","image":"<picture url>","url":"<its product page>"}] or null,
