@@ -705,7 +705,7 @@ homeSince();
   document.addEventListener('touchstart',function(e){
     sx=null;
     if(e.touches.length!==1||state.activeTab!=='home'||!homePhone()||document.body.classList.contains('settings-open'))return;
-    if(e.target.closest&&e.target.closest('.tabs,.home-try,input,textarea,pre,table'))return; // these scroll sideways or take text
+    if(e.target.closest&&e.target.closest('.tabs,.home-try,input,textarea,pre,table,.swipe'))return; // these scroll sideways or take text
     sx=e.touches[0].clientX; sy=e.touches[0].clientY;
   },{passive:true});
   document.addEventListener('touchend',function(e){
