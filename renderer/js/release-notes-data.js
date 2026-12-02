@@ -1,6 +1,12 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.155",
+  "notes": [
+   "Updates: What's new shows the patch notes once after an update"
+  ]
+ },
+ {
   "version": "1.3.154",
   "notes": [
    "Home: a calendar link sent as a message is added in Settings, not made a task"
@@ -125,12 +131,6 @@ window.ROMULUS_NOTES=[
   "version": "1.3.135",
   "notes": [
    "Apps: shorter text; Salesforce and Strava go through Zapier (their servers turn away new apps)"
-  ]
- },
- {
-  "version": "1.3.134",
-  "notes": [
-   "Finance: pages like a money app (Dashboard, Recurring, Spending, Transactions, Net worth, More)"
   ]
  }
 ];
