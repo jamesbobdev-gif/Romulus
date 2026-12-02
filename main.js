@@ -112,7 +112,7 @@ const phoneAiCode = require('./main/phone-ai-code');
 phoneAiCode.init(ctx);
 for (const [channel, fn] of Object.entries(phoneAiCode.handlers)) ipcMain.handle(channel, fn);
 const { holdForUsage } = usage;
-const { loadRouting, learnFrom } = routingMod;
+const { loadRouting } = routingMod;
 const { scheduleAgentRun, queuedAgentTasks } = runner;
 const { scheduleLocalRun } = localLane;
 let situationNow = null;
@@ -195,7 +195,7 @@ if (!gotLock) {
     if (savedHold && savedHold > Date.now()) { holdForUsage(queuedAgentTasks().map((t) => t.id), savedHold - 60 * 1000); }
     setTimeout(() => scheduleAgentRun(), 15 * 1000);
     // his routing rules (edited in Settings, synced): load now, refresh now and then
-    loadRouting().then(() => { scheduleAgentRun(); scheduleLocalRun(); learnFrom(); });
+    loadRouting().then(() => { scheduleAgentRun(); scheduleLocalRun(); });
     setInterval(() => loadRouting(), 5 * 60 * 1000);
     // what auto routing knows: is the mini PC answering, is a cloud AI connected, is Claude near its limit
     refreshSituation();
@@ -235,7 +235,7 @@ if (!gotLock) {
     let learnedErr = '';
     const shareLearned = async () => {
       const ud = app.getPath('userData');
-      const r = await learnedSync.sync({ a: sb.channel(readConfig()), supabase: sb, howtos: taskContext.howtos, routeLearn: require('./agent/route-learn'),
+      const r = await learnedSync.sync({ a: sb.channel(readConfig()), supabase: sb, howtos: taskContext.howtos,
         files: { howtos: taskContext.howtoFile(), tipsDir: taskContext.siteNoteDirs()[1], classLog: path.join(ud, 'class-log.json'), state: path.join(ud, 'learned-sync.json') } });
       if (r.ok && r.got.length) agentLog('learned on another computer, now here too: ' + r.got.join(', '));
       if (!r.ok && r.error !== learnedErr && !/isn’t set up/.test(r.error)) agentLog('sharing what the Agent learned: ' + r.error);

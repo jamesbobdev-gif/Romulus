@@ -12,7 +12,7 @@ const providers = require('./providers');
 const usage = require('./usage-limit');
 const meter = require('./usage-meter');
 const { parseUsageLimit, holdForUsage } = usage;
-const { routeTask, routeInfo, isClaudeLane, decided } = require('./routing');
+const { routeTask, isClaudeLane } = require('./routing');
 const studyPlan = require('./study-plan');
 const courseSites = require('./course-sites');
 const { cloudOrder, cloudReady, runOrder, homeCloud, claudeLast, couldntDo, saidNotedButDidnt, PINNED_CLOUDS, acctCfg, nameOf } = require('./ai-connections');
@@ -204,7 +204,6 @@ function scheduleAgentRun(raw) {
   // the local model's own computer works the local lane; cloud tasks only once they've sat unclaimed (no other computer on)
   const worker = workerMod.isWorker(readConfig());
   if (worker && !workerMod.standsIn(readConfig())) return;
-  if (!decided(raw)) return; // d1 is looking at new tasks first: this runs again when it's done
   const queued = worker ? standInQueued(queuedAgentTasks(raw), true) : queuedAgentTasks(raw);
   const n = queued.length;
   if (!n) return;
@@ -236,7 +235,6 @@ async function startAgentRun() {
   try { await runQueuedTasks(); } finally { agentStarting = false; }
 }
 async function runQueuedTasks() {
-  if (!decided()) return; // a task came in after the timer started: d1 looks first, then this is scheduled again
   const cfg = readConfig().agentRunner || {};
   const all = workerMod.isWorker(readConfig()) ? standInQueued(queuedAgentTasks(), false) : queuedAgentTasks();
   if (!all.length) { agentLog('skip: nothing queued any more'); return; }
@@ -419,8 +417,7 @@ async function runQueuedTasks() {
 
   // why each newly routed task went to Claude (shown on the task)
   sendToRenderer('agent:working', { ids, lane: 'claude', moved: tasks.filter((t) => t.lane === 'local').map((t) => t.id), // a study plan while Lupa is off (routing.js laneOf)
-    reasons: Object.fromEntries(tasks.filter((t) => !t.lane).map((t) => [t.id, routeTask(t).reason])),
-    types: Object.fromEntries(tasks.filter((t) => !t.lane).map((t) => [t.id, routeInfo(t, 'claude')])) });
+    reasons: Object.fromEntries(tasks.filter((t) => !t.lane).map((t) => [t.id, routeTask(t).reason])) });
   // inbox runs never get the agent browser (see mailRun above)
   const browserCfg = mailRun || cfg.browser === false ? null : await prepareAgentBrowser().catch((e) => { agentLog('browser: ' + e.message); return null; });
   // his Link wallet, for a store with no saved card (agent/link-wallet.js): where the launcher finds it, and what Claude is told

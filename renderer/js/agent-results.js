@@ -16,7 +16,7 @@ if(window.desktop&&window.desktop.onAgentResults){
   window.desktop.onAgentWorking(function(p){
     // a plain list = Claude's run; {ids, lane:'local'} = the mini PC's
     const ids=Array.isArray(p)?p:(p&&p.ids)||[], lane=Array.isArray(p)?'claude':(p&&p.lane)||'claude';
-    const reasons=(p&&p.reasons)||{}, types=(p&&p.types)||{};
+    const reasons=(p&&p.reasons)||{};
     let changed=false;
     ids.forEach(function(id){
       const t=state.tasks.find(function(x){ return x.id===id; });
@@ -24,9 +24,8 @@ if(window.desktop&&window.desktop.onAgentResults){
         t.status='working'; t.runFrom=Date.now(); // what he writes after this, the run can't see: it goes next
         // a #legion title (typed in later with the pencil) goes to Lupa whoever had it before (agent/routing.js laneOf)
         if(!t.lane||(lane==='local'&&t.lane!=='local'&&/(^|\s)#(legion|research)\b/i.test(t.title))){ t.lane=lane;
-          // the lane it was first sent to and its type: agent/route-learn.js counts how each turns out (done, or switched off it)
-          if(!t.routedLane)t.routedLane=lane; const ty=types[id]; if(ty&&ty.type&&!t.taskType)t.taskType=ty.type; delete t.routeAsk;
-          if(reasons[id])agentSay(t,'sys','Routed → '+(lane==='local'?'The local model':'Claude')+' ('+reasons[id]+')'+(ty&&ty.note?'. Type '+ty.note:'')); }
+          delete t.routeAsk;
+          if(reasons[id])agentSay(t,'sys','Routed → '+(lane==='local'?'The local model':'Claude')+' ('+reasons[id]+')'); }
         // a study plan or coach task a cloud AI had goes to the local model, signed in to his classes (agent/local-lane.js);
         // a study plan on the local model's lane goes to the cloud AIs while it's off (agent/runner.js)
         else if(t.lane!==lane&&p&&Array.isArray(p.moved)&&p.moved.indexOf(id)>=0){ t.lane=lane; delete t.cloud; delete t.lanePick;

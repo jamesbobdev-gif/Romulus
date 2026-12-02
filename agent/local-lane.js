@@ -30,7 +30,7 @@ const usage = require('./usage-limit');
 const { parseUsageLimit, holdForUsage } = usage;
 const siteNotes = require('./site-notes');
 const routing = require('./routing');
-const { laneOf, routeTask, routeInfo, privateMatch } = routing;
+const { laneOf, routeTask, privateMatch } = routing;
 const { cloudOrder, cloudRoomNow, couldntDo, acctCfg, nameOf } = require('./ai-connections');
 const accounts = require('./ai-accounts');
 const { AGENT_GRACE_MS } = require('./runner');
@@ -112,7 +112,7 @@ const syncFiles = () => workerFiles.sync(require('./supabase').channel(readConfi
    money, and some cloud AI connected */
 const cloudLeadable = (t) => legion.isLegion(t) && !privateMatch(t) && !isMoneyTask(t) && cloudOrder().length > 0;
 function scheduleLocalRun(raw) {
-  if (localBusy || !routing.decided(raw)) return;
+  if (localBusy) return;
   const queued = queuedLocalTasks(raw);
   if (!(localCfg() ? queued.length : queued.some(cloudLeadable))) return;
   clearTimeout(localTimer);
@@ -424,7 +424,7 @@ function cloudLegionFailed(t, e) {
 }
 async function startLocalRun() {
   const c = localCfg();
-  if (localBusy || !routing.decided()) return;
+  if (localBusy) return;
   if (!c) return startCloudLegions();
   // the worker's heartbeat as of now, not as of the last time the status line asked: with the window in the
   // tray that copy goes stale, and this computer took Lupa's tasks while Lupa was answering
@@ -456,7 +456,6 @@ async function startLocalRun() {
     if (!tasks.length) { agentLog('local: every queued task was taken'); return; }
     tasks.forEach((t) => heldSince.delete(t.id));
     sendToRenderer('agent:working', { ids: tasks.map((t) => t.id), lane: 'local', reasons: Object.fromEntries(tasks.filter((t) => !t.lane).map((t) => [t.id, routeTask(t).reason])),
-    types: Object.fromEntries(tasks.filter((t) => !t.lane).map((t) => [t.id, routeInfo(t, 'local')])),
     // a study plan or coach task a cloud AI had: his pill moves to the local model with it (routing.js laneOf, while Lupa answers)
     moved: tasks.filter((t) => t.lane === 'claude' && guideFor(t)).map((t) => t.id) });
     // nobody took them in time: they all go to the cloud AIs at once
