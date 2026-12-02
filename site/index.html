@@ -169,11 +169,10 @@ a:hover{text-decoration:underline;text-underline-offset:3px}
 h1,h2,h3{text-wrap:balance;margin:0;line-height:1.1;font-weight:700;letter-spacing:-.02em}
 p{margin:0}
 .mono{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
-code,kbd{font-family:var(--mono);font-size:.88em;background:var(--chip);border:1px solid var(--hairline);border-radius:4px;padding:1px 5px;white-space:nowrap}
+code,kbd{font-family:var(--mono);font-size:.88em;background:var(--chip);border:1px solid var(--hairline);border-radius:999px;padding:1px 7px;white-space:nowrap}
 .wrap{max-width:72ch;margin:0 auto}
 .wide{max-width:1040px;margin:0 auto}
 section{padding-block:56px}
-section+section{border-top:1px solid var(--hairline)}
 .eyebrow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:18px}
 .lede{font-size:19px;color:var(--muted);max-width:60ch}
 h2{font-size:30px;margin-bottom:10px}
@@ -181,20 +180,23 @@ h3{font-size:17px;letter-spacing:-.01em}
 .sub{color:var(--muted);max-width:60ch;margin-bottom:28px}
 
 /* top bar */
-.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:18px;max-width:1040px;margin:0 auto;border-bottom:3px double var(--faint)}
+/* the links sit in one rounded bar, like the app's tabs; the bar stays at the top as the page scrolls */
+.bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:14px;max-width:1040px;margin:0 auto;background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-family:'Cinzel',Georgia,serif;font-weight:600;font-size:17px;letter-spacing:.14em;text-transform:uppercase}
 .brand img{width:28px;height:28px;border-radius:7px}
 .brand:hover{text-decoration:none}
-.nav{display:flex;gap:4px 22px;flex-wrap:wrap;justify-content:flex-end}
-.nav a{color:var(--muted);font-size:14px;font-weight:500}
-.nav a:hover{color:var(--ink);text-decoration:none}
+.nav{display:flex;gap:2px;padding:4px;min-width:0;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.08);overflow-x:auto;scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.nav a{flex:none;padding:7px 13px;border:1px solid transparent;border-radius:999px;color:var(--muted);font-size:13px;font-weight:600;white-space:nowrap;transition:background .15s,color .15s}
+.nav a:hover{color:var(--ink);background:var(--chip);border-color:var(--faint);text-decoration:none}
+@media (max-width:640px){.bar{flex-wrap:wrap;gap:10px}.nav{width:100%}.nav a{padding:7px 11px}}
 
 /* hero */
 .hero{padding-block:40px 64px}
 .hero h1{font-size:clamp(38px,6.4vw,66px);font-weight:800;letter-spacing:-.035em;max-width:16ch}
 .hero .lede{margin-top:20px}
 .cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:30px}
-.btn{display:inline-flex;align-items:center;gap:10px;border-radius:10px;padding:13px 20px;font-weight:600;font-size:15px;line-height:1;border:1px solid transparent;cursor:pointer;font-family:inherit;transition:transform .12s ease,background .12s ease}
+.btn{display:inline-flex;align-items:center;gap:10px;border-radius:999px;padding:13px 20px;font-weight:600;font-size:15px;line-height:1;border:1px solid transparent;cursor:pointer;font-family:inherit;transition:transform .12s ease,background .12s ease}
 .btn:hover{text-decoration:none;transform:translateY(-1px)}
 .btn:active{transform:translateY(0)}
 .btn-primary{background:var(--accent);color:var(--accent-ink)}
@@ -208,32 +210,32 @@ h3{font-size:17px;letter-spacing:-.01em}
 .others .sep{color:var(--faint)}
 
 .shot.demo{max-width:680px;margin:56px auto 0}
-.shot{background:var(--surface);border:1px solid var(--hairline);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
-.shot figcaption{padding:10px 14px;border-top:1px solid var(--hairline);display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:13px;color:var(--muted)}
+.shot{background:var(--surface);border:1px solid var(--hairline);border-radius:20px;box-shadow:var(--shadow);overflow:hidden}
+.shot figcaption{padding:11px 18px;border-top:1px solid var(--hairline);display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:13px;color:var(--muted)}
 .shot figcaption b{color:var(--ink);font-weight:600}
 .demo-note{font-size:12px;color:var(--faint);margin-top:12px;text-align:center}
 
 /* the rule: a mock Agent card */
 .rule{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:36px;align-items:center}
 @media (max-width:760px){.rule{grid-template-columns:1fr}}
-.card{background:var(--surface);border:1px solid var(--hairline);border-radius:14px;box-shadow:var(--shadow);padding:18px 20px}
-.card .task{font-weight:600;font-size:16px;display:flex;gap:10px;align-items:flex-start}
-.card .task .st{flex:none;margin-top:3px;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;padding:3px 8px;border-radius:999px;background:var(--late-bg);color:var(--late)}
-.card .q{margin-top:14px;padding:12px 14px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0;font-size:15px}
-.card .q b{font-weight:600}
-.card .who{margin-bottom:6px}
-.card .reply{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
-.card .reply span{border:1px solid var(--hairline);background:var(--chip);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:500}
-.card .reply .yes{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-.card .held{margin-top:14px;font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center}
-.card .held i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--late);flex:none}
+/* the rule: a mock conversation on Home, your message and the Agent's question */
+.chat{display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--hairline);border-radius:24px;box-shadow:var(--shadow);padding:18px}
+.chat .me{align-self:flex-end;max-width:85%;background:var(--ink);color:var(--bg);border-radius:18px 18px 6px 18px;padding:9px 15px;font-size:15px;line-height:1.4}
+.chat .from{align-self:flex-start;max-width:90%;background:var(--chip);border-radius:18px 18px 18px 6px;padding:10px 15px;font-size:15px;line-height:1.5}
+.chat .from b{font-weight:600}
+.chat .st{display:inline-block;margin:0 0 4px;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:999px;background:var(--late-bg);color:var(--late)}
+.chat .reply{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.chat .reply span{border:1px solid var(--hairline);background:var(--surface);border-radius:999px;padding:7px 15px;font-size:14px;font-weight:600}
+.chat .reply .yes{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chat .held{margin-top:4px;font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.chat .held i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--late);flex:none}
 
 /* what only Romulus does */
-.novel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--hairline);border:1px solid var(--hairline);border-radius:14px;overflow:hidden}
+.novel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 @media (max-width:860px){.novel{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.novel{grid-template-columns:1fr}}
 @media (min-width:561px) and (max-width:860px){.novel div:last-child:nth-child(odd){grid-column:span 2}}
-.novel div{background:var(--surface);padding:20px 22px}
+.novel div{background:var(--surface);border:1px solid var(--hairline);border-radius:18px;padding:18px 20px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .novel h3{margin-bottom:6px}
 .novel p{color:var(--muted);font-size:14.5px;line-height:1.5}
 .novel kbd{font-size:.82em}
@@ -241,7 +243,7 @@ h3{font-size:17px;letter-spacing:-.01em}
 /* downloads */
 .dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 @media (max-width:640px){.dl{grid-template-columns:1fr}}
-.dl a{display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--hairline);border-radius:12px;padding:16px 18px;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.03);transition:border-color .12s ease,transform .12s ease}
+.dl a{display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--hairline);border-radius:18px;padding:18px 20px;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.04);transition:border-color .12s ease,transform .12s ease}
 .dl a:hover{text-decoration:none;border-color:var(--accent);transform:translateY(-1px)}
 .dl a.here{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .dl .os{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px}
@@ -254,7 +256,7 @@ h3{font-size:17px;letter-spacing:-.01em}
 
 /* plans: free first and plainest, the paid ones quieter (most people never need one) */
 .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:4px}
-.plan{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--hairline);border-radius:14px;padding:20px 20px 18px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.plan{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--hairline);border-radius:20px;padding:22px 22px 20px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .plan[hidden],.solo-only[hidden]{display:none} /* the card's flex display would otherwise beat the hidden attribute */
 .plan.pick{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .plan .tag{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);background:var(--accent-soft);padding:3px 8px;border-radius:999px;align-self:flex-start}
@@ -269,12 +271,15 @@ h3{font-size:17px;letter-spacing:-.01em}
 .plans-fine b{color:var(--ink);font-weight:600}
 
 /* questions */
-.faq{display:grid;gap:22px}
-.faq h3{margin-bottom:6px}
-.faq p{color:var(--muted);font-size:15px;max-width:66ch}
+/* questions: a short conversation, each question your bubble on the right, the answer Romulus's on the left (the app's Home) */
+.faq{display:grid;gap:18px}
+.faq>div{display:flex;flex-direction:column;gap:6px}
+.faq h3{align-self:flex-end;max-width:85%;background:var(--ink);color:var(--bg);border-radius:18px 18px 6px 18px;padding:9px 15px;font-size:15px;font-weight:600;line-height:1.4;letter-spacing:0}
+.faq p{align-self:flex-start;max-width:min(66ch,88%);background:var(--chip);color:var(--ink);border-radius:18px 18px 18px 6px;padding:10px 15px;font-size:15px;line-height:1.5}
+.faq p+p{margin-top:-2px;border-top-left-radius:6px}
 
 /* open source */
-.repo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 28px;align-items:center;background:var(--surface);border:1px solid var(--hairline);border-radius:14px;padding:22px 24px;box-shadow:var(--shadow)}
+.repo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 28px;align-items:center;background:var(--surface);border:1px solid var(--hairline);border-radius:20px;padding:22px 24px;box-shadow:var(--shadow)}
 @media (max-width:640px){.repo{grid-template-columns:1fr}}
 .repo .name{font-weight:700;font-size:18px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
 .repo .name svg{width:22px;height:22px}
@@ -352,12 +357,9 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
       <h2>Nothing final without your yes.</h2>
       <p class="sub" style="margin-bottom:0">No buying, sending, booking or deleting until you approve the exact thing. Enforced in code.</p>
     </div>
-    <div class="card" aria-label="An example Agent task waiting for a decision">
-      <div class="task"><span class="st">Needs you</span><span>Order this week's groceries from Walmart</span></div>
-      <div class="q">
-        <div class="mono who">Agent</div>
-        Cart is ready: <b>24 items, $87.40, delivered Saturday 9 to 11am</b>. Large eggs were out, so I picked the 18-count store brand. Place the order?
-      </div>
+    <div class="chat" aria-label="An example Agent task waiting for a decision">
+      <div class="me">Order this week's groceries from Walmart</div>
+      <div class="from"><span class="st">Needs you</span><br>Cart is ready: <b>24 items, $87.40, delivered Saturday 9 to 11am</b>. Large eggs were out, so I picked the 18-count store brand. Place the order?</div>
       <div class="reply"><span class="yes">Yes</span><span>Change something</span><span>Not now</span></div>
       <div class="held"><i></i>Held at checkout. Nothing is ordered until you answer.</div>
     </div>
