@@ -60,9 +60,9 @@ function calASpanOf(text, now) {
   const day = (d, label) => ({ from: d, to: calAAt(d, 1), label, part });
   let m;
   if (/\b(?:today|tonight|this (?:morning|afternoon|evening)|my day)\b/.test(s)) return day(today, 'today');
+  if (/\bday after tomorrow\b/.test(s)) return day(calAAt(today, 2), calADayName(calAAt(today, 2), now)); // before "tomorrow", which it contains
   if (/\bto?m+or+ow\b|\btmrw?\b/.test(s)) return day(calAAt(today, 1), 'tomorrow');
   if (/\byesterday\b/.test(s)) return day(calAAt(today, -1), 'yesterday');
-  if (/\bday after tomorrow\b/.test(s)) return day(calAAt(today, 2), calADayName(calAAt(today, 2), now));
   if ((m = /\b(this|next) weekend\b|\bthe weekend\b|\bweekend\b/.exec(s))) {
     let sat = calAAt(today, (6 - today.getDay() + 7) % 7);
     if (today.getDay() === 0) sat = calAAt(today, -1); // Sunday: this weekend is the one we're in
@@ -351,7 +351,7 @@ function calWords(text, now, onDay) {
   return calWordsDone(s, span, time, null, minutes, now, onDay);
 }
 function calWordsDone(s, span, time, endTime, minutes, now, onDay) {
-  s = s.replace(/\b(?:today|tonight|tomorrow|tmrw?|yesterday|this (?:morning|afternoon|evening)|(?:this |next |on )?(?:sun|mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat)(?:day|nesday|sday|urday|rsday)?|(?:on )?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?|\d{1,2}\/\d{1,2}|(?:on )?the \d{1,2}(?:st|nd|rd|th))\b/gi, ' ')
+  s = s.replace(/\b(?:today|tonight|(?:the )?day after tomorrow|tomorrow|tmrw?|yesterday|this (?:morning|afternoon|evening)|(?:this |next |on )?(?:sun|mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat)(?:day|nesday|sday|urday|rsday)?|(?:on )?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?|\d{1,2}\/\d{1,2}|(?:on )?the \d{1,2}(?:st|nd|rd|th))\b/gi, ' ')
     .replace(/\b(?:at|@|from|around)?\s*\b\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)(?=\s|$|[,.])/gi, ' ').replace(/\b(?:at|@)\s*\d{1,2}(?::\d{2})?\b/gi, ' ').replace(/\b(?:at )?(?:noon|midnight)\b/gi, ' ')
     .replace(/\s+/g, ' ').replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, '').replace(/\s+(?:at|on|from|for)$/i, '').trim();
   const date = span ? span.from : onDay || calAMidnight(now);
