@@ -189,3 +189,17 @@ test('the Settings row says what the Agent may do in the folder', () => {
   assert.match(appsLine(Object.assign({}, row, { connected: true, changes: true })), /make, copy and move.*removing a file waits for your yes/);
   assert.deepStrictEqual(appsShown([row], 'folder').map((r) => r.head || r.id), ['Notes and files', 'folder']);
 });
+
+test('a copy or a move never turns a document into another kind of file', () => {
+  const { root, done } = setUp();
+  try {
+    assert.throws(() => call(root, 'move_file', { from: 'notes.txt', to: 'notes.bat' }), /keeps the file's ending/);
+    assert.throws(() => call(root, 'copy_file', { from: 'notes.txt', to: 'essays/run.py' }), /keeps the file's ending/);
+    assert.throws(() => call(root, 'move_file', { from: 'notes.txt', to: 'Makefile' }), /keeps the file's ending/);
+    assert.ok(fs.existsSync(path.join(root, 'notes.txt')));
+    // a new name, another folder or a document's ending are all fine
+    call(root, 'copy_file', { from: 'photo.png', to: 'essays/cover.png' });
+    call(root, 'move_file', { from: 'notes.txt', to: 'essays/notes.md' });
+    call(root, 'move_file', { from: 'essays', to: 'writing.old' });
+  } finally { done(); }
+});
