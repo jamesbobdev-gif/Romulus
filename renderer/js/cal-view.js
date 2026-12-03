@@ -339,13 +339,14 @@ function cvColDown(e) {
     show(a, b);
   };
   cvState.drag = true;
+  const drop = () => { cvState.drag = false; document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', cancel); };
   const up = () => {
-    cvState.drag = false;
-    document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up);
+    drop();
     const d = calDDay(col.dataset.day);
     cvNewAt(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, a), b - a, ghost);
   };
-  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+  const cancel = () => { drop(); ghost.remove(); }; // a finger that turned into a scroll: nothing was asked for
+  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', cancel);
   e.preventDefault();
 }
 function cvEvDown(e) {
@@ -367,9 +368,10 @@ function cvEvDown(e) {
     b.style.left = '1px'; b.style.width = 'calc(100% - 4px)';
   };
   cvState.drag = true;
+  const drop = () => { cvState.drag = false; document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', cancel); };
+  const cancel = () => { drop(); if (moved) cvDraw(); }; // a finger that turned into a scroll: put the block back
   const up = () => {
-    cvState.drag = false;
-    document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up);
+    drop();
     if (!moved) { if (t) openTaskById(t.id); else cvShowEvent(ev, b); return; }
     const days = Math.round((calDDay(col.dataset.day) - calDDay(col0.dataset.day)) / 86400000);
     const s = new Date(x.s.getFullYear(), x.s.getMonth(), x.s.getDate() + (resize ? 0 : days), x.s.getHours(), x.s.getMinutes() + (resize ? 0 : dMin));
@@ -377,7 +379,7 @@ function cvEvDown(e) {
     if (t) { t.due = calDKey(s); t.dueTime = cvHm(s); if (resize) t.minutes = Math.round((en - s) / 60000); touch(); return; }
     cvMoveEvent(ev, s, en);
   };
-  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', cancel);
   e.preventDefault();
 }
 async function cvMoveEvent(ev, s, en) {
