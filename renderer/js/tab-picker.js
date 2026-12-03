@@ -48,6 +48,7 @@ function tabPickOrdered(){
 function applyTabsOrder(){
   const bar=$('tabHome').parentNode;
   tabPickOrdered().forEach(function(p){ bar.appendChild($(p[0])); });
+  if($('tabApps'))bar.appendChild($('tabApps')); // Apps (apps.js), on a computer only: always last, never switched off
 }
 
 function tabsOffLoad(){ try{ const l=JSON.parse(localStorage.getItem(TABS_OFF_KEY)||'[]'); return Array.isArray(l)?l:[]; }catch(e){ return []; } }

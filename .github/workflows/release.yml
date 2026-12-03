@@ -7,9 +7,9 @@
 # (A fine-grained token with Contents: read and write passes the check below but GitHub still refuses
 # release-asset uploads from it with "Resource not accessible by personal access token".)
 #
-# The Mac (Apple chip and Intel) and Windows installers are unsigned until their signing secrets are added
-# (see "Build and publish" below): until then macOS asks the person to allow Romulus in System Settings and
-# Windows shows a SmartScreen warning. Store builds (Google Play .aab, Microsoft Store .appx) are attached to
+# The Windows installer is signed with Azure Trusted Signing (checked by "Check the Windows signature").
+# The Mac installers (Apple chip and Intel) are signed ad-hoc only until the Apple secrets are added (see
+# "Build and publish" below): until then macOS asks the person to allow Romulus in System Settings. Store builds (Google Play .aab, Microsoft Store .appx) are attached to
 # the run as artifacts, not published to the releases page; the iPhone app goes straight to App Store Connect
 # (the ios job below) once its secrets are set.
 #
@@ -92,6 +92,21 @@ jobs:
         shell: bash
         run: |
           node -e "require('fs').writeFileSync('renderer/js/pair-server.js', 'window.ROMULUS_PAIR=' + JSON.stringify(Object.assign({ url: process.env.PAIR_URL, key: process.env.PAIR_KEY }, process.env.PAY_URL ? { pay: process.env.PAY_URL } : {}, process.env.PAY_YEAR_URL ? { payYear: process.env.PAY_YEAR_URL } : {}, process.env.PAY_PERSONAL_URL ? { payPersonal: process.env.PAY_PERSONAL_URL } : {}, process.env.PAY_PERSONAL_YEAR_URL ? { payPersonalYear: process.env.PAY_PERSONAL_YEAR_URL } : {}, Number(process.env.PAY_TRIAL_DAYS) > 0 ? { trialDays: Number(process.env.PAY_TRIAL_DAYS) } : {})) + ';\n')"
+      # Make the release here, once, and attach the installers in "Checksums" below; electron-builder only builds.
+      # It used to publish too, but it finds an existing release by reading the first 30 of the releases list, and
+      # every release in that repository has the same date (its tags all point to one commit), so from v1.3.135 on
+      # the new one wasn't among them: each desktop build tried to create it again and failed with 422.
+      # Whoever gets here first makes it; the others find it there.
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then TAG="$GITHUB_REF_NAME"; else TAG="v$(node -p "require('./package.json').version")"; fi
+          R=jamesbobdev-gif/romulus-releases
+          gh release view "$TAG" --repo "$R" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$R" --title "${TAG#v}" --notes "" \
+            || gh release view "$TAG" --repo "$R" >/dev/null
       # Signing, each part only once its secrets exist; until then that installer is built unsigned as before.
       # Mac (Apple Developer Program): MAC_CSC_LINK (the Developer ID Application certificate as a base64
       # .p12), MAC_CSC_KEY_PASSWORD, and for notarization APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID.
@@ -100,6 +115,7 @@ jobs:
       # AZURE_PUBLISHER_NAME (the certificate's name, the part after CN= in its subject; installed copies
       # only take an update signed by that name).
       - name: Build and publish
+        id: build
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -139,7 +155,7 @@ jobs:
           fi
           # a signing variable that is set but empty is read as a path (CSC_LINK '' → "<repo> not a file"), so drop those
           for v in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do [ -n "${!v}" ] || unset "$v"; done
-          npx electron-builder ${{ matrix.target }} --publish always "${extra[@]}"
+          npx electron-builder ${{ matrix.target }} --publish never "${extra[@]}"
       # Once Azure signing is set up, check that the installer really came out signed, and fail the job (GitHub
       # emails on a failed run) if it didn't. The release is already published by now, so this tells you, it doesn't hold it back.
       - name: Check the Windows signature
@@ -162,6 +178,8 @@ jobs:
       # SHA-256 of every installer this job built, so a download can be checked against the release page
       # (SECURITY.md and the releases repository's README say how). One file per OS: SHA256SUMS-<os>.txt.
       - name: Checksums
+        # also after a failed signature check, as when electron-builder published: that check tells you, it doesn't hold the release back
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           SUMS: SHA256SUMS-${{ matrix.name }}.txt
@@ -176,6 +194,15 @@ jobs:
           # the release this run publishes to: the pushed tag, or v<package.json version> when started by hand
           if [ "$GITHUB_REF_TYPE" = tag ]; then TAG="$GITHUB_REF_NAME"; else TAG="v$(node -p "require('../package.json').version")"; fi
           gh release upload --repo jamesbobdev-gif/romulus-releases "$TAG" "$SUMS" --clobber
+          # The installers, their blockmaps and latest*.yml (which installed copies read to find the update), unless
+          # already there: a re-run of this job finds its own files from the first try and leaves them.
+          have=$(gh release view "$TAG" --repo jamesbobdev-gif/romulus-releases --json assets --jq '.assets[].name')
+          for f in "${files[@]}" *.blockmap latest*.yml; do
+            if ! grep -qxF "$f" <<<"$have"; then
+              echo "attaching $f"
+              gh release upload --repo jamesbobdev-gif/romulus-releases "$TAG" "$f"
+            fi
+          done
       # The Microsoft Store package (.appx), once the app is reserved in Partner Center: its Product identity
       # page gives the three repository variables below. The Store signs the package itself, so it isn't
       # published to the releases page (unsigned, it won't install from there); download it from this run's
@@ -295,6 +322,9 @@ jobs:
             sleep 30
           done
           gh release upload "$TAG" "$APK" --repo jamesbobdev-gif/romulus-releases --clobber
+          # the same file under a fixed name: releases/latest/download/Romulus.apk is what Get set up's QR code opens
+          cp "$APK" "$(dirname "$APK")/Romulus.apk"
+          gh release upload "$TAG" "$(dirname "$APK")/Romulus.apk" --repo jamesbobdev-gif/romulus-releases --clobber
           # its checksum too, in the same form as the desktop ones
           (cd "$(dirname "$APK")" && sha256sum "$(basename "$APK")" > SHA256SUMS-android.txt && cat SHA256SUMS-android.txt)
           gh release upload "$TAG" "$(dirname "$APK")/SHA256SUMS-android.txt" --repo jamesbobdev-gif/romulus-releases --clobber
@@ -355,6 +385,13 @@ jobs:
         shell: bash
         run: |
           node -e "require('fs').writeFileSync('renderer/js/pair-server.js', 'window.ROMULUS_PAIR=' + JSON.stringify({ url: process.env.PAIR_URL, key: process.env.PAIR_KEY }) + ';\n')"
+      # the iPhone's own Google / Microsoft calendar sign-in clients (googleIos, microsoft), when the secret has them
+      - name: OAuth clients
+        if: steps.key.outputs.present == 'true'
+        env:
+          OAUTH_CLIENTS_JSON: ${{ secrets.OAUTH_CLIENTS_JSON }}
+        shell: bash
+        run: if [ -n "$OAUTH_CLIENTS_JSON" ]; then printf '%s' "$OAUTH_CLIENTS_JSON" > oauth-clients.json; fi
       - name: Build and upload to App Store Connect
         if: steps.key.outputs.present == 'true'
         env:

@@ -89,7 +89,8 @@ handle('live:relay', async () => {
   if (!a) return { role: null };
   const worker = require('./worker');
   const role = worker.isWorker(cfg) ? 'publish' : (await worker.present(a).catch(() => null)) ? 'watch' : null;
-  return role ? Object.assign({ role, url: String(a.url).replace(/\/+$/, ''), key: a.key }, relayKeys(a.syncKey)) : { role: null };
+  // quietAt: a worker said it was there and has stopped (off, asleep, off the internet), so the view can say since when
+  return role ? Object.assign({ role, url: String(a.url).replace(/\/+$/, ''), key: a.key }, relayKeys(a.syncKey)) : { role: null, quietAt: worker.quietSince(worker.lastDoc()) };
 });
 
 module.exports = { init, handlers, pages, relayKeys };

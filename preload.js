@@ -24,10 +24,16 @@ contextBridge.exposeInMainWorld('desktop', {
   calSetPrefs: (change) => ipcRenderer.invoke('cal:set-prefs', change),
   calSetReceipts: (id, on) => ipcRenderer.invoke('cal:set-receipts', id, on),
   calPull: () => ipcRenderer.invoke('cal:pull'),
+  // the Calendar tab: events in a span of days, and the events he makes, moves, changes or deletes there
+  calRange: (from, to, view, fresh) => ipcRenderer.invoke('cal:range', from, to, view, fresh),
+  calAddEvent: (ref, ev) => ipcRenderer.invoke('cal:add-event', ref, ev),
+  calEditEvent: (ref, id, change) => ipcRenderer.invoke('cal:edit-event', ref, id, change),
+  calDeleteEvent: (ref, id) => ipcRenderer.invoke('cal:delete-event', ref, id),
   gcalOpenUrl: (url) => ipcRenderer.invoke('gcal:open-url', url),
   onSyncDone: (cb) => ipcRenderer.on('gcal:sync-done', (_event, tasks) => cb(tasks)),
   onAgentWorking: (cb) => ipcRenderer.on('agent:working', (_event, ids) => cb(ids)),
   onAgentResults: (cb) => ipcRenderer.on('agent:results', (_event, updates) => cb(updates)),
+  onTasksCompressed: (cb) => ipcRenderer.on('agent:compressed', (_event, items) => cb(items)), // agent/task-compress.js
   onAgentWaiting: (cb) => ipcRenderer.on('agent:waiting', (_event, info) => cb(info)),
   // the mini PC lane: what his own model is doing right now on a task, and whether it's reachable
   onAgentLive: (cb) => ipcRenderer.on('agent:live', (_event, info) => cb(info)),
@@ -56,6 +62,7 @@ contextBridge.exposeInMainWorld('desktop', {
   // AI connections: Claude / Gemini / OpenRouter for the Agent lane, in his order
   aiStatus: () => ipcRenderer.invoke('ai:status'),
   aiSave: (change) => ipcRenderer.invoke('ai:save', change),
+  aiPasteKey: (text) => ipcRenderer.invoke('ai:paste-key', text), // any AI's key: it works out whose
   aiGeminiInstall: () => ipcRenderer.invoke('ai:gemini-install'),
   aiCodexInstall: () => ipcRenderer.invoke('ai:codex-install'),
   // acct: an extra account's id (claude~2, agent/ai-accounts.js); none = the main account
@@ -65,13 +72,16 @@ contextBridge.exposeInMainWorld('desktop', {
   // more than one account per AI: add one (base: 'claude', 'openai'...) or take one away
   aiAccountAdd: (base, label) => ipcRenderer.invoke('ai:account-add', String(base || ''), String(label || '')),
   aiAccountRemove: (acct) => ipcRenderer.invoke('ai:account-remove', String(acct || '')),
-  // Settings → Apps: the apps the Agent may use (agent/apps.js). Only names and on/off come back, never a token
+  // the Apps page: the apps the Agent may use (agent/apps.js). Only names and on/off come back, never a token
   appsStatus: () => ipcRenderer.invoke('apps:status'),
   appsConnect: (id) => ipcRenderer.invoke('apps:connect', String(id || '')),
   appsAdd: (url, name, token) => ipcRenderer.invoke('apps:add', String(url || ''), String(name || ''), String(token || '')),
   appsToken: (id, token) => ipcRenderer.invoke('apps:token', String(id || ''), String(token || '')),
+  appsShopify: (shop, clientId, secret) => ipcRenderer.invoke('apps:shopify', String(shop || ''), String(clientId || ''), String(secret || '')),
+  appsSpotify: (clientId) => ipcRenderer.invoke('apps:spotify', String(clientId || '')),
   appsDisconnect: (id) => ipcRenderer.invoke('apps:disconnect', String(id || '')),
   appsChanges: (id, on) => ipcRenderer.invoke('apps:changes', String(id || ''), !!on),
+  appsCode: (id, on) => ipcRenderer.invoke('apps:code', String(id || ''), !!on),
   appsTest: (id) => ipcRenderer.invoke('apps:test', String(id || '')),
   // Claude Code on this computer: install it, sign in, look again, prove it works
   aiClaudeInstall: () => ipcRenderer.invoke('ai:claude-install'),
@@ -151,6 +161,8 @@ contextBridge.exposeInMainWorld('desktop', {
   // the Kitchen tab's Suggest meals (main/kitchen-ai.js): {pantry, recipes, aim} → {meals, via} or {why};
   // {pantry, follow: {meal, talk, said}} → {reply, meal|null, via}, a question or change on one idea
   kitchenIdeas: (req) => ipcRenderer.invoke('kitchen:ideas', req),
+  // Home's quick answers (main/home-ask.js): {question, tasks, history} → {text, via}, {task: true} or {why}
+  homeAsk: (req) => ipcRenderer.invoke('home:ask', req),
   // while it's asking: the name of the AI it's waiting on now (Lupa, Groq...)
   onKitchenAsking: (cb) => ipcRenderer.on('kitchen:asking', (_event, who) => cb(who)),
   // pantry photos (main/kitchen-ai.js): {mode: 'food'|'meal', image: {mime, b64}, pantry} → {items|meal, used, via} or {why}

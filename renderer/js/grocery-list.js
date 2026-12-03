@@ -102,6 +102,8 @@ function lastGroceryAsk(){
   });
   return last;
 }
+// one the timer opened (not one he asked for): Home says so when it brings the cart (home.js)
+const groceryTimerTask=function(t){ return isGroceryTask(t)&&(Array.isArray(t.history)?t.history:[]).some(function(h){ return h&&h.who==='sys'&&h.text==='2-week grocery order'; }); };
 const nextGroceryAt=function(){ const l=lastGroceryAsk(); return l?l+GROCERY_EVERY:null; };
 // desktop only (it runs the Agent), like runDueRepeats
 function runGroceryTimer(){

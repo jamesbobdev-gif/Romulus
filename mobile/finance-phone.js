@@ -266,7 +266,7 @@
       if (!key) return { ok: false, error: 'locked' };
       stillHere();
       var k = String(payee || '').slice(0, 80).trim();
-      if (!k || (kind != null && ['fixed', 'variable', 'skip', 'income'].indexOf(kind) === -1)) return { ok: false, error: 'bad kind' };
+      if (!k || (kind != null && !window.FinSync.kindOk(k, kind))) return { ok: false, error: 'bad kind' };
       var kinds = Object.assign({}, vault.kinds);
       if (kind == null) delete kinds[k]; else kinds[k] = kind;
       vault.kinds = kinds;

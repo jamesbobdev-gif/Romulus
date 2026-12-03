@@ -130,16 +130,25 @@ class HealthPlugin : Plugin() {
     /** Health Connect's settings, where he can take the permissions back. */
     @PluginMethod
     fun openSettings(call: PluginCall) {
-        try {
-            val i = if (Build.VERSION.SDK_INT >= 34) Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS")
-                .putExtra(Intent.EXTRA_PACKAGE_NAME, context.packageName)
-            else Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS")
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(i)
-            call.resolve()
-        } catch (e: Exception) {
-            call.reject("Couldn't open Health Connect's settings.")
+        // Romulus's own page first; some phones refuse that one to an ordinary app, so fall back to Health
+        // Connect's front page, then to the Play Store version's
+        val tries = ArrayList<Intent>()
+        if (Build.VERSION.SDK_INT >= 34) {
+            tries.add(Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS")
+                .putExtra(Intent.EXTRA_PACKAGE_NAME, context.packageName))
+            tries.add(Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"))
         }
+        tries.add(Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS"))
+        for (i in tries) {
+            try {
+                val a = activity
+                if (a != null) a.startActivity(i)
+                else context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                call.resolve()
+                return
+            } catch (e: Exception) { /* the next one */ }
+        }
+        call.reject("Couldn't open Health Connect's settings. Open Settings, then Health Connect, on the phone.")
     }
 
     private fun openStore() {

@@ -48,7 +48,24 @@ function linkKind(raw){
   return {url:u.href,name:host.replace(/^(www|calendar|cal)\./,'').split('.').slice(0,-1).join('.')||host,kind:'link'};
 }
 
-if(typeof module!=='undefined'&&module.exports){ module.exports={linkKind:linkKind}; }
+/* a message on Home that is a calendar link (maybe with a few words: "add my calendar <link>") → linkKind's
+   { url, name, kind }, else null. Stricter than linkKind: a page link from his class site or Outlook is a task to
+   work on, not a calendar, so only the shapes calendar apps hand out count (webcal, .ics, a feed path). */
+function homeCalLink(text){
+  const s=String(text==null?'':text).trim();
+  const m=s.match(/(?:webcals?|https?):\/\/\S+/i);
+  if(!m||s.length>400)return null;
+  if(s.replace(m[0],' ').split(/\s+/).filter(Boolean).length>8)return null;
+  const got=linkKind(m[0]);
+  if(!got||got.warn)return null;
+  if(got.kind==='google'||got.kind==='outlook'||got.kind==='icloud')return got;
+  let p=''; try{ p=new URL(got.url).pathname; }catch(e){ return null; }
+  const calShape=/^webcals?:/i.test(m[0])||/\.ics$/i.test(p)||/\/(?:ical|icalendar)(?:\/|$)/i.test(p)||
+    /\/feeds\/calendars\//i.test(p)||/\/calendar\/feed/i.test(p)||/\/webapps\/calendar\//i.test(p)||/\/learn\/api\/public\/v1\/calendars/i.test(p);
+  return calShape?got:null;
+}
+
+if(typeof module!=='undefined'&&module.exports){ module.exports={linkKind:linkKind,homeCalLink:homeCalLink}; }
 else if(typeof calApi!=='undefined'&&calApi&&document.getElementById('connectPick'))(function(){
   const PENDING_KEY='tasks.connectPending';
   const desk=!!(window.desktop&&window.desktop.calOverview);
@@ -163,6 +180,29 @@ else if(typeof calApi!=='undefined'&&calApi&&document.getElementById('connectPic
       foot:canFeeds?'Each due date becomes a to-do.':''},
     link:{title:'Other calendar',lead:'Paste the link your calendar app gives when you share or publish a calendar.',steps:[],foot:''}
   };
+  /* add a checked link (linkKind) to his calendars: a class site's feed goes with the course feeds on the computer,
+     any other link becomes a calendar account, its events on his to-do list when pull is set.
+     → {ok, msg, school} | {ok: false, error} */
+  const addLink=async function(got,kind,pull){
+    if((kind==='school'||got.kind==='school')&&canFeeds){
+      const urls=(await window.desktop.feedsGet())||[];
+      if(urls.indexOf(got.url)>=0)return {ok:false,error:'That link is already added.'};
+      const s=await window.desktop.feedsSave(urls.concat([got.url]));
+      if(!s.ok)return {ok:false,error:s.error};
+      if(window.feedsDraw)window.feedsDraw(urls.concat([got.url]));
+      const r=await importCourseFeeds();
+      if(r&&r.errors&&r.errors.length&&!r.count)return {ok:false,error:'Saved, but it couldn’t be read yet: '+r.errors[0]};
+      return {ok:true,school:true,msg:'Added. '+(r&&r.count?r.count+' upcoming due date'+(r.count>1?'s':'')+' found.':'No due dates coming up yet; new ones show up as they are posted.')};
+    }
+    if(pull)savePending({at:Date.now(),provider:'ics',before:await before(),pull:true,mail:false});
+    const r=await calApi.calAddLink(got.url,got.kind==='link'?'':got.name);
+    if(!r.ok){ savePending(null); return {ok:false,error:/already/i.test(r.error||'')?'That calendar is already added.':r.error+'. Check that you copied the whole link.'}; }
+    await afterConnect();
+    return {ok:true,msg:got.name+' calendar added.'};
+  };
+  // Home (home.js homeSend): a calendar link sent as a message is added here, its events on the to-do list
+  window.calAddFromLink=function(got){ return addLink(got,got.kind,true); };
+
   const linkStep=function(kind){
     const g=GUIDES[kind];
     box(g.title,'<p class="settings-hint">'+g.lead+'</p>'+
@@ -192,24 +232,11 @@ else if(typeof calApi!=='undefined'&&calApi&&document.getElementById('connectPic
     add.addEventListener('click',async function(){
       if(!got||got.warn)return;
       err(''); add.disabled=true; add.textContent='Checking the link…';
-      const schoolFeed=(kind==='school'||got.kind==='school')&&canFeeds;
       try{
-        if(schoolFeed){
-          const urls=(await window.desktop.feedsGet())||[];
-          if(urls.indexOf(got.url)>=0){ err('That link is already added.'); return; }
-          const s=await window.desktop.feedsSave(urls.concat([got.url]));
-          if(!s.ok){ err(s.error); return; }
-          if($('feedsText'))$('feedsText').value=urls.concat([got.url]).join('\n');
-          const r=await importCourseFeeds();
-          if(r&&r.errors&&r.errors.length&&!r.count){ err('Saved, but it couldn’t be read yet: '+r.errors[0]); return; }
-          close(); $('connectDone').textContent='Added. '+(r&&r.count?r.count+' upcoming due date'+(r.count>1?'s':'')+' found.':'No due dates coming up yet; new ones show up as they are posted.'); $('connectDone').hidden=false;
-          return;
-        }
-        if(opt('pull'))savePending({at:Date.now(),provider:'ics',before:await before(),pull:true,mail:false});
-        const r=await calApi.calAddLink(got.url,got.kind==='link'?'':got.name);
-        if(!r.ok){ savePending(null); err(/already/i.test(r.error||'')?'That calendar is already added.':r.error+'. Check that you copied the whole link.'); return; }
-        await afterConnect();
-        done(got.name+' calendar added.');
+        const r=await addLink(got,kind,opt('pull'));
+        if(!r.ok){ err(r.error); return; }
+        if(r.school){ close(); $('connectDone').textContent=r.msg; $('connectDone').hidden=false; }
+        else done(r.msg);
       }catch(e){ err('Couldn’t add it: '+e.message); }
       finally{ add.disabled=!got||!!got.warn; add.textContent='Add calendar'; }
     });

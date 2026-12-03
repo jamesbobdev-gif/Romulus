@@ -27,8 +27,9 @@ handle('sync:device-info', async () => ({
   version: require('../package.json').version
 }));
 
-// where the phone app is downloaded (the public releases repository, "publish" in package.json)
-const PHONE_APP_URL = 'https://github.com/jamesbobdev-gif/romulus-releases/releases/latest';
+// the phone app's latest download (the public releases repository, "publish" in package.json; release.yml
+// uploads the .apk under this fixed name too)
+const PHONE_APP_URL = 'https://github.com/jamesbobdev-gif/romulus-releases/releases/latest/download/Romulus.apk';
 
 /* the sync code as a QR code, for the phone to scan (Settings → Device sync). It holds the sync key, so
    it's drawn here and shown only on this screen, never sent anywhere */

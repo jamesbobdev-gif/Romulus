@@ -1,4 +1,4 @@
-/* Signing in to an app's server (Settings → Apps), the way the MCP sign-in rules lay it out:
+/* Signing in to an app's server (the Apps page), the way the MCP sign-in rules lay it out:
      1. ask the server with no sign-in: its refusal says where its sign-in lives (protected resource metadata)
      2. read that sign-in server's own description (authorization server metadata)
      3. register this app there as a client, for the local address the answer comes back to
@@ -174,4 +174,4 @@ function connect({ url, name, saved, openExternal, fetch: f = fetch, timeoutMs =
   return p;
 }
 
-module.exports = { discover, register, authorizeUrl, tokenRequest, exchange, refresh, stale, connect, metadataUrls };
+module.exports = { discover, register, authorizeUrl, tokenRequest, exchange, refresh, stale, connect, metadataUrls, listen, PAGE };

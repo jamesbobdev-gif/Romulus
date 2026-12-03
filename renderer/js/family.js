@@ -347,11 +347,8 @@ async function famRotate(p,opts){
 }
 // download, merge, upload with the usual compare-and-set: what someone else just wrote isn't lost
 async function famPushMerged(p,doc){
-  for(let attempt=0;attempt<4;attempt++){
-    const row=await syncPullRow(p);
-    const merged=famMerge(doc,row.doc&&!row.doc.moved?row.doc:{});
-    if(await syncPushCas(p,merged,row.updatedAt))return merged;
-  }
+  const r=await syncRowEdit(p,function(d){ return famMerge(doc,d&&!d.moved?d:{}); }); // the one sync loop (sync.js)
+  if(r.done)return r.doc;
   throw new Error('the group lists kept changing; try again');
 }
 function famForget(){
@@ -397,16 +394,15 @@ async function familySync(){
   else if(fam.key&&Date.now()-fam.checkedAt>30*60000)await famLoadKey(); // taken off the plan: stop showing it
   const p=familyProfile(); if(!p)return;
   const before=famCanon(fam.doc);
-  for(let attempt=0;attempt<4;attempt++){
-    const row=await syncPullRow(p);
-    // the owner moved the group to a new key: pick it up (or, if it never came, I was taken off)
-    if(row.doc&&row.doc.moved){ fam.checkedAt=0; await famLoadKey(); if(fam.key&&fam.key!==p.syncKey)syncNow(); return; }
-    const merged=famTidy(famMerge(fam.doc,row.doc));
+  let moved=false;
+  await syncRowEdit(p,function(doc){ // the one sync loop (sync.js)
+    // the owner moved the group to a new key: pick it up below (or, if it never came, I was taken off)
+    if(doc&&doc.moved){ moved=true; return null; }
+    const merged=famTidy(famMerge(fam.doc,doc));
     fam.doc=merged;
-    if(row.doc&&famStable(famMerge(row.doc,{}))===famStable(merged))break;
-    if(await syncPushCas(p,merged,row.updatedAt))break;
-    if(attempt===3)throw new Error('the family lists kept changing; will retry');
-  }
+    return doc&&famStable(famMerge(doc,{}))===famStable(merged)?null:merged;
+  },{what:'family lists'});
+  if(moved){ fam.checkedAt=0; await famLoadKey(); if(fam.key&&fam.key!==p.syncKey)syncNow(); return; }
   if(famCanon(fam.doc)!==before){ famSaveCache(); famNoticeNew(); famShowTab(); famRedraw(); }
   famKeepMine();
   famFeedGroceries();

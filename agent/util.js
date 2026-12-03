@@ -23,6 +23,9 @@ const siteOf = (u) => {
   try { return new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s).hostname.replace(/^www\./, '').toLowerCase(); } catch (e) { return ''; }
 };
 
+// a "write to this address" link and nothing more: one plain address, at most a subject (the Contact line in Settings)
+const isMailLink = (u) => /^mailto:[a-z0-9._+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+(\?subject=[a-z0-9%+ .-]{0,80})?$/i.test(String(u));
+
 const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -38,4 +41,4 @@ const parseDoc = (raw) => {
   return docParsed;
 };
 
-module.exports = { pad2, dayKey, monthKey, hostOf, siteOf, escapeRe, escapeHtml, parseDoc };
+module.exports = { pad2, dayKey, monthKey, hostOf, siteOf, isMailLink, escapeRe, escapeHtml, parseDoc };

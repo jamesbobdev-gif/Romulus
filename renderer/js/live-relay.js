@@ -9,6 +9,7 @@
 const liveRelay=(function(){
   const LEASE_MS=12000, PING_MS=4000, FRAME_GAP_MS=350, MAX_MSG=230*1024, STALE_MS=30000;
   const INPUT=['Input.dispatchMouseEvent','Input.dispatchKeyEvent','Input.insertText'];
+  let quietAt=0; // the mini PC said it was there and has stopped: when it was last heard (0: it's there, or never was)
   let info=null, infoAt=0, key=null, sock=null, joined=false, ref=0, hb=null, retry=null, tries=0, lastMsg=0;
 
   /* ── sealing ── */
@@ -32,7 +33,7 @@ const liveRelay=(function(){
     if(info&&Date.now()-infoAt<60000)return info;
     if(!window.desktop||!window.desktop.liveRelay)return null;
     let r=null; try{ r=await window.desktop.liveRelay(); }catch(e){}
-    infoAt=Date.now();
+    infoAt=Date.now(); quietAt=r&&!r.role&&r.quietAt||0;
     const changed=!r||!info||r.role!==info.role||r.topic!==info.topic||r.url!==info.url;
     info=r&&r.role?r:null;
     if(changed){
@@ -205,5 +206,6 @@ const liveRelay=(function(){
       return w;
     },
     start: function(){ send({t:'start'}); },
+    quietAt: function(){ return quietAt; },
   };
 })();

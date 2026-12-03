@@ -11,6 +11,7 @@ const { claudeExe, claudeEnv } = require('./platform');
 const claudeAuth = require('./claude-auth');
 const openrouterConnect = require('./openrouter-connect');
 const accounts = require('./ai-accounts');
+const { detectKey } = require('./ai-key-detect');
 
 let ctx = null; // { userData, readConfig, writeConfig, agentLog, scheduleAgentRun, openExternal }
 function init(c) {
@@ -73,6 +74,19 @@ handle('ai:save', (_e, change) => {
   scheduleAgentRun();
   if (ctx.aiChoicesChanged) ctx.aiChoicesChanged(); // his other computers follow
   return aiStatus();
+});
+// one box for any key: which AI it is comes from its shape (agent/ai-key-detect.js); saved there and switched on → {ok, id, name, error, status}
+handle('ai:paste-key', (_e, text) => {
+  const d = detectKey(text);
+  if (d.error) return { ok: false, error: d.error, status: aiStatus() };
+  const c = readConfig(), ai = Object.assign({}, c.ai);
+  ai[d.field] = d.key.slice(0, 300);
+  if (d.id === 'openai') ai.openaiVia = 'key';
+  ai.order = providers.settings(c).order.map((p) => ({ id: p.id, on: p.id === d.id ? true : p.on }));
+  c.ai = ai; writeConfig(c); agentLog('ai: key pasted for ' + nameOf(d.id, c));
+  scheduleAgentRun();
+  if (ctx.aiChoicesChanged) ctx.aiChoicesChanged();
+  return { ok: true, id: d.id, name: nameOf(d.id, c), status: aiStatus() };
 });
 // one more account of an AI (switched on, after that AI in the order), or one taken away with its sign-in folder
 handle('ai:account-add', (_e, base, label) => {

@@ -567,7 +567,8 @@ if(typeof document!=='undefined'){
 
 // portions: {recipe id: servings he's making this time}; findItem, findRec: what he typed in the two Find boxes
 // undo: foods he marked out, last first; going: pantry ids tapped dark, waiting a moment before they leave
-const kitchenUI={view:'meals',follow:{},editing:null,recipeFilter:'all',afterCook:null,ideasBusy:false,ideasWhy:'',ideasQuiet:false,ideaOpen:{},aim:'',portions:{},findItem:'',findRec:'',undo:[],going:{},shown:{},asking:''};
+// recForm: the new-recipe form is open (it stays shut behind "New recipe" until he wants it)
+const kitchenUI={view:'meals',follow:{},editing:null,recForm:false,recipeFilter:'all',afterCook:null,ideasBusy:false,ideasWhy:'',ideasQuiet:false,ideaOpen:{},aim:'',portions:{},findItem:'',findRec:'',undo:[],going:{},shown:{},asking:''};
 function kSave(){ persist(); renderKitchen(); }
 // while meal ideas or a follow-up are being asked: which AI it's waiting on now (main/kitchen-ai.js, a minute each)
 if(window.desktop&&window.desktop.onKitchenAsking)window.desktop.onKitchenAsking(function(who){
@@ -590,19 +591,16 @@ async function kitchenSync(){
   let changed=kAnswers(); // a meal photo's to-do he checked off, maybe on his phone (synced in just before this)
   const p=kitchenProfile(); if(!p||kitchenSyncState.unsupported)return changed;
   try{
-    for(let attempt=0;attempt<4;attempt++){
-      const row=await syncPullRow(p);
-      const r=mergeKitchenDocs(state.kitchen,row.doc);
+    await syncRowEdit(p,function(doc){ // the one sync loop (sync.js)
+      const r=mergeKitchenDocs(state.kitchen,doc);
       state.kitchen=r.merged;
       if(r.changedLocal)changed=true;
       const empty=!state.kitchen.items.length&&!state.kitchen.recipes.length;
-      if(!(r.changedRemote||(!row.doc&&!empty)))break;
-      if(!row.doc&&empty)break;
-      if(await syncPushCas(p,kitchenDoc(state.kitchen),row.updatedAt))break;
-      if(attempt===0){
-        try{ const u=await syncRpc(p,'sync_usage',{p_sync_key:await syncRowKey(p)}); if(Array.isArray(u)&&u.length===0){ kitchenSyncState.unsupported=true; break; } }catch(e){}
-      }
-    }
+      return doc?(r.changedRemote?kitchenDoc(state.kitchen):null):(empty?null:kitchenDoc(state.kitchen));
+    },{onRefused:async function(row,attempt){ // refused outright: a database without the ':kitchen' key yet
+      if(attempt!==0||!await syncRowMissing(p))return false;
+      kitchenSyncState.unsupported=true; return true;
+    }});
     kitchenSyncState.err=null;
   }catch(e){ kitchenSyncState.err=String((e&&e.message)||e); }
   if(state.activeTab==='kitchen'&&!changed)kSyncNote();
@@ -683,6 +681,9 @@ function renderKitchen(){
   if(!view.firstChild)kBuild(view); // built once, so what he's typing survives a sync landing mid-entry
   view.querySelectorAll('.kit-tab').forEach(function(b){ const on=b.dataset.v===kitchenUI.view; b.classList.toggle('on',on); b.setAttribute('aria-selected',String(on)); });
   ['meals','pantry','recipes','shop'].forEach(function(v){ $('kit-'+v).hidden=kitchenUI.view!==v; });
+  // how many are in each, beside its name
+  const counts={pantry:state.kitchen.items.length,recipes:state.kitchen.recipes.length,shop:shoppingList(state.kitchen).length};
+  view.querySelectorAll('.kit-tab-n').forEach(function(n){ const c=counts[n.parentNode.dataset.v]; n.textContent=c?String(c):''; });
   kSyncNote();
   kDrawConnect();
   if(kitchenUI.view==='meals')kDrawMeals();
@@ -694,35 +695,36 @@ function kBuild(view){
   view.innerHTML=
     '<div class="kit-tabs" role="tablist" aria-label="Kitchen">'+
       '<button type="button" class="kit-tab" data-v="meals" role="tab">Meals</button>'+
-      '<button type="button" class="kit-tab" data-v="pantry" role="tab">Pantry</button>'+
-      '<button type="button" class="kit-tab" data-v="recipes" role="tab">Recipes</button>'+
-      '<button type="button" class="kit-tab" data-v="shop" role="tab">Shopping list</button>'+
+      '<button type="button" class="kit-tab" data-v="pantry" role="tab">Pantry<span class="kit-tab-n"></span></button>'+
+      '<button type="button" class="kit-tab" data-v="recipes" role="tab">Recipes<span class="kit-tab-n"></span></button>'+
+      '<button type="button" class="kit-tab" data-v="shop" role="tab">Shopping<span class="kit-tab-n"></span></button>'+
     '</div>'+
     '<div id="kitSyncNote" class="kit-note" hidden></div>'+
     '<div id="kitConnect"></div>'+
-    '<section id="kit-meals"><div id="kitAfter"></div><div id="kitWeek"></div><div id="kitIdeas"></div><div id="kitMeals"></div></section>'+
+    '<section id="kit-meals"><div id="kitAfter"></div><div id="kitIdeas"></div><div id="kitMeals"></div><div id="kitWeek"></div></section>'+
     '<section id="kit-pantry" hidden>'+
       '<div class="kit-undo-bar" hidden><button id="kitUndo" type="button" class="ghost kit-undo" hidden>Undo</button></div>'+
-      '<div class="kit-form"><input id="kitAddItem" class="sm kit-grow" placeholder="Add food you have: 2 lb chicken, eggs, 1 bag rice" aria-label="Add food">'+
+      '<div class="kit-form kit-add"><input id="kitAddItem" class="sm kit-grow" placeholder="Add food you have: 2 lb chicken, eggs, 1 bag rice" aria-label="Add food">'+
       '<button id="kitAddItemBtn" class="btn-accent">Add</button></div>'+
       '<div id="kitPhotoFood"></div>'+
       '<input id="kitFindItem" class="sm kit-find" type="search" placeholder="Find in the pantry" aria-label="Find in the pantry" hidden>'+
       '<div id="kitPantry"></div></section>'+
     '<section id="kit-recipes" hidden>'+
-      '<div class="kit-form kit-recipe-form">'+
-        '<input id="kitRecName" class="sm kit-grow" placeholder="Recipe name" aria-label="Recipe name">'+
-        '<textarea id="kitRecIngs" class="sm" rows="5" placeholder="Ingredients, one per line:&#10;1 lb ground beef&#10;1 can kidney beans&#10;1 onion" aria-label="Ingredients"></textarea>'+
-        '<textarea id="kitRecSteps" class="sm" rows="4" placeholder="How to make it, one step per line:&#10;Brown the beef with the onion&#10;Add the beans and simmer 20 minutes" aria-label="Steps"></textarea>'+
-        '<div class="kit-form-btns"><button id="kitRecCancel" class="ghost" hidden>Cancel</button><button id="kitRecSave" class="btn-accent">Save recipe</button></div>'+
-      '</div>'+
       '<div class="kit-filter" role="radiogroup" aria-label="Which recipes">'+
         '<button type="button" class="kit-chip" data-f="all" role="radio">All</button>'+
         '<button type="button" class="kit-chip" data-f="liked" role="radio">Liked</button>'+
         '<input id="kitFindRec" class="sm kit-find" type="search" placeholder="Find a recipe or an ingredient" aria-label="Find a recipe">'+
+        '<button id="kitRecNew" type="button" class="btn-accent kit-rec-new">New recipe</button>'+
+      '</div>'+
+      '<div id="kitRecForm" class="kit-form kit-recipe-form" hidden>'+
+        '<input id="kitRecName" class="sm kit-grow" placeholder="Recipe name" aria-label="Recipe name">'+
+        '<textarea id="kitRecIngs" class="sm" rows="5" placeholder="Ingredients, one per line:&#10;1 lb ground beef&#10;1 can kidney beans&#10;1 onion" aria-label="Ingredients"></textarea>'+
+        '<textarea id="kitRecSteps" class="sm" rows="4" placeholder="How to make it, one step per line:&#10;Brown the beef with the onion&#10;Add the beans and simmer 20 minutes" aria-label="Steps"></textarea>'+
+        '<div class="kit-form-btns"><button id="kitRecCancel" class="ghost">Cancel</button><button id="kitRecSave" class="btn-accent">Save recipe</button></div>'+
       '</div>'+
       '<div id="kitRecipes"></div></section>'+
     '<section id="kit-shop" hidden>'+
-      '<div class="kit-form"><input id="kitAddShop" class="sm kit-grow" placeholder="Add to the list: milk, 2 lb apples, paper towels" aria-label="Add to the shopping list">'+
+      '<div class="kit-form kit-add"><input id="kitAddShop" class="sm kit-grow" placeholder="Add to the list: milk, 2 lb apples, paper towels" aria-label="Add to the shopping list">'+
       '<button id="kitAddShopBtn" class="btn-accent">Add</button><span id="kitPhotoShop"></span></div>'+
       '<div id="kitShop"></div></section>';
   view.querySelectorAll('.kit-tab').forEach(function(b){ b.addEventListener('click',function(){ kitchenUI.view=b.dataset.v; renderKitchen(); }); });
@@ -758,6 +760,7 @@ function kBuild(view){
   $('kitFindRec').addEventListener('input',function(){ kitchenUI.findRec=$('kitFindRec').value; kDrawRecipes(); });
   $('kitRecSave').addEventListener('click',kSaveRecipe);
   $('kitRecCancel').addEventListener('click',function(){ kEditRecipe(null); });
+  $('kitRecNew').addEventListener('click',function(){ kEditRecipe(null); kitchenUI.recForm=true; $('kitRecForm').hidden=false; $('kitRecNew').hidden=true; $('kitRecName').focus(); });
   $('kitRecName').addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); $('kitRecIngs').focus(); } });
 }
 /* The first time he opens Kitchen: what to connect so it fills itself in (an AI, a grocery store through the
@@ -857,28 +860,49 @@ function kPortionBox(r){
   l.appendChild(i);
   return l;
 }
-/* "Show recipe": the whole recipe (ingredients for the servings picked, and the steps) opens under the card,
-   so he can read it without leaving Meals. Which ones are open is kept in kitchenUI.shown across redraws. */
-function kRecipeDrop(r,btns,card){
+/* A section of the tab: a card with a title (and a few words beside it) → the card, to put rows in */
+function kBox(parent,title,aside){
+  const box=el('div','kit-box');
+  if(title){ const h=el('div','kit-box-head'); h.appendChild(el('h3',null,title)); if(aside)h.appendChild(el('span','kit-box-aside',aside)); box.appendChild(h); }
+  parent.appendChild(box);
+  return box;
+}
+/* One recipe as a row: its name and one line under it, with "Made it" beside it when he can make it now. A tap on
+   the name opens the rest under it: the ingredients for the meals picked, the steps, and the smaller buttons.
+   Which ones are open is kept in kitchenUI.shown across redraws. more(btns): extra buttons for the open row */
+function kRecipeItem(r,sub,canMake,more){
   const open=!!kitchenUI.shown[r.id];
-  const b=el('button','kit-plan kit-show'+(open?' on':''),open?'Hide recipe':'Show recipe');
-  b.setAttribute('aria-expanded',String(open));
-  btns.appendChild(b);
-  const panel=el('div','kit-drop'); panel.hidden=!open;
+  const item=el('div','kit-item'+(open?' open':''));
+  const row=el('div','kit-item-row');
+  const head=el('button','kit-item-head'); head.type='button'; head.setAttribute('aria-expanded',String(open));
+  const name=el('span','kit-item-name',r.name);
+  if(r.liked)name.appendChild(el('span','kit-tag','Liked'));
+  if(r.planned)name.appendChild(el('span','kit-tag plan','Planned'));
+  head.appendChild(name);
+  if(sub)head.appendChild(el('span','kit-item-sub',sub));
+  row.appendChild(head);
+  if(canMake)row.appendChild(kMadeBtn(r));
+  item.appendChild(row);
+  const panel=el('div','kit-item-more'); panel.hidden=!open;
   const ings=kScale(r.ingredients,kPortion(r)/(r.servings||1));
   panel.appendChild(el('div','kit-k','Ingredients'+(kPortion(r)>1?' for '+kMeals(kPortion(r)):'')));
-  const ul=document.createElement('ul'); ul.className='kit-drop-ings';
-  ings.forEach(function(i){ ul.appendChild(el('li','',fmtIngredient(i))); });
-  panel.appendChild(ul);
+  if(ings.length){ const ul=document.createElement('ul'); ul.className='kit-drop-ings'; ings.forEach(function(i){ ul.appendChild(el('li','',fmtIngredient(i))); }); panel.appendChild(ul); }
+  else panel.appendChild(el('div','kit-card-meta','None yet.'));
   panel.appendChild(el('div','kit-k','Steps'));
   if(r.steps&&r.steps.length){ const ol=document.createElement('ol'); ol.className='kit-idea-steps'; r.steps.forEach(function(st){ ol.appendChild(el('li','',st)); }); panel.appendChild(ol); }
   else panel.appendChild(el('div','kit-card-meta','No steps yet.'));
-  card.appendChild(panel);
-  b.addEventListener('click',function(){
+  const btns=el('div','kit-card-btns');
+  btns.appendChild(kPlanBtn(r)); btns.appendChild(kLikeBtn(r));
+  if(more)more(btns);
+  btns.appendChild(kPortionBox(r));
+  panel.appendChild(btns);
+  item.appendChild(panel);
+  head.addEventListener('click',function(){
     const now=panel.hidden;
-    panel.hidden=!now; b.textContent=now?'Hide recipe':'Show recipe'; b.classList.toggle('on',now); b.setAttribute('aria-expanded',String(now));
+    panel.hidden=!now; item.classList.toggle('open',now); head.setAttribute('aria-expanded',String(now));
     if(now)kitchenUI.shown[r.id]=true; else delete kitchenUI.shown[r.id];
   });
+  return item;
 }
 function kMadeBtn(r){
   const b=el('button','btn-accent','Made it');
@@ -946,20 +970,15 @@ function kDrawMeals(){
   if(!state.kitchen.recipes.length){ box.appendChild(kEmpty('No recipes yet. Add meals under Recipes and food under Pantry.')); return; }
   const all=suggestMeals(state.kitchen,kitchenUI.portions);
   const now=all.filter(function(s){ return !s.missing.length; }), close=all.filter(function(s){ return s.missing.length&&s.missing.length<=3; });
-  const sec=function(title,list,empty){
-    box.appendChild(el('div','kit-k kit-sec',title));
-    if(!list.length){ box.appendChild(kEmpty(empty)); return; }
+  const sec=function(title,list){
+    const card=kBox(box,title,String(list.length));
     list.forEach(function(s){
-      const r=s.recipe, card=el('div','kit-card');
-      const top=el('div','kit-card-top'); top.appendChild(el('span','kit-card-name',r.name)); top.appendChild(kLikeBtn(r)); card.appendChild(top);
-      card.appendChild(el('div','kit-card-sub',s.missing.length?'Need: '+s.missing.map(function(m){ return (m.need!=null?kFmtQty(m.need,m.unit)+' ':'')+m.name; }).join(', '):kLastMade(r)));
-      const btns=el('div','kit-card-btns'); if(!s.missing.length)btns.appendChild(kMadeBtn(r)); btns.appendChild(kPlanBtn(r)); btns.appendChild(kPortionBox(r)); card.appendChild(btns);
-      kRecipeDrop(r,btns,card);
-      box.appendChild(card);
+      card.appendChild(kRecipeItem(s.recipe,s.missing.length?'Need '+s.missing.map(function(m){ return (m.need!=null?kFmtQty(m.need,m.unit)+' ':'')+m.name; }).join(', '):kLastMade(s.recipe),!s.missing.length));
     });
   };
-  if(now.length)sec('You can make now',now,'');
-  if(close.length)sec('A few things short',close,'');
+  if(now.length)sec('Ready to make',now);
+  if(close.length)sec('A few things short',close);
+  if(!now.length&&!close.length)box.appendChild(kEmpty('Your recipes need more than you have. Plan one and its food goes on the shopping list.'));
 }
 /* ── Ideas from your pantry: his AIs suggest meals from what he has (main/kitchen-ai.js, agent/meal-ideas.js).
    The last ideas are kept in state.kitchen.ideas, so they're there after a restart and on his other devices.
@@ -1119,19 +1138,24 @@ function kDrawIdeas(){
   if(kitchenUI.ideasWhy)box.appendChild(kEmpty(kitchenUI.ideasWhy));
   const fit=ideas?ideas.meals.filter(function(m){ return kIdeaShown(state.kitchen.items,m); }):[]; // the pantry may have changed since
   if(ideas&&!fit.length)box.appendChild(kEmpty('None fit your pantry now. Ask for new ideas.'));
+  const list=fit.length?kBox(box,'Ideas from your pantry',ideas&&ideas.at?kIdeasAgo(ideas.at):''):null;
   fit.forEach(function(m){
     const ings=m.ingredients.map(parseIngredient).filter(Boolean);
     const missing=ings.filter(function(i){ return !ingredientStatus(state.kitchen.items,i).have; });
-    // shut, a card is its name (and what's missing); a tap opens the rest
-    const card=el('div','kit-card'), key=m.name.toLowerCase();
-    const top=el('button','kit-card-top kit-idea-top'); top.type='button'; top.appendChild(el('span','kit-card-name',m.name));
-    if(!missing.length){ const ok=el('span','kit-have-all'); ok.title='You have everything for this'; ok.setAttribute('role','img'); ok.setAttribute('aria-label','You have everything for this'); top.appendChild(ok); }
-    card.appendChild(top);
-    if(missing.length)card.appendChild(el('div','kit-card-sub','Need: '+missing.map(function(i){ return i.name; }).join(', ')));
-    const more=el('div','kit-idea-more'); more.hidden=!kitchenUI.ideaOpen[key]; top.setAttribute('aria-expanded',String(!more.hidden));
-    top.addEventListener('click',function(){ more.hidden=!more.hidden; kitchenUI.ideaOpen[key]=!more.hidden; top.setAttribute('aria-expanded',String(!more.hidden)); });
-    if(m.why)more.appendChild(el('div','kit-card-sub',m.why));
-    more.appendChild(el('div','kit-card-sub',m.ingredients.join(', ')));
+    // shut, a row is its name (and what's missing); a tap opens the rest
+    const key=m.name.toLowerCase(), card=el('div','kit-item'+(kitchenUI.ideaOpen[key]?' open':''));
+    const top=el('button','kit-item-head'); top.type='button';
+    const nm=el('span','kit-item-name',m.name);
+    if(!missing.length){ const ok=el('span','kit-have-all'); ok.title='You have everything for this'; ok.setAttribute('role','img'); ok.setAttribute('aria-label','You have everything for this'); nm.appendChild(ok); }
+    top.appendChild(nm);
+    top.appendChild(el('span','kit-item-sub',missing.length?'Need '+missing.map(function(i){ return i.name; }).join(', '):(m.why||'You have everything')));
+    const row=el('div','kit-item-row'); row.appendChild(top); card.appendChild(row);
+    const more=el('div','kit-item-more'); more.hidden=!kitchenUI.ideaOpen[key]; top.setAttribute('aria-expanded',String(!more.hidden));
+    top.addEventListener('click',function(){ more.hidden=!more.hidden; kitchenUI.ideaOpen[key]=!more.hidden; card.classList.toggle('open',!more.hidden); top.setAttribute('aria-expanded',String(!more.hidden)); });
+    if(m.why&&missing.length)more.appendChild(el('div','kit-card-sub',m.why));
+    more.appendChild(el('div','kit-k','Ingredients'));
+    const ul=document.createElement('ul'); ul.className='kit-drop-ings'; m.ingredients.forEach(function(x){ ul.appendChild(el('li','',x)); }); more.appendChild(ul);
+    if(m.steps.length)more.appendChild(el('div','kit-k','Steps'));
     if(m.steps.length){ const ol=document.createElement('ol'); ol.className='kit-idea-steps'; m.steps.forEach(function(st){ ol.appendChild(el('li','',st)); }); more.appendChild(ol); }
     card.appendChild(more);
     kDrawFollow(m,more,kIdeasLocal()||kIdeasRemote());
@@ -1146,7 +1170,7 @@ function kDrawIdeas(){
       kSave(); voiceToast(m.name+' saved to your recipes');
     });
     btns.appendChild(save); more.appendChild(btns);
-    box.appendChild(card);
+    list.appendChild(card);
   });
 }
 // ran out: off the pantry and onto the grocery list, remembered so Undo (top right of the pantry) can put both back
@@ -1299,7 +1323,8 @@ function kEditRecipe(r){
   kitchenUI.editing=r?r.id:null;
   $('kitRecName').value=r?r.name:''; $('kitRecIngs').value=r?r.ingredients.map(fmtIngredient).join('\n'):'';
   $('kitRecSteps').value=r&&r.steps?r.steps.join('\n'):'';
-  $('kitRecSave').textContent=r?'Save changes':'Save recipe'; $('kitRecCancel').hidden=!r;
+  $('kitRecSave').textContent=r?'Save changes':'Save recipe';
+  kitchenUI.recForm=!!r; $('kitRecForm').hidden=!r; $('kitRecNew').hidden=!!r; // shut again after a save or Cancel
   if(r){ $('kitRecName').focus(); $('kitRecName').scrollIntoView({block:'nearest'}); }
 }
 function kSaveRecipe(){
@@ -1333,24 +1358,19 @@ function kDrawRecipes(){
   const list=state.kitchen.recipes.filter(function(r){ return kitchenUI.recipeFilter!=='liked'||r.liked; })
     .filter(function(r){ return !find||kMatch(r.name+' '+r.ingredients.map(function(i){ return i.name; }).join(' '),find); })
     .sort(function(a,b){ return (b.liked-a.liked)||a.name.localeCompare(b.name); });
-  if(!list.length){ box.appendChild(kEmpty(find?'No recipe matches that.':kitchenUI.recipeFilter==='liked'?'No liked recipes yet.':'No recipes yet. Add one above.')); return; }
+  if(!list.length){ box.appendChild(kEmpty(find?'No recipe matches that.':kitchenUI.recipeFilter==='liked'?'No liked recipes yet.':'No recipes yet. Add one with New recipe, or save a meal idea.')); return; }
+  const card=kBox(box,null);
   list.forEach(function(r){
-    const card=el('div','kit-card');
-    const top=el('div','kit-card-top'); top.appendChild(el('span','kit-card-name',r.name)); top.appendChild(kLikeBtn(r)); card.appendChild(top);
-    card.appendChild(el('div','kit-card-sub',r.ingredients.map(fmtIngredient).join(', ')||'No ingredients yet'));
-    const meta=[r.servings?'makes '+kMeals(r.servings):'',r.made.length?kLastMade(r):''].filter(Boolean).join(' · ');
-    if(meta)card.appendChild(el('div','kit-card-meta',meta));
-    const btns=el('div','kit-card-btns'); btns.appendChild(kPlanBtn(r));
-    card.appendChild(btns);
-    kRecipeDrop(r,btns,card); // Show recipe: ingredients and steps open under the card
-    const ed=iconBtn(I.pen,'Edit '+r.name); ed.addEventListener('click',function(){ kEditRecipe(r); }); btns.appendChild(ed);
-    const del=iconBtn(I.x,'Delete '+r.name); del.addEventListener('click',function(){
-      if(!confirm('Delete the recipe "'+r.name+'"?'))return;
-      state.kitchen.recipes=state.kitchen.recipes.filter(function(x){ return x.id!==r.id; }); kTomb(r.id);
-      if(kitchenUI.editing===r.id)kEditRecipe(null);
-      kSave(); });
-    btns.appendChild(del);
-    box.appendChild(card);
+    const sub=[r.ingredients.map(function(i){ return i.name; }).join(', ')||'No ingredients yet',r.made.length?kLastMade(r):''].filter(Boolean).join(' · ');
+    card.appendChild(kRecipeItem(r,sub,false,function(btns){
+      const ed=el('button','kit-plan','Edit'); ed.type='button'; ed.addEventListener('click',function(){ kEditRecipe(r); }); btns.appendChild(ed);
+      const del=el('button','kit-plan kit-del','Delete'); del.type='button'; del.addEventListener('click',function(){
+        if(!confirm('Delete the recipe "'+r.name+'"?'))return;
+        state.kitchen.recipes=state.kitchen.recipes.filter(function(x){ return x.id!==r.id; }); kTomb(r.id);
+        if(kitchenUI.editing===r.id)kEditRecipe(null);
+        kSave(); });
+      btns.appendChild(del);
+    }));
   });
 }
 function kDrawShop(){
@@ -1399,8 +1419,8 @@ function kDrawShop(){
   }
   // nothing extra to buy and the next grocery order is right above: no empty To buy section under it
   if(!list.length&&order)return;
-  box.appendChild(el('div','kit-k kit-sec','To buy'));
-  if(!list.length){ box.appendChild(kEmpty(plan.length?'You have everything these meals need.':'Nothing yet.')); return; }
+  if(!list.length){ box.appendChild(el('div','kit-k kit-sec','To buy')); box.appendChild(kEmpty(plan.length?'You have everything these meals need.':'Nothing yet.')); return; }
+  const rows=kBox(box,'To buy',String(list.length));
   list.forEach(function(e){
     const row=el('div','kit-row');
     row.appendChild(el('span','kit-row-qty',e.qty!=null?kFmtQty(e.qty,e.unit):''));
@@ -1415,7 +1435,7 @@ function kDrawShop(){
       if(how==='pantry')voiceToast(e.name.charAt(0).toUpperCase()+e.name.slice(1)+' is in your Pantry now, so it’s off the list');
     });
     row.appendChild(x);
-    box.appendChild(row);
+    rows.appendChild(row);
   });
   const btns=el('div','kit-card-btns kit-shop-btns');
   const g=el('button','btn-accent','Add to grocery order');

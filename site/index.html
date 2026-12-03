@@ -5,20 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Romulus: open-source to-do list with an AI agent (Windows, Mac, Linux, Android)</title>
 <meta name="description" content="Romulus is a free, open-source to-do list with an AI agent in it. Hand it a task and it does it, and asks before anything final. Any AI, or your own model. Windows, macOS, Linux and Android.">
-<link rel="canonical" href="https://jamesbobdev-gif.github.io/Romulus/">
+<link rel="canonical" href="https://getromulus.app/">
 <meta property="og:site_name" content="Romulus">
 <meta property="og:title" content="Romulus: a to-do list with an agent in it">
 <meta property="og:description" content="Open source, bring your own model, and nothing final happens without your yes.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://jamesbobdev-gif.github.io/Romulus/img/card.png">
+<meta property="og:image" content="https://getromulus.app/img/card.png">
 <meta property="og:image:width" content="1024">
 <meta property="og:image:height" content="500">
 <meta property="og:image:alt" content="Romulus: your tasks, and an agent that does the errands. With your yes.">
-<meta property="og:url" content="https://jamesbobdev-gif.github.io/Romulus/">
+<meta property="og:url" content="https://getromulus.app/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Romulus: a to-do list with an agent in it">
 <meta name="twitter:description" content="Open source, bring your own model, and nothing final happens without your yes.">
-<meta name="twitter:image" content="https://jamesbobdev-gif.github.io/Romulus/img/card.png">
+<meta name="twitter:image" content="https://getromulus.app/img/card.png">
 <link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt">
 <script type="application/ld+json">
 {
@@ -26,14 +26,25 @@
  "@graph": [
   {
    "@type": "SoftwareApplication",
-   "@id": "https://jamesbobdev-gif.github.io/Romulus/#app",
+   "@id": "https://getromulus.app/#app",
    "name": "Romulus",
    "description": "Romulus is a free, open-source to-do list app with an AI agent built in, for Windows, macOS, Linux and Android. You write a task the way you would tell a person and hand it to the Agent. It searches, fills forms, compares prices and builds the cart, and checks in only when it needs a decision.",
-   "url": "https://jamesbobdev-gif.github.io/Romulus/",
-   "image": "https://jamesbobdev-gif.github.io/Romulus/img/card.png",
+   "url": "https://getromulus.app/",
+   "image": "https://getromulus.app/img/card.png",
    "screenshot": [
-    "https://jamesbobdev-gif.github.io/Romulus/img/human.png",
-    "https://jamesbobdev-gif.github.io/Romulus/img/agent.png"
+    {"@type": "ImageObject", "url": "https://getromulus.app/img/home.png", "caption": "Romulus, Home tab: a to-do sent as a message, and the grocery order Romulus built with a picture of each item, waiting for a yes"},
+    {"@type": "ImageObject", "url": "https://getromulus.app/img/human.png", "caption": "Romulus, To do tab: a list of to-dos with due dates, times, tags and a weekly repeat"},
+    {"@type": "ImageObject", "url": "https://getromulus.app/img/agent.png", "caption": "Romulus, Agent tab: tasks waiting, working and needing an answer, one opened to the Agent's question about which Denver flight to book"},
+    {"@type": "ImageObject", "url": "https://getromulus.app/img/kitchen.png", "caption": "Romulus, Kitchen tab: the pantry, grouped into fridge and cupboard, with a picture of each food from the grocery order that bought it and how much is left"},
+    {"@type": "ImageObject", "url": "https://getromulus.app/img/finance.png", "caption": "Romulus, Finance tab: spending this month against last month, bills coming up, recent transactions and account balances (made-up bank data)"},
+    {"@type": "ImageObject", "url": "https://getromulus.app/img/health.png", "caption": "Romulus, Health tab: today's steps, exercise and sleep from the phone's health data, the week's exercise ring, and goals such as \"Walk 8,000 steps\" ticked off from those numbers"},
+    {"@type": "ImageObject", "url": "https://getromulus.app/img/notes.png", "caption": "Romulus, Notes tab: a board of note cards in colored groups (gift ideas, a trip, the apartment), one pinned"},
+    {"@type": "ImageObject", "url": "https://getromulus.app/img/calendar.png", "caption": "Romulus, Calendar tab: a week of events from two connected calendars (classes, shifts, a dentist appointment), with the to-dos due each day beside them"},
+    {"@type": "ImageObject", "url": "https://getromulus.app/img/hours.png", "caption": "Romulus, Hours tab: the week's total of school and work hours, a bar per day, hours still to turn in, and each day's entries"},
+    {"@type": "ImageObject", "url": "https://getromulus.app/img/school.png", "caption": "Romulus, School tab: assignments with their class as the tag and the due date, one with subtasks half done"},
+    {"@type": "ImageObject", "url": "https://getromulus.app/img/work.png", "caption": "Romulus, Work tab: the second list, for work to-dos, with due dates and tags"},
+    {"@type": "ImageObject", "url": "https://getromulus.app/img/group.png", "caption": "Romulus, Group tab: lists shared with up to four other people (groceries, the house) showing who added each line, a box to send someone a to-do, and the to-dos sent and whether they were taken"},
+    {"@type": "ImageObject", "url": "https://getromulus.app/img/demo.gif", "caption": "Romulus walkthrough: a to-do on Home, the 2-week grocery order with its cart and the yes, instant calendar and pantry answers, then the Calendar, Kitchen and Finance tabs"}
    ],
    "applicationCategory": "ProductivityApplication",
    "applicationSubCategory": "To-do list, AI agent",
@@ -49,9 +60,12 @@
    "featureList": [
     "AI agent that does tasks from plain-language requests",
     "Home: message Romulus as a conversation, by typing or by voice",
+    "Message Romulus from Telegram, Discord, Slack, WhatsApp or iMessage and get the answer there",
+    "The Agent uses apps you connect: Notion, Todoist, Zapier and dozens more",
+    "Command bar (Ctrl+K) to find a tab, task or note, or add a new one",
     "Asks before buying, sending, submitting, booking or deleting",
     "Works with Claude, ChatGPT, Gemini, OpenRouter, Grok, Groq or a local model through Ollama",
-    "Learns which AI does each kind of task best",
+    "Picks which AI does each task by fixed rules you can read",
     "Your own model on a second computer serves every device",
     "Research split so no single cloud AI sees the whole question",
     "Screen helper: ask about anything on your screen, and let it click for you",
@@ -75,7 +89,7 @@
   },
   {
    "@type": "FAQPage",
-   "@id": "https://jamesbobdev-gif.github.io/Romulus/#faq",
+   "@id": "https://getromulus.app/#faq",
    "mainEntity": [
     {
      "@type": "Question",
@@ -127,29 +141,29 @@
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* Layout: one narrow column (72ch) like the app window itself, with a wider hero for the screenshots.
-   The tokens are the app's own (renderer/styles.css, light and dark: ink on parchment, one Roman purple). */
+   The tokens are the app's own (renderer/styles.css, light and dark: ink on near-white, one blue). */
 :root{
-  --bg:#F5F1E8;--surface:#FCFAF5;--ink:#1B1814;--muted:#6E665A;--faint:#9C9382;
-  --hairline:#E3DBCB;--chip:#ECE5D7;--accent:#5C2D4E;--accent-dim:#4A2340;--accent-ink:#FFFFFF;
-  --accent-soft:#EEE3E8;--good:#1F7A3E;--good-bg:#E6EFE0;--late:#B8382A;--late-bg:#F7E6DF;
-  --shadow:0 1px 2px rgba(27,24,20,.06),0 12px 32px -16px rgba(27,24,20,.18);
+  --bg:#FBFBFA;--surface:#FFFFFF;--ink:#161616;--muted:#55554F;--faint:#6B6B65;
+  --hairline:#E9E9E5;--chip:#F1F1EE;--accent:#2742C8;--accent-dim:#1F36AC;--accent-ink:#FFFFFF;
+  --accent-soft:#E9ECFA;--good:#1F7A3E;--good-bg:#E6F2EA;--late:#C03B2B;--late-bg:#FAEBE8;
+  --shadow:0 1px 2px rgba(22,22,22,.06),0 12px 32px -16px rgba(22,22,22,.18);
   --display:'Schibsted Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
   --mono:'Spline Sans Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --bg:#151311;--surface:#1D1A17;--ink:#ECE5D6;--muted:#A69D8C;--faint:#7A7264;
-    --hairline:#312C26;--chip:#28231F;--accent:#9C6B8A;--accent-dim:#8A5C79;--accent-ink:#FFFFFF;
-    --accent-soft:#2F242B;--good:#7CD69A;--good-bg:#1D2E24;--late:#FF8B7B;--late-bg:#3A201C;
+    --bg:#15161A;--surface:#1E1F24;--ink:#E8E8EA;--muted:#C4C4CB;--faint:#A0A0A9;
+    --hairline:#2F3037;--chip:#282930;--accent:#6E86F5;--accent-dim:#5A72E6;--accent-ink:#0B1030;
+    --accent-soft:#252B45;--good:#7BD69E;--good-bg:#173222;--late:#FF8B7B;--late-bg:#3A201C;
     --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -16px rgba(0,0,0,.7);
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#151311;--surface:#1D1A17;--ink:#ECE5D6;--muted:#A69D8C;--faint:#7A7264;
-  --hairline:#312C26;--chip:#28231F;--accent:#9C6B8A;--accent-dim:#8A5C79;--accent-ink:#FFFFFF;
-  --accent-soft:#2F242B;--good:#7CD69A;--good-bg:#1D2E24;--late:#FF8B7B;--late-bg:#3A201C;
+  --bg:#15161A;--surface:#1E1F24;--ink:#E8E8EA;--muted:#C4C4CB;--faint:#A0A0A9;
+  --hairline:#2F3037;--chip:#282930;--accent:#6E86F5;--accent-dim:#5A72E6;--accent-ink:#0B1030;
+  --accent-soft:#252B45;--good:#7BD69E;--good-bg:#173222;--late:#FF8B7B;--late-bg:#3A201C;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -16px rgba(0,0,0,.7);
   color-scheme:dark;
 }
@@ -162,15 +176,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--display);f
 img{max-width:100%;height:auto;display:block}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline;text-underline-offset:3px}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 h1,h2,h3{text-wrap:balance;margin:0;line-height:1.1;font-weight:700;letter-spacing:-.02em}
 p{margin:0}
 .mono{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
-code,kbd{font-family:var(--mono);font-size:.88em;background:var(--chip);border:1px solid var(--hairline);border-radius:4px;padding:1px 5px;white-space:nowrap}
+code,kbd{font-family:var(--mono);font-size:.88em;background:var(--chip);border:1px solid var(--hairline);border-radius:999px;padding:1px 7px;white-space:nowrap}
 .wrap{max-width:72ch;margin:0 auto}
 .wide{max-width:1040px;margin:0 auto}
 section{padding-block:56px}
-section+section{border-top:1px solid var(--hairline)}
 .eyebrow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:18px}
 .lede{font-size:19px;color:var(--muted);max-width:60ch}
 h2{font-size:30px;margin-bottom:10px}
@@ -178,20 +191,23 @@ h3{font-size:17px;letter-spacing:-.01em}
 .sub{color:var(--muted);max-width:60ch;margin-bottom:28px}
 
 /* top bar */
-.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:18px;max-width:1040px;margin:0 auto;border-bottom:3px double var(--faint)}
+/* the links sit in one rounded bar, like the app's tabs; the bar stays at the top as the page scrolls */
+.bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:14px;max-width:1040px;margin:0 auto;background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-family:'Cinzel',Georgia,serif;font-weight:600;font-size:17px;letter-spacing:.14em;text-transform:uppercase}
 .brand img{width:28px;height:28px;border-radius:7px}
 .brand:hover{text-decoration:none}
-.nav{display:flex;gap:4px 22px;flex-wrap:wrap;justify-content:flex-end}
-.nav a{color:var(--muted);font-size:14px;font-weight:500}
-.nav a:hover{color:var(--ink);text-decoration:none}
+.nav{display:flex;gap:2px;padding:4px;min-width:0;border:1px solid var(--hairline);border-radius:999px;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.08);overflow-x:auto;scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.nav a{flex:none;padding:7px 13px;border:1px solid transparent;border-radius:999px;color:var(--muted);font-size:13px;font-weight:600;white-space:nowrap;transition:background .15s,color .15s}
+.nav a:hover{color:var(--ink);background:var(--chip);border-color:var(--faint);text-decoration:none}
+@media (max-width:640px){.bar{flex-wrap:wrap;gap:10px}.nav{width:100%}.nav a{padding:7px 11px}}
 
 /* hero */
 .hero{padding-block:40px 64px}
 .hero h1{font-size:clamp(38px,6.4vw,66px);font-weight:800;letter-spacing:-.035em;max-width:16ch}
 .hero .lede{margin-top:20px}
 .cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:30px}
-.btn{display:inline-flex;align-items:center;gap:10px;border-radius:10px;padding:13px 20px;font-weight:600;font-size:15px;line-height:1;border:1px solid transparent;cursor:pointer;font-family:inherit;transition:transform .12s ease,background .12s ease}
+.btn{display:inline-flex;align-items:center;gap:10px;border-radius:999px;padding:13px 20px;font-weight:600;font-size:15px;line-height:1;border:1px solid transparent;cursor:pointer;font-family:inherit;transition:transform .12s ease,background .12s ease}
 .btn:hover{text-decoration:none;transform:translateY(-1px)}
 .btn:active{transform:translateY(0)}
 .btn-primary{background:var(--accent);color:var(--accent-ink)}
@@ -204,32 +220,36 @@ h3{font-size:17px;letter-spacing:-.01em}
 .others a{font-weight:500}
 .others .sep{color:var(--faint)}
 
-.shot.demo{max-width:680px;margin:56px auto 0}
-.shot{background:var(--surface);border:1px solid var(--hairline);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
-.shot figcaption{padding:10px 14px;border-top:1px solid var(--hairline);display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:13px;color:var(--muted)}
+.shot.demo{max-width:1040px;margin:56px auto 0}
+.shot.demo video{display:block;width:100%;height:auto}
+@media (min-width:641px){.shot.demo{max-width:min(1040px,calc((100vh - 120px) * 1280 / 800))}}
+@media (max-width:640px){.shot.demo{max-width:calc((100vh - 100px) / 2);max-width:calc((100svh - 100px) / 2)}}
+.shot{background:var(--surface);border:1px solid var(--hairline);border-radius:20px;box-shadow:var(--shadow);overflow:hidden}
+.shot figcaption{padding:11px 18px;border-top:1px solid var(--hairline);display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:13px;color:var(--muted)}
 .shot figcaption b{color:var(--ink);font-weight:600}
 .demo-note{font-size:12px;color:var(--faint);margin-top:12px;text-align:center}
 
 /* the rule: a mock Agent card */
 .rule{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:36px;align-items:center}
 @media (max-width:760px){.rule{grid-template-columns:1fr}}
-.card{background:var(--surface);border:1px solid var(--hairline);border-radius:14px;box-shadow:var(--shadow);padding:18px 20px}
-.card .task{font-weight:600;font-size:16px;display:flex;gap:10px;align-items:flex-start}
-.card .task .st{flex:none;margin-top:3px;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;padding:3px 8px;border-radius:999px;background:var(--late-bg);color:var(--late)}
-.card .q{margin-top:14px;padding:12px 14px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0;font-size:15px}
-.card .q b{font-weight:600}
-.card .who{margin-bottom:6px}
-.card .reply{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
-.card .reply span{border:1px solid var(--hairline);background:var(--chip);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:500}
-.card .reply .yes{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-.card .held{margin-top:14px;font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center}
-.card .held i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--late);flex:none}
+/* the rule: a mock conversation on Home, your message and the Agent's question */
+.chat{display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--hairline);border-radius:24px;box-shadow:var(--shadow);padding:18px}
+.chat .me{align-self:flex-end;max-width:85%;background:var(--ink);color:var(--bg);border-radius:18px 18px 6px 18px;padding:9px 15px;font-size:15px;line-height:1.4}
+.chat .from{align-self:flex-start;max-width:90%;background:var(--chip);border-radius:18px 18px 18px 6px;padding:10px 15px;font-size:15px;line-height:1.5}
+.chat .from b{font-weight:600}
+.chat .st{display:inline-block;margin:0 0 4px;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:999px;background:var(--late-bg);color:var(--late)}
+.chat .reply{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.chat .reply span{border:1px solid var(--hairline);background:var(--surface);border-radius:999px;padding:7px 15px;font-size:14px;font-weight:600}
+.chat .reply .yes{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chat .held{margin-top:4px;font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.chat .held i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--late);flex:none}
 
 /* what only Romulus does */
-.novel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--hairline);border:1px solid var(--hairline);border-radius:14px;overflow:hidden}
+.novel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 @media (max-width:860px){.novel{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.novel{grid-template-columns:1fr}}
-.novel div{background:var(--surface);padding:20px 22px}
+@media (min-width:561px) and (max-width:860px){.novel div:last-child:nth-child(odd){grid-column:span 2}}
+.novel div{background:var(--surface);border:1px solid var(--hairline);border-radius:18px;padding:18px 20px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .novel h3{margin-bottom:6px}
 .novel p{color:var(--muted);font-size:14.5px;line-height:1.5}
 .novel kbd{font-size:.82em}
@@ -237,7 +257,7 @@ h3{font-size:17px;letter-spacing:-.01em}
 /* downloads */
 .dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 @media (max-width:640px){.dl{grid-template-columns:1fr}}
-.dl a{display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--hairline);border-radius:12px;padding:16px 18px;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.03);transition:border-color .12s ease,transform .12s ease}
+.dl a{display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--hairline);border-radius:18px;padding:18px 20px;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.04);transition:border-color .12s ease,transform .12s ease}
 .dl a:hover{text-decoration:none;border-color:var(--accent);transform:translateY(-1px)}
 .dl a.here{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .dl .os{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px}
@@ -250,7 +270,7 @@ h3{font-size:17px;letter-spacing:-.01em}
 
 /* plans: free first and plainest, the paid ones quieter (most people never need one) */
 .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:4px}
-.plan{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--hairline);border-radius:14px;padding:20px 20px 18px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.plan{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--hairline);border-radius:20px;padding:22px 22px 20px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .plan[hidden],.solo-only[hidden]{display:none} /* the card's flex display would otherwise beat the hidden attribute */
 .plan.pick{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .plan .tag{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);background:var(--accent-soft);padding:3px 8px;border-radius:999px;align-self:flex-start}
@@ -265,12 +285,15 @@ h3{font-size:17px;letter-spacing:-.01em}
 .plans-fine b{color:var(--ink);font-weight:600}
 
 /* questions */
-.faq{display:grid;gap:22px}
-.faq h3{margin-bottom:6px}
-.faq p{color:var(--muted);font-size:15px;max-width:66ch}
+/* questions: a short conversation, each question your bubble on the right, the answer Romulus's on the left (the app's Home) */
+.faq{display:grid;gap:18px}
+.faq>div{display:flex;flex-direction:column;gap:6px}
+.faq h3{align-self:flex-end;max-width:85%;background:var(--ink);color:var(--bg);border-radius:18px 18px 6px 18px;padding:9px 15px;font-size:15px;font-weight:600;line-height:1.4;letter-spacing:0}
+.faq p{align-self:flex-start;max-width:min(66ch,88%);background:var(--chip);color:var(--ink);border-radius:18px 18px 18px 6px;padding:10px 15px;font-size:15px;line-height:1.5}
+.faq p+p{margin-top:-2px;border-top-left-radius:6px}
 
 /* open source */
-.repo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 28px;align-items:center;background:var(--surface);border:1px solid var(--hairline);border-radius:14px;padding:22px 24px;box-shadow:var(--shadow)}
+.repo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 28px;align-items:center;background:var(--surface);border:1px solid var(--hairline);border-radius:20px;padding:22px 24px;box-shadow:var(--shadow)}
 @media (max-width:640px){.repo{grid-template-columns:1fr}}
 .repo .name{font-weight:700;font-size:18px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
 .repo .name svg{width:22px;height:22px}
@@ -279,9 +302,76 @@ h3{font-size:17px;letter-spacing:-.01em}
 footer{border-top:1px solid var(--hairline);padding-block:28px 40px;font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 20px;max-width:1040px;margin:0 auto}
 footer a{color:var(--muted);font-weight:500}
 footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
+
+/* The short survey a poster's QR code opens (the script at the bottom); someone who types the address never sees it */
+.survey{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgba(10,10,12,.7);padding:16px}
+.survey[hidden]{display:none}
+.survey .card{width:100%;max-width:440px;background:var(--surface);border:1px solid var(--hairline);border-radius:16px;box-shadow:var(--shadow);padding:22px 20px 18px;margin-bottom:env(safe-area-inset-bottom,0px)}
+@media (min-width:640px){.survey{align-items:center}}
+.survey .step{font-family:var(--mono);font-size:12px;color:var(--faint);letter-spacing:.04em}
+.survey h2{font-size:21px;margin:6px 0 14px}
+.survey .opts{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.survey .opts button{font:inherit;font-size:15px;text-align:left;padding:13px 14px;border-radius:10px;border:1px solid var(--hairline);background:var(--bg);color:var(--ink);cursor:pointer}
+.survey .opts button:hover{border-color:var(--accent);background:var(--accent-soft)}
+.survey .write{display:flex;gap:8px;margin-top:4px}
+.survey .write input{flex:1;min-width:0;font:inherit;font-size:15px;padding:12px 14px;border-radius:10px;border:1px solid var(--hairline);background:var(--bg);color:var(--ink)}
+.survey .write input:focus{outline:none;border-color:var(--accent)}
+.survey .opts .write button{flex:none;width:auto;text-align:center;background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.survey .write-hint{font-size:12px;color:var(--faint);margin:0}
+.survey .chips{display:flex;flex-wrap:wrap;gap:6px}
+.survey .opts .chips button{font-size:14px;padding:7px 11px;border-radius:999px}
+.survey .opts .chips button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
+.survey .card{max-height:calc(100dvh - 32px);overflow-y:auto}
+.survey .done-text{color:var(--muted);margin-bottom:16px}
+/* no square highlight on round buttons: no tap flash, and the focus ring follows the button's corners */
+a,button,input{-webkit-tap-highlight-color:transparent}
+.survey button:focus:not(:focus-visible),.survey a:focus:not(:focus-visible){outline:none}
+.survey button:focus-visible,.survey a:focus-visible,.survey input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.survey .opts button{border-color:var(--faint)}
+.survey .opts .chips button[aria-pressed="true"],.survey .opts .go,.survey .opts .write button{border-color:var(--accent)}
+.survey .opts .skip{border:0}
+.survey .skip{display:block;margin:14px auto 0;font:inherit;font-size:14px;color:var(--muted);background:none;border:0;cursor:pointer;padding:6px}
+.survey .skip[hidden],.survey .done-text[hidden]{display:none}
+.survey .opts .go{display:flex;justify-content:center;width:100%;box-sizing:border-box;font:inherit;font-size:15px;font-weight:600;text-align:center;text-decoration:none;padding:13px 14px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.survey .opts .skip{text-align:center;border:0;background:none;color:var(--muted);font-size:14px;padding:6px;margin:4px auto 0}
+.survey .opts .skip:hover{background:none;color:var(--ink)}
+.survey .opts .go:hover{background:var(--accent-dim);border-color:var(--accent-dim)}
+/* Phones: bigger text, and less of it (no desktop-only features, no install notes for other devices) */
+@media (max-width:640px){
+body{font-size:17px}
+.sub,.others{font-size:17px}
+.eyebrow{display:none}
+.nav a{font-size:15px}
+.novel h3{font-size:18px}
+.novel p,.faq p,.plan li{font-size:16px}
+.novel .desk{display:none}
+.dl a:not(.here) .note{display:none}
+.dl .note,.fine,.plans-fine,.plan .year,footer,.chat .held{font-size:15px}
+.dl .file b,.dl .file span{font-size:14px}
+.demo-note{font-size:14px}
+.chat .from{font-size:16px}
+.chat .reply span{font-size:15px}
+.chat .st,.dl .os .you,.plan .tag{font-size:12px}
+.survey h2{font-size:23px}
+.survey .step{font-size:14px}
+.survey .opts button,.survey .opts .go,.survey .write input{font-size:17px}
+.survey .opts .chips button{font-size:16px;padding:9px 13px}
+.survey .write-hint{font-size:14px}
+.survey .skip,.survey .opts .skip{font-size:16px}
+.survey .done-text{font-size:17px}
+}
 </style>
 </head>
 <body>
+<div class="survey" id="survey" hidden role="dialog" aria-modal="true" aria-labelledby="survey-q">
+  <div class="card">
+    <div class="step" id="survey-step"></div>
+    <h2 id="survey-q"></h2>
+    <p class="done-text" id="survey-done" hidden>Thanks.</p>
+    <div class="opts" id="survey-opts"></div>
+    <button class="skip" id="survey-skip" type="button">Skip</button>
+  </div>
+</div>
 
 <header class="bar">
   <a class="brand" href="#"><img src="img/icon.png" alt="" width="28" height="28">Romulus</a>
@@ -299,7 +389,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 <section class="hero wide">
   <div class="eyebrow">
     <span class="mono">Open source · MIT</span>
-    <span class="mono" id="ver">v1.3.78</span>
+    <span class="mono" id="ver">v1.3.108</span>
     <span class="mono">Windows · macOS · Linux · Android</span>
   </div>
   <h1>A to-do list with an agent in it.</h1>
@@ -316,8 +406,8 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
   </div>
   <p class="others" id="others">Also for <a href="#download">every other platform</a>, or <a href="https://github.com/jamesbobdev-gif/Romulus#install">run it from source</a>.</p>
 
-  <figure class="shot demo"><img src="img/demo.gif" width="680" height="841" alt="A 40-second walkthrough: a grocery order typed on the Agent tab, the Agent building the cart and waiting for a yes, the order placed, then the Finance tab with accounts, net worth, subscriptions and stocks"><figcaption><b>40 seconds</b><span>a task, its yes, and the Finance tab</span></figcaption></figure>
-  <p class="demo-note">Made-up demo data.</p>
+  <figure class="shot demo"><video width="1280" height="800" autoplay muted loop playsinline preload="auto" aria-label="A one-minute walkthrough: a to-do sent as a message on Home, then Romulus offering the 2-week grocery order on its own, its cart with a picture of each item, an idea added, the yes and the Agent placing the order; instant answers about tomorrow’s calendar and what is in the fridge; then the Calendar tab’s week, the Kitchen pantry and the Finance tab with accounts, net worth and stocks"><source src="img/demo-phone.mp4?v=2026-12-02r" media="(max-width:640px)" type="video/mp4"><source src="img/demo.mp4?v=2026-12-02w" type="video/mp4"><img src="img/demo.gif?v=2026-12-02w" width="1280" height="800" alt="A one-minute walkthrough: a to-do sent as a message on Home, then Romulus offering the 2-week grocery order on its own, its cart with a picture of each item, an idea added, the yes and the Agent placing the order; instant answers about tomorrow’s calendar and what is in the fridge; then the Calendar tab’s week, the Kitchen pantry and the Finance tab with accounts, net worth and stocks"></video></figure>
+  <p class="demo-note">Made-up demo data. Food photos from <a href="https://commons.wikimedia.org">Wikimedia Commons</a>.</p>
 </section>
 
 <section class="wrap">
@@ -326,13 +416,9 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
       <h2>Nothing final without your yes.</h2>
       <p class="sub" style="margin-bottom:0">No buying, sending, booking or deleting until you approve the exact thing. Enforced in code.</p>
     </div>
-    <div class="card" aria-label="An example Agent task waiting for a decision">
-      <div class="task"><span class="st">Needs you</span><span>Order this week's groceries from Walmart</span></div>
-      <div class="q">
-        <div class="mono who">Agent</div>
-        Cart is ready: <b>24 items, $87.40, delivered Saturday 9 to 11am</b>. Large eggs were out, so I picked the 18-count store brand. Place the order?
-      </div>
-      <div class="reply"><span class="yes">Yes</span><span>Change something</span><span>Not now</span></div>
+    <div class="chat" aria-label="An example: Romulus offers the 2-week grocery order and waits for a yes">
+      <div class="from"><span class="st">Needs you</span><br>It's been 2 weeks since your last grocery order, so I built this one from your usual list: <b>milk, eggs, bananas, chicken thighs, rice, spinach and coffee. $32.51 at Walmart, pickup Saturday 9 to 11am.</b> Two ideas for the week too: avocados and broccoli. Place the order?</div>
+      <div class="reply"><span class="yes">Yes, place it</span><span>Change something</span><span>Not now</span></div>
       <div class="held"><i></i>Held at checkout. Nothing is ordered until you answer.</div>
     </div>
   </div>
@@ -340,13 +426,15 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 
 <section class="wide" id="new">
   <h2>What other to-do apps don't do</h2>
-  <p class="sub">Every one of these is in the app today.</p>
   <div class="novel">
     <div><h3>Message it like a person</h3><p>Home is a conversation. Type or talk, and each message becomes a task.</p></div>
+    <div><h3>From your chat apps</h3><p>Message it on Telegram, Discord, Slack, WhatsApp or iMessage (on a Mac). The answer comes back there.</p></div>
+    <div><h3>It uses your other apps</h3><p>Connect Notion, Todoist, Zapier and dozens more. Deleting, sending and paying still wait for your yes.</p></div>
+    <div class="desk"><h3>One box for everything</h3><p><kbd>Ctrl+K</kbd> finds a tab, a task or a note, or adds what you typed.</p></div>
     <div><h3>Any AI, picked per task</h3><p>Claude, ChatGPT, Gemini, free tiers or your own model. It learns which does each kind of task best.</p></div>
     <div><h3>Your own AI at home</h3><p>A model on a spare computer serves every device. Banking, medical and passwords never leave it.</p></div>
-    <div><h3>Research no AI sees whole</h3><p><code>#legion</code> splits a question so no single cloud AI gets all of it.</p></div>
-    <div><h3>Ask about your screen</h3><p><kbd>Ctrl+Shift+Space</kbd> over any window. Press Do it and it clicks and types for you.</p></div>
+    <div class="desk"><h3>Research no AI sees whole</h3><p><code>#legion</code> splits a question so no single cloud AI gets all of it.</p></div>
+    <div class="desk"><h3>Ask about your screen</h3><p><kbd>Ctrl+Shift+Space</kbd> over any window. Press Do it and it clicks and types for you.</p></div>
     <div><h3>Watch it work</h3><p>See the Agent's browser live, and take over whenever you like.</p></div>
     <div><h3>Tasks that start themselves</h3><p>When an email arrives, a class posts work, or a page changes.</p></div>
     <div><h3>Answer from the notification</h3><p>Your Android phone says when the Agent needs you. Reply right there.</p></div>
@@ -369,29 +457,29 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
   <div class="dl" id="dl">
     <a data-os="windows" href="https://github.com/jamesbobdev-gif/romulus-releases/releases/latest">
       <span class="os"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 11 4.4v7.1H3zm0 13 8 1.1V12.5H3zM12 4.2 21 3v8.5h-9zm0 8.3h9V21l-9-1.2z"/></svg>Windows<span class="you" hidden>Your device</span></span>
-      <span class="file"><b data-file>Romulus-Setup-1.3.78.exe</b> <span data-size></span></span>
+      <span class="file"><b data-file>Romulus-Setup-1.3.108.exe</b> <span data-size></span></span>
       <span class="note">Windows 10 or 11. Not code-signed yet, so SmartScreen warns: <b>More info → Run anyway</b>.</span>
     </a>
     <a data-os="mac" href="https://github.com/jamesbobdev-gif/romulus-releases/releases/latest">
       <span class="os"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.5-.2-2.8.8-3.6.8-.7 0-1.9-.8-3.1-.8-1.6 0-3.1.9-3.9 2.4-1.7 2.9-.4 7.2 1.2 9.5.8 1.2 1.8 2.4 3 2.4 1.2-.1 1.7-.8 3.1-.8s1.9.8 3.1.8c1.3 0 2.1-1.2 2.9-2.3.9-1.3 1.3-2.6 1.3-2.7 0 0-2.6-1-2.6-3.9zM14.1 5.6c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3z"/></svg>macOS<span class="you" hidden>Your device</span></span>
-      <span class="file"><b data-file>Romulus-1.3.78-arm64.dmg</b> <span data-size></span></span>
-      <span class="note">Apple silicon; an Intel Mac takes <b data-intel>Romulus-1.3.78.dmg</b> from the release page. Unsigned for now: on first open, <b>System Settings → Privacy &amp; Security → Open Anyway</b>.</span>
+      <span class="file"><b data-file>Romulus-1.3.108-arm64.dmg</b> <span data-size></span></span>
+      <span class="note">Apple silicon; an Intel Mac takes <b data-intel>Romulus-1.3.108.dmg</b> from the release page. Unsigned for now: on first open, <b>System Settings → Privacy &amp; Security → Open Anyway</b>.</span>
     </a>
     <a data-os="linux" href="https://github.com/jamesbobdev-gif/romulus-releases/releases/latest">
       <span class="os"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Linux<span class="you" hidden>Your device</span></span>
-      <span class="file"><b data-file>Romulus-1.3.78-amd64.deb</b> <span data-size></span></span>
+      <span class="file"><b data-file>Romulus-1.3.108-amd64.deb</b> <span data-size></span></span>
       <span class="note" data-linux-note hidden>Make it executable (<code>chmod +x</code>) and run it. On Ubuntu 22.04 or newer, install <code>libfuse2t64</code> first.</span>
       <span class="note" data-deb-note>Ubuntu, Debian, Mint: open it to install (or <code>sudo apt install ./</code> the file). Other distributions: the <b>.AppImage</b> on the release page, made executable (<code>chmod +x</code>).</span>
     </a>
     <a data-os="android" href="https://github.com/jamesbobdev-gif/romulus-releases/releases/latest">
       <span class="os"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>Android<span class="you" hidden>Your device</span></span>
-      <span class="file"><b data-file>Romulus-1.3.78.apk</b> <span data-size></span></span>
+      <span class="file"><b data-file>Romulus-1.3.108.apk</b> <span data-size></span></span>
       <span class="note">Open the APK and <b>allow installs from this source</b>. Then pair it from the desktop app in <b>Settings → Device sync</b>.</span>
     </a>
   </div>
   <div class="fine">
     <p>Then the <a href="https://github.com/jamesbobdev-gif/Romulus/blob/main/docs/SETUP.md">setup guide</a>. No telemetry; keys never leave the device. <a href="https://github.com/jamesbobdev-gif/Romulus/blob/main/SECURITY.md">Security</a>.</p>
-    <p><b>This page counts clicks, not people.</b> No cookies, and nothing at all when your browser sends Do Not Track.</p>
+    <p><b>This page counts clicks, not people.</b> No cookies. With Do Not Track on, only survey answers you choose to give.</p>
   </div>
 </section>
 
@@ -436,7 +524,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
       <a class="btn btn-ghost" href="#download" data-count="plan:group">Turn on in the app</a>
     </div>
   </div>
-  <p class="plans-fine">Turn a plan on in the desktop app under <b>Settings → Device sync</b>. Cancel any time; nothing is deleted.</p>
+  <p class="plans-fine">Turn a plan on in the desktop app under <b>Settings → Device sync</b>. Cancel any time; nothing is deleted. <a href="terms/">Terms</a>.</p>
 </section>
 
 <section class="wrap" id="faq">
@@ -454,7 +542,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
   <a class="repo" href="https://github.com/jamesbobdev-gif/Romulus">
     <div>
       <div class="name"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2.17c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.13v3.16c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>jamesbobdev-gif / Romulus</div>
-      <div class="meta"><span>MIT license</span><span>Electron · Node 22 · Capacitor</span><span id="stars" hidden></span></div>
+      <div class="meta"><span>MIT license</span><span id="stars" hidden></span></div>
     </div>
     <span class="btn btn-ghost">Open on GitHub</span>
   </a>
@@ -463,7 +551,8 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 
 <footer>
   <span>Romulus · MIT · <a href="https://github.com/jamesbobdev-gif/Romulus">Source</a> · <a href="https://github.com/jamesbobdev-gif/romulus-releases/releases">All releases</a></span>
-  <span><a href="free-ai-agent/">Free AI agent</a> · <a href="ai-to-do-list/">AI to-do list app</a></span>
+  <span><a href="free-ai-agent/">Free AI agent</a> · <a href="ai-to-do-list/">AI to-do list app</a> · <a href="is-romulus-safe/">Is Romulus safe?</a> · <a href="compare/">Compared with other AI agents</a></span>
+  <span><a href="privacy/">Privacy</a> · <a href="terms/">Terms</a> · <a href="terms/#contact">Contact</a></span>
   <span>Romulus killed Remus. This should kill your need for Meta Muse.</span>
   <p id="supporters" class="supporters" hidden></p>
 </footer>
@@ -584,7 +673,7 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 <script>
 // What people do on this page, counted privately: one tally per button per day (site_count in
 // supabase/migrations/20261116_site_counts.sql), through the same publishable key as the supporters line.
-// No cookies, nothing per person, and nothing at all when the browser asks not to be tracked. Reading the
+// No cookies, nothing per person, and only survey answers when the browser asks not to be tracked. Reading the
 // counts takes the server's own key, so they aren't public. The Personal plan's card shows once the release
 // carries its Stripe link (personal, set by .github/workflows/pages.yml from PAY_PERSONAL_URL); Group is then $6.
 (function () {
@@ -594,9 +683,13 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
     Array.prototype.forEach.call(document.querySelectorAll('.group-alone'), function (el) { el.hidden = true; });
   }
   if (!s || !s.url || !s.key) return;
-  if (navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl) return;
+  // Do Not Track (sent by Brave, DuckDuckGo, Samsung Internet...) stops every count the visitor didn't choose to give.
+  // The survey still shows: its answers are ones they tap on purpose ('survey:...'). A poster scan ('poster:...')
+  // is counted too: scanning the code is a choice, and the tally holds only the poster's name and the day.
+  var quiet = navigator.doNotTrack === '1' || window.doNotTrack === '1' || !!navigator.globalPrivacyControl;
   var url = String(s.url).replace(/\/+$/, '') + '/rest/v1/rpc/site_count';
   function count(event) {
+    if (quiet && event.indexOf('survey:') !== 0 && event.indexOf('poster:') !== 0) return;
     try {
       fetch(url, {
         method: 'POST', keepalive: true,
@@ -606,12 +699,262 @@ footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
     } catch (e) {}
   }
   count('view');
+  // A poster's QR code opens this page as ?p=<its name> (scripts/poster-qr.js). The scan is counted under that
+  // name once per tab, and so is a download later in the same visit, so the posters can be told apart. The name
+  // stays in this tab only (sessionStorage), never in a cookie.
+  var poster = (/[?&]p=([a-z0-9-]{1,24})(?:&|$)/.exec(location.search) || [])[1] || '';
+  var seen = '';
+  try { seen = sessionStorage.getItem('poster') || ''; } catch (e) {}
+  if (!/^[a-z0-9-]{1,24}$/.test(seen)) seen = '';
+  if (poster && poster !== seen) {
+    count('poster:' + poster);
+    try { sessionStorage.setItem('poster', poster); } catch (e) {}
+  }
+  // The short survey: only for a fresh scan of a poster's code, once per tab. Each answer is one more tick on that
+  // answer's tally under the poster scanned ('survey:<poster>:<answer>'), nothing else; skipping counts
+  // 'survey:<poster>:skip'. Typing the address shows nothing.
+  if (poster && poster !== seen) showSurvey();
+  if (!poster) poster = seen;
+  function showSurvey() {
+    // The first and last questions take any number of answers; the middle one takes one tap.
+    var QS = [
+      { q: 'What should Romulus help with?', sub: 'Pick any.', multi: true, other: true, a: [
+        ['help-school', 'School deadlines'], ['help-study', 'Studying for exams'], ['help-plan', 'Planning my week'],
+        ['help-groceries', 'Groceries (EBT too)'], ['help-meals', 'Meals and recipes'], ['help-shopping', 'Shopping'],
+        ['help-admin', 'Cancelling subscriptions, refunds'], ['help-money', 'Bills and budget'],
+        ['help-jobs', 'Job hunting'], ['help-forms', 'Forms and applications']] },
+      { q: 'Where are your to-dos now?', a: [
+        ['now-notes', 'Notes app'], ['now-app', 'Another app'],
+        ['now-paper', 'Paper'], ['now-head', 'My head']] },
+      // the answers pick the downloads the thanks screen offers (dev-<the data-os of its card>)
+      { q: 'Which devices do you have?', sub: 'Pick any.', multi: true, a: [
+        ['dev-android', 'Android'], ['dev-iphone', 'iPhone'], ['dev-windows', 'Windows'],
+        ['dev-mac', 'Mac'], ['dev-linux', 'Linux']] }
+    ];
+    var NAMES = { android: 'Android', iphone: 'iPhone', windows: 'Windows', mac: 'Mac', linux: 'Linux' };
+    var onPhone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    var box = document.getElementById('survey');
+    var step = document.getElementById('survey-step'), q = document.getElementById('survey-q');
+    var opts = document.getElementById('survey-opts'), done = document.getElementById('survey-done');
+    var skip = document.getElementById('survey-skip');
+    if (!box) return;
+    var i = 0, answered = 0, devices = [], target = '', toCard = false, emailed = false;
+    // the device this page is open on, in the survey's names
+    var ua = navigator.userAgent || '';
+    var here = /Android/i.test(ua) ? 'android' : /iPhone|iPad|iPod/i.test(ua) ? 'iphone'
+      : /Win/i.test(ua) ? 'windows' : /Mac/i.test(ua) ? 'mac' : /Linux|X11/i.test(ua) ? 'linux' : '';
+    function cardFor(d) { return document.querySelector('#dl a[data-os="' + d + '"]'); }
+    function has(d) { return devices.indexOf(d) >= 0; }
+    function nameOf(d) { return d === 'mac' ? 'macOS' : NAMES[d]; }
+    function andList(xs) { return xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]; }
+    // the download cards for the devices they picked are marked as theirs, and the big button at the top points to d
+    function pointTo(d) {
+      var card = cardFor(d);
+      if (!card) return;
+      Array.prototype.forEach.call(document.querySelectorAll('#dl a[data-os]'), function (a) {
+        var mine = a === card || has(a.getAttribute('data-os'));
+        a.classList.toggle('here', mine);
+        var you = a.querySelector('.you'); if (you) you.hidden = !mine;
+      });
+      var main = document.getElementById('main-dl'), label = document.getElementById('main-dl-label');
+      if (main && label) {
+        main.href = card.href;
+        main.setAttribute('data-count', 'download:' + d);
+        var ver = (/ · (\S+)$/.exec(label.textContent) || [])[1] || '';
+        label.textContent = 'Download for ' + nameOf(d) + (ver ? ' · ' + ver : '');
+      }
+    }
+    function close() {
+      box.hidden = true;
+      document.removeEventListener('keydown', onKey);
+      if (toCard && cardFor(target)) cardFor(target).scrollIntoView({ block: 'center' });
+    }
+    function onKey(e) { if (e.key === 'Escape') { if (!answered) count('survey:' + poster + ':skip'); close(); } }
+    // the end: a download button for each device they picked, the one this page is open on first. On a phone a
+    // computer gets a note to open the page there instead (its installer is no use on the phone), and the APK is
+    // offered only on Android. An iPhone alone is told there is no app for it yet.
+    function finish() {
+      opts.textContent = '';
+      step.textContent = '';
+      q.textContent = 'Thanks.';
+      skip.hidden = true;
+      var picks = devices.filter(function (d) { return d !== 'iphone' && cardFor(d); });
+      picks.sort(function (x, y) { return (y === here) - (x === here); });
+      var get = picks.filter(function (d) { return d === 'android' ? here !== 'iphone' : !onPhone; });
+      var later = picks.filter(function (d) { return get.indexOf(d) < 0; });
+      var msg = [];
+      if (emailed) msg.push(has('android') ? 'Invite coming.' : 'You are on the list.');
+      if (later.length && onPhone) {
+        var pcs = later.filter(function (d) { return d !== 'android'; });
+        if (pcs.length) msg.push('Open getromulus.app on your ' + andList(pcs.map(function (d) { return NAMES[d]; })) + (pcs.length > 1 ? ' computers.' : ' computer.'));
+        if (later.indexOf('android') >= 0) msg.push('Open it on your Android for that one.');
+      }
+      if (!picks.length && has('iphone')) {
+        // the Android card, never the file: an APK is no use on the iPhone they are holding
+        msg.push('Have an Android? It is free now.');
+        target = 'android';
+        toCard = true;
+      } else if (picks.length) {
+        target = picks[0];
+        toCard = !get.length;
+      }
+      if (target) pointTo(target);
+      done.textContent = msg.join(' ');
+      done.hidden = !msg.length;
+      var first;
+      get.forEach(function (d) {
+        var b = document.createElement('a');
+        b.className = 'go'; b.href = cardFor(d).href;
+        b.setAttribute('data-count', 'download:' + d);
+        b.textContent = 'Download for ' + nameOf(d);
+        b.onclick = function () { target = d; toCard = true; close(); };
+        opts.appendChild(b);
+        first = first || b;
+      });
+      if (!get.length) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'go';
+        b.textContent = toCard ? 'See the ' + (later.length > 1 ? 'downloads' : NAMES[target] + ' download') : 'See Romulus';
+        b.onclick = close;
+        opts.appendChild(b);
+        first = b;
+      }
+      first.focus();
+    }
+    function render() {
+      opts.textContent = '';
+      if (i >= QS.length) return finish();
+      step.textContent = (i + 1) + ' of ' + QS.length;
+      q.textContent = QS[i].q;
+      if (QS[i].multi) return renderMulti(QS[i]);
+      QS[i].a.forEach(function (pair) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.textContent = pair[1];
+        b.onclick = function () {
+          count('survey:' + poster + ':' + pair[0]);
+          answered++;
+          i++;
+          render();
+        };
+        opts.appendChild(b);
+      });
+    }
+    // Pick-any: each chosen answer is one tick ('survey:<poster>:<answer>') when Next is pressed. The write-in box
+    // (only where the question has other: true) keeps what is typed with the poster's name and the day, nothing
+    // else (site_note, supabase/migrations/20261205_site_survey_notes.sql), and ticks '<poster>:help-other'.
+    // The devices question ends the survey: a phone among them is asked for an email first.
+    function renderMulti(Q) {
+      var sub = document.createElement('p');
+      sub.className = 'write-hint'; sub.textContent = Q.sub;
+      opts.appendChild(sub);
+      var chips = document.createElement('div');
+      chips.className = 'chips';
+      var picked = {};
+      Q.a.forEach(function (pair) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.textContent = pair[1];
+        b.setAttribute('aria-pressed', 'false');
+        b.onclick = function () {
+          picked[pair[0]] = !picked[pair[0]];
+          b.setAttribute('aria-pressed', picked[pair[0]] ? 'true' : 'false');
+        };
+        chips.appendChild(b);
+      });
+      opts.appendChild(chips);
+      var f = document.createElement('form');
+      f.className = 'write';
+      var inp = null;
+      if (Q.other) {
+        inp = document.createElement('input');
+        inp.type = 'text'; inp.maxLength = 300; inp.placeholder = 'Other (no names)';
+        inp.setAttribute('aria-label', 'Something else you would want help with');
+        f.appendChild(inp);
+      }
+      var go = document.createElement('button');
+      go.type = 'submit'; go.textContent = 'Next';
+      f.appendChild(go);
+      f.onsubmit = function (e) {
+        e.preventDefault();
+        var text = inp ? inp.value.replace(/\s+/g, ' ').trim() : '';
+        var keys = Object.keys(picked).filter(function (k) { return picked[k]; });
+        if (!keys.length && !text) { (inp || chips.firstChild).focus(); return; }
+        keys.forEach(function (k) { count('survey:' + poster + ':' + k); });
+        if (text) { note(text); count('survey:' + poster + ':help-other'); }
+        var devs = keys.filter(function (k) { return k.indexOf('dev-') === 0; });
+        if (devs.length) devices = devs.map(function (k) { return k.slice(4); });
+        answered++;
+        i++;
+        if (i >= QS.length && (has('android') || has('iphone'))) return askEmail();
+        render();
+      };
+      opts.appendChild(f);
+    }
+    // An email, kept with the poster's name, the day and which list, nothing else (site_tester,
+    // supabase/migrations/20261206_site_testers.sql, 20261207_site_iphone_waitlist.sql). Android: the Google Play test,
+    // ticking 'email-yes' or 'email-no'. iPhone: the waitlist for the iPhone app, ticking 'wait-yes' or 'wait-no'.
+    function askEmail() {
+      // Android first: that one they can have now
+      var ios = !has('android');
+      opts.textContent = '';
+      step.textContent = '';
+      q.textContent = ios ? 'No iPhone app yet. Get told when?' : 'Want a Google Play invite?';
+      skip.hidden = true;
+      var f = document.createElement('form');
+      f.className = 'write';
+      var inp = document.createElement('input');
+      inp.type = 'email'; inp.maxLength = 120; inp.autocomplete = 'email';
+      inp.placeholder = ios ? 'you@icloud.com' : 'you@gmail.com';
+      inp.setAttribute('aria-label', ios ? 'Your email for the iPhone waitlist' : 'Your email for the Google Play invite');
+      var go = document.createElement('button');
+      go.type = 'submit'; go.textContent = ios ? 'Join' : 'Send';
+      f.appendChild(inp); f.appendChild(go);
+      f.onsubmit = function (e) {
+        e.preventDefault();
+        var mail = inp.value.trim().toLowerCase();
+        if (!/^[^\s@]{1,64}@[^\s@]+\.[a-z]{2,}$/.test(mail)) { inp.focus(); return; }
+        tester(mail, ios ? 'iphone' : 'play');
+        count('survey:' + poster + (ios ? ':wait-yes' : ':email-yes'));
+        emailed = true;
+        finish();
+      };
+      opts.appendChild(f);
+      var no = document.createElement('button');
+      no.type = 'button'; no.className = 'skip'; no.textContent = 'No thanks';
+      no.onclick = function () { count('survey:' + poster + (ios ? ':wait-no' : ':email-no')); finish(); };
+      opts.appendChild(no);
+      inp.focus();
+    }
+    function tester(mail, list) {
+      try {
+        fetch(String(s.url).replace(/\/+$/, '') + '/rest/v1/rpc/site_tester', {
+          method: 'POST', keepalive: true,
+          headers: { apikey: s.key, Authorization: 'Bearer ' + s.key, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p_poster: poster, p_email: mail, p_list: list })
+        }).catch(function () {});
+      } catch (e) {}
+    }
+    function note(text) {
+      try {
+        fetch(String(s.url).replace(/\/+$/, '') + '/rest/v1/rpc/site_note', {
+          method: 'POST', keepalive: true,
+          headers: { apikey: s.key, Authorization: 'Bearer ' + s.key, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p_poster: poster, p_note: text.slice(0, 300) })
+        }).catch(function () {});
+      } catch (e) {}
+    }
+    skip.onclick = function () { if (!answered) count('survey:' + poster + ':skip'); close(); };
+    document.addEventListener('keydown', onKey);
+    render();
+    box.hidden = false;
+  }
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
     var a = t.closest('a[data-count], #dl a[data-os], a[href^="https://github.com/jamesbobdev-gif/Romulus"]');
     if (!a) return;
-    count(a.getAttribute('data-count') || (a.getAttribute('data-os') ? 'download:' + a.getAttribute('data-os') : 'source'));
+    var event = a.getAttribute('data-count') || (a.getAttribute('data-os') ? 'download:' + a.getAttribute('data-os') : 'source');
+    count(event);
+    if (poster && event.indexOf('download') === 0) count('posterdl:' + poster);
   });
 })();
 </script>

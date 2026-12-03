@@ -28,7 +28,7 @@ function wantsCalendar(t) {
   return CALENDAR_WORDS.test([t.title, t.reply, lastYou && lastYou.text].filter(Boolean).join(' '));
 }
 // yesterday through the next 7 days (the look-ahead asks for today + 14); null if no calendar is connected
-async function calendarForAgent({ back = 1, days = 9 } = {}) {
+async function calendarForAgent({ back = 1, days = 9, max = 150 } = {}) {
   if (!(readConfig().calAccounts || []).length) return null;
   try {
     const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - back);
@@ -37,7 +37,8 @@ async function calendarForAgent({ back = 1, days = 9 } = {}) {
     // anyone can put an event on his calendar by sending an invitation, and its title, place and
     // description are then their words in a run that can reach the web. Invitations he hasn't said yes
     // (or maybe) to come without them: just the time and who sent it. Declined ones are left out.
-    const evs = (await calendars.upcoming(from, to)).filter((e) => !(e.invite && e.invite.answer === 'declined')).slice(0, 150);
+    const evs = (await calendars.upcoming(from, to)).filter((e) => !(e.invite && e.invite.answer === 'declined'))
+      .sort((a, b) => new Date(a.start) - new Date(b.start)).slice(0, max);
     return { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, events: evs.map((e) => e.invite && !/^(accepted|tentative)$/.test(e.invite.answer)
       ? { start: iso(e.start), end: iso(e.end), title: '(invitation, not answered yet)', invitedBy: String(e.invite.from).replace(/[^\w.@+-]/g, '').slice(0, 80) || undefined }
       : { start: iso(e.start), end: iso(e.end), title: String(e.title || '').replace(/\s+/g, ' ').slice(0, 150),

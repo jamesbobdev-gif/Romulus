@@ -74,3 +74,9 @@ test('the setup check says what is wrong with a project before switching to it',
   assert.match(await c.syncCheckProject(p), /couldn’t reach/);
   answer(500); assert.strictEqual(await c.syncCheckProject(p), ''); // anything else: the normal sync reports it
 });
+
+test('a hand-typed key from before keys had to be long counts as short; a generated one does not', () => {
+  const c = load();
+  for (const k of ['tk_myfamilylist2024', 'tk_agent_myfamilylist2024', 'tk_work_abc:ideas']) assert.strictEqual(c.syncKeyShort(k), true, k);
+  for (const k of ['tk_3f0c9a52-7b1e-4d0a-9c55-0e6f1a2b3c4d', 'tk_agent_3f0c9a52-7b1e-4d0a-9c55-0e6f1a2b3c4d:prefs']) assert.strictEqual(c.syncKeyShort(k), false, k);
+});

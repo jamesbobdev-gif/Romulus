@@ -16,7 +16,7 @@ if(window.desktop&&window.desktop.onAgentResults){
   window.desktop.onAgentWorking(function(p){
     // a plain list = Claude's run; {ids, lane:'local'} = the mini PC's
     const ids=Array.isArray(p)?p:(p&&p.ids)||[], lane=Array.isArray(p)?'claude':(p&&p.lane)||'claude';
-    const reasons=(p&&p.reasons)||{}, types=(p&&p.types)||{};
+    const reasons=(p&&p.reasons)||{};
     let changed=false;
     ids.forEach(function(id){
       const t=state.tasks.find(function(x){ return x.id===id; });
@@ -24,9 +24,8 @@ if(window.desktop&&window.desktop.onAgentResults){
         t.status='working'; t.runFrom=Date.now(); // what he writes after this, the run can't see: it goes next
         // a #legion title (typed in later with the pencil) goes to Lupa whoever had it before (agent/routing.js laneOf)
         if(!t.lane||(lane==='local'&&t.lane!=='local'&&/(^|\s)#(legion|research)\b/i.test(t.title))){ t.lane=lane;
-          // the lane it was first sent to and its type: agent/route-learn.js counts how each turns out (done, or switched off it)
-          if(!t.routedLane)t.routedLane=lane; const ty=types[id]; if(ty&&ty.type&&!t.taskType)t.taskType=ty.type; delete t.routeAsk;
-          if(reasons[id])agentSay(t,'sys','Routed → '+(lane==='local'?'The local model':'Claude')+' ('+reasons[id]+')'+(ty&&ty.note?'. Type '+ty.note:'')); }
+          delete t.routeAsk;
+          if(reasons[id])agentSay(t,'sys','Routed → '+(lane==='local'?'The local model':'Claude')+' ('+reasons[id]+')'); }
         // a study plan or coach task a cloud AI had goes to the local model, signed in to his classes (agent/local-lane.js);
         // a study plan on the local model's lane goes to the cloud AIs while it's off (agent/runner.js)
         else if(t.lane!==lane&&p&&Array.isArray(p.moved)&&p.moved.indexOf(id)>=0){ t.lane=lane; delete t.cloud; delete t.lanePick;
@@ -37,6 +36,7 @@ if(window.desktop&&window.desktop.onAgentResults){
       // Claude taking over doesn't pin the task to Claude (only his pick on the pill does), so with "Save Claude for last" his next reply tries the others first
       if(t&&p&&p.cloud&&t.lane!=='local'&&t.status==='working'&&t.cloud!==p.cloud){ if(p.cloud!=='claude')t.cloud=p.cloud; else delete t.cloud; changed=true; }
       if(t&&p&&p.limitMs)runLimit[id]=Date.now()+p.limitMs; // a grocery run gets 40 min, not 15: the watchdog waits for it
+      if(t&&p&&Array.isArray(p.tried)){ if((runTried[id]||[]).length!==p.tried.length)changed=true; runTried[id]=p.tried; }
     });
     if(changed)touch();
   });
@@ -44,9 +44,17 @@ if(window.desktop&&window.desktop.onAgentResults){
   if(window.desktop.onAgentReconnect)window.desktop.onAgentReconnect(function(p){
     const title=String((p&&p.title)||''); if(!title)return;
     const prefix=title.slice(0,title.indexOf(':')+1);
-    if(state.tasks.some(function(t){ return !t.done&&taskWs(t)==='personal'&&t.title.startsWith(prefix); }))return;
-    state.tasks.push({id:uid(),title:title,done:false,due:null,dueTime:null,tag:null,ws:'personal',subs:[],googleEventId:null,created:Date.now(),pin:CARD_STEP_TOP}); // top of his list (card-step.js)
-    voiceToast(title,true); touch();
+    let todo=state.tasks.find(function(t){ return !t.done&&taskWs(t)==='personal'&&t.title.startsWith(prefix); });
+    const made=!todo;
+    if(made){
+      todo={id:uid(),title:title,done:false,due:null,dueTime:null,tag:null,ws:'personal',subs:[],googleEventId:null,created:Date.now(),pin:CARD_STEP_TOP}; // top of his list (card-step.js)
+      state.tasks.push(todo);
+    }
+    // and Romulus tells him in the Home conversation, on every device (home.js)
+    const grown=typeof homeSignIn==='function'?homeSignIn(homeThreadLoad(),todo,Date.now()):null;
+    if(grown)homeThreadSave(grown);
+    if(made){ voiceToast(title,true); touch(); }
+    else if(grown&&typeof renderHome==='function')renderHome();
   });
   // it answered again: that to-do is done
   if(window.desktop.onAgentReconnected)window.desktop.onAgentReconnected(function(p){
@@ -188,6 +196,9 @@ function agentApplyResult(u){
       }
       // a case waiting on someone else (agent/triggers.js followUp): it watches until then. Never over one he set himself
       if(u.followUp&&u.followUp.kind&&(!t.trigger||t.trigger.auto)){ t.trigger=u.followUp; t.triggered=null; agentSay(t,'sys','Following up: starts again '+triggerText(u.followUp)); }
+      // he asked to hear when a price drops (agent/triggers.js watchPrice): this task watches it. Never over a trigger of another kind he set himself
+      if(u.watchPrice&&u.watchPrice.kind==='price'&&(!t.trigger||t.trigger.auto||t.trigger.kind==='price')&&!(t.trigger&&t.trigger.url===u.watchPrice.url&&(t.trigger.below||0)===(u.watchPrice.below||0))){
+        t.trigger=u.watchPrice; t.triggered=null; agentSay(t,'sys','Watching the price: starts again '+triggerText(u.watchPrice)); }
       (Array.isArray(u.asks)?u.asks:[]).forEach(function(q){ agentSay(t,'sys','The local model asked Claude: '+q); });
       const extra=Array.isArray(u.options)&&u.options.length?{options:u.options.map(function(o){ return o.label; })}:{};
       if(u.lane==='local')extra.lane='local';
@@ -345,8 +356,9 @@ function prefsBox(t,h){
 async function appendPrefs(lines){
   const p=prefsProfile(); if(!p)return;
   try{
-   for(let attempt=0;attempt<4;attempt++){ // compare-and-swap: never overwrite a change made meanwhile
-    const row=await syncPullRow(p), d=row.doc; let text=((d&&d.text)||'').replace(/\s+$/,'');
+   // the one sync loop (sync.js): compare-and-swap, never overwrite a change made meanwhile
+   const r=await syncRowEdit(p,function(d){
+    let text=((d&&d.text)||'').replace(/\s+$/,'');
     const norm=function(x){ return String(x).toLowerCase().replace(/[^a-z0-9$]+/g,' ').trim(); };
     let changed=false;
     lines.forEach(function(l){
@@ -361,8 +373,8 @@ async function appendPrefs(lines){
       else { let end=h+1; while(end<rows.length&&!/^##\s+/.test(rows[end]))end++; while(end>h+1&&!rows[end-1].trim())end--; rows.splice(end,0,'- '+item); }
       text=rows.join('\n').replace(/^\n+/,''); changed=true;
     });
-    if(!changed||await syncPushCas(p,{v:1,text:text},row.updatedAt))return;
-   }
-   console.error('prefs append: the list kept changing');
+    return changed?{v:1,text:text}:null;
+   });
+   if(!r.done)console.error('prefs append: the list kept changing');
   }catch(e){ console.error('prefs append failed',e); }
 }

@@ -1,0 +1,76 @@
+// Patch notes: made from the commits (scripts/release-notes.js), shown once after an update (renderer/js/whats-new.js)
+const test = require('node:test');
+const assert = require('node:assert');
+const { notesFromLog, logInVersionOrder, shortNote, youVoice } = require('../scripts/release-notes');
+const { whatsNewPick, whatsNewDecide } = require('../renderer/js/whats-new');
+
+test('commits between version commits become that version\'s notes; new ones go to the version being released', () => {
+  const log = ['Home: new thing', 'Site: poster survey', 'v1.0.2', 'Agent: better', 'Build: tar 8', 'Health: moves to x.js (code moved only, nothing changed)', 'v1.0.1', 'Old', ''];
+  assert.deepStrictEqual(notesFromLog(log, '1.0.3'), [
+    { version: '1.0.3', notes: ['Home: new thing'] },
+    { version: '1.0.2', notes: ['Agent: better'] },
+    { version: '1.0.1', notes: ['Old'] },
+  ]);
+  // already released (HEAD is its version commit): nothing is put on top
+  assert.strictEqual(notesFromLog(['v1.0.2', 'A'], '1.0.2')[0].version, '1.0.2');
+  // a version with only skipped commits is left out
+  assert.deepStrictEqual(notesFromLog(['v1.0.2', 'Site: x', 'v1.0.1', 'B'], '1.0.2').map((e) => e.version), ['1.0.1']);
+});
+
+test('notes are short: two a version at most, eight words a note at most, whole ones first', () => {
+  assert.strictEqual(shortNote('Demo: food photos on the cart, 30 fps video, the yes said on Home'), 'Demo: food photos on the cart');
+  assert.strictEqual(shortNote('Home: stop jumping to the bottom; keep the place'), 'Home: stop jumping to the bottom');
+  assert.strictEqual(shortNote('Sync: rows (code moved only)'), 'Sync: rows');
+  // cut to eight words, without a dangling "the"
+  assert.strictEqual(shortNote('Home: one two three four five six the seven eight'), 'Home: one two three four five six');
+  const notes = notesFromLog(['A', 'B', 'C', 'D', 'v1.0.1'], '1.0.2')[0].notes;
+  assert.deepStrictEqual(notes, ['A', 'B']);
+  // a note cut mid-sentence gives way to a whole one; with no whole one, only the first cut one shows
+  const v159 = ['Settings: Home answers warns when health, email and notes can go to a cloud AI', 'Home: Made view removed; a wide window hides the switch', 'v1.0.1'];
+  assert.deepStrictEqual(notesFromLog(v159, '1.0.2')[0].notes, ['Home: Made view removed']);
+  assert.deepStrictEqual(notesFromLog([v159[0], 'Home: one two three four five six seven eight nine', 'v1.0.1'], '1.0.2')[0].notes, ['Settings: Home answers warns when health']);
+});
+
+test('a commit merged in after a version commit goes to the next version, not that one', () => {
+  // history: base <- X (Spotify, made elsewhere) and base <- v1 (released without X); merged; then v2
+  const reach = { v2: ['v2', 'X', 'v1', 'base'], v1: ['v1', 'base'], HEAD: ['new', 'v2', 'X', 'v1', 'base'] };
+  const subj = { v2: 'v1.0.2', v1: 'v1.0.1', X: 'Apps: Spotify', base: 'Old', new: 'Home: new thing' };
+  const git = (args) => {
+    if (args.includes('--format=%H %s')) return ['v2', 'X', 'v1', 'base'].map((h) => h + ' ' + subj[h]).join('\n'); // date order: X before v1
+    const tip = args.find((a) => reach[a]); const not = args.find((a) => a[0] === '^');
+    return reach[tip].filter((h) => !(not && reach[not.slice(1)].includes(h))).map((h) => subj[h]).join('\n');
+  };
+  assert.deepStrictEqual(notesFromLog(logInVersionOrder(git), '1.0.3'), [
+    { version: '1.0.3', notes: ['Home: new thing'] },
+    { version: '1.0.2', notes: ['Apps: Spotify'] },
+    { version: '1.0.1', notes: ['Old'] },
+  ]);
+});
+
+test('each note has its details: the whole subject and the body, without code or sign-offs', () => {
+  const body = 'home-sense.js sorts a message. His pick is kept so it is not asked again.\n- The date is answered with no AI\n\nCo-Authored-By: X <x@example.com>';
+  const e = notesFromLog(['Home: answer now; remembers the pick\x1f' + body, 'Home: plain\x1f', 'v1.0.1'], '1.0.2')[0];
+  assert.deepStrictEqual(e.notes, ['Home: answer now', 'Home: plain']);
+  assert.deepStrictEqual(e.details, ['Home: answer now. Remembers the pick. Your pick is kept so it is not asked again. The date is answered with no AI', '']);
+  // nothing more to say: no details at all
+  assert.strictEqual(notesFromLog(['Home: plain\x1f', 'v1.0.1'], '1.0.2')[0].details, undefined);
+});
+
+test('the notes talk to him, not about him', () => {
+  assert.strictEqual(youVoice('add events to his calendar when he asks'), 'add events to your calendar when you ask');
+  assert.strictEqual(youVoice('where he has to sign in'), 'where you have to sign in');
+  assert.strictEqual(youVoice('unless it needs him'), 'unless it needs you');
+  assert.strictEqual(youVoice('He watches; he tries; then the theme'), 'You watch; you try; then the theme');
+});
+
+test('shown once after an update, never on a fresh install, skipped versions together', () => {
+  const notes = [{ version: '1.0.4', notes: ['d'] }, { version: '1.0.3', notes: ['c'] }, { version: '1.0.2', notes: ['b'] }];
+  assert.strictEqual(whatsNewDecide(notes, '1.0.4', null), 'remember');
+  assert.strictEqual(whatsNewDecide(notes, '1.0.4', '1.0.4'), 'none');
+  assert.strictEqual(whatsNewDecide(notes, '1.0.4', '1.0.2'), 'show');
+  assert.deepStrictEqual(whatsNewPick(notes, '1.0.4', '1.0.2').map((e) => e.version), ['1.0.4', '1.0.3']);
+  assert.deepStrictEqual(whatsNewPick(notes, '1.0.3', '1.0.1').map((e) => e.version), ['1.0.3', '1.0.2']);
+  assert.strictEqual(whatsNewDecide([], '1.0.4', '1.0.2'), 'remember'); // nothing to say
+  assert.strictEqual(whatsNewDecide(notes, '1.0.10', '1.0.9'), 'remember');
+  assert.strictEqual(whatsNewDecide(notes, null, '1.0.2'), 'none');
+});

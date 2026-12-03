@@ -113,6 +113,25 @@ async function writeRow(a, suffix, doc, prev, opts) {
   return (await rpc(a, 'sync_put', { p_sync_key: rowKey(a, suffix), p_doc: up, p_prev: prev || null }, opts)) === true;
 }
 
+/* The one sync loop every row on this side uses, the same as the page's syncRowEdit (renderer/js/sync.js): read the
+   row, let the caller merge it, write with compare-and-swap, and if another device wrote in between, start over from
+   its version. Sealing is readRow / writeRow's, the same for every row.
+   step(doc, row) → the document to write, or null when there is nothing to send.
+   o.tries (4), o.fetch, o.onLost(row): after a write that lost the race. o.api: something with readRow / writeRow
+   to use instead of this module (the tests hand in their own).
+   → {done: true, wrote, doc} | {done: false} (it kept changing). Throws on a network or HTTP error. */
+async function editRow(a, suffix, step, o = {}) {
+  const api = o.api || module.exports, ropts = o.fetch ? { fetch: o.fetch } : undefined;
+  for (let i = 0; i < (o.tries || 4); i++) {
+    const row = await api.readRow(a, suffix, ropts);
+    const next = await step(row ? row.doc : null, row);
+    if (next == null) return { done: true, wrote: false, doc: row ? row.doc : null };
+    if (await api.writeRow(a, suffix, next, row ? row.updated_at : null, ropts)) return { done: true, wrote: true, doc: next };
+    if (o.onLost) o.onLost(row);
+  }
+  return { done: false };
+}
+
 // Photos and "I'm stuck" screenshots in the public agent-attachments bucket are deleted after 30 days by the
 // attachments-cleanup function (supabase/functions); this asks it to run. A project without the function
 // answers 404: nothing to do. Returns how many files went, or null.
@@ -125,4 +144,4 @@ async function cleanupAttachments(a, { fetch: f = fetch } = {}) {
   } catch (e) { return null; }
 }
 
-module.exports = { base, headers, rpcUrl, channel, deriveSyncKey, rpc, readRow, readText, writeRow, lockedKey, decryptLocked, docText, cleanupAttachments, LOCKED_INFO };
+module.exports = { base, headers, rpcUrl, channel, deriveSyncKey, rpc, readRow, readText, writeRow, editRow, lockedKey, decryptLocked, docText, cleanupAttachments, LOCKED_INFO };

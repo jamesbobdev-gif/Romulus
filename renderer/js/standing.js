@@ -16,13 +16,14 @@ const standingJoin=function(lines){ return lines.map(function(l){ return '- '+l;
 // change the row with compare-and-swap, so a line added elsewhere meanwhile isn't lost. fn(lines) → lines
 async function standingEdit(fn){
   const p=standingProfile(); if(!p)throw new Error('sync isn’t set up');
-  for(let attempt=0;attempt<4;attempt++){
-    const row=await syncPullRow(p);
-    const lines=standingParse(row.doc&&row.doc.text);
+  let out=null;
+  const r=await syncRowEdit(p,function(doc){ // the one sync loop (sync.js)
+    const lines=standingParse(doc&&doc.text);
     const next=fn(lines.slice());
-    if(standingJoin(next)===standingJoin(lines))return lines;
-    if(await syncPushCas(p,{v:1,text:standingJoin(next)},row.updatedAt))return next;
-  }
+    if(standingJoin(next)===standingJoin(lines)){ out=lines; return null; }
+    out=next; return {v:1,text:standingJoin(next)};
+  });
+  if(r.done)return out;
   throw new Error('changed elsewhere, try again');
 }
 function standingAdd(line){

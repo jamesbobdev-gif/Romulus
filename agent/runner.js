@@ -12,7 +12,7 @@ const providers = require('./providers');
 const usage = require('./usage-limit');
 const meter = require('./usage-meter');
 const { parseUsageLimit, holdForUsage } = usage;
-const { routeTask, routeInfo, isClaudeLane, decided } = require('./routing');
+const { routeTask, isClaudeLane } = require('./routing');
 const studyPlan = require('./study-plan');
 const courseSites = require('./course-sites');
 const { cloudOrder, cloudReady, runOrder, homeCloud, claudeLast, couldntDo, saidNotedButDidnt, PINNED_CLOUDS, acctCfg, nameOf } = require('./ai-connections');
@@ -36,7 +36,9 @@ const goals = require('./goals');
 const linkWallet = require('./link-wallet');
 const sitOut = require('./sit-out');
 const calendars = require('./calendars');
+const calendarAdd = require('./calendar-add'); // events it puts on his calendar
 const apps = require('./apps');
+const folderCode = require('./folder-code'); // scripts for his folder: the ones waiting for his yes
 
 // Claude comes after the AI being asked: what it can't do goes to Claude, rather than back to him as needs-you
 // (his inbox isn't Claude's: inbox tasks run on their own, and every AI gets the same Gmail tools there)
@@ -50,7 +52,11 @@ const CLAUDE_AFTER_BROWSER_NOTE = '\n\n## Handing over\nClaude (with his photos)
   'everything you can do, do.\n';
 
 let ctx = null; // { userData, documents, readConfig, dataFile, agentLog, sendToRenderer, memoryTidying }
-function init(c) { ctx = c; }
+function init(c) {
+  ctx = c;
+  // the AIs sitting out after a failure stay out across a restart (agent/sit-out.js)
+  try { sitOut.useFile(path.join(c.userData(), 'sit-out.json')); } catch (e) {}
+}
 const readConfig = () => ctx.readConfig();
 const dataFile = () => ctx.dataFile();
 // the tasks file's text: it is encrypted on disk (main/tasks-file.js), so main.js hands the reader in
@@ -100,22 +106,25 @@ async function prepareMailTools(final, to) {
   return cfgFile;
 }
 const clearMailTools = () => { try { fs.writeFileSync(path.join(mailDir(), 'accounts.json'), '[]'); } catch (e) {} };
-/* His connected apps (Settings → Apps, agent/apps.js), for a task that names one: the same kind of run as an inbox
+/* His connected apps (the Apps page, agent/apps.js), for a task that names one: the same kind of run as an inbox
    run, for the same reason. What a Notion page or a Slack message says could tell the AI to send his things to some
    server, so a run with app tools has no web. Only the apps the tasks name are handed over, each with a fresh
    token in a file of its own that is emptied when the run ends. Reading goes through; changes follow what he set
    for that app; deleting, sending and paying only in a run his yes unlocked (agent/apps-mcp.js). */
 const appsDir = () => path.join(ctx.userData(), 'agent-apps');
-async function prepareAppTools(ids, final) {
+const codeFile = () => path.join(appsDir(), 'pending-code.json'); // scripts for his folder that wait for his yes (agent/folder-code.js)
+async function prepareAppTools(ids, final, taskIds) {
   const dir = appsDir();
   fs.mkdirSync(dir, { recursive: true });
   const script = path.join(dir, 'apps-mcp.js'), appsFile = path.join(dir, 'apps.json'), cfgFile = path.join(dir, 'mcp.json');
   fs.writeFileSync(script, fs.readFileSync(path.join(__dirname, 'apps-mcp.js')));
+  // his folder's tools run inside it (agent/folder-tools.js, with the Office reader it uses), and his Shopify store's and Spotify's
+  for (const f of ['folder-tools.js', 'office-text.js', 'folder-code.js', 'shopify-tools.js', 'spotify-tools.js']) fs.writeFileSync(path.join(dir, f), fs.readFileSync(path.join(__dirname, f)));
   const list = await apps.forRun(ids);
   agentLog(list.length ? 'app tools: ' + list.map((a) => a.name).join(', ') + (final ? ', changes unlocked by his yes' : '')
-    : 'apps: none of the apps this task names could be reached (Settings → Apps): the run will say so');
+    : 'apps: none of the apps this task names could be reached (the Apps page): the run will say so');
   fs.writeFileSync(appsFile, JSON.stringify(list), { mode: 0o600 });
-  const node = findNode(), env = { APPS_FILE: appsFile, APPS_FINAL: final ? '1' : '0' };
+  const node = findNode(), env = { APPS_FILE: appsFile, APPS_FINAL: final ? '1' : '0', APPS_CODE_FILE: codeFile(), APPS_TASKS: JSON.stringify(taskIds || []), APPS_RUN_AT: String(Date.now()) };
   if (!node) env.ELECTRON_RUN_AS_NODE = '1';
   fs.writeFileSync(cfgFile, JSON.stringify({ mcpServers: { apps: { command: node || process.execPath, args: [script], env } } }));
   return cfgFile;
@@ -177,13 +186,16 @@ function groceryDone(raw) {
 const workerMod = require('./worker');
 let standInTimer = null, standInLogged = '';
 function standInQueued(queued, timed) {
-  const { ready, wait } = workerMod.standIn(queued, { isMail: (t) => wantsInbox(t) });
+  // he's at this computer: no waiting for another one to show up (agent/worker.js inUse)
+  let idle = NaN; try { idle = ctx.powerMonitor.getSystemIdleTime(); } catch (e) {}
+  const here = workerMod.inUse(idle);
+  const { ready, wait } = workerMod.standIn(queued, { isMail: (t) => wantsInbox(t), waitMs: here ? 0 : workerMod.STANDIN_MS });
   if (timed) {
     clearTimeout(standInTimer); standInTimer = null;
     if (wait) standInTimer = setTimeout(() => { standInTimer = null; scheduleAgentRun(); }, wait + 2000);
   }
   const key = ready.map((t) => t.id).sort().join(',');
-  if (key && timed && key !== standInLogged) agentLog('stand-in: ' + ready.length + ' cloud task(s) unclaimed for ' + (workerMod.STANDIN_MS / 60000) + ' min, taking them');
+  if (key && timed && key !== standInLogged) agentLog('stand-in: ' + ready.length + ' cloud task(s) ' + (here ? 'taken now: someone is using this computer' : 'unclaimed for ' + (workerMod.STANDIN_MS / 60000) + ' min, taking them'));
   if (timed) standInLogged = key;
   return ready;
 }
@@ -198,7 +210,6 @@ function scheduleAgentRun(raw) {
   // the local model's own computer works the local lane; cloud tasks only once they've sat unclaimed (no other computer on)
   const worker = workerMod.isWorker(readConfig());
   if (worker && !workerMod.standsIn(readConfig())) return;
-  if (!decided(raw)) return; // d1 is looking at new tasks first: this runs again when it's done
   const queued = worker ? standInQueued(queuedAgentTasks(raw), true) : queuedAgentTasks(raw);
   const n = queued.length;
   if (!n) return;
@@ -230,7 +241,6 @@ async function startAgentRun() {
   try { await runQueuedTasks(); } finally { agentStarting = false; }
 }
 async function runQueuedTasks() {
-  if (!decided()) return; // a task came in after the timer started: d1 looks first, then this is scheduled again
   const cfg = readConfig().agentRunner || {};
   const all = workerMod.isWorker(readConfig()) ? standInQueued(queuedAgentTasks(), false) : queuedAgentTasks();
   if (!all.length) { agentLog('skip: nothing queued any more'); return; }
@@ -413,8 +423,7 @@ async function runQueuedTasks() {
 
   // why each newly routed task went to Claude (shown on the task)
   sendToRenderer('agent:working', { ids, lane: 'claude', moved: tasks.filter((t) => t.lane === 'local').map((t) => t.id), // a study plan while Lupa is off (routing.js laneOf)
-    reasons: Object.fromEntries(tasks.filter((t) => !t.lane).map((t) => [t.id, routeTask(t).reason])),
-    types: Object.fromEntries(tasks.filter((t) => !t.lane).map((t) => [t.id, routeInfo(t, 'claude')])) });
+    reasons: Object.fromEntries(tasks.filter((t) => !t.lane).map((t) => [t.id, routeTask(t).reason])) });
   // inbox runs never get the agent browser (see mailRun above)
   const browserCfg = mailRun || cfg.browser === false ? null : await prepareAgentBrowser().catch((e) => { agentLog('browser: ' + e.message); return null; });
   // his Link wallet, for a store with no saved card (agent/link-wallet.js): where the launcher finds it, and what Claude is told
@@ -427,7 +436,7 @@ async function runQueuedTasks() {
   const appIds = mailRun ? [...new Set(tasks.flatMap((t) => apps.wanted(t)))] : [], appNames = apps.names(appIds);
   const inboxRun = mailRun && (cfg.gmail === true || tasks.some(wantsInbox) || !appIds.length);
   const mailCfg = inboxRun ? await prepareMailTools(tasks.length === 1 && saidYes(tasks[0]), approvedAddressesFor(tasks[0])).catch((e) => { agentLog('mail tools: ' + e.message); return null; }) : null;
-  const appsCfg = appIds.length ? await prepareAppTools(appIds, tasks.length === 1 && saidYes(tasks[0])).catch((e) => { agentLog('app tools: ' + e.message); return null; }) : null;
+  const appsCfg = appIds.length ? await prepareAppTools(appIds, tasks.length === 1 && saidYes(tasks[0]), ids).catch((e) => { agentLog('app tools: ' + e.message); return null; }) : null;
   const grocer = loadSkills().find((s) => s.name === 'groceries');
   runTimeoutMs = grocer && grocer.match && tasks.some((t) => grocer.match.test(skillText(t))) ? GROCERY_TIMEOUT_MS : AGENT_TIMEOUT_MS;
   // A shopping run (groceries, or a task whose links are store pages) is kept to the stores and the task's own
@@ -458,6 +467,7 @@ async function runQueuedTasks() {
   const answered = []; // every update gets {_via, _sawMail} from the try that answered it
   // an answer saying it couldn't do the task waits here while the next AI tries; it's what he gets if none can
   const held = {}, gaveUp = {};
+  const tried = []; // the AIs asked before the one on it now, and why each passed it on: the task's card shows them
   // its own tabs (agent/task-tabs.js): tabs of tasks he hasn't finished stay open for ◉ Watch
   const openIds = allTasks.filter((t) => t.ws === 'agent' && !t.done && t.status !== 'done').map((t) => t.id);
   const startTab = browserCfg ? await taskTabs.startRun(ids, openIds).catch(() => null) : null;
@@ -486,7 +496,7 @@ async function runQueuedTasks() {
       if (extra && accounts.heldUntil(id)) continue; // out of usage earlier in this run
       agentLog('asking ' + name + ' (' + pending.length + ' task(s))');
       // its pill moves to this AI, and the task stays on it; limitMs = when this try gets killed (the app's watchdog waits that long)
-      sendToRenderer('agent:working', { ids: pending, lane: 'claude', cloud: base, limitMs: runTimeoutMs });
+      sendToRenderer('agent:working', { ids: pending, lane: 'claude', cloud: base, limitMs: runTimeoutMs, tried: tried.slice() });
       try { fs.rmSync(mailSeenFile(), { force: true }); } catch (e) {} // each try starts with his mail unseen
       const prompt = promptFor(pending, base);
       // live steps: Claude's come from its own stream; the others' from what the browser launcher writes down
@@ -537,7 +547,8 @@ async function runQueuedTasks() {
         answered.push(...ok);
         pending = pending.filter((x) => !ok.some((u) => u.id === x));
         if (!pending.length) break;
-        if (cant.length) agentLog(name + ' couldn’t do ' + cant.length + ' task(s), trying the next one');
+        if (cant.length) { agentLog(name + ' couldn’t do ' + cant.length + ' task(s), trying the next one'); tried.push({ name, why: 'couldn’t do it' }); }
+        else tried.push({ name, why: 'skipped it' });
         // what it said, so a later look at the log shows why it was passed on (its own run log gets overwritten)
         cant.forEach((u) => agentLog('  ' + name + ' said: ' + String(u.cant || u.note || '').replace(/\s+/g, ' ').slice(0, 400)));
         if (pending.length === cant.length) continue;
@@ -556,7 +567,9 @@ async function runQueuedTasks() {
         : (r.why || 'no usable answer');
       if (!offline(r)) wasOnline = true;
       if (runRetried) { agentLog(name + ' stopped: he pressed Retry'); break; }
-      if (base !== 'claude') sitOut.note(id, r, { offline: offline(r) });
+      // Gemini's free tier says it's used up but not when it resets: that's midnight Pacific, so it sits out until then
+      if (base !== 'claude') sitOut.note(id, base === 'gemini' && r.limit && !r.resetAt ? Object.assign({}, r, { resetAt: meter.nextPacificMidnight() }) : r, { offline: offline(r) });
+      tried.push({ name, why: sitOut.shortWhy(r, { offline: offline(r) }) });
       agentLog(name + ': ' + lastWhy + (isLast ? '' : ', trying the next one'));
     }
   } finally {
@@ -591,6 +604,9 @@ async function runQueuedTasks() {
     u.status = u.status === 'done' ? 'done' : 'needs-you';
     u.page = !sawMail && u.status === 'needs-you' ? endPage : null; // ◉ Watch opens this page for him
     u.note =u.note ? String(u.note).slice(0, 1500) : null;
+    // a script it wrote for his folder this run: it waits on him, and the note shows the saved script itself, not the AI's telling of it
+    const script = appsCfg ? folderCode.waitingFor(codeFile(), u.id, t0) : null;
+    if (script) { u.status = 'needs-you'; u.note = folderCode.askNote(u.note, script); agentLog('folder: a ' + script.language + ' script waits for his yes on ' + u.id); }
     // an inbox run's answer may carry words from an email: nothing from it is remembered for later runs
     // (which can reach the web), and the app doesn't open its links for previews
     u.pref = sawMail ? null : prefLine(u.pref);
@@ -607,6 +623,16 @@ async function runQueuedTasks() {
     u.notes = sawMail ? null : (cleanNotes(u.notes) || null); // what he asked to have kept in his Notes tab: the page files it (agent-results.js fileAgentNote)
     // every AI said "added to your notes" and none sent the note: he is told nothing was saved, and it waits on him
     if (saidNotedButDidnt(u)) { u.status = 'needs-you'; u.note = 'Nothing was saved to your notes: the AI said it added a note but didn’t send one. Reply "try again" to have it saved.'; }
+    // events he asked to have on his calendar (agent/calendar-add.js); never from a run that saw his mail
+    const events = calendarAdd.cleanEvents(u.events);
+    if (events && sawMail) { u.status = 'needs-you'; u.note = [String(u.note || '').trim(), calendarAdd.MAIL_HELD].filter(Boolean).join('\n\n'); }
+    else if (events) {
+      const added = await calendarAdd.addEvents(calendars, events);
+      agentLog('calendar: ' + added.filter((r) => r.ok).length + ' of ' + added.length + ' event(s) added for ' + u.id);
+      u.note = calendarAdd.noteWith(u.note, added);
+      if (added.some((r) => !r.ok)) u.status = 'needs-you';
+    } else if (calendarAdd.saidAddedButDidnt(u)) { u.status = 'needs-you'; u.note = calendarAdd.NOT_ADDED; }
+    delete u.events;
     u.ask = cleanAsk(u.ask) || null; // questions he taps through, one at a time
     u.cart = sawMail ? null : (cleanCart(u.cart) || null); // the order, as cards he can deselect
     u.ordered = sawMail ? null : (cleanOrdered(u.ordered) || null); // orders he placed himself: their food goes into the pantry
@@ -629,6 +655,9 @@ async function runQueuedTasks() {
     // a case waiting on someone else: when to look again (agent/triggers.js followUp). A run that saw his
     // mail keeps only the day: its words could be an email's, and the next run can reach the web
     u.followUp = triggers.followUp(sawMail && u.followUp ? { on: u.followUp.on, why: 'look at this case again' } : u.followUp);
+    // "tell me when it drops under $40": a product page whose price the computer watches (agent/price-watch.js).
+    // Not from a run that read his mail: the page to watch could be an email's
+    u.watchPrice = sawMail ? null : triggers.watchPrice(u.watchPrice);
     u.seats = sawMail ? null : (cleanSeats(u.seats) || null); // a seat map with its pick, he can tap other seats
     u.showtimes = sawMail ? null : (cleanShowtimes(u.showtimes) || null); // days and times he taps to pick one
     u.theaters = sawMail ? null : (cleanTheaters(u.theaters) || null); // a map of the theaters, he taps one

@@ -1,11 +1,11 @@
-/* The apps someone can connect for the Agent (Settings → Apps): each is that company's own hosted MCP server,
+/* The apps someone can connect for the Agent (the Apps page): each is that company's own hosted MCP server,
    signed in to from the browser (agent/apps-auth.js) and handed to a run as tools (agent/apps-mcp.js).
    An entry: { id, name, url, group, about, match, final?, auth?, tokenHint? }
      id      short, lower case letters and digits: it is the front of every tool name (notion__search)
      match   the words in a task that mean this app (kept tight: a run with app tools has no web)
      final   every change in it waits for his yes (money, databases, and Zapier, which can reach anything)
      auth    'token': this one has no browser sign-in for new clients, he pastes a token made in the app
-   Every url here answered with a browser sign-in a new client can register for (checked 2026-11-25), bar the
+   Every url here answered with a browser sign-in a new client can register for (checked again 2026-12-01), bar the
    'token' ones. VIA_ZAPIER are apps with no such server yet: they are reached through Zapier once that is connected.
    No Electron here, so the tests can load it. */
 
@@ -36,7 +36,6 @@ const APPS = [
   { id: 'wix', name: 'Wix', url: 'https://mcp.wix.com/mcp', group: 'Design and sites', about: 'Sites and stores', match: word('wix') },
   { id: 'wordpress', name: 'WordPress.com', url: 'https://public-api.wordpress.com/wpcom/v2/mcp/v1', group: 'Design and sites', about: 'Posts and pages', match: /\bword ?press\b/i },
   // customers and money
-  { id: 'salesforce', name: 'Salesforce', url: 'https://api.salesforce.com/platform/mcp/v1-beta.2/platform/sobject-all', group: 'Customers and money', about: 'Records', match: word('salesforce'), final: true },
   { id: 'attio', name: 'Attio', url: 'https://mcp.attio.com/mcp', group: 'Customers and money', about: 'Contacts and deals', match: word('attio') },
   { id: 'close', name: 'Close', url: 'https://mcp.close.com/mcp', group: 'Customers and money', about: 'Leads and calls', match: /\bclose\.com\b|\bclose crm\b|\bin close\b/i },
   { id: 'intercom', name: 'Intercom', url: 'https://mcp.intercom.com/mcp', group: 'Customers and money', about: 'Customer conversations', match: word('intercom') },
@@ -56,10 +55,41 @@ const APPS = [
   { id: 'posthog', name: 'PostHog', url: 'https://mcp.posthog.com/mcp', group: 'Building', about: 'Product numbers', match: /\bpost ?hog\b/i },
   { id: 'huggingface', name: 'Hugging Face', url: 'https://huggingface.co/mcp', group: 'Building', about: 'Models and datasets', match: /\bhugging ?face\b/i },
   // other
-  { id: 'strava', name: 'Strava', url: 'https://mcp.strava.com/mcp', group: 'Other', about: 'Runs and rides', match: word('strava') },
   { id: 'bitly', name: 'Bitly', url: 'https://api-ssl.bitly.com/v4/mcp', group: 'Other', about: 'Short links', match: /\bbit\.?ly\b/i },
   { id: 'zapier', name: 'Zapier', url: 'https://mcp.zapier.com/api/mcp/mcp', group: 'Other', about: 'Reaches thousands of other apps you turn on at zapier.com', match: word('zapier'), final: true },
 ];
+
+/* Not a company's server: one folder on this computer that he picks (agent/folder-tools.js does the work, inside
+   agent/apps-mcp.js). A task gets it when it says "my folder", "the folder", "my files", #folder, or the folder's
+   own name followed by "folder" ("the School folder"). */
+const FOLDER = { id: 'folder', name: 'Folder on this computer', local: true, group: 'Notes and files',
+  about: 'One folder you pick. The Agent can read, sort and write files in it, and nowhere else on this computer. What it reads there goes to the AI doing the task',
+  match: /#folder\b|\b(my|the|this|that|work|agent) folder\b|\bmy files\b/i };
+/* Not an MCP server either: his Shopify store, through its own Admin API with an app he made at dev.shopify.com
+   (agent/shopify-tools.js does the work, inside agent/apps-mcp.js). Kept tight, so a task about buying from
+   some Shopify store (Shop Pay, the shopping skill) keeps its web: it has to say it is his store, or name it. */
+const SHOP = { id: 'shopify', name: 'Shopify', store: true, auth: 'shopify', group: 'Customers and money',
+  about: 'Your own store: products, prices, stock, orders and customers',
+  match: /#shopify\b|\b(my|our) (shopify|online) (store|shop)\b|\b(my|our) shopify\b|\bshopify (admin|orders?|products?|inventory|stock|customers?|sales|collections?)\b|\bin shopify\b/i };
+/* Nor this: his Spotify, through Spotify's own Web API with an app he made at developer.spotify.com
+   (agent/spotify-tools.js does the work, inside agent/apps-mcp.js). Named, or asked to play, skip or queue music. */
+const SPOTIFY = { id: 'spotify', name: 'Spotify', music: true, auth: 'spotify', group: 'Music',
+  about: 'Play, pause, skip and queue songs, search, and your playlists',
+  match: /#spotify\b|#music\b|\bspotify\b|\b(play|put on|queue( up)?|listen to)\b.{0,40}\b(songs?|music|playlists?|album|tracks?|podcast)\b|\b(skip|next|previous|last)( this| the)? (song|track)\b|\b(pause|stop|resume) (the )?(music|song|track)\b|\bwhat('s| is) (this song|playing)\b/i };
+// the store's own name or address in a task ("Acme Goods orders", "acme-goods.myshopify.com")
+function storeNamed(s, saved) {
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const name = String((saved && saved.storeName) || '').trim(), handle = String((saved && saved.shop) || '').trim().replace(/\.myshopify\.com$/i, '');
+  if (handle && new RegExp('\\b' + esc(handle) + '\\.myshopify\\.com\\b', 'i').test(s)) return true;
+  return name.length >= 3 && new RegExp('\\b' + esc(name) + '(\'s|’s)?\\s+(store|shop|orders?|products?|inventory|stock|customers?|sales)\\b', 'i').test(s);
+}
+// the folder's own name in a task: "<name> folder" or "folder <name>"
+function folderNamed(dir, s) {
+  const name = String(dir || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop().trim();
+  if (name.length < 2) return false;
+  const n = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp('(^|[^A-Za-z0-9])(' + n + '\\s+folder|folder\\s+' + n + ')(?![A-Za-z0-9])', 'i').test(s);
+}
 
 /* No sign-in of their own for a new client yet: with Zapier connected (and the app turned on there), a task that
    names one gets the Zapier tools */
@@ -84,11 +114,14 @@ const VIA_ZAPIER = [
   { name: 'Telegram', match: word('telegram') },
   { name: 'WhatsApp', match: /\bwhats ?app\b/i },
   { name: 'Figma', match: word('figma') },
+  // these two have a server, but it turns away new apps (checked 2026-12-01)
+  { name: 'Salesforce', match: word('salesforce') },
+  { name: 'Strava', match: word('strava') },
 ];
 
-const byId = (id) => APPS.find((a) => a.id === id) || null;
+const byId = (id) => id === FOLDER.id ? FOLDER : id === SHOP.id ? SHOP : id === SPOTIFY.id ? SPOTIFY : APPS.find((a) => a.id === id) || null;
 
-/* One he added himself by its address (Settings → Apps → Another app): https only, never this computer or the
+/* One he added himself by its address (the Apps page → Another app): https only, never this computer or the
    home network. → { id, name, url } or { error } */
 function customApp(rawUrl, rawName) {
   let u;
@@ -114,12 +147,13 @@ function wanted(t, connected) {
   const have = connected || {}, s = textOf(t), out = [];
   for (const id of Object.keys(have)) {
     const a = byId(id);
-    if (a) { if (a.match.test(s)) out.push(id); continue; }
+    if (a) { if (a.match.test(s) || (a.local && folderNamed((have[id] || {}).dir, s)) || (a.store && storeNamed(s, have[id]))) out.push(id); continue; }
     const name = String((have[id] || {}).name || '').trim();
     if (name.length >= 3 && new RegExp('\\b' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(s)) out.push(id);
   }
-  if (have.zapier && !out.includes('zapier') && VIA_ZAPIER.some((v) => v.match.test(s))) out.push('zapier');
+  // Shopify or Spotify connected on its own: it doesn't go through Zapier as well
+  if (have.zapier && !out.includes('zapier') && VIA_ZAPIER.some((v) => !(v.name === 'Shopify' && have.shopify) && !(v.name === 'Spotify' && have.spotify) && v.match.test(s))) out.push('zapier');
   return out;
 }
 
-module.exports = { APPS, VIA_ZAPIER, byId, customApp, wanted };
+module.exports = { APPS, VIA_ZAPIER, FOLDER, SHOP, SPOTIFY, byId, customApp, wanted, folderNamed, storeNamed };

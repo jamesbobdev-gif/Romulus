@@ -32,6 +32,7 @@ const liveText={};        // task id → what the mini PC's model is doing right
 const livePlan={};        // task id → Claude's checklist while it works: [{text, status}]
 const liveHeard={};       // task id → times of his messages Claude has already taken mid-run
 const runLimit={};        // task id → when the desktop runner kills its current try (the stuck-run watchdog waits till then)
+const runTried={};        // task id → the AIs this run asked before the one on it now: [{name, why}] (its card lists them)
 // Claude's checklist, live: ✓ done, ▸ on it now, ○ still to do
 function fillPlan(box,items){
   box.textContent='';
@@ -330,7 +331,7 @@ function setLane(t,to,ok){
   delete laneAsks[t.id];
   t.laneOk=true;
   // a pick sticks, over whoever answered last
-  t.lane=to==='local'?'local':'claude'; t.lanePick=t.lane; if(PINNED_CLOUDS.indexOf(to)!==-1||to==='claude')t.cloud=to; else delete t.cloud; delete t.routeAsk; if(!t.routedLane)t.routedLane=t.lane; delete t.claimedBy; delete t.claimedAt; delete t.runFrom;
+  t.lane=to==='local'?'local':'claude'; t.lanePick=t.lane; if(PINNED_CLOUDS.indexOf(to)!==-1||to==='claude')t.cloud=to; else delete t.cloud; delete t.routeAsk; delete t.claimedBy; delete t.claimedAt; delete t.runFrom;
   t.status='queued'; t.waitUntil=null; if(!from)t.note=null;
   agentSay(t,'sys',(from?'You switched this to ':'You sent this to ')+name);
   buzz('tap'); touch();

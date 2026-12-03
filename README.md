@@ -2,7 +2,7 @@
 
 **Romulus killed Remus. This should kill your need for Meta Muse.**
 
-Romulus is a free, open-source to-do list app with an AI agent built in, for Windows, macOS, Linux and Android. **[Download it free](https://jamesbobdev-gif.github.io/Romulus/)**.
+Romulus is a free, open-source to-do list app with an AI agent built in, for Windows, macOS, Linux and Android. **[Download it free](https://getromulus.app/)**.
 
 **A to-do list with an agent in it.** Write a task the way you'd tell a person ("find the cheapest flight to Denver the weekend of the 14th", "order the groceries", "apply to these three internships", "draft a reply to the landlord"), hand it to the Agent, and it goes and does it: searches the web, reads pages, fills forms, compares prices, builds the cart, drafts the email. It comes back only when it needs a decision, and it **never buys, sends, submits or books anything until you reply "yes"** to the exact thing it described.
 
@@ -12,12 +12,14 @@ Romulus is a free, open-source to-do list app with an AI agent built in, for Win
 
 Plus a Home tab where you message Romulus as a conversation, by typing or by voice, a School list that pulls due dates from course calendars, a Kitchen tab whose pantry fills itself from what the Agent orders, a Health tab that ticks goals off from your phone's health data, a Notes board, an Hours log, Google and Microsoft calendars, and an Android app that stays in sync.
 
-<p align="center"><img src="docs/images/demo.gif" width="560" alt="A 40-second walkthrough: a grocery order typed on the Agent tab, the Agent building the cart and waiting for a yes, the order placed, then the Finance tab with accounts, net worth, subscriptions and stocks"></p>
+<p align="center"><img src="docs/images/demo.gif" width="800" alt="A one-minute walkthrough: a to-do sent as a message on Home, then Romulus offering the 2-week grocery order on its own, its cart with a picture of each item, an idea added, the yes and the Agent placing the order; instant answers about tomorrow’s calendar and what is in the fridge; then the Calendar tab’s week, the Kitchen pantry and the Finance tab with accounts, net worth and stocks"></p>
 <p align="center"><sub>Made-up demo data. <code>npm run demo</code> records this (scripts/demo).</sub></p>
 
 ## Install
 
-**Download page:** [jamesbobdev-gif.github.io/Romulus](https://jamesbobdev-gif.github.io/Romulus/) picks the installer for your platform and shows the current version.
+**Download page:** [getromulus.app](https://getromulus.app/) picks the installer for your platform and shows the current version.
+
+**Not the ROMULUS malware.** A malware platform also called ROMULUS was reported in October 2026. It is a separate operation with no connection to this app. Get Romulus only from getromulus.app or the releases page below.
 
 **Windows:** download `Romulus-Setup-<version>.exe` from the [latest release](https://github.com/jamesbobdev-gif/romulus-releases/releases/latest) and run it. The installer isn't code-signed yet, so Windows warns: **More info → Run anyway**. Installed copies update themselves.
 
@@ -31,7 +33,13 @@ Then read **[docs/SETUP.md](docs/SETUP.md)**: connecting an AI (every option, wi
 
 ## What's in the box
 
+<p align="center"><img src="docs/images/home.png" width="400" alt="The Home tab: a to-do sent as a message, and the grocery order Romulus built with a picture of each item, waiting for a yes"></p>
 <p align="center"><img src="docs/images/human.png" width="400" alt="The To do tab: a list of to-dos with due dates, times, tags and a weekly repeat"> <img src="docs/images/agent.png" width="400" alt="The Agent tab: tasks waiting, working and needing an answer, one opened to the Agent's question about which Denver flight to book"></p>
+<p align="center"><img src="docs/images/kitchen.png" width="400" alt="The Kitchen tab: the pantry, grouped into fridge and cupboard, with a picture of each food and how much is left"> <img src="docs/images/finance.png" width="400" alt="The Finance tab: spending this month, bills coming up, recent transactions and account balances"></p>
+<p align="center"><img src="docs/images/health.png" width="400" alt="The Health tab: today's steps, exercise and sleep from the phone, and goals ticked off from them"> <img src="docs/images/notes.png" width="400" alt="The Notes tab: a board of note cards in colored groups"></p>
+<p align="center"><img src="docs/images/calendar.png" width="400" alt="The Calendar tab: a week of events from two calendars, with the to-dos due each day"> <img src="docs/images/hours.png" width="400" alt="The Hours tab: the week's school and work hours, a bar per day, and each day's entries"></p>
+<p align="center"><img src="docs/images/school.png" width="400" alt="The School tab: assignments with their class and due date"> <img src="docs/images/work.png" width="400" alt="The Work tab: a second list of to-dos with due dates and tags"></p>
+<p align="center"><img src="docs/images/group.png" width="400" alt="The Group tab: shared Groceries and House lists showing who added each line, a box to send someone a to-do, and the to-dos sent"></p>
 <p align="center"><sub>Made-up demo data. <code>npm run demo:shots</code> takes these (scripts/demo).</sub></p>
 
 | | |
@@ -115,7 +123,7 @@ Needs `JAVA_HOME` (JDK 21) and `ANDROID_HOME`. The APK lands in `mobile/android/
 
 ### Phone app (iPhone)
 
-The same web UI in Capacitor's iOS project, `mobile/ios`. On a Mac with Xcode: `cd mobile && node prepare-www.js --store appstore && npx cap sync ios && npx cap open ios`, then run it on a phone from Xcode. Releases are built and uploaded to App Store Connect by the tag workflow, no Mac needed. The Health tab reads Apple Health there (Health Connect on Android). The other Android-only native parts (widgets, calendar sign-in, the Finance vault, voice, the wake word) aren't on iPhone yet; the page does without them. [docs/store-release.md](docs/store-release.md) has the App Store steps.
+The same web UI in Capacitor's iOS project, `mobile/ios`. On a Mac with Xcode: `cd mobile && node prepare-www.js --store appstore && npx cap sync ios && npx cap open ios`, then run it on a phone from Xcode. Releases are built and uploaded to App Store Connect by the tag workflow, no Mac needed. The Health tab reads Apple Health there (Health Connect on Android). Voice, "Hey Romulus" (while the app is open), calendar sign-in, the Face ID Finance vault, share links and the five home-screen widgets have Swift versions too; only sharing into Romulus from other apps is Android-only. [docs/store-release.md](docs/store-release.md) has the App Store steps.
 
 ### Where your data lives
 

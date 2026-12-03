@@ -7,8 +7,12 @@
    - page: the page is fetched every 6 hours (public hosts only, 1 MB, 20 s) and the AI, tool-less, says
      whether the condition shows on it. It fires once, then not again until the page stops saying so.
    - date: no model; a check-back day that has come, or an email trigger's `by` day with no email yet.
+   - price: the product page every 6 hours too; its price is read off what the page states (agent/price-watch.js),
+     and only a page that states none goes to the AI as text. It fires on a drop (or at his price), kept in
+     config.triggers.prices with the price's history.
    What fired is remembered in config.triggers so an email or an event starts a task once. */
 const triggers = require('../agent/triggers');
+const priceWatch = require('../agent/price-watch');
 const calendars = require('../agent/calendars');
 const mailEvents = require('../agent/mail-events');
 const usage = require('../agent/usage-limit');
@@ -29,17 +33,18 @@ const handlers = {};
 const handle = (ch, fn) => { handlers[ch] = fn; };
 let running = false;
 
-const state = () => Object.assign({ mail: { seen: [] }, fired: {}, pageAt: {}, pageYes: {} }, readConfig().triggers);
+const state = () => Object.assign({ mail: { seen: [] }, fired: {}, pageAt: {}, pageYes: {}, prices: {} }, readConfig().triggers);
 function saveState(s) {
   const cfg = readConfig();
   // only tasks that still exist keep their memory
-  cfg.triggers = { mail: { historyId: s.mail.historyId, seen: (s.mail.seen || []).slice(-500) }, fired: s.fired, pageAt: s.pageAt, pageYes: s.pageYes, last: Date.now() };
+  cfg.triggers = { mail: { historyId: s.mail.historyId, seen: (s.mail.seen || []).slice(-500) }, fired: s.fired, pageAt: s.pageAt, pageYes: s.pageYes, prices: s.prices || {}, last: Date.now() };
   ctx.writeConfig(cfg);
 }
-function armedTasks() {
-  let data; try { data = JSON.parse(readTasks()); } catch (e) { return []; }
-  return (Array.isArray(data.tasks) ? data.tasks : []).filter(triggers.armed);
+function allTasks() {
+  let data; try { data = JSON.parse(readTasks()); } catch (e) { return null; }
+  return Array.isArray(data.tasks) ? data.tasks : [];
 }
+const armedTasks = () => (allTasks() || []).filter(triggers.armed);
 const header = (m, name) => ((m.payload && m.payload.headers) || []).find((h) => h.name.toLowerCase() === name)?.value || '';
 
 async function checkMail(tasks, s) {
@@ -77,7 +82,7 @@ async function checkCalendar(tasks, s) {
 }
 // redirects are followed one at a time, each hop checked: a public address may answer with a redirect to this
 // computer or the network (the agent browser's port, the hub, a router), and that hop must not be fetched
-async function fetchPage(url) {
+async function fetchHtml(url) {
   let at = triggers.safeUrl(url), res = null;
   if (!at) throw new Error('not a public web address');
   for (let hop = 0; hop < 5; hop++) {
@@ -93,8 +98,9 @@ async function fetchPage(url) {
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const reader = res.body.getReader(); const chunks = []; let n = 0;
   for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); n += value.length; if (n > PAGE_BYTES) { reader.cancel().catch(() => {}); break; } }
-  return triggers.stripHtml(Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8'));
+  return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8');
 }
+const fetchPage = async (url) => triggers.stripHtml(await fetchHtml(url));
 async function checkPages(tasks, s) {
   const out = [];
   for (const t of tasks) {
@@ -115,6 +121,38 @@ async function checkPages(tasks, s) {
   return out;
 }
 
+/* price watches: the price off the page (or, when the page states none, from the AI reading its text), then
+   whether that is a drop worth starting the task for (agent/price-watch.js step) */
+async function checkPrices(tasks, s) {
+  const out = [];
+  s.prices = s.prices || {};
+  for (const t of tasks) {
+    if (t.trigger.kind !== 'price' || !triggers.pageDue(t, s.pageAt)) continue;
+    const tr = triggers.clean(t.trigger);
+    s.pageAt[t.id] = Date.now();
+    try {
+      const html = await fetchHtml(tr.url);
+      let got = priceWatch.readPrice(html, tr.url);
+      if (got && got.blocked) { agentLog('price watch: ' + tr.url.slice(0, 60) + ' showed a bot check; trying again later'); continue; }
+      if (!got) {
+        if (Date.now() < usage.blockedUntil()) continue;
+        const raw = await gmailDates.aiJson([{ role: 'system', content: priceWatch.pricePrompt() }, { role: 'user', content: priceWatch.priceInput(tr, triggers.stripHtml(html)) }], priceWatch.PRICE_SCHEMA);
+        let a; try { a = JSON.parse(raw); } catch (e) { throw new Error('the answer wasn’t JSON'); }
+        got = priceWatch.cleanAnswer(a);
+      }
+      if (!got) { agentLog('price watch: no price on ' + tr.url.slice(0, 60)); continue; }
+      const r = priceWatch.step(tr, s.prices[t.id], got.price);
+      s.prices[t.id] = Object.assign(r.watch, { currency: got.currency || r.watch.currency || null });
+      agentLog('price watch: ' + tr.url.slice(0, 60) + ' ' + priceWatch.money(got.price, got.currency) + (r.hit ? ' (a drop)' : ''));
+      if (r.hit) out.push({ id: t.id, kind: 'price', key: 'price:' + Date.now(), what: priceWatch.hitText(tr, r.hit, got.currency), link: tr.url });
+    } catch (e) { agentLog('price watch: ' + tr.url.slice(0, 60) + ' failed: ' + e.message); }
+  }
+  return out;
+}
+// what the task panel shows under a price watch: now, the lowest, and where it started
+const priceSummary = (s, tasks) => Object.fromEntries(tasks.filter((t) => t.trigger.kind === 'price' && s.prices && s.prices[t.id])
+  .map((t) => { const w = s.prices[t.id]; return [t.id, { now: w.last, low: w.low, first: w.first, at: w.at, currency: w.currency || null }]; }));
+
 handle('triggers:tick', async () => {
   if ((readConfig().agentRunner || {}).enabled === false) return { skipped: 'runner off' };
   if (running) return { skipped: 'busy' };
@@ -125,16 +163,19 @@ handle('triggers:tick', async () => {
   const fired = [], errors = [];
   try {
     const checkDates = async (ts, st) => triggers.dateHits(ts, { fired: st.fired });
-    for (const [name, fn] of [['mail', checkMail], ['calendar', checkCalendar], ['page', checkPages], ['date', checkDates]]) {
+    for (const [name, fn] of [['mail', checkMail], ['calendar', checkCalendar], ['page', checkPages], ['price', checkPrices], ['date', checkDates]]) {
       try { fired.push(...await fn(tasks, s)); } catch (e) { errors.push(name + ': ' + e.message.slice(0, 120)); agentLog('triggers: ' + name + ' check failed: ' + e.message); }
     }
     for (const f of fired) (s.fired[f.id] = (s.fired[f.id] || []).concat([f.key]).slice(-50));
     const ids = new Set(tasks.map((t) => t.id));
     for (const k of Object.keys(s.fired)) if (!ids.has(k)) delete s.fired[k];
     for (const k of Object.keys(s.pageAt)) if (!ids.has(k)) { delete s.pageAt[k]; delete s.pageYes[k]; }
+    // a watch's price history stays while its task watches a price, also while that task runs after a drop
+    const all = allTasks();
+    if (all) for (const k of Object.keys(s.prices || {})) { const t = all.find((x) => x.id === k); if (!t || t.done || (triggers.clean(t.trigger) || {}).kind !== 'price') delete s.prices[k]; }
     saveState(s);
     if (fired.length) agentLog('triggers: ' + fired.length + ' task(s) set off: ' + fired.map((f) => f.what.slice(0, 60)).join(' | '));
-    return { fired, errors, checked: Date.now(), watching: tasks.length };
+    return { fired, errors, checked: Date.now(), watching: tasks.length, prices: priceSummary(s, tasks) };
   } finally { running = false; }
 });
 

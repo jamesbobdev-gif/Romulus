@@ -1,7 +1,8 @@
 /* The Agent's one "it's going" line, the way Claude Code shows it: a turning star, what it's doing right now
    in a moving shimmer, and how long it's been at it. lists.js builds it into the task's status card; the one
    timer here keeps every line on screen current (the clock, the words, the newest step from the live log)
-   without a re-render. The star is drawn, not a character: the emoji filter (no-emoji.js) would eat one. */
+   without a re-render. The clock counts from his last message, so it shows the whole wait: routing, a
+   stand-in, and every AI that passed it on. The star is drawn, not a character: the emoji filter (no-emoji.js) would eat one. */
 'use strict';
 
 const busySince={}; // task id + phase → when it went into that phase (first seen on this screen, or its claim time)
@@ -29,7 +30,9 @@ function busyStar(){
 // phase: 'routing' (queued, has a lane), 'picking' (queued, no lane yet) or 'working'
 function busyLine(t,phase,who){
   const key=t.id+':'+phase;
-  if(phase==='working'&&t.claimedAt&&t.claimedAt<=Date.now())busySince[key]=t.claimedAt;
+  const asked=busyAskedAt(t);
+  if(asked)busySince[key]=asked;
+  else if(phase==='working'&&t.claimedAt&&t.claimedAt<=Date.now())busySince[key]=t.claimedAt;
   else if(!busySince[key])busySince[key]=Date.now();
   const d=el('div','busy-line');
   d.setAttribute('data-id',t.id); d.dataset.phase=phase; d.dataset.who=who||''; d.dataset.since=String(busySince[key]);
@@ -41,6 +44,23 @@ function busyLine(t,phase,who){
   busyPaint(d);
   busyTick();
   return d;
+}
+
+// when he last asked: his newest message on the task, or when he made it. 0 = not known, or so long ago
+// (a Retry on an old task) that the clock would mislead: then it counts from this try
+const BUSY_ASK_MAX_MS=2*60*60*1000;
+function busyAskedAt(t,now){
+  now=now||Date.now();
+  let at=Number(t&&t.created)||0;
+  (Array.isArray(t&&t.history)?t.history:[]).forEach(function(h){ if(h&&h.who==='you'&&Number(h.at)>at)at=Number(h.at); });
+  return at&&at<=now&&now-at<BUSY_ASK_MAX_MS?at:0;
+}
+
+// the AIs a run asked before the one on it now, for the task's card. list = [{name, why}] from agent/runner.js
+function agentTriedText(list){
+  if(!Array.isArray(list)||!list.length)return '';
+  const shown=list.slice(0,6).map(function(x){ return String(x&&x.name||'An AI')+(x&&x.why?' ('+x.why+')':''); });
+  return 'Tried first: '+shown.join(', ')+(list.length>6?' and '+(list.length-6)+' more':'')+'.';
 }
 
 function busyClock(ms){
@@ -90,3 +110,5 @@ function busyTick(){
     lines.forEach(busyPaint);
   },1000);
 }
+
+if(typeof module!=='undefined'&&module.exports)module.exports={busyAskedAt,agentTriedText,busyClock};

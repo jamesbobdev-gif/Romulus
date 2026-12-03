@@ -73,7 +73,6 @@ function cmdCommands(){
   });
   out.push({label:'Settings',hint:'Open',words:'preferences options',run:function(){ setSettingsOpen(true); }});
   [['AI connections','agentGroup','aiSection','claude chatgpt gemini key model'],
-   ['Apps the Agent can use','agentGroup','appsSection','notion todoist zapier connect'],
    ['Who does Agent tasks','agentGroup','routingSection','routing lane'],
    ['Local model','agentGroup','localSection','mini pc'],
    ['Morning look-ahead','agentGroup','lookAheadSection','briefing'],
@@ -86,6 +85,7 @@ function cmdCommands(){
     const p=$(s[2]); if(!p||p.hidden)return;
     out.push({label:s[0],hint:'Settings',words:s[3],run:function(){ openSettingsAt(s[1],s[2]); }});
   });
+  if(window.openApps)out.push({label:'Apps the Agent can use',hint:'Open',words:'notion todoist zapier connect connectors',run:function(){ window.openApps(); }});
   [['light','Light'],['dark','Dark'],['system','Match the computer']].forEach(function(m){
     out.push({label:'Theme: '+m[1],hint:'Look',words:m[0]+' mode',run:function(){ setThemeMode(m[0]); }});
   });
@@ -98,9 +98,10 @@ function cmdNotesOn(){ const b=$('tabIdeas'); return !!b&&!b.hidden&&!b.classLis
 async function cmdAdd(text,who){
   const keep={title:$('newTitle').value,due:$('newDue').value,time:$('newTime').value,tag:$('newTag').value};
   const before={}; state.tasks.forEach(function(t){ before[t.id]=1; });
-  $('newTitle').value=who==='me'?text.replace(/^\s*remind me (?:to|that|about)\s+/i,''):text;
+  const mine=who==='me'?homeMine(text):null;
+  $('newTitle').value=mine?mine.title:text;
   $('newDue').value=''; $('newTime').value=''; $('newTag').value='';
-  addWsOverride=who==='agent'?'agent':'personal';
+  addWsOverride=who==='agent'?'agent':mine.ws==='work'&&workConfigured()?'work':'personal';
   let res, sameId=null;
   try{ res=await addTask(); }catch(e){ res='error'; } finally{ addWsOverride=null; }
   if(res==='same'&&sameAskHeld){ sameId=sameAskHeld.id; hideSameAsk(); }

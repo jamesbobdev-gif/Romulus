@@ -1,4 +1,4 @@
-// Settings → Apps: the catalog, the browser sign-in, the tool server in front of the apps, and the page's list.
+// the Apps page: the catalog, the browser sign-in, the tool server in front of the apps, and the page's list.
 const test = require('node:test');
 const assert = require('node:assert');
 const http = require('node:http');
@@ -20,7 +20,7 @@ test('every app has a short id of its own, an https address and words that name 
     assert.ok(a.name && a.group && a.about && a.match instanceof RegExp, a.id);
     assert.ok(a.match.test('put this in ' + a.name) || a.match.test(a.name) || a.match.test('my ' + a.name + ' board') || a.match.test(a.name + ' project'), 'its own name should match: ' + a.name);
   }
-  assert.ok(catalog.APPS.length >= 40);
+  assert.ok(catalog.APPS.length >= 38);
 });
 
 test('a task gets an app only when it names one that is connected', () => {
@@ -235,6 +235,10 @@ test('connected apps come first, then each group; the search box narrows it', ()
   assert.deepStrictEqual(appsShown(apps, '').map((r) => r.head || r.name), ['Connected', 'Todoist', 'Notes', 'Notion', 'Dropbox']);
   assert.deepStrictEqual(appsShown(apps, 'drop').map((r) => r.head || r.name), ['Notes', 'Dropbox']);
   assert.deepStrictEqual(appsShown(apps, 'zzz'), []);
+  assert.deepStrictEqual(appsShown(apps, '', 'on').map((r) => r.head || r.name), ['Connected', 'Todoist']);
+  assert.deepStrictEqual(appsShown(apps, '', 'off').map((r) => r.head || r.name), ['Notes', 'Notion', 'Dropbox']);
+  const out = apps.concat([{ id: 'd', name: 'Canva', group: 'Design', about: 'Designs', problem: 'Its sign-in ran out. Connect it again.' }]);
+  assert.deepStrictEqual(appsShown(out, '').map((r) => r.head || r.name), ['Needs attention', 'Canva', 'Connected', 'Todoist', 'Notes', 'Notion', 'Dropbox']);
 });
 
 test('each app says in plain words what the Agent may do in it', () => {

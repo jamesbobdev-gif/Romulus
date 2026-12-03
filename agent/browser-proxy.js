@@ -38,7 +38,7 @@ async function ensureBrowser() {
   let flags = null; try { flags = flagsJson ? JSON.parse(flagsJson) : null; } catch (e) {}
   const p = spawn(chrome, flags || ['--user-data-dir=' + profile, '--remote-debugging-port=' + port, '--remote-debugging-address=127.0.0.1',
     '--no-first-run', '--no-default-browser-check',
-    '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'], { detached: true, stdio: 'ignore', env: childEnv() });
+    '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'], { detached: true, stdio: 'ignore', env: childEnv(), windowsHide: true });
   p.unref(); // outlives this run
   for (let i = 0; i < 40 && !(await browserUp()); i++) await new Promise((r) => setTimeout(r, 250));
 }
@@ -378,20 +378,9 @@ function markSpent() {
   spentHere = true;
   try { if (SPENT_FILE) require('fs').writeFileSync(SPENT_FILE, String(Date.now())); } catch (e) {}
 }
-/* A click on the order button that didn't take: the store's page stays on the same checkout page (Amazon
-   sometimes ignores the first tap), so nothing was bought and his yes still stands. It used to be spent anyway,
-   and every AI after that was refused and asked him for yes again, round and round. Once per launcher, and
-   only when the tab is seen on the very page the click was on; any other page (thank-you, a card check,
-   unknown) keeps it spent. before/after = the tab's address. */
-const samePage = (a, b) => { try { const x = new URL(a), y = new URL(b); return x.origin === y.origin && x.pathname === y.pathname; } catch (e) { return false; } };
-let rearmed = false;
-function unspendIfStayed(before, after) {
-  if (rearmed || !before || !after || !samePage(before, after)) return false;
-  rearmed = true; spentHere = false;
-  try { if (SPENT_FILE) require('fs').rmSync(SPENT_FILE, { force: true }); } catch (e) {}
-  logAction('not placed', { why: 'the page stayed on checkout after the click, so his yes still stands', url: String(after).slice(0, 200) });
-  return true;
-}
+/* A click on the order button stays spent whatever page the tab is on afterwards: a checkout that keeps its
+   address, or one slow to show its thank-you page, may well have placed the order, so his yes is never handed back
+   (that once let the same yes press the button twice). A tap the store ignored means asking him for yes again. */
 function buyRefusal(msg, here) {
   if (!msg.params) return null;
   const name = msg.params.name, a = msg.params.arguments || {};
@@ -664,7 +653,7 @@ async function shopTabs(msg) { // → a refusal, or null (msg may be changed to 
 }
 
 function main() {
-  child = spawn(process.execPath, [cli, '--cdp-endpoint', endpoint, ...extraArgs], { stdio: ['pipe', 'pipe', 'inherit'], env: childEnv() });
+  child = spawn(process.execPath, [cli, '--cdp-endpoint', endpoint, ...extraArgs], { stdio: ['pipe', 'pipe', 'inherit'], env: childEnv(), windowsHide: true });
   child.on('exit', (code) => process.exit(code || 0));
   process.on('exit', () => { try { child.kill(); } catch (e) {} });
 
@@ -690,22 +679,6 @@ function main() {
   // Claude → Playwright: newline-delimited JSON-RPC, forwarded in order; the browser is opened before
   // the first tool call, and Claude's tab is brought to the front before each action
   let buf = '', started = false, chain = Promise.resolve();
-  /* after the click that spent his yes: look where the tab went (every few seconds, for up to SPEND_WATCH_MS). A new
-     page = the order went through, or something else is in the way: spent. Still the same checkout page at the end =
-     the click didn't take: his yes stands (unspendIfStayed). The next call waits for the answer. */
-  const SPEND_WATCH_MS = 20000, SPEND_STEP_MS = 3000;
-  async function watchSpend(before) {
-    const until = Date.now() + SPEND_WATCH_MS;
-    let last = null;
-    while (Date.now() < until) {
-      await new Promise((r) => setTimeout(r, SPEND_STEP_MS));
-      const now = currentUrl(resultText(await ownCall('browser_tabs', { action: 'list' })));
-      if (now && !samePage(before, now)) return; // it moved on: spent
-      if (now) last = now;
-    }
-    unspendIfStayed(before, last);
-  }
-  let spendWatch = null;
   process.stdin.on('data', (d) => {
     buf += d;
     let i;
@@ -715,7 +688,6 @@ function main() {
         if (LINK && /"method"\s*:\s*"tools\/list"/.test(line)) { try { const m = JSON.parse(line); if (m && m.id != null) listIds.add(m.id); } catch (e) {} } // its answer gets Link's tools added
         if (/"method"\s*:\s*"tools\/call"/.test(line)) {
           if (!started) { started = true; await ensureBrowser(); await setDownloadsDir(); if (!SHOP) await selectStartTab(); }
-          if (spendWatch) { await spendWatch; spendWatch = null; }
           let msg = null; try { msg = JSON.parse(line); } catch (e) {}
           const here = msg && msg.params && (ACTIONS.has(msg.params.name) || LINK_NAMES.has(msg.params.name)) ? await frontCurrentTab() : null;
           if (msg && msg.params && LINK_NAMES.has(msg.params.name)) { // the launcher's own tools: Playwright never sees them
@@ -729,7 +701,7 @@ function main() {
             process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: refused }], isError: true } }) + '\n');
             return;
           }
-          if (msg && noteAction(msg, here) && here) { child.stdin.write(line); spendWatch = watchSpend(here); return; }
+          if (msg && noteAction(msg, here) && here) { child.stdin.write(line); return; }
           if (SHOP && msg && msg.params && msg.params.name === 'browser_tabs') { child.stdin.write(JSON.stringify(msg) + '\n'); return; } // its own tab's number
         }
         child.stdin.write(line);
@@ -740,7 +712,7 @@ function main() {
 }
 
 if (require.main === module) main();
-else module.exports = { stepLine, childEnv, SECRET_ENV, toolRefusal, schemeRefusal, hostRefusal, privateRefusal, lockedOut, mailRefusal, mailFilter, buyRefusal, fileRefusal, noteAction, unspendIfStayed, learnRefs, learnLinks, currentUrl, trimActions, ACTIONS_MAX, FINAL, BUY, SUBMIT, CLOUD_FINAL, PRIVATE_FINAL, isTainted, resetSpent: () => { spentHere = false; try { if (SPENT_FILE) require('fs').rmSync(SPENT_FILE, { force: true }); } catch (e) {} },
+else module.exports = { stepLine, childEnv, SECRET_ENV, toolRefusal, schemeRefusal, hostRefusal, privateRefusal, lockedOut, mailRefusal, mailFilter, buyRefusal, fileRefusal, noteAction, learnRefs, learnLinks, currentUrl, trimActions, ACTIONS_MAX, FINAL, BUY, SUBMIT, CLOUD_FINAL, PRIVATE_FINAL, isTainted, resetSpent: () => { spentHere = false; try { if (SPENT_FILE) require('fs').rmSync(SPENT_FILE, { force: true }); } catch (e) {} },
   // his Link wallet
   LINK_TOOLS, LINK_NAMES, withLinkTools, linkRefusal, linkCall, linkSay, blank, screenshotRefusal,
   _link: { listIds, setWallet: (w) => { linkWallet = w; }, setFill: (f) => { fillFields = f; }, setType: (f) => { typeField = f; }, cardOnPage: () => cardOnPage } }; // tests

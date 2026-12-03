@@ -47,16 +47,16 @@ function buildRow(t,canDrag){
   }
   let dueDiff=null;
   const today=formatDate(new Date());
+  // swiped to tomorrow's deck (swipe.js); with a due date it rides on the date chip instead of a second chip
+  const movedLater=!t.done&&t.plan&&t.plan>today;
   if(t.due){
     const info=dateInfo(t.due,t.dueTime);
     dueDiff=info.diff;
-    const dateBtn=el('button','chip date'+(info.cls?' '+info.cls:''),info.text);
-    dateBtn.title='View in calendar';
+    const dateBtn=el('button','chip date'+(info.cls?' '+info.cls:''),info.text+(movedLater?' · tmrw':''));
+    dateBtn.title=movedLater?'You swiped this to tomorrow. It comes back in tomorrow’s deck. Click to view in calendar':'View in calendar';
     dateBtn.addEventListener('click',function(e){
       e.stopPropagation();
-      const p=t.due.split('-').map(Number);
-      state.calYear=p[0]; state.calMonth=p[1]-1;
-      switchTab('calendar');
+      calGoTo(t.due); // cal-view.js
     });
     dateSlot.appendChild(dateBtn);
   }
@@ -67,6 +67,12 @@ function buildRow(t,canDrag){
   }
   if(workConfigured()&&taskWs(t)==='work'&&state.wsFilter!=='work'&&state.activeTab!=='work'){
     chips.appendChild(el('span','chip ws','work'));
+  }
+  // what Plan your day decided: picked for today, or pushed to tomorrow's deck. Worded as a decision, not a
+  // date, so it can't read as a second due date; and nothing when it would just repeat the due chip
+  if(!t.done&&t.plan){
+    if(t.plan===today&&t.planSet===today&&t.due!==today){ const c=el('span','chip plan','doing today'); c.title='You picked this for today'; chips.appendChild(c); }
+    else if(movedLater&&!t.due){ const c=el('span','chip plan later','moved to tomorrow'); c.title='You swiped this to tomorrow. It comes back in tomorrow’s deck'; chips.appendChild(c); }
   }
   if(taskWs(t)==='school'){
     if(state.activeTab!=='school')chips.appendChild(el('span','chip school','school'));
@@ -256,13 +262,14 @@ function buildPanel(t){
         :t.status==='working'?'Your own model'+(localStat&&localStat.model?' ('+localStat.model+')':'')+' is slower than Claude: usually a few minutes. Watch it work below.'
         :localWaitText(localStat)||'Starts in seconds while Romulus is open on your computer.')
       :t.status==='working'
-      ?(cloudName==='Claude'?'Write below to steer it.':'Usually under a minute.')
+      ?(agentTriedText(runTried[t.id])||(cloudName==='Claude'?'Write below to steer it.':'Its answer shows up here when it’s done.'))
       :outOfUsage?'Picks this up automatically '+fmtWhen(t.waitUntil)+', when your usage resets. Nothing for you to do.'
       :localStat&&localStat.via==='worker'&&!localStat.quiet
       ?'Starts in seconds while Romulus is open on your computer. If it’s off, '+(localStat.name||'your local model’s computer')+' takes it after about 3 minutes.'
       :'Starts in seconds while Romulus is open on your computer.'));
     if(!outOfUsage&&window.desktop&&window.desktop.agentRetry)sb.appendChild(retryButton(t));
     if(t.status==='queued'&&typeof window.cloudAgOffer==='function')window.cloudAgOffer(t,sb); // nobody took it: Romulus cloud can (cloud-agent.js)
+    if(typeof window.pbRow==='function')window.pbRow(t,sb); // the browser inside the phone app: what it's doing, and a way in (phone-browser.js)
     panel.appendChild(sb);
     // its chain of thought, one box: Claude's checklist (agent/run-live.js) on top, what it's doing under it,
     // both filled live without a re-render (agent-results.js onAgentLive)
@@ -287,6 +294,8 @@ function buildPanel(t){
       liveEmbed(slot,t.id);
     }
   }
+  // waiting on them with the phone's browser left on a page (their yes, or a sign-in): a way in to it
+  else if(taskWs(t)==='agent'&&!t.done&&t.browserAt&&typeof window.pbRow==='function')window.pbRow(t,panel);
   // who does it: a two-part pill, [cloud AI ▾ | mini PC model], with a highlight that slides between them.
   // The cloud half is a menu of every cloud AI, so the pill stays the same size however many there are.
   // Switching asks first; a first pick (no rule matched) doesn't.
@@ -398,7 +407,11 @@ function buildPanel(t){
         // not when "Send me link" below already does exactly that
         if(!(canPick&&kind==='link')){ const mb=el('button','opt-share'); mb.innerHTML=MAIL_ICON; mb.title='Email this link to yourself'; mb.setAttribute('aria-label','Email to myself');
         mb.addEventListener('click',function(e){ e.stopPropagation(); t.buyEmail={label:label,url:String(o.url),price:o.price||null,rating:o.rating||null,image:(o.image&&/^https:\/\//i.test(String(o.image)))?String(o.image):null,kind:'link',at:Date.now()}; agentSay(t,'sys','Emailing you the link to '+label+'.'); if(typeof linkEmailPick==='function')linkEmailPick(t); buzz('send'); touch(); });
-        btns.appendChild(mb); } }
+        btns.appendChild(mb); }
+        // something with a price: watch it, and the Agent says when it drops (triggers.js watchPriceFrom; a computer looks)
+        if((o.price||kind==='order'||kind==='buy')&&typeof triggerCanWatch==='function'&&triggerCanWatch()){ const wb=el('button','opt-share'); wb.innerHTML=PRICE_ICON; wb.title='Watch the price: tell me when it drops'; wb.setAttribute('aria-label','Watch price');
+          wb.addEventListener('click',function(e){ e.stopPropagation(); watchPriceFrom(o,label); });
+          btns.appendChild(wb); } }
       if(canPick&&isLegionTask(t)){
         const booked=(t.bookedFrom||[]).indexOf(label)!==-1;
         const bb=el('button','opt-pick',booked?'Booking…':'Book this'); bb.disabled=booked;
@@ -599,31 +612,35 @@ function buildPanel(t){
     const tw=el('div','panel-meta repeat-row trigger-row');
     tw.appendChild(el('span','lbl','Starts when'));
     const ks=document.createElement('select'); ks.className='sm'; ks.setAttribute('aria-label','Starts when');
-    [['','You queue it'],['mail','An email arrives about…'],['calendar','Hours before a calendar event…'],['page','A web page says…'],['date','On a day…']].forEach(function(p){ const o=document.createElement('option'); o.value=p[0]; o.textContent=p[1]; ks.appendChild(o); });
+    [['','You queue it'],['mail','An email arrives about…'],['calendar','Hours before a calendar event…'],['page','A web page says…'],['price','The price drops…'],['date','On a day…']].forEach(function(p){ const o=document.createElement('option'); o.value=p[0]; o.textContent=p[1]; ks.appendChild(o); });
     ks.value=t.trigger&&t.trigger.kind?t.trigger.kind:'';
     const hrs=el('input','sm hours'); hrs.type='number'; hrs.min='0'; hrs.max='336'; hrs.value=t.trigger&&t.trigger.before!=null?t.trigger.before:24; hrs.setAttribute('aria-label','Hours before');
     const day=el('input','sm day'); day.type='date'; day.value=t.trigger&&t.trigger.on?t.trigger.on:''; day.setAttribute('aria-label','Day to start');
     const url=el('input','sm url'); url.type='url'; url.placeholder='https://… the page to watch'; url.value=t.trigger&&t.trigger.url?t.trigger.url:''; url.setAttribute('aria-label','Page to watch');
     const what=el('input','sm what'); what.type='text'; what.value=t.trigger&&t.trigger.what?t.trigger.what:''; what.setAttribute('aria-label','What to wait for');
+    // a price watch: starts on any drop, or only at or under this price (agent/price-watch.js)
+    const below=el('input','sm below'); below.style.width='150px'; below.type='number'; below.min='0'; below.step='0.01'; below.placeholder='$ or less (optional)'; below.value=t.trigger&&t.trigger.below?t.trigger.below:''; below.setAttribute('aria-label','Start when the price is at or under');
     const hint=el('span','next','');
-    function showTrigger(){ const k=ks.value; hrs.hidden=k!=='calendar'; url.hidden=k!=='page'; day.hidden=k!=='date'; what.hidden=!k; what.placeholder=TRIGGER_HINTS[k]||'';
-      hint.textContent=!k?'':t.triggered&&t.triggered.at&&!triggerArmed(t)?'set off '+fmtWhen(t.triggered.at):triggerArmed(t)?(triggerChecked?'watching · last looked '+fmtWhen(triggerChecked):'watching'):''; }
+    function showTrigger(){ const k=ks.value; hrs.hidden=k!=='calendar'; url.hidden=k!=='page'&&k!=='price'; below.hidden=k!=='price'; day.hidden=k!=='date'; what.hidden=!k; what.placeholder=TRIGGER_HINTS[k]||'';
+      url.placeholder=k==='price'?'https://… the product page':'https://… the page to watch';
+      const pl=k==='price'&&typeof triggerPriceLine==='function'?triggerPriceLine(triggerPrices[t.id]):'';
+      hint.textContent=!k?'':t.triggered&&t.triggered.at&&!triggerArmed(t)?'set off '+fmtWhen(t.triggered.at):triggerArmed(t)?(pl?'watching · '+pl:triggerChecked?'watching · last looked '+fmtWhen(triggerChecked):'watching'):''; }
     function applyTrigger(){
       const k=ks.value;
       if(!k){ if(t.trigger){ t.trigger=null; t.triggered=null; agentSay(t,'sys','Starts when: off — queue it yourself'); touch(); } showTrigger(); return; }
       const tr={kind:k,what:what.value.replace(/\s+/g,' ').trim().slice(0,200),since:t.trigger&&t.trigger.since?t.trigger.since:Date.now()};
-      if(k==='page')tr.url=url.value.trim().slice(0,500); if(k==='calendar')tr.before=Math.min(336,Math.max(0,Number(hrs.value)||0));
+      if(k==='page'||k==='price')tr.url=url.value.trim().slice(0,500); if(k==='price'&&Number(below.value)>0)tr.below=Math.round(Number(below.value)*100)/100; if(k==='calendar')tr.before=Math.min(336,Math.max(0,Number(hrs.value)||0));
       if(k==='date')tr.on=day.value; if(k==='mail'&&t.trigger&&t.trigger.kind==='mail'&&t.trigger.by)tr.by=t.trigger.by; // a follow-up's "or by" day stays; edited, the trigger is his
       showTrigger();
-      if(!tr.what||(k==='page'&&!/^https?:\/\/\S+\.\S+/i.test(tr.url))||(k==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(tr.on)))return; // half filled: nothing yet
-      const same=function(x){ return x?JSON.stringify([x.kind,x.what,x.url||'',x.before||0,x.on||'',x.by||'']):''; };
+      if((!tr.what&&k!=='price')||((k==='page'||k==='price')&&!/^https?:\/\/\S+\.\S+/i.test(tr.url))||(k==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(tr.on)))return; // half filled: nothing yet (a price watch needs only its page)
+      const same=function(x){ return x?JSON.stringify([x.kind,x.what,x.url||'',x.before||0,x.on||'',x.by||'',x.below||0]):''; };
       if(same(t.trigger)===same(tr))return;
       t.trigger=tr; t.triggered=null;
       if(t.status==='queued'&&!t.done)t.status='done'; // not now: when it happens
       agentSay(t,'sys','Starts '+triggerText(tr)); touch();
     }
-    ks.addEventListener('change',applyTrigger); [what,url,hrs,day].forEach(function(i){ i.addEventListener('change',applyTrigger); });
-    tw.appendChild(ks); tw.appendChild(hrs); tw.appendChild(day); tw.appendChild(url); tw.appendChild(what); tw.appendChild(hint); showTrigger();
+    ks.addEventListener('change',applyTrigger); [what,url,hrs,day,below].forEach(function(i){ i.addEventListener('change',applyTrigger); });
+    tw.appendChild(ks); tw.appendChild(hrs); tw.appendChild(day); tw.appendChild(url); tw.appendChild(below); tw.appendChild(what); tw.appendChild(hint); showTrigger();
     opts.appendChild(tw);
   }
 
@@ -884,6 +901,7 @@ function fmenuDraw(box,tags,wsOn){
   box.appendChild(wrap);
 }
 function render(){
+  if(typeof updatePlanBtn==='function')updatePlanBtn(); // swipe.js: how many cards wait in Plan your day
   if(state.activeTab==='home'&&typeof renderHome==='function')renderHome(); // home.js: its thread and lists are drawn from the same tasks
   if(typeof drawSyncNudge==='function')drawSyncNudge(); // welcome.js: nothing syncing yet → recommend it
   if(typeof demoDraw==='function')demoDraw(); // demo.js: the example to-dos are on the list → say so
@@ -1039,12 +1057,16 @@ function yesContext(t){
   s=s.replace(/[^.!?]*\breply\s*yes\b[^.!?]*[.!?]?/ig,'').trim(); // the ask itself is the buttons
   return s.length>220?s.slice(0,217).replace(/\s+\S*$/,'')+'…':s;
 }
-function drawYesPrompts(needing){
-  const box=$('yesPrompts'); box.innerHTML='';
-  const asks=needing.filter(wantsYes);
+// home: the box at the top of Home (home.js renderHome), added to after the suggestions there rather than
+// cleared; every question still waiting shows there, opened on the Agent tab or not, and a yes whose task is
+// already a card in the chat (with its own Approve) is left to that card
+function drawYesPrompts(needing,home){
+  const box=home||$('yesPrompts'); if(!box)return; if(!home)box.innerHTML='';
+  const inChat={}; if(home&&typeof homeThreadLoad==='function')homeThreadLoad().forEach(function(e){ if(e&&e.id)inChat[e.id]=1; });
+  const asks=needing.filter(function(t){ return wantsYes(t)&&!inChat[t.id]; });
   // questions he hasn't opened on the Agent tab yet: asked here too (agent-ask.js)
-  const questions=needing.filter(function(t){ return !wantsYes(t)&&Array.isArray(t.ask)&&t.ask.length&&!askSeen(t); });
-  box.hidden=!asks.length&&!questions.length;
+  const questions=needing.filter(function(t){ return !wantsYes(t)&&Array.isArray(t.ask)&&t.ask.length&&(home||!askSeen(t)); });
+  if(!home)box.hidden=!asks.length&&!questions.length; else if(asks.length||questions.length)box.hidden=false;
   questions.forEach(function(t){ box.appendChild(askPromptCard(t)); });
   asks.forEach(function(t){
     const c=el('div','yes-card'); c.tabIndex=0; c.title='Open this task on the Agent tab';
@@ -1098,8 +1120,9 @@ function acceptSuggestion(t){
   lt.status='queued'; lt.reply='yes'; agentSay(lt,'you','yes'); // its note offered the work: this is his go
   buzz('send'); touch();
 }
-function drawSuggestions(show){
-  const box=$('suggestPrompts'); box.innerHTML='';
+// box: where they go (the To do tab's by default; Home has its own, at the top of the chat)
+function drawSuggestions(show,box){
+  box=box||$('suggestPrompts'); if(!box)return; box.innerHTML='';
   const list=show?state.tasks.filter(function(t){ return taskWs(t)==='agent'&&!t.done&&t.status==='suggested'; })
     .sort(function(a,b){ return String(a.due||'9999').localeCompare(String(b.due||'9999')); }):[];
   box.hidden=!list.length;

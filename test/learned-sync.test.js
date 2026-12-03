@@ -50,40 +50,38 @@ test('the class log is joined; the newer entry for the same item wins', () => {
   assert.deepStrictEqual(out, [{ course: 'BIO 101', title: 'Lab 2', due: null, at: '2026-11-01' }, { course: 'HIS 110', title: 'quiz 3', due: '2026-11-12', at: '2026-11-04' }]);
 });
 
-test('the lane record takes the higher count, never the sum, and shares what was already counted', () => {
-  const a = { v: 1, types: { email: { claude: { ok: 5, bad: 1 } }, writing: { local: { ok: 2, bad: 0 } } }, counted: { 't1|done': 1, 't2|done': 1 } };
-  const b = { types: { email: { claude: { ok: 4, bad: 2 }, local: { ok: 1, bad: 0 } } }, counted: { 't2|done': 1, 't3|moved': 1, 'not a mark': 1 } };
-  const r = ls.mergeRoutes(a, b);
-  assert.deepStrictEqual(r.local.types, { email: { claude: { ok: 5, bad: 2 }, local: { ok: 1, bad: 0 } }, writing: { local: { ok: 2, bad: 0 } } });
-  assert.deepStrictEqual(Object.keys(r.local.counted).sort(), ['t1|done', 't2|done', 't3|moved']);
-  assert.deepStrictEqual(r.remote, { types: r.local.types, counted: { 't1|done': 1, 't2|done': 1, 't3|moved': 1 } });
+test('a row from an older version keeps its old lane record, unread', () => {
+  const old = { v: 1, howtos: [], tips: {}, classLog: [], routes: { types: { email: { claude: { ok: 2, bad: 0 } } }, counted: {} } };
+  const r = ls.merge({ howtos: [], tips: {}, classLog: [] }, old, []);
+  assert.deepStrictEqual(r.doc.routes, old.routes);
+  assert.strictEqual(r.changedRemote, false);
 });
 
 test('two computers that agree write nothing, whichever one looks', () => {
-  const pc = { howtos: [how('aaaaaaaa0001', '2026-11-02')], tips: { 'a.example.com': ['- (2026-11-01) Sign in is under the menu'] }, classLog: [], routes: { v: 1, types: { email: { claude: { ok: 1, bad: 0 } } }, counted: { 't1|done': 1 } } };
-  const lupa = { howtos: [how('bbbbbbbb0001', '2026-11-01')], tips: {}, classLog: [{ course: 'HIS 110', title: 'Quiz 3', due: null, at: '2026-11-02' }], routes: { v: 1, types: {}, counted: {} } };
+  const pc = { howtos: [how('aaaaaaaa0001', '2026-11-02')], tips: { 'a.example.com': ['- (2026-11-01) Sign in is under the menu'] }, classLog: [] };
+  const lupa = { howtos: [how('bbbbbbbb0001', '2026-11-01')], tips: {}, classLog: [{ course: 'HIS 110', title: 'Quiz 3', due: null, at: '2026-11-02' }] };
   const first = ls.merge(pc, null, null);
   assert.strictEqual(first.changedRemote, true);
-  assert.deepStrictEqual(first.changed, { howtos: false, tips: [], classLog: false, routes: false });
+  assert.deepStrictEqual(first.changed, { howtos: false, tips: [], classLog: false });
   const second = ls.merge(lupa, first.doc, null);
   assert.strictEqual(second.changedRemote, true);
-  assert.deepStrictEqual(second.changed, { howtos: true, tips: ['a.example.com'], classLog: false, routes: true });
+  assert.deepStrictEqual(second.changed, { howtos: true, tips: ['a.example.com'], classLog: false });
   assert.deepStrictEqual(ids(second.local.howtos), ['bbbbbbbb0001', 'aaaaaaaa0001']);
   const third = ls.merge(pc, second.doc, first.base); // the PC takes Lupa's
   assert.strictEqual(third.changedRemote, false);
-  assert.deepStrictEqual(third.changed, { howtos: true, tips: [], classLog: true, routes: false });
+  assert.deepStrictEqual(third.changed, { howtos: true, tips: [], classLog: true });
   // and now neither has anything to say; the row goes through JSON on the way, as it does for real
   const row = JSON.parse(JSON.stringify(second.doc));
   for (const [local, base] of [[third.local, third.base], [second.local, second.base]]) {
     const again = ls.merge(local, row, base);
     assert.strictEqual(again.changedRemote, false);
-    assert.deepStrictEqual(again.changed, { howtos: false, tips: [], classLog: false, routes: false });
+    assert.deepStrictEqual(again.changed, { howtos: false, tips: [], classLog: false });
   }
 });
 
 test('a how-to the row cannot carry stays on this computer, unshared', () => {
   const oddOne = { id: 'OLD-1', task: 'x', words: [], sites: [], text: 'kept from a much older version of the app', lane: 'local', date: '2026-01-01' };
-  const r = ls.merge({ howtos: [oddOne, how('aaaaaaaa0001', '2026-11-02')], tips: {}, classLog: [], routes: {} }, null, null);
+  const r = ls.merge({ howtos: [oddOne, how('aaaaaaaa0001', '2026-11-02')], tips: {}, classLog: [] }, null, null);
   assert.deepStrictEqual(ids(r.doc.howtos), ['aaaaaaaa0001']);
   assert.deepStrictEqual(ids(r.local.howtos), ['OLD-1', 'aaaaaaaa0001']);
   assert.strictEqual(r.changed.howtos, false);
@@ -101,21 +99,18 @@ test('one pass: reads the row, keeps what is new here, writes what is new there,
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'learned-'));
   const files = { howtos: path.join(dir, 'task-howtos.json'), tipsDir: path.join(dir, 'site-notes'), classLog: path.join(dir, 'class-log.json'), state: path.join(dir, 'learned-sync.json') };
   howtos.save(files.howtos, [how('aaaaaaaa0001', '2026-11-02')]);
-  let stats = { v: 1, types: {}, counted: {} };
-  const routeLearn = { snapshot: () => JSON.parse(JSON.stringify(stats)), adopt: (s) => { stats = s; } };
-  let row = { doc: { v: 1, howtos: [how('bbbbbbbb0001', '2026-11-01')], tips: { 'a.example.com': ['- (2026-11-01) Sign in is under the menu'] }, classLog: [], routes: { types: { email: { claude: { ok: 2, bad: 0 } } }, counted: { 't1|done': 1 } } }, updated_at: 't1' };
+  let row = { doc: { v: 1, howtos: [how('bbbbbbbb0001', '2026-11-01')], tips: { 'a.example.com': ['- (2026-11-01) Sign in is under the menu'] }, classLog: [] }, updated_at: 't1' };
   let writes = 0, refuse = 1;
   const supabase = {
     readRow: async (a, sfx) => { assert.strictEqual(sfx, ':learned'); return row; },
     writeRow: async (a, sfx, doc, prev) => { assert.strictEqual(prev, row.updated_at); if (refuse-- > 0) return false; writes++; row = { doc: JSON.parse(JSON.stringify(doc)), updated_at: 't2' }; return true; },
   };
-  const o = { a: {}, supabase, howtos, routeLearn, files };
+  const o = { a: {}, supabase, howtos, files };
   const r = await ls.sync(o);
   assert.deepStrictEqual(r, { ok: true, got: [], sent: true }); // the second try had nothing more to take in
   assert.strictEqual(writes, 1);
   assert.deepStrictEqual(ids(howtos.load(files.howtos)), ['bbbbbbbb0001', 'aaaaaaaa0001']);
   assert.deepStrictEqual(ls.readTips(files.tipsDir), { 'a.example.com': ['- (2026-11-01) Sign in is under the menu'] });
-  assert.deepStrictEqual(stats.types, { email: { claude: { ok: 2, bad: 0 } } });
   assert.deepStrictEqual(ids(row.doc.howtos), ['bbbbbbbb0001', 'aaaaaaaa0001']);
   // nothing new on either side: nothing written
   assert.deepStrictEqual(await ls.sync(o), { ok: true, got: [], sent: false });

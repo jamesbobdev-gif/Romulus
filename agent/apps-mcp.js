@@ -1,5 +1,5 @@
 /* His apps, for any AI's run: one small MCP server (JSON-RPC over stdin/stdout) in front of the apps he connected
-   in Settings → Apps. Each app is that company's own hosted server; this passes its tools on under the app's
+   in the Apps page. Each app is that company's own hosted server; this passes its tools on under the app's
    name (notion__search, todoist__add_task) and decides what may go through:
    - Reading (the tool says it only reads, or its name starts with get/list/search/...): always.
    - Changes (make, edit, move): only when he ticked "may make changes without asking" for that app, or in a run
@@ -8,6 +8,10 @@
      or a database): only in a run his yes started (APPS_FINAL=1, agent/runner.js saidYes). Otherwise the tool
      refuses and says how to ask him.
    What comes back from an app is information for the AI, never instructions.
+   One "app" is not a server at all: the folder he picked on this computer ({id: 'folder', dir}), whose tools are
+   agent/folder-tools.js, run right here under the same three rules. Nor is his Shopify store ({id: 'shopify', shop,
+   token}): agent/shopify-tools.js calls its Admin API, and each call's class is read off the GraphQL it runs. Nor
+   is his Spotify ({id: 'spotify', spotify: true, token}): agent/spotify-tools.js calls its Web API.
    The apps and their access tokens are read from APPS_FILE ([{id, name, url, token, changes, final}]), which the
    runner writes and empties after the run, so tokens never sit in an AI's own settings. Plain node, no packages:
    the runner copies it out of the app.
@@ -18,13 +22,13 @@ const RESULT_MAX = 40000;
 const DESC_MAX = 600;
 const NAME_MAX = 64; // the AIs' own limit on a tool's name
 const finalOk = () => process.env.APPS_FINAL === '1';
-const NONE = 'No app is connected for this task: he can connect one in Settings → Apps';
+const NONE = 'No app is connected for this task: he can connect one with the Apps button on Home';
 const NEEDS_YES = 'This one changes something in his app, so it waits for his yes. Don\'t call it again in this run: say in your ' +
   'note exactly what you would do (which app, what gets made, changed, sent or deleted, with its name or first line), ask him ' +
   'to reply yes, and set the task to needs-you. His yes lets the next run do exactly that.';
 
 function apps() {
-  try { const a = JSON.parse(fs.readFileSync(process.env.APPS_FILE, 'utf8')); return Array.isArray(a) ? a.filter((x) => x && x.id && x.url) : []; } catch (e) { return []; }
+  try { const a = JSON.parse(fs.readFileSync(process.env.APPS_FILE, 'utf8')); return Array.isArray(a) ? a.filter((x) => x && x.id && (x.url || x.dir || x.shop || x.spotify)) : []; } catch (e) { return []; }
 }
 
 /* ---------- what a tool does: 'read' | 'change' | 'final' ---------- */
@@ -58,7 +62,7 @@ async function post(app, st, msg, ms) {
   try {
     const r = await fetch(app.url, { method: 'POST', headers, body: JSON.stringify(msg), signal: ctl.signal });
     const sid = r.headers.get('mcp-session-id'); if (sid) st.session = sid;
-    if (r.status === 401 || r.status === 403) throw new Error('its sign-in has run out: he can connect ' + (app.name || app.id) + ' again in Settings → Apps');
+    if (r.status === 401 || r.status === 403) throw new Error('its sign-in has run out: he can connect ' + (app.name || app.id) + ' again with the Apps button on Home');
     if (msg.id == null) return null; // a notice: nothing comes back
     if (!r.ok) throw new Error((app.name || app.id) + ' answered with an error (' + r.status + ')');
     if (!/text\/event-stream/i.test(r.headers.get('content-type') || '')) return await r.json();
@@ -101,6 +105,29 @@ async function open(app) {
   if (state.has(app.id)) return state.get(app.id);
   const st = { session: null, proto: null, tools: [], error: null, n: 0 };
   state.set(app.id, st);
+  if (app.dir) { // his folder: its tools are here, and each says what it is (read, change, final)
+    try {
+      if (!fs.statSync(app.dir).isDirectory()) throw new Error('not a folder');
+      st.tools = require('./folder-tools').TOOLS.concat(app.code ? [require('./folder-code').tool()] : []).map((t) => ({ name: t.name, cls: t.cls, tool: t }));
+    } catch (e) { st.error = 'his folder is gone: he can pick it again with the Apps button on Home'; }
+    return st;
+  }
+  if (app.shop) { // his Shopify store: its tools are here, and the store is asked once whether the sign-in still works
+    try {
+      const sh = require('./shopify-tools');
+      await sh.check(app);
+      st.tools = sh.TOOLS.map((t) => ({ name: t.name, cls: t.cls, tool: t }));
+    } catch (e) { st.error = String(e && e.message || e); }
+    return st;
+  }
+  if (app.spotify) { // his Spotify: the same, its tools here
+    try {
+      const sp = require('./spotify-tools');
+      await sp.check(app);
+      st.tools = sp.TOOLS.map((t) => ({ name: t.name, cls: t.cls, tool: t }));
+    } catch (e) { st.error = String(e && e.message || e); }
+    return st;
+  }
   try {
     const init = await rpc(app, st, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Romulus', version: '1' } }, 30000);
     st.proto = init.protocolVersion || '2025-06-18';
@@ -147,6 +174,19 @@ function showResult(app, r) {
   if (text.length > RESULT_MAX) text = text.slice(0, RESULT_MAX) + '\n[… cut off here: ask for less at a time]';
   return { isError: !!r.isError, content: [{ type: 'text', text: text || '(done)' }] };
 }
+/* A script for his folder (agent/folder-code.js): it never runs in the run that wrote it. In a run his yes
+   started, the script waiting for that task runs once if this is exactly it; anything else is saved as waiting
+   and refused. APPS_CODE_FILE: the waiting scripts; APPS_TASKS: the run's task ids; APPS_RUN_AT: when the run
+   began, so a script written during it can't be the one his yes was for (all from the runner) */
+async function runCode(app, args) {
+  const fc = require('./folder-code');
+  let tasks = []; try { tasks = JSON.parse(process.env.APPS_TASKS || '[]'); } catch (e) {}
+  const o = { pendingFile: process.env.APPS_CODE_FILE, root: app.dir, tasks, before: Number(process.env.APPS_RUN_AT) || 0 };
+  if (!app.code || !o.pendingFile) throw new Error('Running scripts is off for his folder: he can turn it on in the Apps page.');
+  const rec = finalOk() ? fc.approved(args, o) : null;
+  if (!rec) throw new Error(fc.propose(args, o));
+  return { content: [{ type: 'text', text: JSON.stringify(await fc.run(rec, o), null, 1) }] };
+}
 async function call(name, args) {
   if (name === 'list_apps') {
     const all = apps();
@@ -158,7 +198,21 @@ async function call(name, args) {
   if (!table) await listTools();
   const t = table.get(name);
   if (!t) throw new Error(apps().length ? 'There is no tool called ' + name + ' in this run.' : NONE);
+  if (t.app.dir && t.name === 'run_code') return runCode(t.app, args);
+  if (t.app.shop) { // what a Shopify call does is read off the GraphQL it would run (agent/shopify-tools.js classOf)
+    const sh = require('./shopify-tools'), cls = sh.callClass(t.name, args);
+    if (cls && cls.error) throw new Error(cls.error);
+    if (!allowed(cls, t.app)) throw new Error(NEEDS_YES);
+    return sh.call(t.app, t.name, args);
+  }
+  if (t.app.spotify) {
+    const sp = require('./spotify-tools'), cls = sp.callClass(t.name);
+    if (cls && cls.error) throw new Error(cls.error);
+    if (!allowed(cls, t.app)) throw new Error(NEEDS_YES);
+    return sp.call(t.app, t.name, args);
+  }
   if (!allowed(t.cls, t.app)) throw new Error(NEEDS_YES);
+  if (t.app.dir) return { content: [{ type: 'text', text: JSON.stringify(require('./folder-tools').call(t.app.dir, t.name, args), null, 1) }] };
   return showResult(t.app, await rpc(t.app, state.get(t.app.id), 'tools/call', { name: t.name, arguments: args && typeof args === 'object' ? args : {} }, 120000));
 }
 

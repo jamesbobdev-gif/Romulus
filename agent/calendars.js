@@ -75,7 +75,7 @@ const google = {
     try {
       const r = await this.api(token, 'GET', 'users/me/calendarList?minAccessRole=reader');
       return (r.items || []).map((c) => ({ id: c.primary ? 'primary' : c.id, name: c.summaryOverride || c.summary || c.id, primary: !!c.primary,
-        canWrite: c.accessRole === 'owner' || c.accessRole === 'writer' }));
+        canWrite: c.accessRole === 'owner' || c.accessRole === 'writer', color: c.backgroundColor || undefined, shown: c.selected !== false }));
     } catch (e) {
       // signed in before the calendar-list permission was asked for: the main calendar still works
       if (e.status === 403 && !/calendarlist|calendar\.readonly/.test(acct.scope || '')) return [{ id: 'primary', name: 'Main calendar', primary: true, canWrite: true, needsReconnect: true }];
@@ -88,10 +88,22 @@ const google = {
     return (r.items || []).filter((e) => e.status !== 'cancelled').map((e) => ({
       id: e.id, title: e.summary || '', recurring: !!e.recurringEventId, ours: !!(e.extendedProperties && e.extendedProperties.private && e.extendedProperties.private.tasksApp),
       allDay: !e.start.dateTime, start: e.start.dateTime ? new Date(e.start.dateTime) : e.start.date, end: e.end && (e.end.dateTime ? new Date(e.end.dateTime) : e.end.date),
-      where: e.location || '', notes: e.description || '', invite: googleInvite(e) }));
+      where: e.location || '', notes: e.description || '', invite: googleInvite(e), link: googleJoin(e), open: e.htmlLink || undefined }));
+  },
+  // the Calendar tab changing one event: only the fields it was given (a recurring one: this time only)
+  async patch(token, cal, id, ch) {
+    const body = {};
+    if ('title' in ch) body.summary = ch.title;
+    if ('where' in ch) body.location = ch.where || '';
+    if ('details' in ch) body.description = ch.details || '';
+    if (ch.when) Object.assign(body, ch.when.allDay ? { start: { date: ch.when.date }, end: { date: ch.when.endDate } }
+      : { start: { dateTime: ch.when.start, timeZone: ch.when.tz }, end: { dateTime: ch.when.end, timeZone: ch.when.tz } });
+    return (await this.api(token, 'PATCH', 'calendars/' + encodeURIComponent(cal) + '/events/' + encodeURIComponent(id), body)).id;
   },
   async put(token, cal, id, ev) {
-    const body = { summary: ev.summary, description: ev.description || undefined, extendedProperties: { private: { tasksApp: '1' } },
+    // plain: an event he made in the Calendar tab, not a task's, so it carries no mark of the app
+    const body = { summary: ev.summary, description: ev.description || undefined, location: ev.where || undefined,
+      extendedProperties: ev.plain ? undefined : { private: { tasksApp: '1' } },
       start: ev.allDay ? { date: ev.date } : { dateTime: ev.start, timeZone: ev.tz }, end: ev.allDay ? { date: ev.endDate } : { dateTime: ev.end, timeZone: ev.tz } };
     const path = 'calendars/' + encodeURIComponent(cal) + '/events';
     if (id) {
@@ -111,6 +123,12 @@ function googleInvite(e) {
   if (!e.organizer || e.organizer.self) return undefined;
   const me = (e.attendees || []).find((x) => x.self);
   return { from: String(e.organizer.email || e.organizer.displayName || ''), answer: me ? me.responseStatus || 'needsAction' : 'needsAction' };
+}
+// a video call's join link (Meet, or Zoom / Teams added through Google's conference add-ons)
+function googleJoin(e) {
+  if (e.hangoutLink) return e.hangoutLink;
+  const v = e.conferenceData && (e.conferenceData.entryPoints || []).find((p) => p.entryPointType === 'video' && p.uri);
+  return v ? v.uri : undefined;
 }
 function microsoftInvite(e) {
   if (e.isOrganizer !== false) return undefined;
@@ -138,13 +156,13 @@ const microsoft = {
     return data;
   },
   async calendars(token) {
-    const r = await this.api(token, 'GET', 'me/calendars?$top=100&$select=id,name,canEdit,isDefaultCalendar');
-    return (r.value || []).map((c) => ({ id: c.id, name: c.name, primary: !!c.isDefaultCalendar, canWrite: !!c.canEdit }));
+    const r = await this.api(token, 'GET', 'me/calendars?$top=100&$select=id,name,canEdit,isDefaultCalendar,hexColor');
+    return (r.value || []).map((c) => ({ id: c.id, name: c.name, primary: !!c.isDefaultCalendar, canWrite: !!c.canEdit, color: c.hexColor || undefined }));
   },
   async events(token, cal, from, to) {
     const out = [];
     let url = 'me/calendars/' + encodeURIComponent(cal) + '/calendarView?$top=250&$orderby=start/dateTime&startDateTime=' + encodeURIComponent(from.toISOString()) +
-      '&endDateTime=' + encodeURIComponent(to.toISOString()) + '&$select=id,subject,start,end,isAllDay,type,location,bodyPreview,isCancelled,categories,isOrganizer,organizer,responseStatus';
+      '&endDateTime=' + encodeURIComponent(to.toISOString()) + '&$select=id,subject,start,end,isAllDay,type,location,bodyPreview,isCancelled,categories,isOrganizer,organizer,responseStatus,onlineMeeting,webLink';
     for (let page = 0; url && page < 4; page++) {
       const r = await this.api(token, 'GET', url);
       for (const e of r.value || []) {
@@ -152,7 +170,8 @@ const microsoft = {
         const utc = (x) => new Date(String(x.dateTime).replace(/(\.\d+)?$/, 'Z'));
         out.push({ id: e.id, title: e.subject || '', recurring: e.type === 'occurrence' || e.type === 'exception', ours: (e.categories || []).includes('Tasks'),
           allDay: !!e.isAllDay, start: e.isAllDay ? String(e.start.dateTime).slice(0, 10) : utc(e.start), end: e.isAllDay ? String(e.end.dateTime).slice(0, 10) : utc(e.end),
-          where: (e.location && e.location.displayName) || '', notes: e.bodyPreview || '', invite: microsoftInvite(e) });
+          where: (e.location && e.location.displayName) || '', notes: e.bodyPreview || '', invite: microsoftInvite(e),
+          link: (e.onlineMeeting && e.onlineMeeting.joinUrl) || undefined, open: e.webLink || undefined });
       }
       url = r['@odata.nextLink'] || null;
     }
@@ -160,13 +179,27 @@ const microsoft = {
   },
   async put(token, cal, id, ev) {
     // times go over as UTC, so Windows/IANA time-zone names never matter
-    const body = { subject: ev.summary, categories: ['Tasks'], body: { contentType: 'text', content: ev.description || '' } };
+    const body = { subject: ev.summary, categories: ev.plain ? undefined : ['Tasks'], body: { contentType: 'text', content: ev.description || '' },
+      location: ev.where ? { displayName: ev.where } : undefined };
     if (ev.allDay) Object.assign(body, { isAllDay: true, start: { dateTime: ev.date + 'T00:00:00', timeZone: 'UTC' }, end: { dateTime: ev.endDate + 'T00:00:00', timeZone: 'UTC' } });
     else Object.assign(body, { isAllDay: false, start: { dateTime: new Date(ev.start).toISOString().slice(0, 19), timeZone: 'UTC' }, end: { dateTime: new Date(ev.end).toISOString().slice(0, 19), timeZone: 'UTC' } });
     if (id) {
       try { return (await this.api(token, 'PATCH', 'me/events/' + encodeURIComponent(id), body)).id; } catch (e) { if (e.status !== 404) throw e; }
     }
     return (await this.api(token, 'POST', 'me/calendars/' + encodeURIComponent(cal) + '/events', body)).id;
+  },
+  // only the fields given: the body is left alone unless he changed the details (Outlook sends only its first words)
+  async patch(token, _cal, id, ch) {
+    const body = {};
+    if ('title' in ch) body.subject = ch.title;
+    if ('where' in ch) body.location = { displayName: ch.where || '' };
+    if ('details' in ch) body.body = { contentType: 'text', content: ch.details || '' };
+    if (ch.when) {
+      const w = ch.when;
+      if (w.allDay) Object.assign(body, { isAllDay: true, start: { dateTime: w.date + 'T00:00:00', timeZone: 'UTC' }, end: { dateTime: w.endDate + 'T00:00:00', timeZone: 'UTC' } });
+      else Object.assign(body, { isAllDay: false, start: { dateTime: new Date(w.start).toISOString().slice(0, 19), timeZone: 'UTC' }, end: { dateTime: new Date(w.end).toISOString().slice(0, 19), timeZone: 'UTC' } });
+    }
+    return (await this.api(token, 'PATCH', 'me/events/' + encodeURIComponent(id), body)).id;
   },
   async remove(token, cal, id) {
     try { await this.api(token, 'DELETE', 'me/events/' + encodeURIComponent(id)); } catch (e) { if (e.status !== 404) throw e; }
@@ -453,6 +486,21 @@ async function putEvent(ref, eventId, ev) {
   if (!a || a.provider === 'ics') throw new Error('Calendar not connected');
   return PROVIDERS[a.provider].put(await tokenFor(acct), cal, eventId, ev, a);
 }
+// where an event the Agent adds goes (agent/calendar-add.js): the calendar tasks go onto, else the first main
+// calendar it can write to (Google, Outlook, CalDAV; a .ics link is read-only)
+async function agentTarget() {
+  const push = pushTarget();
+  if (push) return push;
+  for (const a of accounts(io.readConfig())) {
+    if (a.broken || a.provider === 'ics') continue;
+    try {
+      const cals = await calendarsOf(a);
+      const c = cals.find((x) => x.primary && x.canWrite) || cals.find((x) => x.canWrite);
+      if (c) return a.id + '|' + c.id;
+    } catch (e) {}
+  }
+  return null;
+}
 async function deleteEvent(ref, eventId) {
   const r = splitRef(ref);
   if (!r || !eventId) return;
@@ -526,6 +574,85 @@ async function upcoming(from, to) {
     .sort((x, y) => new Date(x.start) - new Date(y.start));
 }
 
+/* ---------- the Calendar tab: every calendar he can see, with its events ----------
+   view: { hidden: [ref], shown: [ref] } his own switches in the tab; a calendar with neither shows when its account
+   shows it (Google's own tick) — so holidays and birthdays he hid in Google stay hidden here too.
+   → { calendars: [{ref, name, color, canWrite, account, shown, provider}], events: [...], errors } */
+const RANGE_MS = 60 * 1000;
+const rangeCache = new Map(); // ref|from|to → {at, list}
+const isoOf = (x) => (x instanceof Date ? x.toISOString() : x ? String(x) : null);
+function viewEvent(ref, cal, a, e) {
+  const allDay = !!e.allDay;
+  const start = allDay ? String(e.start).slice(0, 10) : isoOf(e.start);
+  let end = allDay ? (e.end ? String(e.end).slice(0, 10) : null) : isoOf(e.end);
+  if (allDay && (!end || end <= start)) { const [y, m, d] = start.split('-').map(Number); end = localDate(new Date(y, m - 1, d + 1)); }
+  const invite = e.invite ? { from: String(e.invite.from || '').slice(0, 120), answer: e.invite.answer } : undefined;
+  return { id: String(e.id || ''), ref, title: String(e.title || '').replace(/\s+/g, ' ').trim().slice(0, 300) || '(no title)', allDay, start, end,
+    where: String(e.where || '').slice(0, 300), notes: String(e.notes || '').slice(0, 4000), recurring: !!e.recurring, ours: !!e.ours, invite,
+    link: e.link ? String(e.link).slice(0, 500) : undefined, open: e.open ? String(e.open).slice(0, 1000) : undefined,
+    // Google and Outlook events can be moved and changed; a CalDAV one would be written over whole, so it only takes new ones
+    canEdit: !!cal.canWrite && (a.provider === 'google' || a.provider === 'microsoft') && !(invite && a.provider === 'microsoft') };
+}
+async function viewCalendars(view) {
+  const cfg = io.readConfig(), hidden = new Set((view && view.hidden) || []), shown = new Set((view && view.shown) || []);
+  const out = [], errors = [];
+  await Promise.all(accounts(cfg).map(async (a) => {
+    try {
+      (await calendarsOf(a)).forEach((c) => {
+        const ref = a.id + '|' + c.id;
+        out.push({ ref, name: c.primary && a.provider !== 'ics' ? a.email || c.name : c.name, color: c.color, canWrite: !!c.canWrite && a.provider !== 'ics',
+          canEdit: !!c.canWrite && (a.provider === 'google' || a.provider === 'microsoft'), account: a.email || a.name || a.provider, provider: a.provider,
+          primary: !!c.primary, shown: !hidden.has(ref) && (shown.has(ref) || c.shown !== false), _a: a, _c: c });
+      });
+    } catch (e) { errors.push((a.email || a.name || a.provider) + ': ' + String(e.message).slice(0, 120)); }
+  }));
+  const order = accounts(cfg).map((a) => a.id);
+  out.sort((x, y) => order.indexOf(x._a.id) - order.indexOf(y._a.id) || Number(y.primary) - Number(x.primary) || String(x.name).localeCompare(String(y.name)));
+  return { list: out, errors };
+}
+async function range(from, to, view, fresh) {
+  from = new Date(from); to = new Date(to);
+  if (isNaN(from) || isNaN(to) || to <= from) throw new Error('bad range');
+  if (to - from > 100 * 86400000) to = new Date(from.getTime() + 100 * 86400000);
+  const { list, errors } = await viewCalendars(view);
+  const events = [];
+  await Promise.all(list.filter((c) => c.shown).map(async (c) => {
+    const key = c.ref + '|' + from.toISOString() + '|' + to.toISOString(), hit = rangeCache.get(key);
+    let evs;
+    if (hit && !fresh && Date.now() - hit.at < RANGE_MS) evs = hit.list;
+    else {
+      try { evs = await PROVIDERS[c._a.provider].events(await tokenFor(c._a.id), c._c.id, from, to, c._a); rangeCache.set(key, { at: Date.now(), list: evs }); }
+      catch (e) { errors.push(c.name + ': ' + String(e.message).slice(0, 120)); return; }
+    }
+    evs.forEach((e) => { if (!(e.invite && e.invite.answer === 'declined')) events.push(viewEvent(c.ref, c._c, c._a, e)); });
+  }));
+  if (rangeCache.size > 300) rangeCache.clear();
+  const seen = new Set();
+  return {
+    calendars: list.map((c) => ({ ref: c.ref, name: c.name, color: c.color, canWrite: c.canWrite, canEdit: c.canEdit, account: c.account, provider: c.provider, primary: c.primary, shown: c.shown })),
+    events: events.filter((e) => { const k = e.ref + '|' + e.id + '|' + e.start; return !seen.has(k) && seen.add(k); }).sort((x, y) => (x.start < y.start ? -1 : x.start > y.start ? 1 : 0)),
+    errors
+  };
+}
+function forgetRange() { rangeCache.clear(); }
+// an event he made in the Calendar tab: on the calendar he picked, else where the Agent's go
+async function addViewEvent(ref, ev) {
+  ref = ref || await agentTarget();
+  if (!ref) throw new Error('No calendar here can take new events. Connect Google, Outlook or iCloud in Settings.');
+  const id = await putEvent(ref, null, Object.assign({}, ev, { plain: true }));
+  forgetRange();
+  return { ref, id };
+}
+async function editViewEvent(ref, id, change) {
+  const r = splitRef(ref);
+  const a = r && accounts(io.readConfig()).find((x) => x.id === r.acct);
+  if (!a || !PROVIDERS[a.provider].patch) throw new Error('This calendar can’t be changed from here.');
+  const out = await PROVIDERS[a.provider].patch(await tokenFor(a.id), r.cal, id, change || {}, a);
+  forgetRange();
+  return out;
+}
+async function deleteViewEvent(ref, id) { await deleteEvent(ref, id); forgetRange(); return true; }
+
 // a Google account that let the app read Gmail (for agent/mail-events.js)
 const canReadMail = (a) => a.provider === 'google' && /gmail\.readonly/.test(a.scope || '') && a.tokens && a.tokens.refresh_token;
 function gmailAccount() {
@@ -559,4 +686,4 @@ function sendAccounts() {
   return { accounts: all.filter(mailSend.canSend), needReconnect: all.filter((a) => !mailSend.canSend(a)) };
 }
 
-module.exports = { init, connect, scopeFor, addLink, addCaldav, removeAccount, overview, setPrefs, pushTarget, putEvent, deleteEvent, pull, upcoming, gmailAccount, receiptAccounts, setReceipts, tokenFor, parseIcs, tagFor, sendAccounts, mailToolAccounts, msRefreshScope };
+module.exports = { range, forgetRange, addViewEvent, editViewEvent, deleteViewEvent, viewEvent, init, connect, scopeFor, addLink, addCaldav, removeAccount, overview, setPrefs, pushTarget, agentTarget, putEvent, deleteEvent, pull, upcoming, gmailAccount, receiptAccounts, setReceipts, tokenFor, parseIcs, tagFor, sendAccounts, mailToolAccounts, msRefreshScope };

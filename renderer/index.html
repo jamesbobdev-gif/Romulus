@@ -12,12 +12,16 @@
 <title>Romulus</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="calendar.css">
 </head>
 <body>
 <main>
   <header class="top">
+    <!-- every tab: the apps the Agent may use, at the top left (wiring.js); it opens their own page (apps.js) -->
+    <button id="appsBtn" class="settings-btn" type="button" aria-label="Apps" title="Apps" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></svg></button>
     <h1>Romulus</h1>
     <div class="top-right">
+      <button class="plan-btn" id="planBtn" hidden>Plan today</button>
       <button class="mono stamp" id="stamp" title="Calendar view" aria-label="Open calendar view"></button>
       <button id="settingsBtn" class="settings-btn" aria-label="Settings" title="Settings"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     </div>
@@ -210,29 +214,16 @@
       <summary class="settings-label">Agent</summary>
       <div class="settings-sub" id="aiSection" hidden>
         <h3 class="settings-subhead">AI connections</h3>
+        <input id="aiPasteKey" class="settings-inp" type="password" autocomplete="off" spellcheck="false" placeholder="Paste an API key from any AI: Romulus works out which">
+        <p class="settings-hint" id="aiPasteKeyStatus" style="margin:4px 0 8px"></p>
         <p class="settings-hint">Tried top to bottom.</p>
         <div id="aiList"></div>
         <span id="aiStatusLine" class="mono" style="font-size:11px;color:var(--muted)"></span>
       </div>
       <div class="settings-sub" id="aiPhoneSection" hidden></div>
       <div class="settings-sub" id="cloudAgSection" hidden></div>
-      <!-- apps.js: the apps the Agent may use; each row signs in to that app in the browser -->
-      <div class="settings-sub" id="appsSection" hidden>
-        <h3 class="settings-subhead">Apps</h3>
-        <p class="settings-hint">Connect the apps you use, then name one in a task: “add this to Notion”, “what’s due in Todoist”. The Agent can look things up in a connected app. It asks before it changes anything, unless you let it for that app, and it always asks before it deletes, sends or pays.</p>
-        <input id="appsSearch" class="settings-inp" type="search" placeholder="Find an app" autocomplete="off">
-        <div id="appsList"></div>
-        <p class="settings-hint" id="appsZapier" style="margin-top:12px"></p>
-        <details class="apps-other">
-          <summary>Another app</summary>
-          <p class="settings-hint">An app that isn’t listed may have its own address for AI assistants (often called an MCP server). Paste it here.</p>
-          <input id="appsAddUrl" class="settings-inp" placeholder="https://…" autocomplete="off">
-          <input id="appsAddName" class="settings-inp" placeholder="What to call it, e.g. Acme" maxlength="40" autocomplete="off">
-          <input id="appsAddToken" class="settings-inp" type="password" placeholder="A token, only if the app gave you one" autocomplete="off">
-          <div class="settings-row"><button id="appsAddBtn" class="ghost mono">Add and sign in</button></div>
-        </details>
-        <span id="appsStatusLine" class="mono" style="font-size:11px;color:var(--muted)"></span>
-      </div>
+      <!-- home-sources.js: which AI may read what Home answers from -->
+      <div class="settings-sub" id="homeAskSection" hidden></div>
       <div class="settings-sub" id="agentBrowserSection" hidden>
         <h3 class="settings-subhead">The Agent’s browser</h3>
         <p class="settings-hint">Watch it work, or log in to sites.</p>
@@ -438,6 +429,11 @@
           <div class="settings-row"><button id="gcalConnectBtn" class="btn-accent">Connect</button></div>
         </div>
         <div id="calAccounts"></div>
+        <!-- school due-date links, added from the School choice above -->
+        <div id="feedsSection" hidden>
+          <div id="feedsList"></div>
+          <span id="feedsStatus" class="mono" style="display:block;font-size:11px;color:var(--muted)"></span>
+        </div>
         <div id="mailEventsBox" class="cal-acct" hidden>
           <label class="switch" style="margin-bottom:6px"><input type="checkbox" id="mailOn"><span class="track" aria-hidden="true"></span><span>Turn dates in my Gmail into tasks</span></label>
           <p class="settings-hint" style="margin:0">Only reads new mail. <span id="mailStatus"></span> <button id="mailRenew" class="mono" hidden>Renew sign-in</button></p>
@@ -445,15 +441,6 @@
         <div class="settings-row" id="calSyncRow" hidden style="margin-top:12px">
           <button id="gcalSyncBtn" class="ghost mono">Sync now</button>
           <span id="calStatus" class="mono" style="font-size:11px;color:var(--muted)"></span>
-        </div>
-      </div>
-      <div class="settings-sub" id="feedsSection" hidden>
-        <h3 class="settings-subhead">Due-date calendars</h3>
-        <p class="settings-hint">Calendar links, one per line. Each event becomes a to-do.</p>
-        <textarea id="feedsText" class="settings-inp" rows="3" style="font-family:var(--mono);font-size:12.5px;resize:vertical" placeholder="Calendar link&#10;Another calendar link" autocomplete="off" spellcheck="false"></textarea>
-        <div class="settings-row" style="margin-top:10px">
-          <button id="feedsSaveBtn" class="btn-accent">Save &amp; import</button>
-          <span id="feedsStatus" class="mono" style="font-size:11px;color:var(--muted)"></span>
         </div>
       </div>
     </details>
@@ -490,13 +477,15 @@
         <button id="updateCheck" class="ghost mono" hidden>Check for updates</button>
         <span id="updateStatus" class="settings-hint" style="margin:0"></span>
       </div>
+      <!-- whats-new.js: the patch notes for this version -->
+      <button id="whatsNewBtn" class="ghost mono" style="margin-top:14px" hidden>What's new</button>
+      <!-- contact.js shows it once an address is set -->
+      <p class="settings-hint" id="contactRow" style="margin:14px 0 0" hidden>Questions or problems? Write to <a id="contactLink" href="#"></a></p>
     </details>
   </section>
 
   <!-- Year in review (year-review-view.js): replaces the lists while open, like Settings -->
   <section id="reviewPanel" class="yr-panel" hidden></section>
-
-  <div class="rule" aria-hidden="true"></div>
 
   <!-- Tab bar replaces the rule. On a phone it floats at the bottom as a rounded bar, each tab an icon over its name,
        with Settings in a round button beside it (styles.css .tabs under max-width:520px) -->
@@ -513,7 +502,11 @@
     <button id="tabFinance" class="tab"     role="tab" aria-selected="false" hidden><svg class="tab-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="ti-f" x="3" y="6" width="18" height="14" rx="2"/><path class="ti-d" d="M3 10h18M15 15h3"/></svg><span class="tab-name">Finance</span></button>
     <button id="tabHealth" class="tab"      role="tab" aria-selected="false"><svg class="tab-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ti-f" d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span class="tab-name">Health</span></button>
     <button id="tabFamily" class="tab"      role="tab" aria-selected="false" hidden><svg class="tab-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="ti-f" cx="9" cy="8" r="3.2"/><path class="ti-f" d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.8M18 14.3c1.8.9 3 2.9 3 5.7"/></svg><span class="tab-name">Group</span></button>
+    <button id="tabApps" class="tab"       role="tab" aria-selected="false" hidden><svg class="tab-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="ti-f" x="3" y="3" width="7.5" height="7.5" rx="2"/><rect class="ti-f" x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect class="ti-f" x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect class="ti-f" x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg><span class="tab-name">Apps</span></button>
   </div>
+  <button id="navApps" class="nav-round" type="button" aria-label="Apps" title="Apps" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></svg></button>
+  <!-- a phone: Plan your day, when cards wait (swipe.js); the header button is hidden there -->
+  <button id="navPlan" class="plan-btn nav-plan" type="button" hidden>Plan</button>
   <button id="navSettings" class="nav-round" type="button" aria-label="Settings" title="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
 
   <section class="composer" aria-label="Add a task">
@@ -557,22 +550,27 @@
 
   <!-- Home (home.js): message Romulus like a person; each message becomes a task card, with everything open beside it -->
   <div id="homeView" class="home-view" hidden>
-    <!-- the chat fills the screen (home.js homePane): on a phone this bar is all that shows above it; a computer shows only its Lists button, until the window is wide enough for the lists to sit beside the chat -->
+    <!-- Chat / Tasks (home-made.js): the conversation and the lists. A wide window has the lists beside the chat, so the switch is hidden there -->
     <div class="home-bar">
-      <span class="home-bar-name">Romulus</span>
-      <button id="homeDashBtn" class="home-bar-btn" type="button" title="Your lists and tabs. Or swipe left.">Lists</button>
+      <div id="homeSeg" class="home-seg" role="tablist" aria-label="Home">
+        <button type="button" role="tab" data-pane="chat" class="on" aria-selected="true">Chat</button>
+        <button type="button" role="tab" data-pane="dash" aria-selected="false" title="Your lists. Or swipe left.">Tasks</button>
+      </div>
     </div>
-    <button id="homeChatBtn" class="home-bar-btn home-back" type="button" title="Back to the chat. Or swipe right.">Chat</button>
     <div class="home-main">
+      <!-- a local task it stopped on: the local model's browser, live, to click into and sign in (agent-live-view.js drawLupaStuck) -->
+      <div id="homeStuck" class="lupa-stuck home-stuck" hidden></div>
+      <!-- the Agent's suggestions, email dates, bills and charges worth a look, Accept / Deny (lists.js drawSuggestions) -->
+      <div id="homeSuggest" class="yes-prompts home-suggest" hidden></div>
       <div id="homeThread" class="home-thread" aria-live="polite"></div>
       <div class="home-foot">
       <div id="homeTry" class="home-try"></div>
+      <div id="homeReplyBar" class="home-reply" hidden><span class="mono">Replying to</span><span id="homeReplyText" class="home-reply-text"></span><button id="homeReplyX" class="home-reply-x" type="button" aria-label="Stop replying to this" title="Stop replying to this">&times;</button></div>
       <div class="home-box">
         <input id="homeInput" placeholder="Message Romulus" aria-label="Message Romulus" autocomplete="off">
         <button id="homeMicBtn" class="home-mic" type="button" aria-label="Talk to Romulus" title="Talk to Romulus" hidden></button>
         <button id="homeSendBtn" class="home-send" type="button" aria-label="Send" title="Send"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M7 11.5v-9M3 6.2l4-4 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
-      <button id="homeNewTopic" class="home-link home-newtopic" type="button" title="Your next message starts something new" hidden>New topic</button>
       </div>
     </div>
     <aside id="homeRail" class="home-rail" aria-label="Everything open"></aside>
@@ -647,6 +645,8 @@
       <p>An AI searches the web, fills forms and shops for you, and comes back when it needs you. The quickest start is free: sign in to OpenRouter.</p>
       <button id="agentQuickBtn" class="btn-accent">Connect free with OpenRouter ↗</button>
       <p class="settings-hint" id="agentQuickStatus" style="margin:8px 0 0"></p>
+      <input id="agentPasteKey" class="settings-inp" type="password" autocomplete="off" spellcheck="false" placeholder="Or paste an API key from any AI" style="margin:10px 0 0">
+      <p class="settings-hint" id="agentPasteKeyStatus" style="margin:4px 0 0"></p>
       <p style="margin:10px 0 0"><a href="#" id="agentSetupBtn">Use Claude, ChatGPT, Gemini or your own model instead</a></p>
     </div>
     <div id="agentSyncHint" class="empty" hidden>Want the Agent on your phone too? <a href="#" id="agentSyncLink">Set up device sync</a>.</div>
@@ -676,30 +676,45 @@
   </div>
 
   <!-- Calendar view (hidden by default) -->
-  <div id="calView" hidden>
-    <div class="cal-header">
-      <button id="calPrev" class="cal-nav" aria-label="Previous month">&#8249;</button>
-      <span style="display:flex;align-items:center;gap:10px">
-        <span id="calMonthLabel" class="cal-month-label"></span>
-        <button id="calToday" class="ghost mono" hidden>today</button>
-      </span>
-      <button id="calNext" class="cal-nav" aria-label="Next month">&#8250;</button>
-    </div>
-    <div id="calGrid" class="cal-grid"></div>
-    <div id="calEmpty" class="cal-empty" hidden>No tasks with due dates yet.</div>
-  </div>
+  <!-- Calendar: day, week and month with every connected calendar's events beside the tasks (js/cal-view.js draws it) -->
+  <div id="calView" class="cv" hidden></div>
 
   <!-- Notes (hidden by default; internal name "ideas") -->
   <div id="ideasView" hidden>
     <div class="ideas-bar">
-      <button id="ideaAddGroup" class="btn-accent">+ Group</button>
-      <input id="ideaSearch" class="search idea-search" type="search" placeholder="Search notes…" aria-label="Search notes" autocomplete="off">
+      <input id="ideaSearch" class="search idea-search" type="search" placeholder="Search notes" aria-label="Search notes" autocomplete="off">
+      <button id="ideaAddGroup" class="ghost idea-newgroup">New group</button>
     </div>
     <div id="ideaGroups" class="idea-groups"></div>
   </div>
 
   <!-- Hours worked for school or work (hidden by default; js/hours.js draws it) -->
   <div id="hoursView" hidden></div>
+  <!-- Apps (apps.js): the apps the Agent may use, each row signing in to that app in the browser. Its own tab (computer only),
+       also opened by the button at the top left of every tab -->
+  <section id="appsPanel" hidden>
+    <h2 class="apps-title">Apps</h2>
+    <div class="apps-bar">
+      <label class="apps-find"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="appsSearch" type="search" placeholder="Find an app" autocomplete="off"></label>
+      <div class="apps-seg" id="appsSeg" role="group" aria-label="Which apps to show">
+        <button type="button" data-show="all" class="on" aria-pressed="true">All</button>
+        <button type="button" data-show="on" aria-pressed="false">Connected</button>
+        <button type="button" data-show="off" aria-pressed="false">Not connected</button>
+      </div>
+    </div>
+    <p class="apps-intro">Connect an app, then name it in a task: “add this to Notion”. It asks before changing anything.</p>
+    <span id="appsStatusLine" class="apps-status" role="status"></span>
+    <div id="appsList"></div>
+    <p class="apps-intro" id="appsZapier" style="margin-top:22px"></p>
+    <details class="apps-other">
+      <summary>Another app</summary>
+      <p class="settings-hint">Paste the app’s MCP server address.</p>
+      <input id="appsAddUrl" class="settings-inp" placeholder="https://…" autocomplete="off">
+      <input id="appsAddName" class="settings-inp" placeholder="What to call it, e.g. Acme" maxlength="40" autocomplete="off">
+      <input id="appsAddToken" class="settings-inp" type="password" placeholder="A token, only if the app gave you one" autocomplete="off">
+      <div class="settings-row"><button id="appsAddBtn" class="ghost mono">Add and sign in</button></div>
+    </details>
+  </section>
   <!-- Pantry, recipes, meals and the shopping list (hidden by default; js/kitchen.js draws it) -->
   <div id="kitchenView" class="kit-view" hidden></div>
   <div id="familyView" class="fam-view" hidden></div>
@@ -708,7 +723,7 @@
   <div id="financeView" hidden></div>
 
   <!-- Health: the Food plan (macros the Agent buys groceries to) everywhere; steps, sleep and exercise on the phone
-       (Apple Health on iPhone, Health Connect on Android); js/health.js draws it -->
+       (Apple Health on iPhone, Health Connect on Android); js/health-view.js draws it -->
   <div id="healthView" hidden></div>
 </main>
 
@@ -742,6 +757,9 @@
 <script src="js/busy-line.js"></script>
 <script src="js/lists.js"></script>
 <script src="js/calendar-view.js"></script>
+<script src="js/cal-answer.js"></script>
+<script src="js/cal-data.js"></script>
+<script src="js/cal-view.js"></script>
 <script src="js/ideas.js"></script>
 <script src="js/hours.js"></script>
 <script src="js/kitchen-aim.js"></script>
@@ -752,6 +770,7 @@
 <script src="js/pantry-photo.js"></script>
 <script src="js/kitchen-photo.js"></script>
 <script src="js/phone-ai.js"></script>
+<script src="js/phone-browser.js"></script>
 <script src="js/cloud-agent.js"></script>
 <script src="js/finance-core.js"></script>
 <script src="js/finance-share.js"></script>
@@ -764,6 +783,8 @@
 <script src="js/finance-bills.js"></script>
 <script src="js/finance-insights.js"></script>
 <script src="js/finance-ebt.js"></script>
+<script src="js/finance-spend.js"></script>
+<script src="js/finance-pages.js"></script>
 <script src="js/ebt-alerts.js"></script>
 <script src="js/finance.js"></script>
 <script src="js/year-review-view.js"></script>
@@ -778,7 +799,17 @@
 <script src="js/theme-colors.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/tab-picker.js"></script>
+<script src="js/home-sync.js"></script>
+<script src="js/home-ask.js"></script>
+<script src="js/home-sources.js"></script>
+<script src="js/home-stop.js"></script>
 <script src="js/home.js"></script>
+<script src="js/home-flow.js"></script>
+<script src="js/home-pantry.js"></script>
+<script src="js/home-sense.js"></script>
+<script src="js/home-made.js"></script>
+<script src="js/home-menu.js"></script>
+<script src="js/tab-ghost.js"></script>
 <script src="js/tab-slide.js"></script>
 <script src="js/pair-server.js"></script>
 <script src="js/pair.js"></script>
@@ -787,6 +818,7 @@
 <script src="js/family.js"></script>
 <script src="js/devices.js"></script>
 <script src="js/local-model.js"></script>
+<script src="js/contact.js"></script>
 <script src="js/welcome.js"></script>
 <script src="js/setup-list.js"></script>
 <script src="js/task-import.js"></script>
@@ -797,8 +829,10 @@
 <script src="js/bill-reminders.js"></script>
 <script src="js/calendars.js"></script>
 <script src="js/connect-accounts.js"></script>
+<script src="js/app-logos.js"></script>
 <script src="js/apps.js"></script>
 <script src="js/health.js"></script>
+<script src="js/health-view.js"></script>
 <script src="js/backup.js"></script>
 <script src="js/tab-route.js"></script>
 <script src="js/look-ahead.js"></script>
@@ -807,9 +841,12 @@
 <script src="js/goals.js"></script>
 <script src="js/local-sites.js"></script>
 <script src="js/card-step.js"></script>
+<script src="js/swipe.js"></script>
 <script src="js/update-sync.js"></script>
 <script src="js/update-desktop.js"></script>
 <script src="js/command-bar.js"></script>
+<script src="js/release-notes-data.js"></script>
+<script src="js/whats-new.js"></script>
 <script src="js/init.js"></script>
 </body>
 </html>

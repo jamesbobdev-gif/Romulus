@@ -2,6 +2,8 @@
 
 Anyone weighing up an app that lets an AI browse, fill forms and buy things should ask these five questions. This page answers each one plainly: what the app does, where that is enforced in the code, and where the limits are. [SECURITY.md](../SECURITY.md) is the full reference (what is stored where, what leaves the computer, known limits); this page is the shorter read.
 
+Nobody outside the project has audited this app: these answers come from the author's own review of the code, and the installers are not code-signed yet (both are under Known limits in SECURITY.md).
+
 Written against v1.3.87. If something here no longer matches the code, the code is right and this page is a bug: please open an issue.
 
 | Question | Short answer |

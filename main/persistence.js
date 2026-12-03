@@ -3,7 +3,6 @@
    encrypted (main/tasks-file.js); here and in the page it is plain text. */
 const fs = require('fs');
 const path = require('path');
-const { learnFrom } = require('../agent/routing');
 const { processBuyEmails } = require('./buy-emails');
 const { performSync } = require('./gcal-sync');
 const tasksFile = require('./tasks-file');
@@ -124,7 +123,6 @@ handle('tasks:save', async (_event, raw) => {
     ctx.refreshTrayStatus(raw);
     ctx.scheduleAgentRun(raw);
     ctx.scheduleLocalRun(raw);
-    learnFrom(raw); // routing learns which lane each type of task goes well on
     processBuyEmails(raw).catch((e) => console.error('buy email error:', e.message));
     clearTimeout(syncDebounce);
     syncDebounce = setTimeout(() => { performSync().catch((e) => console.error('gcal sync failed:', e.message)); }, 3000);

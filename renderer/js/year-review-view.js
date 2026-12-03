@@ -30,16 +30,14 @@ async function reviewLogSync(){
   const p={url:c.url,key:c.key,syncKey:c.syncKey+YR_LOG_SFX};
   let changed=false;
   try{
-    for(let attempt=0;attempt<4;attempt++){
-      const row=await syncPullRow(p);
-      const r=reviewLogMerge(reviewLog(),row.doc&&row.doc.log,Date.now());
+    await syncRowEdit(p,function(doc){ // the one sync loop (sync.js)
+      const r=reviewLogMerge(reviewLog(),doc&&doc.log,Date.now());
       if(r.changedLocal){ try{ localStorage.setItem(YR_LOG_KEY,JSON.stringify(r.log)); changed=true; }catch(e){} }
-      if(!r.changedRemote||(!row.doc&&!r.log.length))break;
-      if(await syncPushCas(p,{v:1,log:r.log},row.updatedAt))break;
-      if(attempt===0){ // refused outright: a database without the ':review' key yet (supabase/migrations/20261129_sync_review_key.sql)
-        try{ const u=await syncRpc(p,'sync_usage',{p_sync_key:await syncRowKey(p)}); if(Array.isArray(u)&&u.length===0){ yrLogState.unsupported=true; break; } }catch(e){}
-      }
-    }
+      return !r.changedRemote||(!doc&&!r.log.length)?null:{v:1,log:r.log};
+    },{onRefused:async function(row,attempt){ // refused outright: a database without the ':review' key yet (supabase/migrations/20261129_sync_review_key.sql)
+      if(attempt!==0||!await syncRowMissing(p))return false;
+      yrLogState.unsupported=true; return true;
+    }});
     yrLogState.err=null;
   }catch(e){ yrLogState.err=String((e&&e.message)||e); }
   return changed;
@@ -130,11 +128,11 @@ function drawReview(){
   const soFar=new Date(now).getFullYear()===y;
 
   const head=el('div','settings-head yr-head');
-  const back=el('button','settings-back','← Back'); back.addEventListener('click',closeReview);
+  const back=el('button','settings-back','← Back'); back.addEventListener('click',function(){ buzz('tap'); closeReview(); });
   head.appendChild(back);
   const h=el('h2',null,y+(soFar?' so far':' in review')); head.appendChild(h);
   if(s)head.appendChild(el('span','chip yr-sample','made-up data'));
-  const replay=el('button','settings-back yr-replay','Play it'); replay.addEventListener('click',yrStoryPlay); head.appendChild(replay);
+  const replay=el('button','settings-back yr-replay','Play it'); replay.addEventListener('click',function(){ buzz('tap'); yrStoryPlay(); }); head.appendChild(replay);
   p.appendChild(head);
 
   const t=tasksYear(tasks,log,y), a=agentYear(tasks,log,y), hr=hoursYear(hours,y);
@@ -308,10 +306,10 @@ function reviewBannerCheck(){
   b.hidden=hide;
   if(!hide)$('reviewBannerText').textContent='Your '+y+' in review is ready: what you got done, what the Agent did, your hours'+(finApi?' and your money':'')+'.';
 }
-$('reviewBannerOpen').addEventListener('click',function(){ openReview({}); });
+$('reviewBannerOpen').addEventListener('click',function(){ buzz('tap'); openReview({}); });
 $('reviewBannerLater').addEventListener('click',function(){ const y=reviewYearFor(Date.now()); try{ localStorage.setItem('review.seen.'+y,'1'); }catch(e){} reviewBannerCheck(); });
-$('reviewOpenBtn').addEventListener('click',function(){ openReview({}); });
-$('reviewSampleBtn').addEventListener('click',function(){ openReview({sample:true,year:reviewYearFor(Date.now())||new Date().getFullYear()}); });
+$('reviewOpenBtn').addEventListener('click',function(){ buzz('tap'); openReview({}); });
+$('reviewSampleBtn').addEventListener('click',function(){ buzz('tap'); openReview({sample:true,year:reviewYearFor(Date.now())||new Date().getFullYear()}); });
 $('reviewOpenBtn').textContent=reviewYearFor(Date.now())?'Open your '+reviewYearFor(Date.now()):'Your '+new Date().getFullYear()+' so far';
 document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&yr.open){ e.preventDefault(); closeReview(); } });
 setInterval(reviewBannerCheck,3600000); // the morning of January 1 with the app left open

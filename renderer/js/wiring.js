@@ -32,6 +32,33 @@ if(window.desktop&&window.desktop.aiStatus){
   window.quickConnectAi=async function(){
     const res=await window.desktop.aiOpenRouterConnect(); ai=res.status; aiDraw(); return res;
   };
+  /* one box for any AI's key (Settings, and the Agent tab's "Pick an AI" card): main works out whose it is from its
+     shape, saves it there and switches it on. Claude also needs Claude Code, so that installs next on its own */
+  const pasteKeyBox=function(inp,status){
+    let busy=false, last='';
+    const tell=function(t){ status.textContent=t||''; };
+    const tryIt=async function(showErr){
+      const v=inp.value.trim(); if(busy||!v||v===last)return;
+      busy=true; last=v;
+      try{
+        const res=await window.desktop.aiPasteKey(v);
+        if(!res.ok){ if(showErr)tell(res.error); return; }
+        inp.value=''; last=''; ai=res.status; aiDraw();
+        tell(res.name+' key saved and switched on.');
+        if(res.id==='claude'&&ai.claude&&!ai.claude.installed){
+          tell('Claude key saved. Installing Claude Code (a minute or two)…');
+          try{ const r=await window.desktop.aiClaudeInstall(); ai=r.status; aiDraw(); tell(r.ok?'Claude is ready.':'Key saved, but Claude Code didn’t install: '+r.error); }
+          catch(e){ tell('Key saved, but Claude Code didn’t install.'); }
+        }
+      }catch(e){ tell('Couldn’t save the key.'); }
+      finally{ busy=false; }
+    };
+    inp.addEventListener('paste',function(){ setTimeout(function(){ tryIt(true); },0); });
+    inp.addEventListener('keydown',function(e){ if(e.key==='Enter'){ last=''; tryIt(true); } });
+    inp.addEventListener('input',function(){ tell(''); });
+  };
+  pasteKeyBox($('aiPasteKey'),$('aiPasteKeyStatus'));
+  pasteKeyBox($('agentPasteKey'),$('agentPasteKeyStatus'));
   const keyRow=function(ph,saveAs,label){
     const r=el('div','settings-row'); r.style.marginTop='8px';
     const k=el('input','settings-inp'); k.type='password'; k.placeholder=ph; k.style.flex='1'; k.style.margin='0'; k.autocomplete='off';
@@ -495,7 +522,7 @@ async function importCourseFeeds(){
   const live={}; r.items.forEach(function(e){ live[e.id]=1; });
   const vanished=r.complete?state.tasks.filter(function(t){
     return /^ics-/.test(t.id)&&!live[t.id]&&seen[t.id]&&!t.done&&t.due&&t.due>=today&&
-      (t.due+' '+(t.dueTime||''))===seen[t.id]&&!(t.subs&&t.subs.length);
+      (t.due+' '+(t.dueTime||''))===seen[t.id]&&!(t.subs&&t.subs.length)&&!t.plan;
   }).map(function(t){ return t.id; }):[];
   const tidy=tidySchool(r,vanished);
   if(added||moved||sited||tidy.merged||tidy.labeled||tidy.removed||tidy.gone)touch();
@@ -659,6 +686,7 @@ function tidySchool(r,vanished){
       if(!f.tag&&h.tag)f.tag=h.tag;
       if(schoolKind(f)==='regular'&&schoolKind(h)!=='regular')f.kind=h.kind;
       if(h.notes&&String(f.notes||'').indexOf(h.notes)<0)f.notes=h.notes+(f.notes?'\n\n'+f.notes:'');
+      if(!f.plan&&h.plan){ f.plan=h.plan; f.planSet=h.planSet; }
       if(h.subs&&h.subs.length)f.subs=(f.subs||[]).concat(h.subs);
     });
     // one match: keep whichever name says more ("Homework: Gas Giants, Rings, and Moons" over "Homework: Gas Giants")
@@ -774,8 +802,31 @@ if($('actionsSection')){
   loadLog(); setInterval(loadLog,60*1000);
 }
 if(window.desktop&&window.desktop.feedsFetch){
-  $('feedsSection').hidden=false;
-  window.desktop.feedsGet().then(function(urls){ $('feedsText').value=(urls||[]).join('\n'); }).catch(function(){});
+  // each saved school link is a row with Remove, like the accounts above it; adding is the School choice in the picker
+  const feedsDraw=function(urls){
+    urls=urls||[];
+    const box=$('feedsList'); box.innerHTML='';
+    $('feedsSection').hidden=!urls.length;
+    urls.forEach(function(u){
+      let host=u; try{ host=new URL(u).hostname; }catch(e){}
+      const el=document.createElement('div'); el.className='cal-acct';
+      el.innerHTML='<div class="cal-acct-head"><b>'+escapeHtml(host)+'</b><span class="mono">School due dates</span><button class="ghost mono danger" data-remove>Remove</button></div>';
+      el.querySelector('[data-remove]').addEventListener('click',async function(){
+        if(this.dataset.armed!=='1'){ this.dataset.armed='1'; this.textContent='Remove?'; return; }
+        const left=urls.filter(function(x){ return x!==u; });
+        try{
+          const s=await window.desktop.feedsSave(left);
+          if(!s.ok){ $('feedsStatus').textContent=s.error; return; }
+          $('feedsStatus').textContent='';
+          feedsDraw(left);
+          if(left.length)$('feedsStatus').textContent=feedsSay(await importCourseFeeds());
+        }catch(e){ $('feedsStatus').textContent='couldn’t remove: '+e.message; }
+      });
+      box.appendChild(el);
+    });
+  };
+  window.feedsDraw=feedsDraw;
+  window.desktop.feedsGet().then(feedsDraw).catch(function(){});
   const feedsSay=function(r){
     if(!r)return '';
     const d=r.tidy||{};
@@ -783,17 +834,6 @@ if(window.desktop&&window.desktop.feedsFetch){
       (d.merged?', '+d.merged+' duplicates merged':'')+(d.removed?', '+d.removed+' extras removed':'')+(d.gone?', '+d.gone+' no longer listed removed':'')+(d.labeled?', labels fixed':'')];
     return parts.concat(r.errors).join(' · ');
   };
-  $('feedsSaveBtn').addEventListener('click',async function(){
-    const urls=$('feedsText').value.split(/\s*\n\s*/).map(function(x){ return x.trim(); }).filter(Boolean);
-    $('feedsStatus').textContent='saving…';
-    try{
-      const s=await window.desktop.feedsSave(urls);
-      if(!s.ok){ $('feedsStatus').textContent=s.error; return; }
-      if(!urls.length){ $('feedsStatus').textContent='saved'; return; }
-      $('feedsStatus').textContent='importing…';
-      $('feedsStatus').textContent=feedsSay(await importCourseFeeds());
-    }catch(e){ $('feedsStatus').textContent='couldn’t import: '+e.message; }
-  });
   // a little after start (sync has loaded the lists by then), then every 3 hours
   const feedsTick=function(){ importCourseFeeds().then(function(r){ if(r&&(r.added||r.moved||r.errors.length||(r.tidy&&(r.tidy.merged||r.tidy.removed||r.tidy.labeled||r.tidy.gone))))$('feedsStatus').textContent=feedsSay(r); }).catch(function(){}); };
   setTimeout(feedsTick,20000); setInterval(feedsTick,3*60*60*1000);
@@ -876,9 +916,6 @@ $('tabHours').addEventListener('click',function(){ switchTab('hours'); });
 $('tabKitchen').addEventListener('click',function(){ switchTab('kitchen'); });
 $('tabFinance').addEventListener('click',function(){ switchTab('finance'); });
 $('tabHealth').addEventListener('click',function(){ switchTab('health'); });
-$('calPrev').addEventListener('click',function(){ state.calMonth--; if(state.calMonth<0){state.calMonth=11;state.calYear--;} renderCal(); });
-$('calNext').addEventListener('click',function(){ state.calMonth++; if(state.calMonth>11){state.calMonth=0;state.calYear++;} renderCal(); });
-$('calToday').addEventListener('click',function(){ const n=new Date(); state.calYear=n.getFullYear(); state.calMonth=n.getMonth(); renderCal(); });
 $('doneToggle').addEventListener('click',function(){ state.showDone=!state.showDone; render(); });
 let clearTimer=null;
 $('clearDone').addEventListener('click',function(){
@@ -895,7 +932,7 @@ $('clearDone').addEventListener('click',function(){
   }
 });
 document.addEventListener('keydown',function(e){
-  if(e.key!=='/'||isViewTab(state.activeTab))return; const a=document.activeElement; if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'))return; e.preventDefault(); $('newTitle').focus();
+  if(e.key!=='/'||isViewTab(state.activeTab)||state.activeTab==='calendar')return; const a=document.activeElement; if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'))return; e.preventDefault(); $('newTitle').focus();
 });
 
 /* ── search ── */
@@ -968,3 +1005,17 @@ document.addEventListener('keydown',function(e){
 });
 // a phone: the round button beside the floating tab bar opens Settings (styles.css .nav-round)
 $('navSettings').addEventListener('click',function(){ $('settingsBtn').click(); });
+// every tab (styles.css): the button at the top left opens the apps the Agent may use, on their own page (apps.js).
+// A phone has no apps of its own, so there it opens what a phone can connect: calendars and email.
+(function(){
+  const hasApps=!!(window.desktop&&window.desktop.appsStatus);
+  const open=function(){
+    if(window.openApps)window.openApps();
+    else if(window.openConnect)window.openConnect();
+    else openSettingsAt('calGroup','gcalSection');
+  };
+  ['appsBtn','navApps'].forEach(function(id){
+    const b=$(id); b.hidden=false; b.addEventListener('click',open);
+    if(!hasApps){ b.title='Calendars and email'; b.setAttribute('aria-label','Calendars and email'); }
+  });
+})();

@@ -393,6 +393,9 @@ const SYNC_REFUSED={
   server_full:'sync paused: the sync server is full right now. Your lists are safe on this device.',
   weak_key:'sync couldn’t start: that sync key is too short to be safe. Press Generate key in Settings → Sync.'
 };
+// A key id under 32 characters (typed by hand before November 2026) can be searched for: the database starts
+// no new account on one, and Settings asks the owner of an old one to rotate it.
+function syncKeyShort(key){ return String(key||'').replace(/^tk_(work_|agent_|school_)?/,'').replace(/:.*$/,'').length<32; }
 async function syncRefusal(p){
   try{
     const rk=await syncRowKey(p);
@@ -400,7 +403,7 @@ async function syncRefusal(p){
     if(r&&r.refused)return SYNC_REFUSED[r.refused]||'sync refused ('+r.refused+')';
     // a new account on a key id under 32 characters is refused before it exists, so sync_usage can't say so
     // (sync_guard, supabase/migrations/20261031_sync_key_hardening.sql)
-    if(r&&!Number(r.used_bytes)&&rk.replace(/^tk_(work_|agent_|school_)?/,'').replace(/:.*$/,'').length<32)return SYNC_REFUSED.weak_key;
+    if(r&&!Number(r.used_bytes)&&syncKeyShort(rk))return SYNC_REFUSED.weak_key;
     return '';
   }catch(e){ return ''; } // an older database without sync_usage
 }
@@ -418,6 +421,31 @@ async function syncPushDoc(p,doc){
   if((await syncRpc(p,'sync_set',{p_sync_key:await syncRowKey(p),p_doc:await syncUpDoc(p,doc)}))===true)return;
   const why=await syncRefusal(p);
   throw why?refusedError(why):new Error('not saved');
+}
+/* The one sync loop every side row uses (notes, hours, health, kitchen, shared settings, devices...): download the
+   row, let the feature merge it, upload with compare-and-swap, and if another device wrote in between, start over
+   from its version, so nothing is overwritten. Sealing happens below this (syncPullRow / syncPushCas), the same for
+   every row; a feature only ever sees plain documents and can't send one unsealed.
+   step(doc, row) → the document to upload, or null when there is nothing to send (it may change things here first).
+   o.what: named in the error when the row kept changing (left out: give up quietly, {done:false}).
+   o.tries: how many rounds (4). o.onRefused(row, attempt) → true: stop (a database without this row's key yet).
+   → {done:true, wrote, doc} | {done:false, stopped:true} | {done:false} */
+async function syncRowEdit(p,step,o){
+  o=o||{};
+  const tries=o.tries||4;
+  for(let attempt=0;attempt<tries;attempt++){
+    const row=await syncPullRow(p);
+    const next=await step(row.doc,row);
+    if(next==null)return {done:true,wrote:false,doc:row.doc};
+    if(await syncPushCas(p,next,row.updatedAt))return {done:true,wrote:true,doc:next};
+    if(o.onRefused&&await o.onRefused(row,attempt))return {done:false,stopped:true};
+  }
+  if(o.what)throw new Error('the '+o.what+' kept changing; will retry');
+  return {done:false};
+}
+// a database that doesn't take this row's key yet (its migration isn't in) answers sync_usage with no rows
+async function syncRowMissing(p){
+  try{ const u=await syncRpc(p,'sync_usage',{p_sync_key:await syncRowKey(p)}); return Array.isArray(u)&&u.length===0; }catch(e){ return false; }
 }
 
 // JSON with every object's keys sorted. The database stores a document as jsonb, which hands its keys back
@@ -564,52 +592,26 @@ async function syncOnce(){
       if(!firstErr)firstErr=e;
     }
   }
-  const ip=ideasProfile();
-  if(ip){
-    try{
-      for(let attempt=0;attempt<4;attempt++){ // same download-merge-upload as the lists above
-        const row=await syncPullRow(ip);
-        const r=mergeIdeas(row.doc);
-        if(r.changedLocal)anyLocal=true;
-        if(!(r.changedRemote||(!row.doc&&(state.ideas.cards.length||state.ideas.groups.length))))break;
-        if(await syncPushCas(ip,ideasDoc(),row.updatedAt))break;
-        if(attempt===3)throw new Error('the notes board kept changing; will retry');
-      }
-    }catch(e){
-      if(!firstErr)firstErr=e;
-    }
-  }
-  const hp=hoursProfile();
-  if(hp){
-    try{
-      for(let attempt=0;attempt<4;attempt++){ // same download-merge-upload for the Hours log
-        const row=await syncPullRow(hp);
-        const r=mergeHours(row.doc);
-        if(r.changedLocal)anyLocal=true;
-        if(!(r.changedRemote||(!row.doc&&state.hours.entries.length)))break;
-        if(await syncPushCas(hp,hoursDoc(),row.updatedAt))break;
-        if(attempt===3)throw new Error('the hours log kept changing; will retry');
-      }
-    }catch(e){
-      if(!firstErr)firstErr=e;
-    }
-  }
-  // daily health totals the phone read (health.js); their row is always sealed, whatever the lists are
-  const hlp=typeof healthProfile==='function'?healthProfile():null;
+  // the side rows kept in this page's state, each merged by its feature, all through the one loop (syncRowEdit)
   let healthNew=false;
-  if(hlp&&Date.now()>=healthRun.noRowUntil){
+  const sides=[
+    {what:'notes board',p:ideasProfile(),merge:mergeIdeas,doc:ideasDoc,has:function(){ return state.ideas.cards.length||state.ideas.groups.length; }},
+    {what:'hours log',p:hoursProfile(),merge:mergeHours,doc:hoursDoc,has:function(){ return state.hours.entries.length; }},
+    // daily health totals the phone read (health.js); their row is always sealed, whatever the lists are
+    {what:'health totals',p:typeof healthProfile==='function'&&Date.now()>=healthRun.noRowUntil?healthProfile():null,merge:mergeHealth,doc:healthDoc,
+      has:function(){ return Object.keys(state.health.days).length; }, got:function(){ healthNew=true; },
+      // making the row was refused: a database without the :health key yet
+      // (supabase/migrations/20261116_sync_health_key.sql). The lists sync as before; try again in an hour
+      onRefused:function(row){ if(row.updatedAt)return false; healthRun.noRowUntil=Date.now()+3600000; return true; }},
+  ];
+  for(const s of sides){
+    if(!s.p)continue;
     try{
-      for(let attempt=0;attempt<4;attempt++){
-        const row=await syncPullRow(hlp);
-        const r=mergeHealth(row.doc);
-        if(r.changedLocal){ anyLocal=true; healthNew=true; }
-        if(!(r.changedRemote||(!row.doc&&Object.keys(state.health.days).length)))break;
-        if(await syncPushCas(hlp,healthDoc(),row.updatedAt))break;
-        // making the row was refused: a database without the :health key yet
-        // (supabase/migrations/20261116_sync_health_key.sql). The lists sync as before; try again in an hour
-        if(!row.updatedAt){ healthRun.noRowUntil=Date.now()+3600000; break; }
-        if(attempt===3)throw new Error('the health totals kept changing; will retry');
-      }
+      await syncRowEdit(s.p,function(doc){
+        const r=s.merge(doc);
+        if(r.changedLocal){ anyLocal=true; if(s.got)s.got(); }
+        return r.changedRemote||(!doc&&s.has())?s.doc():null;
+      },{what:s.what,onRefused:s.onRefused});
     }catch(e){
       if(!firstErr)firstErr=e;
     }
@@ -630,6 +632,7 @@ async function syncOnce(){
     rebuildSnap();
     store.save(currentDoc());
     renderActive();
+    if(typeof refreshSwipe==='function')refreshSwipe(); // Plan your day, if it's open (swipe.js)
     if(spawnMissedRecurs())touch(); // ticked off on a device or by a tool that doesn't make the next one
   }
   if((anyLocal||healthNew)&&typeof healthAutoCheck==='function')healthAutoCheck(); // a task's goal reached on the phone, or just synced
@@ -694,6 +697,7 @@ function liveTargets(){
   if(typeof healthProfile==='function')add(healthProfile());
   if(typeof kitchenProfile==='function')add(kitchenProfile());
   if(typeof familyProfile==='function')add(familyProfile());
+  if(typeof window.sharedProfile==='function')add(window.sharedProfile()); // the Home conversation: a question asked on the phone reaches a computer now
   Object.keys(out).forEach(function(id){ if(!out[id].topics.length)delete out[id]; });
   return out;
 }

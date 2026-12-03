@@ -306,7 +306,7 @@ function hoursListDraw(tk){
     const sum=byDay[d].reduce(function(a,e){ return a+e.hours; },0);
     const head=el('div','hours-day-head');
     head.appendChild(el('span','hours-day-name',hDayLabel(d)));
-    head.appendChild(el('span','hours-day-sum mono',fmtHours(sum)));
+    head.appendChild(el('span','hours-day-sum',fmtHours(sum)));
     sec.appendChild(head);
     byDay[d].sort(function(a,b){ return a.kind<b.kind?-1:a.kind>b.kind?1:(a.updatedAt-b.updatedAt); }).forEach(function(e){
       sec.appendChild(hourUI.editing===e.id?hoursEditRow(e):hoursRow(e));
@@ -318,7 +318,7 @@ function hoursRow(e){
   const row=el('button','hours-row'+(e.turnedIn?' turned-in':''));
   row.type='button';
   row.appendChild(el('span','hours-kind '+e.kind,e.kind==='school'?'School':'Work'));
-  row.appendChild(el('span','hours-amt mono',fmtHours(e.hours)));
+  row.appendChild(el('span','hours-amt',fmtHours(e.hours)));
   row.appendChild(el('span','hours-note',e.note));
   if(e.turnedIn){ const c=el('span','hours-done'); c.innerHTML=I.check; c.title='Turned in '+hShort(hDateKey(new Date(e.turnedIn))); row.appendChild(c); }
   row.addEventListener('click',function(){ hourUI.editing=e.id; renderHours(); });

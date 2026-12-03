@@ -36,7 +36,10 @@ sleep) for the last 60 days, and uses them for one thing: ticking off tasks you 
 "Walk #steps 8000" or "Walk 8,000 steps".
 
 - The individual samples (each walk, each night's stages) are not kept or sent anywhere.
-- The daily totals are never sent to any AI service, cloud or local, and are not used for ads or sold.
+- The daily totals are not used for ads or sold, and no AI service sees them, with one exception you ask for: when
+  you ask Home a question about them ("how did I sleep this week"), the last eight days are read by your own model,
+  on your own computer. A cloud AI reads them only if you choose "Everything: the quickest AI" under Settings,
+  Agent, Home answers.
 - When your lists are end-to-end encrypted, the daily totals sync to your other devices the same way, so a
   computer can tick those tasks off too. The sync server can't read them. Without end-to-end encryption they
   stay on the phone.
@@ -73,9 +76,9 @@ including its Limited Use requirements.
 
 ## The website
 
-The download page ([jamesbobdev-gif.github.io/Romulus](https://jamesbobdev-gif.github.io/Romulus/)) keeps a
+The download page ([getromulus.app](https://getromulus.app/)) keeps a
 private tally of what visitors do: how many times a day the page was opened and each button used (a download,
-a plan, the source link). It is a count per day, not a record per person: no cookies, no IP address is kept with
+a plan, the source link), and, when you arrive from a poster's QR code, which poster it was and the answers you tap in its short survey (each answer is one more tick on that answer's count; nothing links your answers to each other or to you). If you type something in the survey's write-in box, that text is kept with the poster's name and the day, and nothing else, for a year. If you are on Android and leave your email, it is kept with the poster's name and the day, only to invite you to the Google Play test, and deleted once Romulus is public on Google Play. On an iPhone, an email you leave is kept the same way, only to tell you when the iPhone app is out, and deleted then. It is a count per day, not a record per person: no cookies, no IP address is kept with
 it (only the same one-day hash of your IP address the Romulus server keeps to limit abuse), and nothing is
 counted when your browser sends Do Not Track or Global Privacy Control. The counts are not public.
 
@@ -100,6 +103,13 @@ With a paid plan it also keeps:
 If none of your computers is on to take an Agent task, your phone can offer to send it to Romulus cloud. Nothing
 goes until you say yes, on that device ("Always", "Just this once" or "No thanks"; Settings, Agent changes it).
 
+- **A question about your day on Home** ("what is on my agenda today") can go there too, on a phone with no AI of
+  its own, when none of your computers answers it in a few seconds and you have chosen "Always". What is sent then
+  is the question, your open tasks' names and dates, your calendar for the days it asks about and, when the question
+  is about them, your pantry and recipes, grocery list and last orders, logged hours or group lists, with the same
+  private checks. Your notes, health numbers and email are not sent there unless you chose "Everything: the quickest
+  AI" (email is only ever read on a computer). No task is made of it and nothing of it is kept: the answer comes back in the same call, sealed to
+  a key made on your phone for that one question, and the AI gets no web search for it.
 - **What is sent**: that one task (its title, your notes and the conversation on it) and your "What Claude knows
   about you" notes, leaving out any line with one of your private words, a card number or an ID number. The app
   won't send your other lists, Finance, the Locked profile, photos, or a task with a private word, a card number or
@@ -113,6 +123,15 @@ goes until you say yes, on that device ("Always", "Just this once" or "No thanks
   under the answer.
 - **What is kept**: per account per month, how many cloud tasks you used and roughly what they cost, to apply your
   plan's allowance; and for a day, a hash of your IP address, to stop people making accounts to use free tasks.
+- **With a browser inside the Android app** (off until you say yes to it, the first time a task needs one; Settings,
+  Agent changes it). For a task that needs clicking around (a cart, a form, a booking), Romulus cloud can work a
+  browser that runs inside the app on your phone. Then the AI also sees the pages that browser opens, including pages
+  of sites you signed in to there, the same way it reads a web page. The browser, its sign-ins and its site data stay
+  on your phone, and "Sign it out everywhere" in Settings clears them. The app, not the AI, holds the rules: it never
+  types a password, PIN, card number or code, never opens your mail, calendar or files, and never presses a button
+  that buys, sends, submits, books, posts, cancels or deletes until your latest reply is a yes on that site. The
+  server keeps nothing of such a run: the phone sends the conversation so far with each step, and it is never saved
+  or logged.
 - **Repeating tasks while every device is off** (paid plans, off until you switch it on for a task: "Also run it
   when all my devices are off", under the task's Repeat). This is the one case where a copy of a task is kept on the
   Romulus server between runs, so read this before you switch it on:
@@ -125,6 +144,16 @@ goes until you say yes, on that device ("Always", "Just this once" or "No thanks
   - When it runs: only if none of your devices ran that round within a few minutes of its time. The answer is locked
     with a key that lives on the task inside your own encrypted list, so only your devices can read it; it waits
     until one of them opens the app (14 days at most).
+  - A browser for reading pages: with no phone on to hold a browser, such a run may open web pages in a browser
+    rented from a hosted browser service (Browserbase), to read ones a plain page fetch can't. That service sees the
+    web addresses the run opens and anything it types into a page, such as a search; it is not sent your task, your
+    notes or your account. The browser is new for every run and is signed in nowhere: it has no saved cookies or
+    profile, recording and logs are switched off at the service, and it is closed when the run ends. The server, not
+    the AI, holds the rules, and here there is no yes that unlocks anything: it never signs in, never types a
+    password, PIN, card number or code, never opens mail, calendar or file sites or a private network address, and
+    never presses a button that buys, sends, submits, books, posts, signs up, cancels or deletes. A task that needs
+    a sign-in gets an answer saying so and waits for one of your devices, where the browser and its sign-ins are
+    your own. The minutes that browser is open count toward your plan's allowance.
   - Switching it off, deleting the task or deleting your account removes the copy. A copy none of your devices has
     refreshed for 14 days is removed by itself, and after three unread answers it stops running until you are back.
 - The code that does this is public: `supabase/functions/cloud-agent` and `renderer/js/cloud-agent.js`.
@@ -158,7 +187,7 @@ for one thing: ticking off a to-do that names a goal, such as "Walk 8,000 steps"
 - **Biometrics**: to unlock Finance.
 - **Camera** (through Google's code scanner): to scan the pairing code from your computer.
 - **Health Connect** (steps, exercise, sleep; read only): for tasks that tick themselves off, when you turn
-  on Settings → Health. See "Health" above.
+  on Settings → Health. See "Health" above for where those numbers may go.
 
 ## Deleting your data
 

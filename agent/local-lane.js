@@ -30,7 +30,7 @@ const usage = require('./usage-limit');
 const { parseUsageLimit, holdForUsage } = usage;
 const siteNotes = require('./site-notes');
 const routing = require('./routing');
-const { laneOf, routeTask, routeInfo, privateMatch } = routing;
+const { laneOf, routeTask, privateMatch } = routing;
 const { cloudOrder, cloudRoomNow, couldntDo, acctCfg, nameOf } = require('./ai-connections');
 const accounts = require('./ai-accounts');
 const { AGENT_GRACE_MS } = require('./runner');
@@ -112,7 +112,7 @@ const syncFiles = () => workerFiles.sync(require('./supabase').channel(readConfi
    money, and some cloud AI connected */
 const cloudLeadable = (t) => legion.isLegion(t) && !privateMatch(t) && !isMoneyTask(t) && cloudOrder().length > 0;
 function scheduleLocalRun(raw) {
-  if (localBusy || !routing.decided(raw)) return;
+  if (localBusy) return;
   const queued = queuedLocalTasks(raw);
   if (!(localCfg() ? queued.length : queued.some(cloudLeadable))) return;
   clearTimeout(localTimer);
@@ -153,12 +153,25 @@ handle('local:status', () => localStatus());
    like the browser's ssh host, is left as it is). */
 const OLLAMA_DEFAULT = 'http://localhost:11434';
 const cleanUrl = (u) => { u = String(u || OLLAMA_DEFAULT).trim().replace(/\/+$/, ''); if (!/^https?:\/\//i.test(u)) u = 'http://' + u; return /^https?:\/\/[a-z0-9._-]+(:\d+)?$/i.test(u) ? u : null; };
-handle('local:get', () => { const c = readConfig().localModel || {}; return { url: c.url || '', model: c.model || '', enabled: c.enabled !== false, configured: !!localCfg(), defaultUrl: OLLAMA_DEFAULT,
+/* Ollama speaks plain HTTP with no password. That is fine on this computer and inside Tailscale (which
+   encrypts between machines: 100.64.0.0/10 and *.ts.net); to any other machine, what the model reads crosses
+   the network in the clear, and Settings says so. */
+function plainHttpRisk(url) {
+  const m = /^http:\/\/([a-z0-9._-]+)(:\d+)?$/i.exec(String(url || '').trim().replace(/\/+$/, ''));
+  if (!m) return false;
+  const h = m[1].toLowerCase();
+  if (h === 'localhost' || h.endsWith('.localhost') || /^127\.\d+\.\d+\.\d+$/.test(h)) return false;
+  if (h.endsWith('.ts.net')) return false;
+  const ip = /^100\.(\d+)\.\d+\.\d+$/.exec(h);
+  return !(ip && +ip[1] >= 64 && +ip[1] <= 127);
+}
+handle('local:get', () => { const c = readConfig().localModel || {}; return { url: c.url || '', model: c.model || '', enabled: c.enabled !== false, configured: !!localCfg(), defaultUrl: OLLAMA_DEFAULT, open: plainHttpRisk(c.url),
   worker: !!c.worker, synced: !!require('./supabase').channel(readConfig()) }; });
 // "This computer runs the local model for all my devices" (agent/worker.js): on, it says so in Supabase right away
 handle('local:worker', async (_e, on) => {
   const c = readConfig();
   if (on && !localCfg()) return { ok: false, error: 'Pick a model first.' };
+  if (on && !worker.localAddress((c.localModel || {}).url)) return { ok: false, error: 'Only the computer the local model runs on can do this. Its address here is another computer, so this one would fail every local task. Set the address to http://localhost:11434 on that computer and switch it on there.' };
   if (on && !require('./supabase').channel(c)) return { ok: false, error: 'Turn on sync first (Settings → Sync), so your other devices can reach it.' };
   c.localModel = Object.assign({}, c.localModel); if (on) c.localModel.worker = true; else delete c.localModel.worker;
   ctx.writeConfig(c);
@@ -171,7 +184,7 @@ handle('local:probe', async (_e, url) => {
   try {
     const [tags, ps] = await Promise.all(['tags', 'ps'].map((p) => fetch(u + '/api/' + p, { signal: AbortSignal.timeout(5000) }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })));
     const models = (tags.models || []).map((m) => m.name).sort();
-    return { ok: true, url: u, models, running: (ps.models || []).map((m) => m.name) };
+    return { ok: true, url: u, models, running: (ps.models || []).map((m) => m.name), open: plainHttpRisk(u) };
   } catch (e) { return { ok: false, url: u, error: /abort|timeout/i.test(e.message) ? 'nothing answered at ' + u : e.message }; }
 });
 // → {url, model, enabled} merged into localModel (pure, for tests)
@@ -412,7 +425,7 @@ function cloudLegionFailed(t, e) {
 }
 async function startLocalRun() {
   const c = localCfg();
-  if (localBusy || !routing.decided()) return;
+  if (localBusy) return;
   if (!c) return startCloudLegions();
   // the worker's heartbeat as of now, not as of the last time the status line asked: with the window in the
   // tray that copy goes stale, and this computer took Lupa's tasks while Lupa was answering
@@ -444,7 +457,6 @@ async function startLocalRun() {
     if (!tasks.length) { agentLog('local: every queued task was taken'); return; }
     tasks.forEach((t) => heldSince.delete(t.id));
     sendToRenderer('agent:working', { ids: tasks.map((t) => t.id), lane: 'local', reasons: Object.fromEntries(tasks.filter((t) => !t.lane).map((t) => [t.id, routeTask(t).reason])),
-    types: Object.fromEntries(tasks.filter((t) => !t.lane).map((t) => [t.id, routeInfo(t, 'local')])),
     // a study plan or coach task a cloud AI had: his pill moves to the local model with it (routing.js laneOf, while Lupa answers)
     moved: tasks.filter((t) => t.lane === 'claude' && guideFor(t)).map((t) => t.id) });
     // nobody took them in time: they all go to the cloud AIs at once
@@ -548,6 +560,8 @@ function lupaThink(c, prompt, { schema, ms } = {}) {
     options: { temperature: 0.2, num_predict: 4000 } }, (m) => { if (m.content) out += m.content; }, ms)
     .then(() => { if (!out.trim()) throw new Error('the model gave no answer'); return out; });
 }
+// one prompt to his own model, set up or not → its answer (agent/task-compress.js); throws when there's none
+function localThink(prompt, opts) { const c = localCfg(); return c ? lupaThink(c, prompt, opts) : Promise.reject(new Error('no local model is set up')); }
 /* c: the local model; null when there isn't one to lead (not set up, or out of reach): then the cloud AI with
    the most usage left leads (legion.cloudLead) and the rest of the pool takes the pieces. If the lead fails
    mid-run the next AI with room takes over, so it may see the request too. */
@@ -1117,4 +1131,4 @@ const isBusy = () => localBusy || howtoCompacting;
 let activity = null;
 function doing(a) { activity = a ? Object.assign({ since: Date.now() }, a, a.title ? { title: String(a.title).slice(0, 80) } : {}) : null; }
 const nowDoing = () => activity ? Object.assign({}, activity) : howtoCompacting ? { what: 'tidying how-to notes' } : null;
-module.exports = { init, handlers, runHelperOn, localStatus, workerBeat, mergeLocalModel, OLLAMA_DEFAULT, scheduleLocalRun, compactHowtos, staleMarked, forModel, localApproved, cleanStuck, isBusy, checkSignins, claimableWhileDown, LOCAL_HOLD_MS, WORKER_HOLD_MS };
+module.exports = { init, handlers, runHelperOn, localThink, localStatus, workerBeat, mergeLocalModel, plainHttpRisk, OLLAMA_DEFAULT, scheduleLocalRun, compactHowtos, staleMarked, forModel, localApproved, cleanStuck, isBusy, checkSignins, claimableWhileDown, LOCAL_HOLD_MS, WORKER_HOLD_MS };
