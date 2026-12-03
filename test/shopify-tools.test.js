@@ -100,3 +100,14 @@ test('the tool server reads always, changes only when he allowed them, final ste
     assert.strictEqual(sent.filter((q) => /orderCancel/.test(q)).length, 1, 'refused calls never reach the store');
   } finally { global.fetch = realFetch; delete process.env.APPS_FILE; delete process.env.APPS_FINAL; mcp.state.clear(); }
 });
+
+test('a quote inside a comment opens no string, so what follows is still read', () => {
+  const { classOf } = require('../agent/shopify-tools.js');
+  const q = '"""';
+  assert.strictEqual(classOf('# ' + q + '\nmutation\n# ' + q + '\n{ productDelete(input: {id: "gid://shopify/Product/1"}) { deletedProductId } }'), 'final');
+  assert.strictEqual(classOf('mutation {\n# ' + q + '\n orderCancel(orderId: "x") { job { id } }\n# ' + q + '\n tagsAdd(id: "x", tags: ["a"]) { node { id } } }'), 'final');
+  assert.strictEqual(classOf('mutation { productUpdate(input: {id: "x"\n# ' + q + '\n status: ACTIVE\n# ' + q + '\n}) { product { id } } }'), 'final');
+  // and the other way round: a # inside a string starts no comment
+  assert.strictEqual(classOf('{ products(first: 1, query: "tag:#sale") { nodes { id } } }'), 'read');
+  assert.strictEqual(classOf('mutation { tagsAdd(id: "x", tags: ["#1 mutation orderCancel"]) { node { id } } }'), 'change');
+});

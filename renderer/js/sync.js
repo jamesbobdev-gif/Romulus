@@ -536,6 +536,7 @@ function mergeRemoteWs(remoteDoc,ws,base){
 
 async function syncNow(){
   if(!syncEnabled())return;
+  if(state.loadFailed)return; // the tasks file couldn't be read: nothing is saved over it until a restart (core.js persist)
   if(syncState.busy){ syncState.again=true; return; } // an edit during a sync: run once more right after it
   syncState.busy=true; syncState.again=false;
   try{ await syncOnce(); }

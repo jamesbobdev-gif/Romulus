@@ -339,13 +339,14 @@ function cvColDown(e) {
     show(a, b);
   };
   cvState.drag = true;
+  const drop = () => { cvState.drag = false; document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', cancel); };
   const up = () => {
-    cvState.drag = false;
-    document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up);
+    drop();
     const d = calDDay(col.dataset.day);
     cvNewAt(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, a), b - a, ghost);
   };
-  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+  const cancel = () => { drop(); ghost.remove(); }; // a finger that turned into a scroll: nothing was asked for
+  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', cancel);
   e.preventDefault();
 }
 function cvEvDown(e) {
@@ -367,9 +368,10 @@ function cvEvDown(e) {
     b.style.left = '1px'; b.style.width = 'calc(100% - 4px)';
   };
   cvState.drag = true;
+  const drop = () => { cvState.drag = false; document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', cancel); };
+  const cancel = () => { drop(); if (moved) cvDraw(); }; // a finger that turned into a scroll: put the block back
   const up = () => {
-    cvState.drag = false;
-    document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up);
+    drop();
     if (!moved) { if (t) openTaskById(t.id); else cvShowEvent(ev, b); return; }
     const days = Math.round((calDDay(col.dataset.day) - calDDay(col0.dataset.day)) / 86400000);
     const s = new Date(x.s.getFullYear(), x.s.getMonth(), x.s.getDate() + (resize ? 0 : days), x.s.getHours(), x.s.getMinutes() + (resize ? 0 : dMin));
@@ -377,7 +379,7 @@ function cvEvDown(e) {
     if (t) { t.due = calDKey(s); t.dueTime = cvHm(s); if (resize) t.minutes = Math.round((en - s) / 60000); touch(); return; }
     cvMoveEvent(ev, s, en);
   };
-  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', cancel);
   e.preventDefault();
 }
 async function cvMoveEvent(ev, s, en) {
@@ -490,10 +492,13 @@ function cvCompose(o, node) {
   acts.appendChild(cancel);
   card.appendChild(acts);
   if (!canEvent && !e) card.appendChild(el('p', 'cv-hint', window.calData.connected() ? 'None of your calendars can take new events from here.' : 'Connect a calendar in Settings to add events. Until then it goes on your tasks.'));
-  // what he typed, with any day and time in the words taking over the boxes
+  // the boxes as an event being changed opened with: its day and hours go back only when he changed them
+  const was = { date: date.value, s: s.value, en: en.value, all: all.checked, details: details.value };
+  // what he typed, with any day and time in the words taking over the boxes (a new event only: one being
+  // changed keeps its title as it is, "Friday planning" is its name and not a day to move it to)
   const read = () => {
     const base = calDDay(date.value || calDKey(t.s));
-    const w = calWords(title.value, new Date(), base);
+    const w = e ? { title: title.value.trim(), date: base, time: null } : calWords(title.value, new Date(), base);
     const day = w.date || base;
     if (all.checked && !w.time) return { title: w.title || title.value.trim(), allDay: true, s: day };
     let from, to;
@@ -515,8 +520,15 @@ function cvCompose(o, node) {
     let res;
     try {
       if (e) {
-        const ch = { title: r.title, where: where.value.trim(), when };
-        if (!(details.dataset.html && details.value === details.defaultValue)) ch.details = details.value;
+        const ch = { title: r.title, where: where.value.trim() };
+        if (all.checked !== was.all || s.value !== was.s || en.value !== was.en) ch.when = when;
+        else if (date.value !== was.date) {
+          // only the day changed: it keeps its length, however many days that is
+          const days = Math.round((calDDay(date.value) - calDDay(was.date)) / 86400000);
+          ch.when = r.allDay ? { allDay: true, date: calDKey(cvAdd(t.s, days)), endDate: calDKey(cvAdd(t.e, days)) }
+            : { allDay: false, start: r.s.toISOString(), end: new Date(r.s.getTime() + (t.e - t.s)).toISOString() };
+        }
+        if (!(details.dataset.html && details.value === was.details)) ch.details = details.value;
         res = await window.desktop.calEditEvent(e.ref, e.id, ch);
       } else {
         if (calSel) try { localStorage.setItem('tasks.calAddTo', calSel.value); } catch (z) {}

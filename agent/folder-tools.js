@@ -102,6 +102,10 @@ function textToWrite(a, rel) {
   if (Buffer.byteLength(text, 'utf8') > WRITE_MAX) throw new Error('That is more than one file takes here (1 MB): split it.');
   return text;
 }
+// a copy or a move may rename a file, not turn it into another kind: notes.txt can't become notes.bat
+function sameKind(from, to) {
+  if (extOf(from) !== extOf(to) && !WRITE_EXT.test(to)) throw new Error('A copy or a move keeps the file\'s ending (".' + extOf(from) + '"), or takes a document\'s (.txt, .md, .csv, .json, .html).');
+}
 // out of the way, never deleted: <folder>/Removed by Romulus/<day>/<name>, numbered when that name is taken
 function setAside(root, full, now) {
   const dir = path.join(root, BIN, day(now || new Date()));
@@ -163,6 +167,7 @@ const impl = {
     notInBin(t.rel);
     if (!t.rel || statOf(t.full)) throw new Error('"' + (t.rel || '.') + '" is already there: pick another name for the copy.');
     if (f.st.size > 200 * 1024 * 1024) throw new Error('That file is too big to copy here.');
+    sameKind(f.rel, t.rel);
     fs.mkdirSync(path.dirname(t.full), { recursive: true });
     fs.copyFileSync(f.full, t.full, fs.constants.COPYFILE_EXCL);
     return { copied: f.rel, to: t.rel };
@@ -174,6 +179,7 @@ const impl = {
     notInBin(t.rel);
     if (!t.rel || statOf(t.full)) throw new Error('"' + (t.rel || '.') + '" is already there: moving never overwrites. Pick another name.');
     if (f.st.isDirectory() && (t.rel + '/').startsWith(f.rel + '/')) throw new Error('A folder can\'t be moved into itself.');
+    if (!f.st.isDirectory()) sameKind(f.rel, t.rel);
     fs.mkdirSync(path.dirname(t.full), { recursive: true });
     fs.renameSync(f.full, t.full);
     return { moved: f.rel, to: t.rel };

@@ -123,3 +123,10 @@ test('an event read for the Calendar tab: all-day ends, invitations, what can be
   assert.strictEqual(viewEvent('d|c', { canWrite: true }, dav, { id: 'e3', title: 'T', start: new Date(), end: new Date() }).canEdit, false);
   assert.strictEqual(viewEvent('a|c', { canWrite: false }, g, { id: 'e4', title: 'T', start: new Date(), end: new Date() }).canEdit, false);
 });
+
+test('the day after tomorrow is two days on, in a question and in quick add', () => {
+  assert.strictEqual(calASpanOf('what is on the day after tomorrow', NOW).from.getDate(), 4);
+  assert.strictEqual(calASpanOf('what is on tomorrow', NOW).from.getDate(), 3);
+  const w = calWords('Lunch the day after tomorrow 1pm', NOW);
+  assert.deepStrictEqual([w.title, w.date.getDate(), w.time.h], ['Lunch', 4, 13]);
+});
