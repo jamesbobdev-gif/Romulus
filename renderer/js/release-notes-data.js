@@ -1,6 +1,27 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.168",
+  "notes": [
+   "Pairing codes work again",
+   "Settings: Tabs are chips you drag"
+  ],
+  "details": [
+   "Pairing: a typed or scanned code no longer fails with \"didn't hold a sync project address\". The address check read the sync code's \"url\", but the code keeps it under \"u\", so every pairing code was refused after the server had handed it over."
+  ]
+ },
+ {
+  "version": "1.3.167",
+  "notes": [
+   "Dates: type a day or pick one",
+   "Screen time: what you did on each device"
+  ],
+  "details": [
+   "Dates: one popup to type or pick a day, with an end date, a time, a reminder and a repeat. The Date button on the add box, the date on a task and the open task all open it. Type fri 3pm, dec 12-15 or mon to wed, or click a day. A to-do can run over several days or between two times, and can remind you. The calendar shows a to-do that runs over several days across them, and a to-do can be dragged to another day. Start a to-do with remind me to and it gets a reminder.",
+   "Screen time: a tab for what you were doing on each device, and the year review ends with it. A computer notes the program and window in front and files it under a kind and a short name; the window's title is never kept. A window with no rule is asked of your own model only, with a screenshot only if you switch that on. Password managers, banks, sign-in pages and private windows count as \"Private\" and nothing else. An Android phone reads its own app-usage list. With several devices on, each quarter hour counts once."
+  ]
+ },
+ {
   "version": "1.3.165",
   "notes": [
    "Health tab: ask about your health",
@@ -174,24 +195,6 @@ window.ROMULUS_NOTES=[
   ],
   "details": [
    "Home: \"stop the daily internship thing\" turns off that task's repeat, after a yes. A message that starts with stop, cancel, no more or \"I no longer want\" and names a repeating task (an Agent repeat or your own recurring to-do) asks to stop it and answers in the chat, the same as tapping the repeat chip. No task is made. Nothing matching, or two equal matches: as before."
-  ]
- },
- {
-  "version": "1.3.147",
-  "notes": [
-   "Home: \"add X to my todos for work\""
-  ],
-  "details": [
-   "Home: \"add X to my todos for work\" files X on the Work tab. The ask's own words come off the title, and \"for work\" or \"to my work list\" puts it under work. Same in the command bar."
-  ]
- },
- {
-  "version": "1.3.146",
-  "notes": [
-   "Calendar: the month in one card"
-  ],
-  "details": [
-   "Calendar: the month in one card, in the app's new style. The days sit inside one rounded card without boxes of their own; today has a light tint and its date in a blue circle; the weekday names and dates are plain text, not small capitals; the arrows and Today are round outlined buttons; task chips, the day list and its add button are rounder. On a phone the task bars use the theme's faint colour, so they aren't bright grey in dark mode."
   ]
  }
 ];

@@ -24,6 +24,7 @@ const OUT_MAX = 20000;                     // what comes back of what it printed
 const RUN_MS = 120000;
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000;   // a script nobody said yes to in a week is forgotten
 const DIR = 'Scripts for Romulus';
+const SHOW_LINES = 60, SHOW_CHARS = 4000; // how much of a waiting script the note itself shows
 const NAMES = { python: 'Python', powershell: 'PowerShell', bash: 'bash', javascript: 'JavaScript' };
 const EXT = { python: 'py', powershell: 'ps1', bash: 'sh', javascript: 'js' };
 
@@ -68,7 +69,8 @@ function parse(a, o) {
    copy he can open in the folder → what the AI is told. Nothing runs. */
 function propose(a, o) {
   const p = parse(a, o), now = o.now || Date.now(), d = new Date(now), two = (n) => String(n).padStart(2, '0');
-  const name = d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' + two(d.getHours()) + two(d.getMinutes()) + two(d.getSeconds()) + ' ' + p.language + '.' + EXT[p.language] + '.txt';
+  const name = d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' + two(d.getHours()) + two(d.getMinutes()) + two(d.getSeconds()) + ' ' + p.language + ' ' + hashOf(p.language, p.code).slice(0, 6) +
+    '.' + EXT[p.language] + '.txt'; // its own name: two scripts saved in the same second never share a copy
   let file = '';
   try { fs.mkdirSync(path.join(o.root, DIR), { recursive: true }); fs.writeFileSync(path.join(o.root, DIR, name), p.code + '\n'); file = DIR + '/' + name; } catch (e) {}
   const rec = { hash: hashOf(p.language, p.code), language: p.language, code: p.code, task: p.task, at: now, file, why: String(a.why || '').replace(/\s+/g, ' ').trim().slice(0, 200) };
@@ -83,7 +85,14 @@ function approved(a, o) {
   let p; try { p = parse(a, o); } catch (e) { return null; }
   if (!Array.isArray(o.tasks) || o.tasks.length !== 1) return null; // a yes is for one task
   if (!(o.before > 0)) return null;
-  return readPending(o.pendingFile, o.now).find((r) => r.task === p.task && r.at < o.before && r.language === p.language && r.hash === hashOf(p.language, p.code)) || null;
+  const rec = readPending(o.pendingFile, o.now).find((r) => r.task === p.task && r.at < o.before && r.language === p.language && r.hash === hashOf(p.language, p.code)) || null;
+  // the copy in his folder is what he was sent to read: if it is gone or says something else now, his yes was not
+  // to this script (the folder tools can't touch that folder, but a script or another program could have)
+  if (rec && rec.file && o.root) {
+    let there = null; try { there = fs.readFileSync(path.join(o.root, rec.file), 'utf8'); } catch (e) {}
+    if (there == null || tidy(there) !== rec.code) return null;
+  }
+  return rec;
 }
 
 // the script's own process gets none of the run's own settings (where the apps' tokens are)
@@ -137,7 +146,8 @@ function tool(langs) {
    The note's script lines come from the saved script, never from the AI's own words. */
 const waitingFor = (pendingFile, task, since, now) => readPending(pendingFile, now).find((r) => r.task === String(task) && r.at >= (since || 0)) || null;
 function askNote(note, rec) {
-  const lines = rec.code.split('\n'), first = lines.slice(0, 12).join('\n').slice(0, 600);
+  // enough of it that what he says yes to is what he saw: a short script whole, a long one up to SHOW_LINES
+  const lines = rec.code.split('\n'), first = lines.slice(0, SHOW_LINES).join('\n').slice(0, SHOW_CHARS);
   const more = first !== rec.code;
   return (String(note || '').trim().slice(0, 600) + '\n\nA ' + NAMES[rec.language] + ' script is waiting for your yes (' + lines.length + (lines.length === 1 ? ' line' : ' lines') + ')' +
     (rec.file ? '. The whole script is in your folder: ' + rec.file : '') + '.\n\n' + first + (more ? '\n...' : '') +

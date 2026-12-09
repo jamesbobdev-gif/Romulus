@@ -56,3 +56,9 @@ test('the computer draws a QR for a pairing code or a sync code, and refuses any
   assert.ok((await qr(null, 'tasks-sync:eyJ1IjoieCJ9')).ok);
   for (const bad of ['tasks-pair:K7QM', 'tasks-pair:k7qm4xr9pb2t', 'https://evil.example', '']) assert.strictEqual((await qr(null, bad)).ok, false, bad);
 });
+
+test('a sync code that came through a pairing code names its project, as Copy sync code writes it', () => {
+  const code = (o) => 'tasks-sync:' + Buffer.from(JSON.stringify(o)).toString('base64');
+  assert.strictEqual(pair.pairCodeHost(code({ u: 'https://x.supabase.co', k: 'k', s: 'tk_abc' }), 'tasks-sync:'), 'x.supabase.co');
+  for (const bad of [code({ k: 'k' }), code({ u: 'not an address' }), 'tasks-sync:###', '']) assert.strictEqual(pair.pairCodeHost(bad, 'tasks-sync:'), '', bad);
+});

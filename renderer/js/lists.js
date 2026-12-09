@@ -685,8 +685,8 @@ function buildPanel(t){
     function drawFiles(){
       strip.innerHTML='';
       (t.images||[]).forEach(function(u,i){ // older, unencrypted photos
-        const th=el('div','att-thumb'); const im=document.createElement('img'); im.src=u; im.alt='Photo'; im.referrerPolicy='no-referrer';
-        im.addEventListener('click',function(){ openLightbox((t.images||[]).map(function(x,j){ return {image:x,label:'Photo '+(j+1)}; }),i); });
+        const th=el('div','att-thumb'); const im=document.createElement('img'); im.src=webPicture(u); im.alt='Photo'; im.referrerPolicy='no-referrer'; // never a file or \\server address from a synced row
+        im.addEventListener('click',function(){ openLightbox((t.images||[]).map(function(x,j){ return {image:webPicture(x),label:'Photo '+(j+1)}; }),i); });
         th.appendChild(im); th.appendChild(removeBtn('Remove photo',function(){ const lt=liveTask(t); lt.images=(lt.images||[]).filter(function(y){ return y!==u; }); if(!lt.images.length)delete lt.images; t.images=lt.images; drawFiles(); touch(); }));
         strip.appendChild(th);
       });

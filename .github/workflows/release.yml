@@ -117,7 +117,8 @@ jobs:
       - name: Build and publish
         id: build
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          # no RELEASES_TOKEN here: this step runs every build tool and dependency script, and with
+          # "--publish never" none of them has any use for the token that can replace a release
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
           CSC_LINK: ${{ matrix.name == 'mac' && secrets.MAC_CSC_LINK || '' }}
           CSC_KEY_PASSWORD: ${{ matrix.name == 'mac' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
@@ -193,7 +194,13 @@ jobs:
           cat "$SUMS"
           # the release this run publishes to: the pushed tag, or v<package.json version> when started by hand
           if [ "$GITHUB_REF_TYPE" = tag ]; then TAG="$GITHUB_REF_NAME"; else TAG="v$(node -p "require('../package.json').version")"; fi
-          gh release upload --repo jamesbobdev-gif/romulus-releases "$TAG" "$SUMS" --clobber
+          # never replaced once it is there: a re-run builds new files, and the list has to stay the one that matches
+          # the installers people already downloaded
+          if gh release view "$TAG" --repo jamesbobdev-gif/romulus-releases --json assets --jq '.assets[].name' | grep -qxF "$SUMS"; then
+            echo "$SUMS is already on the release: left as it is"
+          else
+            gh release upload --repo jamesbobdev-gif/romulus-releases "$TAG" "$SUMS"
+          fi
           # The installers, their blockmaps and latest*.yml (which installed copies read to find the update), unless
           # already there: a re-run of this job finds its own files from the first try and leaves them.
           have=$(gh release view "$TAG" --repo jamesbobdev-gif/romulus-releases --json assets --jq '.assets[].name')
@@ -321,13 +328,18 @@ jobs:
             if [ "$i" = 80 ]; then echo "::error::release $TAG never appeared: no desktop build published it"; exit 1; fi
             sleep 30
           done
-          gh release upload "$TAG" "$APK" --repo jamesbobdev-gif/romulus-releases --clobber
-          # the same file under a fixed name: releases/latest/download/Romulus.apk is what Get set up's QR code opens
-          cp "$APK" "$(dirname "$APK")/Romulus.apk"
-          gh release upload "$TAG" "$(dirname "$APK")/Romulus.apk" --repo jamesbobdev-gif/romulus-releases --clobber
-          # its checksum too, in the same form as the desktop ones
-          (cd "$(dirname "$APK")" && sha256sum "$(basename "$APK")" > SHA256SUMS-android.txt && cat SHA256SUMS-android.txt)
-          gh release upload "$TAG" "$(dirname "$APK")/SHA256SUMS-android.txt" --repo jamesbobdev-gif/romulus-releases --clobber
+          # A file that is already on the release is never replaced: a re-run leaves the app people already have,
+          # and its checksum, exactly as they were published.
+          R=jamesbobdev-gif/romulus-releases
+          if gh release view "$TAG" --repo "$R" --json assets --jq '.assets[].name' | grep -qxF "$(basename "$APK")"; then
+            echo "$(basename "$APK") is already on the release: nothing uploaded"
+          else
+            # the same file under a fixed name: releases/latest/download/Romulus.apk is what Get set up's QR code opens
+            cp "$APK" "$(dirname "$APK")/Romulus.apk"
+            # its checksum too, in the same form as the desktop ones
+            (cd "$(dirname "$APK")" && sha256sum "$(basename "$APK")" > SHA256SUMS-android.txt && cat SHA256SUMS-android.txt)
+            gh release upload "$TAG" "$APK" "$(dirname "$APK")/Romulus.apk" "$(dirname "$APK")/SHA256SUMS-android.txt" --repo "$R"
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: steps.keystore.outputs.present == 'true'
         with:

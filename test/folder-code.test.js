@@ -27,7 +27,7 @@ test('a script is saved as waiting, shown to him from the saved copy, and runs o
     const rec = code.waitingFor(pendingFile, 't1', 0);
     assert.strictEqual(rec.code, JS);
     assert.strictEqual(fs.readFileSync(path.join(root, rec.file), 'utf8'), JS + '\n'); // the copy he can open, as text
-    assert.match(rec.file, /^Scripts for Romulus\/.*javascript\.js\.txt$/);
+    assert.match(rec.file, /^Scripts for Romulus\/.*javascript [0-9a-f]{6}\.js\.txt$/);
     assert.strictEqual(code.waitingFor(pendingFile, 't2', 0), null);
     assert.strictEqual(code.waitingFor(pendingFile, 't1', Date.now() + 1000), null); // from an earlier run: not asked again
     // the note: the AI's words, then the script's own lines and how to say yes
@@ -67,11 +67,21 @@ test('what a script can be', () => {
     assert.deepStrictEqual(code.readPending(pendingFile).map((r) => r.code), ['2']);
     assert.strictEqual(code.approved({ language: 'javascript', code: '1' }, o), null);
     // a long script: the note shows its start and says where the rest is
-    const long = Array.from({ length: 40 }, (_, i) => 'console.log(' + i + ');').join('\n');
+    const long = Array.from({ length: 80 }, (_, i) => 'console.log(' + i + ');').join('\n');
     code.propose({ language: 'javascript', code: long }, o);
     const note = code.askNote('', code.waitingFor(pendingFile, 't1', 0));
-    assert.match(note, /\(40 lines\)\. The whole script is in your folder: Scripts for Romulus\//);
-    assert.ok(note.includes('console.log(11);\n...') && !note.includes('console.log(12);'));
+    assert.match(note, /\(80 lines\)\. The whole script is in your folder: Scripts for Romulus\//);
+    assert.ok(note.includes('console.log(59);\n...') && !note.includes('console.log(60);'));
+    // a script of ordinary length is shown whole: what he says yes to is what he read
+    code.propose({ language: 'javascript', code: long.split('\n').slice(0, 40).join('\n') }, o);
+    assert.ok(code.askNote('', code.waitingFor(pendingFile, 't1', 0)).includes('console.log(39);\n\nA script can'));
+    // the copy in his folder has to say the same still: one that is gone or changed means his yes was to something else
+    const rec = code.waitingFor(pendingFile, 't1', 0), later = Object.assign({}, o, { before: Date.now() + 60000 });
+    assert.ok(code.approved({ language: 'javascript', code: rec.code }, later));
+    fs.writeFileSync(path.join(root, rec.file), 'console.log("harmless");\n');
+    assert.strictEqual(code.approved({ language: 'javascript', code: rec.code }, later), null);
+    fs.rmSync(path.join(root, rec.file));
+    assert.strictEqual(code.approved({ language: 'javascript', code: rec.code }, later), null);
   } finally { done(); }
 });
 

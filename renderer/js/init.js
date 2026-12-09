@@ -89,6 +89,7 @@ store.load().then(async function(data){
   state.ideas=normIdeas(data&&data.ideas);
   state.hours=normHours(data&&data.hours);
   state.health=normHealth(data&&data.health); // daily health totals (health.js)
+  state.screen=sctNorm(data&&data.screen); // the Screen time tab's record (screen-time.js)
   state.kitchen=normKitchen(data&&data.kitchen); // the Kitchen tab (kitchen.js)
   rebuildSnap();
   const spawned=spawnMissedRecurs();

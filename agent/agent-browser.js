@@ -175,14 +175,24 @@ function approvedAddressesFor(t) {
   const text = [t.reply, String((answerTo(t).ask || {}).text || '')].concat(hist.filter((h) => h && h.who === 'you').map((h) => h.text)).join('\n');
   return [...new Set((text.match(/[^\s@<>()",;:\\[\]]+@[a-z0-9-]+(\.[a-z0-9-]+)+/gi) || []).map((a) => a.toLowerCase().replace(/^[*_`'.]+|[.*_`']+$/g, '')))];
 }
+/* The apps his yes covered (apps-mcp.js APPS_FINAL_APPS): the ones named in the ask he said yes to or in his own
+   words, so a yes about one app doesn't unlock sending and deleting in every other app the task names.
+   list: [{id, name}] → ids. An ask that names none of them covers none: the run says which app and asks again. */
+function approvedAppsFor(t, list) {
+  const at = answerTo(t), text = [String((at.ask || {}).text || ''), String(at.said || '')].join('\n').toLowerCase();
+  const named = (w) => { w = String(w || '').toLowerCase().trim(); return w.length > 1 && new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(text); };
+  return (Array.isArray(list) ? list : []).filter((a) => a && (named(a.name) || named(a.id) || (a.dir && /\b(folder|files?|script)\b/.test(text)))).map((a) => a.id);
+}
 const { hostOf } = require('./util');
-/* The sites his yes was about: where the run stopped to ask (t.page), the cart's or options' links, and links he
-   wrote himself (title, notes, replies). Not the links in the AI's ask: a page can put its own address into
-   that note, and his yes would then unlock the final step there too. Empty when none is known, and then the yes
-   unlocks nothing (browser-proxy.js buyRefusal): the run must stop on the page and ask again. */
+/* The sites his yes was about: where the run stopped to ask (t.page), the cart's or options' links, and links in
+   his own replies. Not the links in the AI's ask: a page can put its own address into that note, and his yes would
+   then unlock the final step there too. Not the title or the notes either: other features write those from emails
+   and pages (as approvedAddressesFor says), and a site he named there is where the run stops to ask anyway
+   (t.page). Empty when none is known, and then the yes unlocks nothing (browser-proxy.js buyRefusal): the run
+   must stop on the page and ask again. */
 function approvedHostsFor(t) {
   const hist = Array.isArray(t.history) ? t.history : [];
-  const his = [t.title, t.notes, t.reply].concat(hist.filter((h) => h && h.who === 'you').map((h) => h.text)).join('\n');
+  const his = [t.reply].concat(hist.filter((h) => h && h.who === 'you').map((h) => h.text)).join('\n');
   const urls = [t.page].concat(his.match(/https?:\/\/[^\s"'<>)\]]+/g) || [],
     (Array.isArray(t.cart) ? t.cart : []).map((it) => it && it.url), (Array.isArray(t.options) ? t.options : []).map((o) => o && o.url));
   return [...new Set(urls.map(hostOf).filter(Boolean))];
@@ -236,4 +246,4 @@ async function closeWindowedAgentBrowser() {
 }
 
 module.exports = { init, handlers, AGENT_BROWSER_PORT, BROWSER_DENIED, SHOPS, SHOPS_DENIED, shopAgents, agentBrowserDir, formFilesDir, formFiles, findChrome, findNode, prepareAgentBrowser,
-  mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, hookArg, saidYes, approvedHostsFor, approvedAddressesFor, STORE_HOSTS, actionsLogFile, stepsFile, spentFile, readActions, openAgentBrowser, agentBrowserUp, ensureAgentBrowser, closeStoreTabs, STORE_PAGE, chromeArgs, closeWindowedAgentBrowser };
+  mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, hookArg, saidYes, approvedHostsFor, approvedAddressesFor, approvedAppsFor, STORE_HOSTS, actionsLogFile, stepsFile, spentFile, readActions, openAgentBrowser, agentBrowserUp, ensureAgentBrowser, closeStoreTabs, STORE_PAGE, chromeArgs, closeWindowedAgentBrowser };

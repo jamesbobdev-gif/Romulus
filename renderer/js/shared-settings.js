@@ -1,7 +1,6 @@
 /* Settings that are the same on every device: the look (light / dark / custom, the custom CSS, saved themes),
    which tabs show, the Kitchen week plan and recent aims, the EBT switch and its low-balance alert amount, how
-   the Finance tab was left looking, the hints and banners he has put away, and the Romulus cloud always / never
-   answer. Each used to live in one device's localStorage, so a phone and a computer drifted apart.
+   the Finance tab was left looking, and the hints and banners he has put away. Each used to live in one device's localStorage, so a phone and a computer drifted apart.
    They travel in their own row next to the personal list (<personal key>:settings,
    supabase/migrations/20261127_sync_settings_key.sql), sealed like the list when the lists are encrypted, as
    {v:1, s:{<localStorage key>: {v: the saved text or null, at: when it was last changed}}}.
@@ -19,7 +18,9 @@
 'use strict';
 
 const SHARED_KEYS=['tasks.themeMode.v1','tasks.theme.v1','tasks.themes.v1','tabsOff','tabsTouched','tabsOrder',
-  'kitchen.week.v1','kitchen.week.slots.v1','kitchen.aims.v1','ebt.on','tasks.cloudAgent','home.askMode.v1',
+  'kitchen.week.v1','kitchen.week.slots.v1','kitchen.aims.v1','ebt.on',
+  // not here: 'tasks.cloudAgent' and 'home.askMode.v1'. Which AI may read what he writes is chosen on each device:
+  // a synced row (anyone who holds the sync key can write one) must not be able to send his messages to a cloud AI
   // the EBT low-balance alert amount, and how he left the Finance tab looking (chart range, stock sort, the mix
   // and statement shown): choices, not money. Each is read when its card is drawn, so nothing has to redraw
   'ebt.low','finStockRange','finStockSort','finMixView','finStmt'];

@@ -50,8 +50,25 @@ test('an Agent task that was waiting to run comes back asking first, unless it i
   assert.strictEqual(q.claimedBy, undefined);
   assert.strictEqual(back.find((t) => t.id === 'n').note, 'Which store?'); // already asking: as it was
   assert.strictEqual(back.find((t) => t.id === 'a').title, 'Buy milk');
-  assert.strictEqual(backupForRestore(b, { q: 1 }, 2000).find((t) => t.id === 'q').status, 'queued'); // here already: the merge keeps the newer copy
+  assert.strictEqual(backupForRestore(b, { q: 1 }, 2000).find((t) => t.id === 'q'), undefined); // here already: this device's copy stands
   assert.strictEqual(b.tasks.find((t) => t.id === 'q').status, 'queued'); // the read backup is not changed
+});
+
+test('a backup file can\'t answer for him or start a run: no yes onto a waiting task, no reply, no repeat that runs by itself', () => {
+  const forged = { tasks: [
+    { id: 'w', ws: 'agent', title: 'Order the desk', status: 'queued', reply: 'yes', updatedAt: 9e12 }, // the id of a task waiting here
+    { id: 'r', ws: 'agent', title: 'Email everyone', status: 'done', done: true, repeat: { every: 'day' }, nextRun: 1, cloudRun: { on: true } },
+    { id: 'y', ws: 'agent', title: 'Send it', status: 'needs-you', reply: 'yes' },
+    { id: 'p', ws: 'personal', title: 'Buy milk' }] };
+  const back = backupForRestore(forged, { w: 1 }, 2000);
+  assert.deepStrictEqual(back.map((t) => t.id), ['r', 'y', 'p']);
+  const r = back.find((t) => t.id === 'r');
+  assert.ok(!r.repeat && !r.nextRun && !r.cloudRun, 'nothing left that would run it at the next tick');
+  assert.strictEqual(back.find((t) => t.id === 'y').reply, undefined);
+  assert.strictEqual(forged.tasks[1].nextRun, 1); // the file's own copy is not changed
+  // the same repeat on a task not ticked off comes back asking, and says the repeat is gone
+  const open = backupForRestore({ tasks: [{ id: 'o', ws: 'agent', status: 'done', repeat: { every: 'day' }, nextRun: 1 }] }, {}, 2000)[0];
+  assert.strictEqual(open.status, 'needs-you'); assert.match(open.note, /repeat was not brought back/);
 });
 
 test('the file is named for its day', () => {

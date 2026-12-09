@@ -41,6 +41,7 @@ const finance = require('./main/finance');
 const downloads = require('./main/downloads');
 const updater = require('./main/updater');
 const overlay = require('./main/overlay');
+const screenTime = require('./main/screen-time'); // the Screen time tab's record of the window in front
 
 // Match the installer's shortcut ID so Windows shows our icon on the taskbar
 if (process.platform === 'win32') app.setAppUserModelId('com.jartro.tasks');
@@ -86,9 +87,12 @@ const ctx = {
   onUpdate: (u) => trayMod.setUpdate(u),
   sendToWindow: win.sendToRenderer,
   openOverlay: () => overlay.toggle(), // the screen helper (main/overlay.js), from the tray
+  // Screen time (main/screen-time.js): the tray shows "Pause screen time" while it is recording
+  screenTime: { on: () => screenTime.isOn(), paused: () => screenTime.isPaused(), setPaused: (v) => screenTime.setPaused(v) },
+  refreshTrayMenu: () => trayMod.refreshMenu(),
 };
 const modules = [trayMod, speak, feeds, persistence, gcalSync, buyEmails, deviceSync, calendarAccounts, gmailDates, lookAheadMod, triggersMod, agentLogMod,
-  usage, routingMod, ai, apps, agentBrowser, linkWallet, taskContext, qwenBrowser, previews, runner, memoryTidy, localTools, localLane, ollamaSetup, liveView, finance, downloads, updater, overlay];
+  usage, routingMod, ai, apps, agentBrowser, linkWallet, taskContext, qwenBrowser, previews, runner, memoryTidy, localTools, localLane, ollamaSetup, liveView, finance, downloads, updater, overlay, screenTime];
 const allHandlers = {};
 for (const m of modules) {
   m.init(ctx);
@@ -299,6 +303,7 @@ if (!gotLock) {
   app.on('before-quit', () => win.setQuitting());
   app.on('will-quit', (e) => {
     overlay.stop();
+    screenTime.stop();
     // config.json is written in the background (main/store.js): a change made just now lands before the app goes
     if (store.writing()) { e.preventDefault(); store.flush().finally(() => app.quit()); }
   });

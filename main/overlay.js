@@ -259,6 +259,7 @@ async function runDo(goal) {
   ctx.agentLog('do it: started (' + lane + ')');
   const steps = [];
   let stick = null, misses = 0, ended = false, yesNext = false; // yesNext: he just said yes to one final step
+  const typed = []; // what the last few "type" steps typed, to catch a card number sent in pieces (pc-control.js cardAcross)
   try {
     await stepAside();
     for (let i = 0; i < pcControl.MAX_STEPS && !doing.stop; i++) {
@@ -280,6 +281,7 @@ async function runDo(goal) {
       if (a.do === 'ask') {
         const ans = await waitAnswer(a.question);
         if (ans == null || doing.stop) break;
+        yesNext = false; // an answer to another question is not the yes to a final step
         steps.push('Asked him: ' + a.question + ' He answered: ' + (ans.trim() || '(nothing)'));
         await stepAside();
         continue;
@@ -296,7 +298,13 @@ async function runDo(goal) {
         await stepAside();
         continue;
       }
-      if (final) yesNext = false; // his yes covered this one step
+      // his yes covered the one step that came straight after it: used here, or dropped if the AI did something else
+      // first (a yes to "send this" must not be there, steps later, for a different send)
+      yesNext = false;
+      if (a.do === 'type') {
+        if (pcControl.cardAcross(typed.concat(a.text))) { emit('done', 'It was typing what looks like a card or account number, piece by piece. Type that yourself.', r.via); ended = true; break; }
+        typed.push(a.text); if (typed.length > 6) typed.shift();
+      }
       try {
         await act(hands, a, d, shot);
         misses = 0;

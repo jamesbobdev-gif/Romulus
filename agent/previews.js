@@ -4,7 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const { AGENT_BROWSER_PORT, agentBrowserDir, findNode, ensureAgentBrowser } = require('./agent-browser');
 const { QWEN_BROWSER_LOCAL_PORT, ensureQwenBrowser } = require('./qwen-browser');
-const { isPublicUrl } = require('./helpers');
+const { isPublicUrl, fetchPublic } = require('./helpers');
 
 let ctx = null; // { readConfig, agentLog, newHiddenWindow }
 function init(c) { ctx = c; }
@@ -26,7 +26,8 @@ function absHttps(img, pageUrl) {
 async function pagePreviewImage(url, lane, info) {
   if (!isPublicUrl(url)) return null; // never this computer, the mini PC or the LAN, whatever link an answer carries
   try {
-    const r = await fetch(url, { headers: { 'User-Agent': PREVIEW_UA, 'Accept-Language': 'en-US,en;q=0.9', Accept: 'text/html' }, signal: AbortSignal.timeout(10000) });
+    // each redirect is checked too: a public link may not lead the app to an address on this computer or network
+    const r = await fetchPublic(url, { headers: { 'User-Agent': PREVIEW_UA, 'Accept-Language': 'en-US,en;q=0.9', Accept: 'text/html' }, signal: AbortSignal.timeout(10000) });
     if (r.ok) {
       const h = (await r.text()).slice(0, 600000);
       if (info && SHOPIFY_PAGE.test(h)) info.shopify = true;
@@ -44,6 +45,21 @@ async function pagePreviewImage(url, lane, info) {
   // (for the mini PC's answers, through its own browser there: nothing opens on this computer)
   return (await agentBrowserPreview(url, lane)) || (lane === 'local' ? null : hiddenWindowPreview(url));
 }
+/* A page loaded only to read its preview picture gets nothing a page can ask for: no microphone, camera, location,
+   notifications or any other permission (Electron grants them all when nobody says no), no download, and nowhere to
+   go but public https pages, so it can't hand the computer a tel:, ms-settings: or search-ms: link, or walk to an
+   address on this network. wc: the hidden window's webContents (anything with .session and .on, for tests). */
+function guardPreview(wc) {
+  const s = wc.session;
+  s.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+  s.setPermissionCheckHandler(() => false);
+  if (s.setDevicePermissionHandler) s.setDevicePermissionHandler(() => false);
+  s.on('will-download', (e) => e.preventDefault());
+  const stay = (e, url) => { if (!/^https:\/\//i.test(String(url)) || !isPublicUrl(String(url))) e.preventDefault(); };
+  wc.on('will-navigate', stay);
+  wc.on('will-redirect', stay);
+  wc.on('will-frame-navigate', (e) => stay(e, e.url));
+}
 let previewWindows = 0;
 async function hiddenWindowPreview(url) {
   while (previewWindows >= 3) await new Promise((r) => setTimeout(r, 300)); // at most 3 hidden pages at once
@@ -52,15 +68,7 @@ async function hiddenWindowPreview(url) {
   const w = ctx.newHiddenWindow({ show: false, width: 1200, height: 900, webPreferences: { sandbox: true, contextIsolation: true, partition: 'preview-' + Date.now() + '-' + previewWindows } });
   w.webContents.setAudioMuted(true);
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  // it only reads the page's picture: no camera, microphone, location or any other permission (Electron grants them
-  // all when nothing answers), no downloads, and it stays on public https pages wherever the page sends it
-  const ses = w.webContents.session;
-  ses.setPermissionRequestHandler((_wc, _what, answer) => answer(false));
-  ses.setPermissionCheckHandler(() => false);
-  ses.on('will-download', (e) => e.preventDefault());
-  const stay = (e, to) => { const next = String(to || e.url || ''); if (!/^https:\/\//i.test(next) || !isPublicUrl(next)) e.preventDefault(); };
-  w.webContents.on('will-navigate', stay);
-  w.webContents.on('will-redirect', stay);
+  guardPreview(w.webContents);
   try {
     await Promise.race([w.loadURL(url, { userAgent: PREVIEW_UA }).catch(() => {}), new Promise((r) => setTimeout(r, 15000))]);
     for (let i = 0; i < 16; i++) { // a bot check takes a few seconds to wave the page through
@@ -202,4 +210,4 @@ async function namePicture(name) {
 }
 const handlers = { 'kitchen:picture': kitchenPicture, 'kitchen:pictureFor': kitchenPictureFor };
 
-module.exports = { init, handlers, PREVIEW_UA, absHttps, pagePreviewImage, hiddenWindowPreview, enrichOption, instacartPick, namePicture, amazonAsinPicture };
+module.exports = { guardPreview, init, handlers, PREVIEW_UA, absHttps, pagePreviewImage, enrichOption, instacartPick, namePicture, amazonAsinPicture };

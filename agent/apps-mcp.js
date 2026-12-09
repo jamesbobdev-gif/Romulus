@@ -21,7 +21,14 @@ const fs = require('fs');
 const RESULT_MAX = 40000;
 const DESC_MAX = 600;
 const NAME_MAX = 64; // the AIs' own limit on a tool's name
-const finalOk = () => process.env.APPS_FINAL === '1';
+/* His yes unlocks the final steps of the apps it was about (APPS_FINAL_APPS, a JSON list of app ids the runner makes
+   from the ask he said yes to: agent-browser.js approvedAppsFor), not of every app the task happens to name. Not
+   set = every app (older callers, tests). */
+function finalOk(app) {
+  if (process.env.APPS_FINAL !== '1') return false;
+  let only; try { only = JSON.parse(process.env.APPS_FINAL_APPS); } catch (e) { return true; }
+  return !Array.isArray(only) || !app || only.includes(app.id);
+}
 const NONE = 'No app is connected for this task: he can connect one with the Apps button on Home';
 const NEEDS_YES = 'This one changes something in his app, so it waits for his yes. Don\'t call it again in this run: say in your ' +
   'note exactly what you would do (which app, what gets made, changed, sent or deleted, with its name or first line), ask him ' +
@@ -49,7 +56,7 @@ function classify(tool, app) {
   if (app.final || a.destructiveHint === true || w.some((x) => FINAL_ANY.test(x))) return 'final';
   return 'change';
 }
-const allowed = (cls, app) => cls === 'read' || finalOk() || (cls === 'change' && !!app.changes);
+const allowed = (cls, app) => cls === 'read' || finalOk(app) || (cls === 'change' && !!app.changes);
 
 /* ---------- talking to one app's server (MCP over HTTP: a POST per message, answered as JSON or as a stream) ---------- */
 const state = new Map(); // app.id → { session, proto, tools: [{ name, cls, tool }], error, n }
@@ -183,7 +190,7 @@ async function runCode(app, args) {
   let tasks = []; try { tasks = JSON.parse(process.env.APPS_TASKS || '[]'); } catch (e) {}
   const o = { pendingFile: process.env.APPS_CODE_FILE, root: app.dir, tasks, before: Number(process.env.APPS_RUN_AT) || 0 };
   if (!app.code || !o.pendingFile) throw new Error('Running scripts is off for his folder: he can turn it on in the Apps page.');
-  const rec = finalOk() ? fc.approved(args, o) : null;
+  const rec = finalOk(app) ? fc.approved(args, o) : null;
   if (!rec) throw new Error(fc.propose(args, o));
   return { content: [{ type: 'text', text: JSON.stringify(await fc.run(rec, o), null, 1) }] };
 }
@@ -193,7 +200,7 @@ async function call(name, args) {
     if (!all.length) throw new Error(NONE);
     const opened = await Promise.all(all.map((a) => open(a)));
     return { content: [{ type: 'text', text: JSON.stringify({ apps: all.map((a, i) => ({ app: a.name || a.id, tools: opened[i].tools.length, problem: opened[i].error || undefined,
-      changes: finalOk() ? 'unlocked by his yes for this run' : a.final ? 'every change waits for his yes' : a.changes ? 'may make and edit on its own; deleting, sending and paying wait for his yes' : 'every change waits for his yes' })) }, null, 1) }] };
+      changes: finalOk(a) ? 'unlocked by his yes for this run' : a.final ? 'every change waits for his yes' : a.changes ? 'may make and edit on its own; deleting, sending and paying wait for his yes' : 'every change waits for his yes' })) }, null, 1) }] };
   }
   if (!table) await listTools();
   const t = table.get(name);
@@ -245,4 +252,4 @@ if (require.main === module) {
   // stdin closed: node exits by itself once any call still going has answered
 }
 
-module.exports = { classify, words, exposedName, eventMessage, open, listTools, call, handle, state };
+module.exports = { finalOk, classify, words, exposedName, eventMessage, open, listTools, call, handle, state };
