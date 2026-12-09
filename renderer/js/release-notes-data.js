@@ -1,6 +1,15 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.165",
+  "notes": [
+   "Settings: Tabs & look is one simple list"
+  ],
+  "details": [
+   "Settings: Tabs & look is one simple list. Each tab is one row with its switch and up/down arrows, in tab-bar order, in place of the grouped switches and the separate Order row. One line says what to do. The Theme buttons use plain words, not small capitals, and \"Custom CSS (advanced)\" reads \"Make your own colors (advanced)\"."
+  ]
+ },
+ {
   "version": "1.3.164",
   "notes": [
    "iPhone: the Agent's notifications"
@@ -175,15 +184,6 @@ window.ROMULUS_NOTES=[
   ],
   "details": [
    "Calendar: the month in one card, in the app's new style. The days sit inside one rounded card without boxes of their own; today has a light tint and its date in a blue circle; the weekday names and dates are plain text, not small capitals; the arrows and Today are round outlined buttons; task chips, the day list and its add button are rounder. On a phone the task bars use the theme's faint colour, so they aren't bright grey in dark mode."
-  ]
- },
- {
-  "version": "1.3.145",
-  "notes": [
-   "Hours: cards and quieter labels"
-  ],
-  "details": [
-   "Hours: cards and quieter labels, in the app's new style. The hours not turned in, the next time sheet and each day's entries sit in cards like the rest of the app; School and Work and the amounts are plain words instead of small capitals; the week card is rounder and the boxes are pills."
   ]
  }
 ];
