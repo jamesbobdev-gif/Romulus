@@ -56,6 +56,11 @@ function pairServer(ownUrl,ownKey){
   if(p&&p.url&&p.key)return {url:p.url,key:p.key};
   return ownUrl&&ownKey?{url:ownUrl,key:ownKey}:null;
 }
+// the host of the project a sync code points at ('' when it holds none). The code keeps the address under "u"
+// (SYNC_CODE_FIELDS in settings.js); reading "url" here made every typed or scanned pairing code fail.
+function pairCodeHost(text,prefix){
+  try{ return new URL(JSON.parse(atob(String(text).slice(prefix.length))).u).host; }catch(e){ return ''; }
+}
 async function pairRpc(server,fn,body){
   const res=await fetch(server.url.replace(/\/+$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',
     headers:{'apikey':server.key,'Authorization':'Bearer '+server.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -121,7 +126,7 @@ if(typeof document!=='undefined'&&document.getElementById('pairAddBtn')){
       input.value='';
       // say whose project this is before adopting it: a code someone else talked him into typing would otherwise
       // move his lists into their project without a word
-      let host=''; try{ host=new URL(JSON.parse(atob(text.slice(SYNC_CODE_PREFIX.length))).url).host; }catch(e){}
+      const host=pairCodeHost(text,SYNC_CODE_PREFIX);
       if(!host){ setSyncStatus('that code didn’t hold a sync project address',true); return; }
       if(!confirm('Use the sync project at '+host+'?\n\nYour lists will be kept there from now on. Only continue if this is your own project (or one you were given on purpose).')){ setSyncStatus('not paired'); return; }
       if(fillFromSyncCode(text)){ setSyncStatus('paired: saving…'); $('syncSaveBtn').click(); }
@@ -147,4 +152,4 @@ if(typeof document!=='undefined'&&document.getElementById('pairAddBtn')){
   }
 }
 
-if(typeof module!=='undefined')module.exports={pairNewCode,pairFormat,pairFromQr,PAIR_QR_PREFIX,pairNormalize,pairDerive,pairSeal,pairOpen,pairServer,PAIR_ALPHABET,PAIR_LEN};
+if(typeof module!=='undefined')module.exports={pairCodeHost,pairNewCode,pairFormat,pairFromQr,PAIR_QR_PREFIX,pairNormalize,pairDerive,pairSeal,pairOpen,pairServer,PAIR_ALPHABET,PAIR_LEN};
