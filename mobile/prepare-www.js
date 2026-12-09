@@ -50,7 +50,11 @@ const storeName = storeArg > 0 ? process.argv[storeArg + 1] : null;
 if (storeArg > 0 && !/^[a-z]+$/.test(storeName || '')) { console.error('usage: node prepare-www.js [--store appstore]'); process.exit(1); }
 // the desktop page's Content-Security-Policy bans inline scripts, and the phone page is built from them, so it stays desktop-only
 html = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\r?\n?/, '');
-html = html.replace('<head>', () => '<head>\n' + store + '\n' + seed + '\n' + calPhone + '\n' + financePhone + '\n' + updatePhone + '\n' + widgetsPhone);
+// What the phone page can still be held to without a device to try a stricter rule on: no plug-in content, no <base>
+// that re-points every address on the page, and no form posted anywhere. (Scripts can't be limited to the app's own
+// files here yet: on an older WebView Capacitor's bridge arrives as an inline script, and so do the blocks below.)
+const PHONE_CSP = '<meta http-equiv="Content-Security-Policy" content="object-src \'none\'; base-uri \'none\'; form-action \'none\'">';
+html = html.replace('<head>', () => '<head>\n' + PHONE_CSP + '\n' + store + '\n' + seed + '\n' + calPhone + '\n' + financePhone + '\n' + updatePhone + '\n' + widgetsPhone);
 
 fs.mkdirSync(outDir, { recursive: true });
 // everything else in renderer/ (the stylesheet and the page's scripts) goes over as it is

@@ -73,7 +73,7 @@ const store = {
 const THEME_KEY='tasks.theme.v1';
 const themeStyle=document.createElement('style');
 document.head.appendChild(themeStyle);
-function applyTheme(css){ themeStyle.textContent=css||''; }
+function applyTheme(css){ themeStyle.textContent=themeSafeCss(css); } // util.js: a theme can come from a synced row, so it may not fetch anything
 // light / dark / system (the computer's setting): html[data-theme], read by styles.css.
 // custom: only the saved Custom CSS over the plain base colors (pinned light, so the computer's dark mode
 // never mixes in); the other modes keep it saved but switch it off

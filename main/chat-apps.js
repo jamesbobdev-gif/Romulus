@@ -42,7 +42,7 @@ function view() {
     slack: k && k.botToken ? { bot: k.bot || '', name: k.team || '', linked: !!k.channel, error: live.sl.error } : null,
     // for WhatsApp the page registers the address with the sync server and takes the sealed messages, so it
     // gets the hook id, the public key and the two tokens (never Meta's access token or the private key)
-    whatsapp: w && w.botToken && w.hookSecret ? Object.assign({ bot: w.bot || '', linked: !!w.linked, error: live.wa.error, hook: w.hook, pub: w.pub }, api.waTokens(w.hookSecret)) : null,
+    whatsapp: w && w.botToken && w.hookSecret ? Object.assign({ bot: w.bot || '', linked: !!w.linked, signed: !!w.appSecret, error: live.wa.error, hook: w.hook, pub: w.pub }, api.waTokens(w.hookSecret)) : null,
   };
 }
 
@@ -181,6 +181,14 @@ async function connectSlack(o) {
   return view();
 }
 async function connectWhatsApp(o) {
+  // his Meta app's secret (App settings, Basic): with it saved, only messages Meta signed are taken as his
+  const appSecret = String((o && o.appSecret) || '').trim();
+  if (appSecret && !/^[0-9a-f]{32}$/i.test(appSecret)) return { error: 'The app secret is 32 letters and digits, under App settings, Basic, in your Meta app.' };
+  if (o && o.secretOnly) {
+    if (!appSecret) return { error: 'Paste the app secret first.' };
+    save('whatsapp', (x) => (x.botToken ? Object.assign(x, { appSecret }) : null));
+    return view();
+  }
   const was = (o && o.again && saved('whatsapp')) || {}; // again: only a new access token, the rest as it was
   const token = String((o && o.token) || '').trim(), phoneId = String((o && o.phoneId) || was.phoneId || '').trim(), number = api.waDigits((o && o.number) || was.number);
   if (token.length < 50 || /\s/.test(token)) return { error: 'That doesn’t look like the access token. It is the long line on the API Setup page.' };
@@ -192,7 +200,7 @@ async function connectWhatsApp(o) {
   live.wa.error = '';
   // a new token for the same setup (Meta's first one lasts a day) keeps the address he already gave Meta
   save('whatsapp', (x) => Object.assign(x.hook && x.hookSecret && x.key ? x : Object.assign(x, api.waHookNew(), api.waKeys()),
-    { botToken: token, phoneId, number, bot: me.number || me.name || 'your WhatsApp number' }));
+    { botToken: token, phoneId, number, bot: me.number || me.name || 'your WhatsApp number' }, appSecret ? { appSecret } : {}));
   return view();
 }
 async function connectIMessage(o) {
@@ -218,7 +226,7 @@ module.exports = {
       const s = saved('whatsapp'); if (!s || !s.key) return 0;
       const opened = [];
       (Array.isArray(rows) ? rows : []).slice(0, 200).forEach((env) => { try { opened.push(api.waOpen(s.key, env)); } catch (e) {} }); // sealed to another key: not ours
-      const got = api.waRead(opened, s.number, s.seen);
+      const got = api.waRead(opened, s.number, s.seen, s.appSecret || '');
       if (got.messages.length) save('whatsapp', (x) => (x.botToken ? Object.assign(x, { seen: got.seen, linked: true }) : null));
       got.messages.forEach((m) => toPage('whatsapp', m));
       if (got.messages.length && !s.linked) ctx.sendToRenderer('chatapps:changed');

@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "electron": "45.6.0",
+    "electron": "45.6.2",
     "electron-builder": "^26.18.0",
     "eslint": "^9.39.5",
     "globals": "^17.14.0"
@@ -28,6 +28,10 @@
   "build": {
     "appId": "com.jartro.tasks",
     "productName": "Romulus",
+    "electronFuses": {
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false
+    },
     "files": [
       "main.js",
       "main/**",

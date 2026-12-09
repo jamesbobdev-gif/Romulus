@@ -79,8 +79,14 @@ Deno.serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   let body: any = null;
   try { body = JSON.parse(raw); } catch (_e) { return text("bad json", 400); }
+  // Meta signs each delivery with the app's secret (X-Hub-Signature-256). That secret never comes here: the
+  // signature and the exact words it was made over ride along inside the seal, and the computer, which holds the
+  // secret, checks them (agent/chat-apps.js waSigned). Someone who learned the address can then post all they like:
+  // without the secret nothing they send is taken as his.
+  const sig = (req.headers.get("x-hub-signature-256") || "").slice(0, 100);
+  const proof = sig && raw.length <= 6000 ? { sig, raw } : {};
   for (const m of messagesOf(body)) {
-    try { await db.rpc("wa_put", { p_hook: hook, p_env: await seal(row.pubkey, m) }); } catch (_e) { /* one bad message doesn't stop the rest */ }
+    try { await db.rpc("wa_put", { p_hook: hook, p_env: await seal(row.pubkey, Object.assign({}, m, proof)) }); } catch (_e) { /* one bad message doesn't stop the rest */ }
   }
   return text("ok"); // always, once the address is known: Meta sends again and again otherwise
 });

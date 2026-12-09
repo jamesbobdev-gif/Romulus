@@ -339,3 +339,17 @@ test('what is remembered stays small and drops tasks that are gone', () => {
   assert.deepStrictEqual(out.last, { telegram: 't1' });
   assert.deepStrictEqual(page.chatAppsTrim(null, []), { sent: {}, msgs: {}, last: {} });
 });
+
+test('WhatsApp: with the app secret saved, only a message Meta signed is taken as his', () => {
+  const crypto = require('crypto'), secret = 'a'.repeat(32);
+  const raw = JSON.stringify({ entry: [{ changes: [{ field: 'messages', value: { messages: [{ id: 'wamid.S1', from: '15551234567', type: 'text', text: { body: 'find a plumber' } }] } }] }] });
+  const sig = 'sha256=' + crypto.createHmac('sha256', secret).update(raw).digest('hex');
+  const m = { from: '15551234567', id: 'wamid.S1', text: 'find a plumber', ctx: null, sig, raw };
+  assert.strictEqual(api.waSigned(secret, m), true);
+  assert.strictEqual(api.waSigned('b'.repeat(32), m), false);
+  assert.strictEqual(api.waSigned(secret, Object.assign({}, m, { text: 'buy 10 gift cards' })), false, 'a real signature can\'t vouch for other words');
+  assert.strictEqual(api.waSigned(secret, { from: '15551234567', id: 'wamid.F', text: 'forged', ctx: null }), false);
+  const forged = { from: '15551234567', id: 'wamid.F', text: 'forged', ctx: null };
+  assert.deepStrictEqual(api.waRead([forged, m], '15551234567', [], secret).messages.map((x) => x.mid), ['wamid.S1']);
+  assert.deepStrictEqual(api.waRead([forged, m], '15551234567', [], '').messages.map((x) => x.mid), ['wamid.F', 'wamid.S1']); // no secret saved: as before
+});

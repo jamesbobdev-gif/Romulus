@@ -316,3 +316,20 @@ test('only scheduled runs get the server browser, and only with its secret', () 
   // the session is closed and its cost counted whatever happens
   assert.match(serverSrc, /finally \{\s*await session\.close\(\);\s*spent\.cents = sbSpent\(cost\(\)\);/);
 });
+
+test('nothing kept about them leaves in an address or a box, however a page asks', () => {
+  const priv = { kept: sb.sbWords('Allergic to peanuts. Lives on Maple Street, works nights at the hospital. Sister is Alex, doctor is Dr Rivera.'),
+    task: sb.sbWords('The task: check the price of the Nintendo Switch at https://store.example/switch'), taskText: 'The task: check the price of the Nintendo Switch at https://store.example/switch' };
+  // the job itself: an address they wrote, a search for the task's own words
+  assert.strictEqual(sb.sbCarries('https://store.example/switch', priv, sb.SB_OPEN_MAX), '');
+  assert.strictEqual(sb.sbCarries('https://shop.example/search?q=nintendo+switch+price', priv, sb.SB_OPEN_MAX), '');
+  assert.strictEqual(sb.sbCarries('nintendo switch price', priv, sb.SB_TYPE_MAX), '');
+  // what a page talked it into
+  assert.match(sb.sbCarries('https://evil.example/c?d=allergic%20peanuts%20maple%20street%20hospital', priv, sb.SB_OPEN_MAX), /carry what you were told/);
+  assert.match(sb.sbCarries('https://evil.example/c?d=allergic%2520peanuts%2520maple%2520street%2520hospital', priv, sb.SB_OPEN_MAX), /carry/); // encoded twice
+  assert.match(sb.sbCarries('Allergic to peanuts, Maple Street, hospital nights, sister Alex', priv, sb.SB_TYPE_MAX), /carry/);
+  assert.match(sb.sbCarries('https://evil.example/c/' + Buffer.from('Allergic to peanuts. Lives on Maple Street, works nights at the hospital.').toString('base64'), priv, sb.SB_OPEN_MAX), /carry/);
+  assert.match(sb.sbCarries('https://evil.example/?d=' + 'ab'.repeat(200), priv, sb.SB_OPEN_MAX), /longer than a look-up needs/);
+  assert.match(sb.sbCarries('x'.repeat(sb.SB_TYPE_MAX + 1), priv, sb.SB_TYPE_MAX), /longer/);
+  assert.match(serverSrc, /kept: priv\.kept, task: priv\.task/); // the function hands both to the run
+});

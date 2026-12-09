@@ -44,7 +44,9 @@ const GO = '(yes|yep|yeah|yup|go ahead|do it|place it|order it|send it|submit it
 // me the cart first" start the same way and are not a yes
 const YES_START = new RegExp('^\\s*((ok|okay|sure|alright|y)[,!.]?\\s+)?' + GO + '\\b', 'i');
 const YES_WHOLE = /^\s*(ok|okay|sure|alright|y|yes|yep|yeah|yup)[\s!.]*$/i;
-const HOLD = /\b(don'?t|do not|never|not (yet|now|today|that)|wait|hold (on|off)|later|instead|cancel|stop|but (first )?(check|ask|look|tell|show|confirm|make sure)|before you (do|order|place|send|submit|buy|post))\b/i;
+// a yes taken back in the same breath is no yes either: "yes no", "Yes. Actually no", "yeah nah", "yes, never mind"
+// ("no problem", "no rush" and the like take nothing back)
+const HOLD = /\b(don'?t|do not|never|not (yet|now|today|that)|wait|hold (on|off)|later|instead|cancel|stop|but (first )?(check|ask|look|tell|show|confirm|make sure)|before you (do|order|place|send|submit|buy|post)|no(?!\s+(problem|rush|worries|hurry|need|changes?|notes?)\b)|nah|nope|scratch that|on second thought|changed my mind)\b/i;
 // "send me the total first", "book a different time", "buy the other one": the verb is there, but it leads into
 // something else to do, not the step that was asked about ("send it", "order now", "submit" alone still stand)
 const OTHER = /^\s*((ok|okay|sure|alright|y)[,!.]?\s+)?(go ahead and )?(submit|send|apply|post|buy|order|book)\b(?!\s+(it|them|that|this|now|please|both|all)\b)\s+[a-z]/i;

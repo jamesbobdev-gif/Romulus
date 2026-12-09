@@ -214,10 +214,30 @@ function waTokens(secret) {
 // the id his address on the server goes by (in the web address Meta calls), and the secret behind the tokens
 function waHookNew() { const crypto = require('crypto'); return { hook: crypto.randomBytes(18).toString('base64url'), hookSecret: crypto.randomBytes(32).toString('base64url') }; }
 // opened rows → messages, only from his own number, each once. seen: ids already taken (Meta sends some twice)
-function waRead(rows, number, seen) {
+/* Did Meta send this message? secret: his Meta app's secret, kept on this computer only. Meta signs every delivery
+   with it; the server passes the signature and the signed words along inside the seal (m.sig, m.raw). True only
+   when the signature is right and the signed words hold this very message, so a signed delivery can't vouch for a
+   message that was not in it. */
+function waSigned(secret, m) {
+  const crypto = require('crypto');
+  if (!secret || !m || typeof m.sig !== 'string' || typeof m.raw !== 'string') return false;
+  const want = Buffer.from('sha256=' + crypto.createHmac('sha256', String(secret)).update(m.raw, 'utf8').digest('hex')), got = Buffer.from(m.sig);
+  if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return false;
+  let body; try { body = JSON.parse(m.raw); } catch (e) { return false; }
+  for (const entry of (body && Array.isArray(body.entry) ? body.entry : []))
+    for (const change of (entry && Array.isArray(entry.changes) ? entry.changes : []))
+      for (const x of (change && change.field === 'messages' && change.value && Array.isArray(change.value.messages) ? change.value.messages : [])) {
+        const words = x && x.type === 'text' && x.text && typeof x.text.body === 'string' ? x.text.body.slice(0, 4000) : '';
+        if (x && x.id === m.id && x.from === m.from && words === (typeof m.text === 'string' ? m.text : '')) return true;
+      }
+  return false;
+}
+// secret: when he has saved his Meta app's secret, only messages Meta signed count (waSigned)
+function waRead(rows, number, seen, secret) {
   const mine = waDigits(number), messages = [], ids = (seen || []).slice();
   (rows || []).forEach((m) => {
     if (!m || typeof m.id !== 'string' || waDigits(m.from) !== mine || ids.indexOf(m.id) >= 0) return;
+    if (secret && !waSigned(secret, m)) return;
     ids.push(m.id);
     const text = typeof m.text === 'string' ? m.text.trim() : '';
     messages.push({ text, mid: m.id, replyTo: m.ctx || null, other: !text });
@@ -334,5 +354,5 @@ async function imSend(address, text, o) {
   return parts;
 }
 
-module.exports = { IM_MAX, imAddress, imSame, imBodyText, imSql, imRead, imNewest, imMessages, imSendArgs, imSend, WA_MAX, WA_SALT, waDigits, waKeys, waOpen, waTokens, waHookNew, waRead, waMe, waSend, TG_MAX, DC_MAX, SL_MAX, TG_TOKEN, DC_ID, SL_TOKEN, SL_ID, SLACK_MANIFEST, pairCode, chunks, tgMe, tgRead, tgUpdates, tgSend, dcMe, dcDm, dcRead, dcMessages, dcSend, dcInvite,
+module.exports = { IM_MAX, imAddress, imSame, imBodyText, imSql, imRead, imNewest, imMessages, imSendArgs, imSend, WA_MAX, WA_SALT, waDigits, waKeys, waOpen, waTokens, waHookNew, waRead, waSigned,waMe, waSend, TG_MAX, DC_MAX, SL_MAX, TG_TOKEN, DC_ID, SL_TOKEN, SL_ID, SLACK_MANIFEST, pairCode, chunks, tgMe, tgRead, tgUpdates, tgSend, dcMe, dcDm, dcRead, dcMessages, dcSend, dcInvite,
   slIn, slOut, slMe, slDm, slRead, slMessages, slSend };

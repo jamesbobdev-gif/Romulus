@@ -202,6 +202,12 @@ if(typeof document!=='undefined'&&window.desktop&&window.desktop.chatAppsStatus&
       const row=el('div','settings-row'), off=el('button','ghost mono danger','Disconnect'); off.type='button';
       off.addEventListener('click',function(){ chatAppsCall(off,async function(){ if(app==='whatsapp')await chatAppsWaForget(); return window.desktop.chatAppsDisconnect(app); },app); });
       row.appendChild(off);
+      if(app==='whatsapp'&&!st.signed){ // without the app secret, anyone who learned the address could post as him
+        wrap.appendChild(chatAppsHint(['One more thing keeps this safe: paste your Meta app’s secret (App settings, Basic, App secret). It stays on this computer, and with it only messages WhatsApp itself signed are taken as yours.']));
+        const srow=el('div','settings-row'), sec=chatAppsInput('App secret',64,260), sgo=el('button','ghost mono','Save'); sgo.type='button'; sec.type='password';
+        sgo.addEventListener('click',function(){ chatAppsCall(sgo,function(){ return window.desktop.chatAppsConnect('whatsapp',{appSecret:sec.value,secretOnly:true}); },app); });
+        srow.appendChild(sec); srow.appendChild(sgo); wrap.appendChild(srow);
+      }
       if(app==='whatsapp'&&st.error){ // Meta's first access token lasts a day: a new one goes in here, the address stays
         const tok=chatAppsInput('New access token',600,260), go=el('button','ghost mono','Save'); go.type='button'; tok.type='password';
         go.addEventListener('click',function(){ chatAppsCall(go,function(){ return window.desktop.chatAppsConnect('whatsapp',{token:tok.value,again:true}); },app); });
