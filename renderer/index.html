@@ -35,6 +35,8 @@
       <button id="settingsBack" class="settings-back" aria-label="Back to tasks">← Back</button>
       <h2>Settings</h2>
     </div>
+    <!-- the Agent's profile (agent-profile.js): his name, then a row for each part of him; shown in place of Settings' own panels -->
+    <div id="agentProfile"></div>
     <!-- first thing on the page, always open: which tabs show in the tab bar, and light or dark -->
     <div class="settings-panel" id="tabsSection">
       <span class="settings-label">Tabs &amp; look</span>
@@ -553,6 +555,8 @@
   <div id="homeView" class="home-view" hidden>
     <!-- Chat / Tasks (home-made.js): the conversation and the lists. A wide window has the lists beside the chat, so the switch is hidden there -->
     <div class="home-bar">
+      <!-- a phone: his name over the chat opens his profile (agent-profile.js); a computer has the header's -->
+      <button id="homeWho" class="home-name" type="button" title="Romulus: what he knows, may use and does">Romulus</button>
       <div id="homeSeg" class="home-seg" role="tablist" aria-label="Home">
         <button type="button" role="tab" data-pane="chat" class="on" aria-selected="true">Chat</button>
         <button type="button" role="tab" data-pane="dash" aria-selected="false" title="Your lists. Or swipe left.">Tasks</button>
@@ -839,6 +843,7 @@
 <script src="js/tab-route.js"></script>
 <script src="js/look-ahead.js"></script>
 <script src="js/triggers.js"></script>
+<script src="js/agent-profile.js"></script>
 <script src="js/standing.js"></script>
 <script src="js/goals.js"></script>
 <script src="js/local-sites.js"></script>

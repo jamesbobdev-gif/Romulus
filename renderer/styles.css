@@ -2332,3 +2332,40 @@ body.home-mode #needsBar{display:none}
   .home-from{background:transparent;padding:2px 2px;border-radius:0}
   .home-from+.home-from{margin-top:0}
 }
+
+/* The Agent's profile (agent-profile.js): Settings' page, showing his name and a row for each part of him in
+   place of Settings' own panels. The gear's Settings leaves the Agent and About you groups to it. */
+#agentProfile{display:none}
+body.agent-profile #agentProfile{display:block}
+body:not(.agent-profile) #settingsPanel>#agentGroup,body:not(.agent-profile) #settingsPanel>#aboutGroup{display:none!important}
+body.agent-profile #settingsPanel>*:not(.settings-head):not(#agentProfile):not(#agentGroup):not(#aboutGroup){display:none!important}
+/* the list of rows: the sections wait; one part open: the list and the other sections wait */
+body.agent-profile:not([data-ap-page]) #settingsPanel>:is(#agentGroup,#aboutGroup){display:none!important}
+body.agent-profile[data-ap-page] :is(.ap-head,.ap-rows){display:none}
+body.agent-profile:not([data-ap-page="scheduled"]) .ap-sched{display:none}
+body.agent-profile[data-ap-page] #settingsPanel>:is(#agentGroup,#aboutGroup)>summary{display:none}
+body.agent-profile[data-ap-page] #settingsPanel>:is(#agentGroup,#aboutGroup)>.settings-sub:not(.ap-on){display:none!important}
+body.agent-profile[data-ap-page] #settingsPanel>:is(#agentGroup,#aboutGroup):not(:has(>.ap-on:not([hidden]))){display:none!important}
+#settingsPanel .settings-sub.ap-first{border-top:0;margin-top:0;padding-top:0}
+.ap-head{display:flex;align-items:center;gap:14px;margin:4px 0 18px}
+.ap-face{flex:none;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.ap-face svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ap-who h2{margin:0;font-family:var(--display);font-size:22px;font-weight:700;color:var(--ink)}
+.ap-status{margin:2px 0 0;font-size:13.5px;color:var(--muted)}
+.ap-rows,.ap-sched{padding:6px}
+.ap-sched>.settings-hint{margin:12px}
+.ap-row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.ap-row:hover,.ap-row:focus-visible{background:var(--chip)}
+.ap-row .settings-icon{width:36px;height:36px;border-radius:10px}
+.ap-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ap-text b{font-family:var(--display);font-size:14.5px;font-weight:600}
+.ap-text span{font-size:13px;color:var(--muted);line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ap-go{flex:none;color:var(--faint);font-size:18px;line-height:1}
+/* his name opens it: the header's on a computer, a pill over the chat on a phone */
+.top h1.ap-name{cursor:pointer;border-radius:6px}
+.top h1.ap-name:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.home-name{display:none}
+@media(max-width:520px){
+  body.home-mode .home-bar{gap:8px;align-items:center}
+  .home-name{display:inline-flex;align-items:center;border:1px solid var(--hairline);border-radius:10px;background:var(--surface);color:var(--ink);font-family:var(--display);font-size:14px;font-weight:600;padding:8px 12px;cursor:pointer}
+}

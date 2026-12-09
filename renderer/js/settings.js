@@ -98,6 +98,7 @@ const SETTINGS_OPEN_KEY='tasks.settingsOpen';
             return !box.contains(y)&&y.dataset.disconnected===what; })[0];
           if(!t)return;
         }
+        if(window.agentProfileFor)window.agentProfileFor(t); // one of the Agent's: his profile opens on that part
         for(let d=t.closest('details');d;d=d.parentElement&&d.parentElement.closest('details'))d.open=true;
         t.scrollIntoView({block:'center'});
         t.classList.remove('settings-flash'); void t.offsetWidth; t.classList.add('settings-flash');
@@ -119,6 +120,7 @@ function setSettingsOpen(open){
   if(open)drawHowtos(); // new ones since it was last open
   document.body.classList.toggle('settings-open',open);
   $('settingsBtn').classList.toggle('active',open);
+  if(!open&&window.agentProfileClosed)window.agentProfileClosed(); // the Agent's profile is this page too (agent-profile.js)
   if(open){
     syncFillForm();
     try{ $('themeCss').value=localStorage.getItem(THEME_KEY)||''; }catch(e){}
@@ -133,12 +135,14 @@ function setSettingsOpen(open){
   window.scrollTo(0,0);
 }
 $('settingsBtn').addEventListener('click',function(){ setSettingsOpen($('settingsPanel').hidden); });
-$('settingsBack').addEventListener('click',function(){ setSettingsOpen(false); });
+// inside one part of the Agent's profile, Back and Esc return to its list first (agent-profile.js)
+function settingsStepBack(){ if(window.agentProfileBack&&window.agentProfileBack())return; setSettingsOpen(false); }
+$('settingsBack').addEventListener('click',settingsStepBack);
 // while it's open, the list's shortcuts (/, Ctrl+F, arrows, Space, Delete) stay off the hidden tasks
 document.addEventListener('keydown',function(e){
   if($('settingsPanel').hidden)return;
   const a=document.activeElement, inField=a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT');
-  if(e.key==='Escape'&&!inField){ e.preventDefault(); e.stopImmediatePropagation(); setSettingsOpen(false); return; }
+  if(e.key==='Escape'&&!inField){ e.preventDefault(); e.stopImmediatePropagation(); settingsStepBack(); return; }
   if(!inField||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'))e.stopImmediatePropagation();
 },true);
 /* Claude's preference notes: their own row next to the agent channel, so task
