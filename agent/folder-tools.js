@@ -44,10 +44,18 @@ function resolveIn(root, rel) {
   let real;
   try { real = fs.realpathSync(root); } catch (e) { throw new Error('His folder isn\'t there any more: he can pick it again with the Apps button on Home.'); }
   let at = real;
-  for (const p of parts) {
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
     at = path.join(at, p);
     let st = null; try { st = fs.lstatSync(at); } catch (e) { break; } // from here on it doesn't exist yet
     if (st.isSymbolicLink()) throw new Error('"' + p + '" is a link to somewhere else: that is closed.');
+    // what is there goes by the name the disk has for it: Windows also answers to a short name ("GIT~1" for ".git",
+    // "ENV~1" for ".env") and to any mix of capitals, and neither may get past the closed names or the removed-files folder
+    let name = p; try { name = path.basename(fs.realpathSync.native(at)) || p; } catch (e) {}
+    if (name !== p) {
+      if (closedName(name)) throw new Error('"' + p + '" is closed to the Agent (hidden and key files stay private).');
+      parts[i] = name; at = path.join(path.dirname(at), name);
+    }
   }
   const full = path.join(real, ...parts), back = path.relative(real, full);
   if (back.startsWith('..') || path.isAbsolute(back)) throw new Error('That is outside his folder.');
@@ -112,6 +120,12 @@ function setAside(root, full, now) {
   fs.renameSync(full, to);
   return path.relative(root, to).replace(/\\/g, '/');
 }
+// a copy or a move may not turn a file into another kind (notes.txt → run.bat, or a hook with no ending): it keeps
+// its ending, or takes one a new document may have
+function sameKind(from, to) {
+  if (extOf(path.basename(from)) !== extOf(path.basename(to)) && !WRITE_EXT.test(to))
+    throw new Error('A file keeps its kind when it is copied or moved: "' + to + '" would turn ".' + (extOf(path.basename(from)) || 'no ending') + '" into ".' + (extOf(path.basename(to)) || 'no ending') + '".');
+}
 const notInBin = (rel) => { if (rel === BIN || rel.startsWith(BIN + '/')) throw new Error('"' + BIN + '" is where removed files are kept: take one back out with move_file, nothing new goes in.'); };
 
 const impl = {
@@ -162,6 +176,7 @@ const impl = {
     const f = need(root, a.from, 'file'), t = resolveIn(root, a.to);
     notInBin(t.rel);
     if (!t.rel || statOf(t.full)) throw new Error('"' + (t.rel || '.') + '" is already there: pick another name for the copy.');
+    sameKind(f.rel, t.rel);
     if (f.st.size > 200 * 1024 * 1024) throw new Error('That file is too big to copy here.');
     fs.mkdirSync(path.dirname(t.full), { recursive: true });
     fs.copyFileSync(f.full, t.full, fs.constants.COPYFILE_EXCL);
@@ -174,6 +189,7 @@ const impl = {
     notInBin(t.rel);
     if (!t.rel || statOf(t.full)) throw new Error('"' + (t.rel || '.') + '" is already there: moving never overwrites. Pick another name.');
     if (f.st.isDirectory() && (t.rel + '/').startsWith(f.rel + '/')) throw new Error('A folder can\'t be moved into itself.');
+    if (f.st.isFile()) sameKind(f.rel, t.rel);
     fs.mkdirSync(path.dirname(t.full), { recursive: true });
     fs.renameSync(f.full, t.full);
     return { moved: f.rel, to: t.rel };

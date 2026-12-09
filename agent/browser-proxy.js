@@ -407,6 +407,10 @@ function buyRefusal(msg, here) {
     return 'Not without a yes: "' + labelOf(a.target || a.ref, a.element).trim() + '" sends it. Say in your note what is filled in (the answers he should check, the file attached) and ask the user to reply yes.' + again;
   if (name === 'browser_click' && !approved && CLOUD_FINAL.test(labelOf(a.target || a.ref, a.element)))
     return 'Not without a yes: "' + labelOf(a.target || a.ref, a.element).trim() + '" can\'t be taken back (sending, deleting, paying, booking, posting). Say in your note exactly what it would do and ask the user to reply yes.' + again;
+  // other buttons that commit him to something (a subscription, a bid, a public post), by their words or, for a
+  // one-word button, its whole name as the page gives it (never the model's own description of it)
+  if (name === 'browser_click' && !approved && (COMMIT.test(labelOf(a.target || a.ref, a.element)) || COMMIT_WHOLE.test(nameOf(a.target || a.ref))))
+    return 'Not without a yes: "' + labelOf(a.target || a.ref, a.element).trim() + '" commits him to something (a subscription, a bid, a post, an order). Say in your note exactly what it would do and ask the user to reply yes.' + again;
   // Enter on a checkout or application page submits it as surely as the button does ("press Enter to
   // continue" is what a page would say to get round the button check). Searching a store is still fine: Enter
   // is only held back once the address says checkout, payment, order or application (or can't be read), or the field is the order button.
@@ -414,7 +418,24 @@ function buyRefusal(msg, here) {
   if (!approved && pressesEnter(name, a) && (unknownPage || checkoutPage(here) || BUY.test(labelOf(a.target || a.ref, a.element)) || SUBMIT.test(labelOf(a.target || a.ref, a.element))
     || (name === 'browser_type' && SENDS_ON_ENTER.test(labelOf(a.target || a.ref, a.element)))))
     return 'Not without a yes: pressing Enter (or Space) here can place the order or send the application. Use the page\'s own buttons for the earlier steps, and ask the user to reply yes before the last one.' + again;
+  // Anywhere else Enter sends whatever box has the cursor (a message, a bid, a one-page checkout whose address says
+  // nothing), so it goes through only where the page itself names the field a search or a filter: the field typed
+  // into, or for a bare key press the one last clicked or typed into (unknown after a Tab or a new page).
+  const field = name === 'browser_type' ? (refLabels[a.target || a.ref] || String(a.element || '')) : (lastField || '');
+  if (!approved && pressesEnter(name, a) && (!SEARCHES.test(field) || SENDS_ON_ENTER.test(field)))
+    return 'Enter is only for search boxes here: in any other field it can send or submit what is on the page. Click the page\'s own button for this step instead (a button that sends, posts, pays or submits waits for his yes).' + again;
   return null;
+}
+const COMMIT = /\b(subscribe|(start|begin|try|claim|get)\b[^.\n]{0,20}\bfree trial|place (a |my |your )?bid|bid now|join now|tweet|retweet|repost|withdraw|(accept|make) (the |this |an |my )?offer)\b/i;
+const COMMIT_WHOLE = /^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp)$/i;
+const SEARCHES = /\b(search(box)?|find|look ?up|filter|keywords?|zip|postal|postcode|location|city|where|quantity|qty)\b/i;
+const nameOf = (ref) => String(refLabels[ref] || '').replace(/^\w+ /, '').trim(); // the page's name for it, without its role
+let lastField = null; // what the cursor is in, as far as the calls that went through tell: null = not known
+function noteFocus(msg) {
+  const name = msg.params.name, a = msg.params.arguments || {};
+  if (name === 'browser_click' || name === 'browser_type') lastField = refLabels[a.target || a.ref] || null;
+  else if (name === 'browser_press_key') { if (String(a.key || '').length > 1 && !pressesEnter(name, a)) lastField = null; } // Tab, arrows: the cursor moved
+  else if (!/^browser_(snapshot|find|wait_for|take_screenshot|console_messages|resize|hover)$/.test(name)) lastField = null;
 }
 const SUBMIT = /\b(submit|(send|finish|complete) (my |your |the |this )?application)\b/i;
 let APPROVED_HOSTS = []; try { APPROVED_HOSTS = JSON.parse(process.env.TASKS_BROWSER_APPROVED_HOSTS || '[]'); } catch (e) {}
@@ -430,9 +451,11 @@ function noteAction(msg, here) {
 function noteActionOnly(msg, here) {
   const name = msg.params.name, a = msg.params.arguments || {};
   const label = name === 'browser_click' ? ((refLabels[a.target || a.ref] || '') + ' ' + String(a.element || '')).trim() : '';
-  if (label && (BUY.test(label) || SUBMIT.test(label) || FINAL.test(label))) {
+  const commits = !!label && (COMMIT.test(label) || COMMIT_WHOLE.test(nameOf(a.target || a.ref)));
+  noteFocus(msg);
+  if (label && (BUY.test(label) || SUBMIT.test(label) || FINAL.test(label) || commits)) {
     logAction('clicked', { label: label.slice(0, 80), url: String(here || '').slice(0, 200) });
-    if (BUY.test(label) || SUBMIT.test(label) || CLOUD_FINAL.test(label)) markSpent(); // his yes bought this one step
+    if (BUY.test(label) || SUBMIT.test(label) || CLOUD_FINAL.test(label) || commits) markSpent(); // his yes bought this one step
   } else if (pressesEnter(name, a) && (here == null || checkoutPage(here))) { logAction('pressed Enter', { url: String(here || '').slice(0, 200) }); markSpent(); }
   else if (name === 'browser_file_upload' && a.paths != null) logAction('uploaded', { files: (Array.isArray(a.paths) ? a.paths : [a.paths]).map(fileName), url: String(here || '').slice(0, 200) });
 }
@@ -712,7 +735,7 @@ function main() {
 }
 
 if (require.main === module) main();
-else module.exports = { stepLine, childEnv, SECRET_ENV, toolRefusal, schemeRefusal, hostRefusal, privateRefusal, lockedOut, mailRefusal, mailFilter, buyRefusal, fileRefusal, noteAction, learnRefs, learnLinks, currentUrl, trimActions, ACTIONS_MAX, FINAL, BUY, SUBMIT, CLOUD_FINAL, PRIVATE_FINAL, isTainted, resetSpent: () => { spentHere = false; try { if (SPENT_FILE) require('fs').rmSync(SPENT_FILE, { force: true }); } catch (e) {} },
+else module.exports = { stepLine, childEnv, SECRET_ENV, toolRefusal, schemeRefusal, hostRefusal, privateRefusal, lockedOut, mailRefusal, mailFilter, buyRefusal, fileRefusal, noteAction, learnRefs, learnLinks, currentUrl, trimActions, ACTIONS_MAX, FINAL, BUY, SUBMIT, CLOUD_FINAL, COMMIT, COMMIT_WHOLE, SEARCHES, PRIVATE_FINAL, isTainted, resetSpent: () => { spentHere = false; try { if (SPENT_FILE) require('fs').rmSync(SPENT_FILE, { force: true }); } catch (e) {} },
   // his Link wallet
   LINK_TOOLS, LINK_NAMES, withLinkTools, linkRefusal, linkCall, linkSay, blank, screenshotRefusal,
   _link: { listIds, setWallet: (w) => { linkWallet = w; }, setFill: (f) => { fillFields = f; }, setType: (f) => { typeField = f; }, cardOnPage: () => cardOnPage } }; // tests

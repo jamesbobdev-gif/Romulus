@@ -52,3 +52,10 @@ test('an event that could not be deleted keeps its id for the next sync', async 
     assert.strictEqual(read().googleEventId, null);
   } finally { Object.assign(calendars, was); console.error = err; }
 });
+
+test('a task with an end of its own: to that time, or across those days', () => {
+  assert.strictEqual(eventFor({ title: 'Trip', due: '2026-10-20', dueEnd: '2026-10-22' }, 'X').endDate, '2026-10-23');
+  const ev = eventFor({ title: 'Call', due: '2026-10-20', dueTime: '14:00', dueEnd: '2026-10-20', dueEndTime: '15:30' }, 'X');
+  assert.strictEqual(ev.end, '2026-10-20T15:30:00');
+  assert.strictEqual(eventFor({ title: 'Camp', due: '2026-10-20', dueTime: '14:00', dueEnd: '2026-10-21', dueEndTime: '10:00' }, 'X').end, '2026-10-21T10:00:00');
+});

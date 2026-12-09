@@ -311,7 +311,12 @@ if(typeof document!=='undefined'){
   // what the server knows this account by, with no sync key in it (cloudAgAccount)
   async function cloudAgId(p){ return cloudAgAccount(await syncRowKey(p)); }
 
+  /* The account's hash names it but is no secret (a group's owner is given it, file paths carry it), so every call
+     also shows the row key the hash was made from: for encrypted lists the lookup id, which the database already
+     holds and nothing can be opened with (supabase/functions/_shared/account-proof.mjs). */
+  async function cloudAgProved(p,body){ return Object.assign({},body,{proof:await syncRowKey(p)}); }
   async function cloudAgCall(p,body){
+    body=await cloudAgProved(p,body);
     const res=await fetch(p.url.replace(/\/+$/,'')+'/functions/v1/cloud-agent',{method:'POST',headers:syncHeaders(p),body:JSON.stringify(body)});
     if(!res.ok)throw new Error('HTTP '+res.status);
     return res.json();
@@ -528,6 +533,7 @@ if(typeof document!=='undefined'){
      has said "Always use it". → {text, via} or {why} */
   // supabase/functions/home-ask → its answer, or null when the server has no such function (an older or self-hosted one)
   async function cloudAgQuickCall(p,body){
+    body=await cloudAgProved(p,body);
     const res=await fetch(p.url.replace(/\/+$/,'')+'/functions/v1/home-ask',{method:'POST',headers:syncHeaders(p),body:JSON.stringify(body)});
     if(res.status===404)return null;
     if(!res.ok)throw new Error('HTTP '+res.status);

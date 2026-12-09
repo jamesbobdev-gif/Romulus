@@ -220,6 +220,7 @@ const gmailTools = {
   async reply(acct, a) {
     needSend(acct);
     const p = await gmailReplyParts(acct, a.messageId, !!a.replyAll);
+    needNamed(p); // a reply goes to whoever the message says to answer: that has to be someone his yes named too
     const raw = mime({ from: acct.email, to: p.to, cc: p.cc, subject: p.subject, body: bodyOf(a), inReplyTo: p.inReplyTo, references: p.references });
     const m = await gmail(acct, 'messages/send', { method: 'POST', body: { raw, threadId: p.threadId } });
     return { sent: true, id: m.id, to: p.to, cc: p.cc };
@@ -236,6 +237,10 @@ const gmailTools = {
   },
   async send_draft(acct, a) {
     needSend(acct);
+    // a draft can be written to anyone without a yes, so who it goes to is read off the draft itself before it is sent
+    const d = await gmail(acct, 'drafts/' + needId(a.draftId, 'draftId') + '?format=metadata&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Bcc');
+    const dm = (d && d.message) || {};
+    needNamed({ to: addresses(header(dm, 'to')), cc: addresses(header(dm, 'cc')), bcc: addresses(header(dm, 'bcc')) });
     const m = await gmail(acct, 'drafts/send', { method: 'POST', body: { id: String(needId(a.draftId, 'draftId')) } });
     return { sent: true, id: m.id };
   },
@@ -328,8 +333,13 @@ const outlookTools = {
   },
   async reply(acct, a) {
     needSend(acct);
+    // who Outlook would send it to (Reply-To, else From; with replyAll the To and Cc lines too) has to be in his yes
+    const o = await graph(acct, 'messages/' + needId(a.messageId, 'messageId') + '?$select=from,replyTo,toRecipients,ccRecipients');
+    const me = String(acct.email || '').toLowerCase(), addr = (l) => (l || []).map((x) => String((x && x.emailAddress && x.emailAddress.address) || '').toLowerCase()).filter(Boolean);
+    const to = addr(o.replyTo).length ? addr(o.replyTo) : addr([o.from]);
+    needNamed({ to, cc: a.replyAll ? addr(o.toRecipients).concat(addr(o.ccRecipients)).filter((x) => x !== me) : [] });
     await graph(acct, 'messages/' + needId(a.messageId, 'messageId') + (a.replyAll ? '/replyAll' : '/reply'), { method: 'POST', body: { comment: bodyOf(a) } });
-    return { sent: true };
+    return { sent: true, to };
   },
   async forward(acct, a) {
     needSend(acct);
@@ -337,7 +347,14 @@ const outlookTools = {
     await graph(acct, 'messages/' + needId(a.messageId, 'messageId') + '/forward', { method: 'POST', body: { comment: String(a.body || ''), toRecipients: rcpt(r.to) } });
     return { sent: true, to: r.to };
   },
-  async send_draft(acct, a) { needSend(acct); await graph(acct, 'messages/' + needId(a.draftId, 'draftId') + '/send', { method: 'POST' }); return { sent: true }; },
+  async send_draft(acct, a) {
+    needSend(acct);
+    const d = await graph(acct, 'messages/' + needId(a.draftId, 'draftId') + '?$select=toRecipients,ccRecipients,bccRecipients');
+    const addr = (l) => (l || []).map((x) => String((x && x.emailAddress && x.emailAddress.address) || '').toLowerCase()).filter(Boolean);
+    needNamed({ to: addr(d.toRecipients), cc: addr(d.ccRecipients), bcc: addr(d.bccRecipients) }); // see Gmail's send_draft
+    await graph(acct, 'messages/' + needId(a.draftId, 'draftId') + '/send', { method: 'POST' });
+    return { sent: true };
+  },
   async trash(acct, a) {
     needSend(acct);
     for (const id of await outlookIds(acct, a)) await graph(acct, 'messages/' + id + '/move', { method: 'POST', body: { destinationId: 'deleteditems' } });

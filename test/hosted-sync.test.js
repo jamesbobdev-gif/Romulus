@@ -189,19 +189,23 @@ test('Settings says which plan someone is on', () => {
   assert.equal(h.hostedMyPlanText('own', null).title, 'Your own Supabase');
 });
 
-test('moving to your own project leaves the encrypted-list marker under every plain key there, and stops if a list key is refused', async () => {
-  const sent = [];
-  global.syncRpc = async (p, fn, body) => { sent.push([p.url, fn, body.p_sync_key, JSON.stringify(body.p_doc)]); return true; };
-  await h.hostedSealMarkers({ url: 'https://own.supabase.co', key: 'k' }, 'tk_abc');
-  assert.deepStrictEqual(sent.map((s) => s[2]), h.hostedMarkerKeys('tk_abc'));
-  assert.ok(sent.every((s) => s[0] === 'https://own.supabase.co' && s[1] === 'sync_set' && s[3] === '{"moved":"v2"}'));
-  // a side row an older setup.sql doesn't know may be refused; a list's own key may not
-  global.syncRpc = async (p, fn, body) => body.p_sync_key.indexOf(':') !== -1 ? false : true;
-  await h.hostedSealMarkers({ url: 'u', key: 'k' }, 'tk_abc');
-  global.syncRpc = async (p, fn, body) => body.p_sync_key === 'tk_work_abc' ? false : true;
-  global.syncRefusal = async () => 'the project is full';
-  await assert.rejects(h.hostedSealMarkers({ url: 'u', key: 'k' }, 'tk_abc'), /the project is full/);
-  delete global.syncRpc; delete global.syncRefusal;
+test('a new encrypted setup never sends the plain sync key: no marker goes under it, at the start or later', async () => {
+  // the key is what the content key is made from, so a row named by it would let the database open the lists
+  const fs = require('fs'), path = require('path');
+  assert.doesNotMatch(h.hostedStart.toString(), /syncRpc|sync_set|moved/);
+  let calls = 0;
+  global.syncRpc = async () => { calls++; return true; };
+  global.syncState = { cfg: { personal: { url: 'u', key: 'k', syncKey: 'tk_abc', v2: true } } };
+  global.validProfile = () => true; global.syncCryptoOk = () => true;
+  try { assert.strictEqual(await h.hostedTopUpMarkers(), 0); assert.strictEqual(calls, 0); }
+  finally { delete global.syncRpc; delete global.syncState; delete global.validProfile; delete global.syncCryptoOk; }
+  // Save & sync (settings.js) puts nothing under the plain key either, and a device that holds only the key looks
+  // under the lookup id before it would ever send the key (sync.js)
+  const settings = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'js', 'settings.js'), 'utf8');
+  assert.doesNotMatch(settings, /hostedSealMarkers/);
+  const sync = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'js', 'sync.js'), 'utf8');
+  const pull = sync.slice(sync.indexOf('async function syncPullRow'));
+  assert.ok(pull.indexOf('syncProbeV2(p)') !== -1 && pull.indexOf('syncProbeV2(p)') < pull.indexOf('syncRowKey(p)'), 'the lookup id is asked for first');
 });
 
 test('deleting the account: a 16-digit number, typed back with or without spaces', () => {

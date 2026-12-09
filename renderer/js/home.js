@@ -877,10 +877,10 @@ function homeDrawSignIns(box){
   const seen={};
   homeThreadLoad().forEach(function(e){
     if(!e||!e.signin||seen[e.id])return; seen[e.id]=1;
-    const t=state.tasks.find(function(x){ return x.id===e.id; }); if(!t||t.done)return;
+    const t=state.tasks.find(function(x){ return x.id===e.id; }); if(!t||t.done||Date.now()-(t.signinLater||0)<86400000)return; // Ignore for now: off Home for a day, the to-do stays on his list
     const words=typeof titleWithSettingsLinks==='function'?titleWithSettingsLinks(t.title):t.title; // lists.js: links to the spot in Settings
     const row=card(words,'');
-    btn(row,'btn-accent','I signed in',function(){ setDone(liveTask(t),true); touch(); });
+    btn(row,'btn-accent','I signed in',function(){ setDone(liveTask(t),true); touch(); }); btn(row,'btn-ghost','Ignore for now',function(){ liveTask(t).signinLater=Date.now(); touch(); });
   });
   homeSignInLooks(state.tasks).forEach(function(t){
     const name=(typeof LOOK_NAMES==='object'&&LOOK_NAMES[t.orderLook])||t.orderLook;

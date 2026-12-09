@@ -8,8 +8,6 @@
 const TABS_OFF_KEY='tabsOff';
 const TAB_PICK=[['tabHome','home','Home'],['tabList','list','To do'],['tabAgent','agent','Agent'],['tabSchool','school','School'],['tabWork','work','Work'],
   ['tabCal','calendar','Calendar'],['tabIdeas','ideas','Notes'],['tabHours','hours','Hours'],['tabKitchen','kitchen','Kitchen'],['tabFinance','finance','Finance'],['tabHealth','health','Health'],['tabFamily','family','Group']];
-// how Settings > Tabs sorts them; a tab missing here isn't shown in the picker, so add new tabs to a group
-const TAB_GROUPS=[['Everyday',['home','list','agent','calendar','ideas']],['School and work',['school','work','hours']],['Household',['kitchen','health','finance','family']]];
 // what a new install shows; everything else, Finance and Group included, waits in Settings > Tabs
 const TABS_START_ON=['home','list','agent','ideas'];
 const TABS_TOUCHED_KEY='tabsTouched'; // tabs the person switched by hand: the app never switches those back on for them
@@ -89,49 +87,25 @@ function applyTabsOff(atStart){
   }
 }
 
+// one list in tab-bar order: each tab a switch (off leaves the tab bar) and two arrows to move it up or down
 function drawTabPicker(){
   const box=$('tabPicker'); if(!box)return;
   box.textContent='';
   const off=tabsOffLoad();
-  const avail=TAB_PICK.filter(tabAvailable);
-  const onCount=avail.filter(function(p){ return off.indexOf(p[1])===-1; }).length;
-  TAB_GROUPS.forEach(function(g){
-    const inGroup=avail.filter(function(p){ return g[1].indexOf(p[1])!==-1; });
-    if(!inGroup.length)return;
-    const sec=el('div','tab-pick-group');
-    const head=el('div','tab-pick-head'); head.textContent=g[0]; sec.appendChild(head);
-    const row=el('div','tab-pick-row'); sec.appendChild(row);
-    inGroup.forEach(function(p){ row.appendChild(tabPickSwitch(p,off,onCount)); });
-    box.appendChild(sec);
-  });
-  drawTabOrder(box,avail,off);
-  // with sync on, the choice above follows him to his other devices; this device can opt out
-  if(typeof sharedTabsOwn==='function'&&typeof syncState!=='undefined'&&syncState.cfg&&syncState.cfg.personal){
-    const lab=el('label','switch'); lab.style.marginTop='12px';
-    const inp=document.createElement('input'); inp.type='checkbox'; inp.checked=!sharedTabsOwn();
-    inp.addEventListener('change',function(){ sharedSetTabsOwn(!inp.checked); });
-    const track=el('span','track'); track.setAttribute('aria-hidden','true');
-    const name=document.createElement('span'); name.textContent='Show the same tabs on all my devices';
-    lab.appendChild(inp); lab.appendChild(track); lab.appendChild(name);
-    box.appendChild(lab);
-  }
-}
-// under the switches: the tabs that show, in tab-bar order, each with an arrow either side to move it
-function drawTabOrder(box,avail,off){
-  const showing=tabPickOrdered().filter(function(p){ return avail.indexOf(p)!==-1&&off.indexOf(p[1])===-1; });
-  if(showing.length<2)return;
-  const names=showing.map(function(p){ return p[1]; });
-  const sec=el('div','tab-pick-group');
-  const head=el('div','tab-pick-head'); head.textContent='Order'; sec.appendChild(head);
-  const row=el('div','tab-pick-row tab-order-row'); sec.appendChild(row);
-  showing.forEach(function(p,i){
+  const rows=tabPickOrdered().filter(tabAvailable);
+  const names=rows.map(function(p){ return p[1]; });
+  const onCount=rows.filter(function(p){ return off.indexOf(p[1])===-1; }).length;
+  const hint=el('p','tab-pick-hint'); hint.textContent='Switch off the tabs you do not use. The arrows move a tab up or down.'; box.appendChild(hint);
+  const list=el('div','tab-pick-list'); box.appendChild(list);
+  rows.forEach(function(p,i){
+    const row=el('div','tab-pick-item'+(off.indexOf(p[1])===-1?'':' is-off'));
+    row.appendChild(tabPickSwitch(p,off,onCount));
     const label=($(p[0]).textContent||'').trim()||p[2];
-    const item=el('span','tab-order-item');
-    [[-1,'←','earlier'],[1,'→','later']].forEach(function(a){
+    [[-1,'↑','up'],[1,'↓','down']].forEach(function(a){
       const b=el('button','tab-order-btn'); b.type='button'; b.textContent=a[1];
       b.setAttribute('aria-label','Move '+label+' '+a[2]); b.title=b.getAttribute('aria-label');
       b.dataset.move=p[1]+':'+a[0];
-      b.disabled=a[0]<0?i===0:i===showing.length-1;
+      b.disabled=a[0]<0?i===0:i===rows.length-1;
       b.addEventListener('click',function(){
         tabsOrderStore(tabOrderMove(tabsOrderLoad(),p[1],a[0],names));
         applyTabsOrder(); drawTabPicker();
@@ -139,18 +113,26 @@ function drawTabOrder(box,avail,off){
         const again=$('tabPicker').querySelector('[data-move="'+b.dataset.move+'"]:not(:disabled)')||$('tabPicker').querySelector('[data-move="'+p[1]+':'+(-a[0])+'"]');
         if(again)again.focus();
       });
-      item.appendChild(b);
-      if(a[0]<0){ const name=document.createElement('span'); name.textContent=label; item.appendChild(name); }
+      row.appendChild(b);
     });
-    row.appendChild(item);
+    list.appendChild(row);
   });
   let custom=false; try{ custom=localStorage.getItem(TABS_ORDER_KEY)!==null; }catch(e){}
   if(custom){
     const reset=el('button','tab-order-reset'); reset.type='button'; reset.textContent='Back to the usual order';
     reset.addEventListener('click',function(){ tabsOrderStore(null); applyTabsOrder(); drawTabPicker(); });
-    sec.appendChild(reset);
+    box.appendChild(reset);
   }
-  box.appendChild(sec);
+  // with sync on, the choice above follows him to his other devices; this device can opt out
+  if(typeof sharedTabsOwn==='function'&&typeof syncState!=='undefined'&&syncState.cfg&&syncState.cfg.personal){
+    const lab=el('label','switch tab-pick-same');
+    const inp=document.createElement('input'); inp.type='checkbox'; inp.checked=!sharedTabsOwn();
+    inp.addEventListener('change',function(){ sharedSetTabsOwn(!inp.checked); });
+    const track=el('span','track'); track.setAttribute('aria-hidden','true');
+    const name=document.createElement('span'); name.textContent='Same tabs on all my devices';
+    lab.appendChild(inp); lab.appendChild(track); lab.appendChild(name);
+    box.appendChild(lab);
+  }
 }
 function tabPickSwitch(p,off,onCount){
     const lab=el('label','switch');

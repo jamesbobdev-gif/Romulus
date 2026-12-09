@@ -83,10 +83,22 @@ test('Enter on a checkout or application page waits for his yes like the button 
   assert.match(proxy.buyRefusal(call('browser_type', { ref: 'e8', text: 'Smith', submit: true }), here), /Not without a yes/); // …/apply
   // the order button itself, however the page is named
   assert.match(proxy.buyRefusal(call('browser_type', { ref: 'e6', text: '', submit: true }), 'https://shop.example.com/anything'), /Not without a yes/);
-  // searching is still Enter as usual
+  // searching is still Enter as usual: in a field the page names a search, typed into or clicked just before
+  proxy.learnRefs(['- searchbox "Search Walmart" [ref=s1]', '- textbox "Message" [ref=s2]', '- textbox "Full name" [ref=s3]'].join('\n'));
+  assert.strictEqual(proxy.buyRefusal(call('browser_type', { ref: 's1', text: 'milk', submit: true }), 'https://www.walmart.com/'), null);
+  proxy.noteAction(call('browser_click', { ref: 's1' }), 'https://www.walmart.com/');
   assert.strictEqual(proxy.buyRefusal(enter, 'https://www.walmart.com/search?q=checkout'), null);
-  assert.strictEqual(proxy.buyRefusal(enter, 'https://www.google.com/'), null);
-  assert.strictEqual(proxy.buyRefusal(call('browser_type', { ref: 'e8', text: 'milk', submit: true }), 'https://www.walmart.com/'), null);
+  // anywhere else Enter sends what is on the page, whatever its address says: a message box, a form field, or a
+  // cursor moved with Tab (to the order button, say) or lost with a new page
+  assert.match(proxy.buyRefusal(call('browser_type', { ref: 's3', text: 'Sam', submit: true }), 'https://pay.example.com/rxo'), /Enter is only for search boxes/);
+  proxy.noteAction(call('browser_click', { ref: 's2' }), 'https://chat.example.com/t/1');
+  assert.match(proxy.buyRefusal(enter, 'https://chat.example.com/t/1'), /Enter is only for search boxes/);
+  proxy.noteAction(call('browser_click', { ref: 's1' }), 'https://www.walmart.com/');
+  proxy.noteAction(call('browser_press_key', { key: 'Tab' }), 'https://www.walmart.com/');
+  assert.match(proxy.buyRefusal(enter, 'https://www.walmart.com/'), /Enter is only for search boxes/);
+  proxy.noteAction(call('browser_click', { ref: 's1' }), 'https://www.walmart.com/');
+  proxy.noteAction(call('browser_navigate', { url: 'https://www.walmart.com/ip/1' }), 'https://www.walmart.com/');
+  assert.match(proxy.buyRefusal(enter, 'https://www.walmart.com/ip/1'), /Enter is only for search boxes/);
   // after his yes (the lock file is the local lane's way of saying so) Enter goes through
   lock(true);
   assert.strictEqual(proxy.buyRefusal(enter, 'https://www.walmart.com/checkout'), null);
@@ -160,4 +172,15 @@ test('the current tab\'s address is read even when it holds parentheses', () => 
   assert.strictEqual(proxy.currentUrl('- 0: (current) [Apply](https://x.wd5.myworkdayjobs.com/job/Engineer-(Remote)_R1/apply)'), 'https://x.wd5.myworkdayjobs.com/job/Engineer-(Remote)_R1/apply');
   assert.strictEqual(proxy.currentUrl('- 1: [Other](https://a.example/)\n- 0: (current) [Cart](https://www.walmart.com/cart) [crashed]'), 'https://www.walmart.com/cart');
   assert.strictEqual(proxy.currentUrl('- 0: [Not current](https://a.example/)'), null);
+});
+
+test('buttons that commit him to something wait for his yes, by the page\'s own name for them', () => {
+  proxy.learnRefs(['- button "Subscribe" [ref=c1]', '- button "Start your free trial" [ref=c2]', '- button "Place bid" [ref=c3]', '- button "Confirm" [ref=c4]',
+    '- button "Order" [ref=c5]', '- button "Tweet" [ref=c6]', '- button "Reply" [ref=c7]', '- button "Join now" [ref=c8]', '- button "Withdraw" [ref=c9]', '- button "Share" [ref=c10]',
+    '- link "Order history" [ref=c11]', '- button "Confirm your store" [ref=c12]', '- link "Share your feedback with us" [ref=c13]', '- button "Add to cart" [ref=c14]'].join('\n'));
+  for (const r of ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'c10'])
+    assert.match(String(proxy.buyRefusal(call('browser_click', { ref: r }), 'https://shop.example.com/item/1')), /Not without a yes/, r);
+  for (const r of ['c11', 'c12', 'c13', 'c14']) assert.strictEqual(proxy.buyRefusal(call('browser_click', { ref: r }), 'https://shop.example.com/item/1'), null, r);
+  // what the model calls the button doesn't change what the page calls it
+  assert.match(String(proxy.buyRefusal(call('browser_click', { ref: 'c5', element: 'the search box' }), 'https://shop.example.com/item/1')), /Not without a yes/);
 });

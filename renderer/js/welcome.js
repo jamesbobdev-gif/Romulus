@@ -13,6 +13,7 @@ function openSettingsAt(groupId,panelId){
   setSettingsOpen(true);
   const g=groupId&&$(groupId); if(g&&'open' in g)g.open=true;
   const p=panelId&&$(panelId);
+  if(window.agentProfileFor)window.agentProfileFor(p||g); // the Agent's own settings are on his profile (agent-profile.js)
   for(let d=p&&p.closest('details');d;d=d.parentElement&&d.parentElement.closest('details'))d.open=true; // the panel and every fold it sits in
   requestAnimationFrame(function(){ const n=p||g; if(n)n.scrollIntoView({block:'start',behavior:'smooth'}); });
 }

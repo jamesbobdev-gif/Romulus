@@ -2,6 +2,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import Anthropic from "npm:@anthropic-ai/sdk@1.10.0";
 import { BROWSE_PROMPT, CLOUD_PROMPT, SCHED_BROWSE_PROMPT } from "./prompt.ts";
 import { SB_SESSION_SECONDS, sbAnswer, sbOver, sbRun, sbSession, sbSettings, sbSpent } from "./server-browser.mjs";
+import { accountProved } from "../_shared/account-proof.mjs";
+const ALLOW_HASH_ONLY = Deno.env.get("CLOUD_ALLOW_HASH_ONLY") === "1"; // only while older app versions are still about
 
 // Romulus cloud: answers one Agent task for a person whose own computers are all off (renderer/js/cloud-agent.js
 // asks, after they opted in on that device). The account is the one their lists sync under on this project; its
@@ -467,6 +469,8 @@ Deno.serve(async (req: Request) => {
       return json({ claimed: list.length });
     }
     if (!okKey(b.syncKey)) return json({ error: "bad request" }, 400);
+    // the account's hash is known to others (a group's owner, every file path): the caller shows it holds the row key
+    if (!(await accountProved(b.syncKey, b.proof, ALLOW_HASH_ONLY))) return json({ error: "not your account: update the app" }, 403);
     if (b.action === "status") {
       const s = await rpc("cloud_agent_status", { p_sync_key: b.syncKey });
       return json({ enabled: !!s.enabled && !!AI_KEY_CLEAN, plan: s.plan || null, used: s.used || 0, limit: s.limit || 0, key: KEY_STATE,

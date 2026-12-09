@@ -50,13 +50,17 @@ function buildRow(t,canDrag){
   // swiped to tomorrow's deck (swipe.js); with a due date it rides on the date chip instead of a second chip
   const movedLater=!t.done&&t.plan&&t.plan>today;
   if(t.due){
-    const info=dateInfo(t.due,t.dueTime);
+    const info=dateInfo(t.due,t.dueTime,t.dueEnd,t.dueEndTime);
     dueDiff=info.diff;
     const dateBtn=el('button','chip date'+(info.cls?' '+info.cls:''),info.text+(movedLater?' · tmrw':''));
-    dateBtn.title=movedLater?'You swiped this to tomorrow. It comes back in tomorrow’s deck. Click to view in calendar':'View in calendar';
+    const agentDate=taskWs(t)==='agent';
+    if(t.remind&&!t.done&&!agentDate){ const bell=el('span','chip-bell'); bell.innerHTML=I.bell; dateBtn.appendChild(bell); }
+    dateBtn.title=(movedLater?'You swiped this to tomorrow. It comes back in tomorrow’s deck. ':'')+(t.remind&&!t.done&&!agentDate?'Reminder set. ':'')+'Click to change the date';
+    // the date popup (date-pop.js): change the day, time, end, reminder or repeat right here, or go to the calendar from it
     dateBtn.addEventListener('click',function(e){
       e.stopPropagation();
-      calGoTo(t.due); // cal-view.js
+      datePopOpen(dateBtn,taskDateValue(t),{key:'row-'+t.id,range:!agentDate,remind:!agentDate,repeat:!agentDate&&!t.done,cal:true,
+        onChange:function(v){ const x=state.tasks.find(function(y){ return y.id===t.id; }); if(x)taskSetDate(x,v); }});
     });
     dateSlot.appendChild(dateBtn);
   }
@@ -122,6 +126,8 @@ function buildRow(t,canDrag){
     snz.addEventListener('click',function(e){
       e.stopPropagation();
       const base=new Date(); if(dueDiff===0)base.setDate(base.getDate()+1);
+      // a stretch moves whole: its end goes as far as its start
+      if(t.dueEnd){ const a=t.due.split('-').map(Number), b=t.dueEnd.split('-').map(Number); const span=Math.round((new Date(b[0],b[1]-1,b[2])-new Date(a[0],a[1]-1,a[2]))/864e5); const en=new Date(base); en.setDate(en.getDate()+span); t.dueEnd=formatDate(en); }
       t.due=formatDate(base); touch();
     });
     acts.appendChild(snz);
@@ -646,37 +652,22 @@ function buildPanel(t){
 
   // Task-level date + tag
   const pm=el('div','panel-meta');
-  const dueIn=el('input','sm'); dueIn.type='date'; dueIn.value=t.due||''; dueIn.setAttribute('aria-label','Task due date');
-  const timeIn=el('input','sm'); timeIn.type='time'; timeIn.value=t.dueTime||''; timeIn.setAttribute('aria-label','Task due time');
-  function syncTimeState(){ timeIn.hidden=!dueIn.value; } // no time box until there's a day to put it on
-  dueIn.addEventListener('change',function(){
-    t.due=dueIn.value||null; if(!t.due){ t.dueTime=null; timeIn.value=''; }
-    if(t.recur){ if(t.due)t.recur.dom=Number(t.due.slice(8)); else t.recur=null; } // a repeat needs a date to count from
-    syncTimeState(); touch();
+  // one Date button: it says the day, time, end, reminder and repeat, and opens the date popup to change any of them (date-pop.js)
+  const agentDates=taskWs(t)==='agent';
+  const dueBtn=el('button','sm due-btn'+(t.due?' set':'')); dueBtn.type='button'; dueBtn.setAttribute('aria-haspopup','dialog');
+  dueBtn.innerHTML=I.cal; dueBtn.appendChild(el('span','',t.due?dpSummary(taskDateValue(t)):'Date'));
+  if(t.due&&t.remind&&!agentDates){ const bell=el('span','due-bell'); bell.innerHTML=I.bell; bell.title='Reminder set'; dueBtn.appendChild(bell); }
+  // repeat: ticking it off makes the next one (recur.js); agent tasks use their own schedule above
+  if(t.due&&!agentDates&&t.recur&&RECUR_CHIPS[t.recur.every])dueBtn.appendChild(el('span','due-rep','↻ '+RECUR_CHIPS[t.recur.every]));
+  dueBtn.title=t.due?'Change the date, time, reminder or repeat':'Give it a due date';
+  dueBtn.addEventListener('click',function(){
+    datePopOpen(dueBtn,taskDateValue(t),{key:'panel-'+t.id,range:!agentDates,remind:!agentDates,repeat:!agentDates&&!t.done,cal:true,
+      onChange:function(v){ const x=state.tasks.find(function(y){ return y.id===t.id; }); if(x)taskSetDate(x,v); }});
   });
-  timeIn.addEventListener('change',function(){ t.dueTime=timeIn.value||null; touch(); });
-  syncTimeState();
   const tagIn=el('input','sm tag-inp'); tagIn.value=t.tag||''; tagIn.placeholder='tag'; tagIn.setAttribute('list','tagOptions'); tagIn.setAttribute('aria-label','Tag');
   tagIn.addEventListener('change',function(){ t.tag=tagIn.value.trim()||null; touch(); });
   tagIn.addEventListener('keydown',function(e){ if(e.key==='Enter')tagIn.blur(); });
-  pm.appendChild(dueIn); pm.appendChild(timeIn); pm.appendChild(tagIn); opts.appendChild(pm);
-
-  // repeat: ticking it off makes the next one (recur.js); agent tasks use their own schedule above.
-  // Same row as the date it counts from; "Doesn’t repeat" says what it is, so no label
-  if(taskWs(t)!=='agent'&&!t.done){
-    const rs=document.createElement('select'); rs.className='sm'; rs.setAttribute('aria-label','Repeat');
-    RECUR_OPTIONS.forEach(function(p){ const o=document.createElement('option'); o.value=p[0]; o.textContent=p[1]; rs.appendChild(o); });
-    rs.value=t.recur&&RECUR_CHIPS[t.recur.every]?t.recur.every:'';
-    rs.addEventListener('change',function(){
-      if(!rs.value){ t.recur=null; touch(); return; }
-      if(!t.due)t.due=formatDate(new Date()); // counts from its due date: an undated one starts today
-      const was=t.recur||{};
-      t.recur={every:rs.value,dom:Number(t.due.slice(8)),series:was.series||t.id};
-      if(was.best)t.recur.best=was.best; // a new rhythm starts a new run; the longest one stays
-      touch();
-    });
-    pm.appendChild(rs);
-  }
+  pm.appendChild(dueBtn); pm.appendChild(tagIn); opts.appendChild(pm);
 
   // Photos and files: on any (non-agent) task, for everyone who syncs (task-files.js). Encrypted on the device,
   // counted toward the account's space, kept as long as the task has them. A visible button picks them; paste
@@ -963,18 +954,17 @@ function render(){
   const needing=state.tasks.filter(function(t){ return taskWs(t)==='agent'&&!t.done&&t.status==='needs-you'&&!t.parked; })
     .sort(function(a,b){ return getSortKey(a)-getSortKey(b); }); // same order as the Agent tab
   $('counts').innerHTML=cHtml;
-  // one chip per task that needs you; tapping it opens that task on the Agent tab
+  // one count, not a chip per task: the tasks themselves wear a "needs you" badge on the Agent tab.
+  // Tapping it opens the next one that needs you, so tapping again walks through them
   const nb=$('needsBar'); nb.innerHTML=''; nb.hidden=!needing.length;
-  if(needing.length)nb.appendChild(el('span','needs-label','needs you:'));
-  const shortNames=uniqueShortNames(needing.map(function(t){ return t.title; }));
-  needing.forEach(function(t,i){
-    const c=el('button','needs-chip'+(state.activeTab==='agent'&&state.selectedId===t.id?' on':''));
-    c.textContent=shortNames[i];
-    c.title=t.title+(t.note?'\n\n'+t.note.replace(/\s+/g,' ').slice(0,200):''); // the name lives in the hover
-    c.addEventListener('click',function(){ openTaskById(t.id); });
+  if(needing.length){
+    const at=state.activeTab==='agent'?needing.findIndex(function(t){ return t.id===state.selectedId; }):-1;
+    const c=el('button','needs-chip'+(at!==-1?' on':''));
+    c.textContent=needing.length+(needing.length===1?' needs you':' need you');
+    c.title=needing.map(function(t){ return t.title; }).slice(0,12).join('\n')+(needing.length>12?'\n…':''); // the names live in the hover
+    c.addEventListener('click',function(){ openTaskById(needing[(at+1)%needing.length].id); });
     nb.appendChild(c);
-  });
-  fitNeedsBar();
+  }
   $('newAttBtn').hidden=!onAgent||!attachProfile(); drawComposerAtts();
   $('legionBtn').hidden=!onAgent; if(!onAgent)setLegion(false);
   $('newTitle').placeholder=onAgent&&legionOn?'What should the legion research?':onAgent?'Add a task for the Agent…':onSchool?'Add an assignment… (tag = class)':onWork?'Add a work task…':onFamily?'Add something for the family…':'Add a task…';
