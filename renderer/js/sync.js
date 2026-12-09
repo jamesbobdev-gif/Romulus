@@ -360,7 +360,22 @@ function setSyncStatus(msg,isErr){
 // Also learns the list's live-update channel (liveTopics), which only the database knows.
 // With p_since (when this row was last pulled) the database sends the document only if it changed since;
 // otherwise the copy kept here is used, so an unchanged list costs ~100 bytes a poll, not the whole list.
+/* A device that holds a sync key but not the "encrypted" setting (the key typed in by hand) asks for the lookup id
+   first: encrypted lists there mean it follows them, before the plain key is ever sent to the server. Once per key
+   and start; a failure throws, so nothing is read or written in the clear on a guess. */
+async function syncProbeV2(p){
+  const base=syncSplitKey(p.syncKey).base, k=p.url+'|'+base;
+  syncState.v2Probed=syncState.v2Probed||{};
+  if(syncState.v2Probed[k]||typeof syncCryptoOk!=='function'||!syncCryptoOk())return false;
+  const rows=await syncRpc(p,'sync_get',{p_sync_key:await syncV2RowKey(base)});
+  syncState.v2Probed[k]=true;
+  return !!(rows&&rows[0]&&syncIsSealed(rows[0].doc));
+}
 async function syncPullRow(p){
+  if(!syncV2(p)&&await syncProbeV2(p)){
+    if(syncAdoptV2(p))return syncPullRow(Object.assign({},p,{v2:true}));
+    throw new Error('these lists are end-to-end encrypted now, and this device can’t open them');
+  }
   const v2=syncV2(p), rk=await syncRowKey(p);
   const k=p.url+'|'+rk, c=syncState.docs[k];
   let rows;
@@ -529,7 +544,7 @@ function mergeRemoteWs(remoteDoc,ws,base){
   const changedRemote=canonTasks(merged.map(stripWs))!==canonTasks(rTasksRaw.map(histUpForm))||upTombs.length!==rTombs.length;
   state.tasks=others.concat(merged);
   state.tombstones=mergedTombs;
-  if(changedLocal&&typeof billAlerts==='function')billAlerts(); // a bill to-do came from the computer (bill-reminders.js)
+  if(changedLocal&&typeof billAlerts==='function')billAlerts(); if(changedLocal&&typeof taskReminders==='function')taskReminders(); // a bill to-do came from the computer (bill-reminders.js)
   if(ws==='agent'&&changedLocal&&typeof cardStepSync==='function')cardStepSync(); // an answer that stops at a card or PIN step: his to-do (card-step.js)
   return {changedLocal:changedLocal,changedRemote:changedRemote};
 }

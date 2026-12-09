@@ -46,10 +46,29 @@ async function clientToken(shop, clientId, clientSecret, f = fetch) {
 }
 
 /* ---------- what a GraphQL document does ---------- */
-// strings and comments out, so a word inside one isn't read as part of the query. One pass, in the order the
-// store reads them: a quote inside a comment opens no string, and a # inside a string starts no comment
+// strings and comments out, so a word inside one isn't read as part of the query
+// Read left to right the way Shopify reads it, one thing at a time: three passes (block strings, strings, comments)
+// let a quote inside a comment open a "string" that hid a real mutation from the check.
 function bare(doc) {
-  return String(doc || '').replace(/"""(?:\\"""|[\s\S])*?"""|"(?:[^"\\\n]|\\.)*"|#[^\n]*/g, (m) => (m[0] === '#' ? '' : '""'));
+  const s = String(doc || '');
+  let out = '', i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (c === '#') { while (i < s.length && s[i] !== '\n' && s[i] !== '\r') i++; continue; }
+    if (s.startsWith('"""', i)) {
+      i += 3;
+      while (i < s.length && !s.startsWith('"""', i)) i += s.startsWith('\\"""', i) ? 4 : 1;
+      i += 3; out += '""'; continue;
+    }
+    if (c === '"') {
+      i++;
+      while (i < s.length && s[i] !== '"' && s[i] !== '\n' && s[i] !== '\r') i += s[i] === '\\' ? 2 : 1;
+      if (s[i] === '"') i++;
+      out += '""'; continue;
+    }
+    out += c; i++;
+  }
+  return out;
 }
 /* → { ops: ['query' | 'mutation' | 'subscription', ...], fields: [the mutations' top-level fields], spread: a
    fragment spread at the top of a mutation (what it runs can't be read off) } */

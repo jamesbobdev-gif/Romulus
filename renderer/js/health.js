@@ -444,7 +444,7 @@ if(typeof module!=='undefined'&&module.exports){
     healthWeek:healthWeek,healthTarget:healthTarget,healthSleepWord:healthSleepWord,healthPct:healthPct,
     macroPlanClean:macroPlanClean,macroPlanUntil:macroPlanUntil,macroPlanDaysLeft:macroPlanDaysLeft,macroPlanSay:macroPlanSay,macroPlanMerge:macroPlanMerge,
     weightClean:weightClean,weightFromStore:weightFromStore,weightNewer:weightNewer,weightSay:weightSay,macroRowText:macroRowText,
-    healthDayClean:healthDayClean,healthLatest:healthLatest,healthShownDay:healthShownDay,healthSeries:healthSeries,healthWorkouts:healthWorkouts,healthWeekSum:healthWeekSum,
+    healthDayClean:healthDayClean,healthYmdAdd:healthYmdAdd,healthLatest:healthLatest,healthShownDay:healthShownDay,healthSeries:healthSeries,healthWorkouts:healthWorkouts,healthWeekSum:healthWeekSum,
     healthWeekSay:healthWeekSay,healthWeekRows:healthWeekRows,healthFoodSay:healthFoodSay,healthTraining:healthTraining,healthWorkoutSay:healthWorkoutSay};
 }
 

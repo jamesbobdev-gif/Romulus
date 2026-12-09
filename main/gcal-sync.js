@@ -34,9 +34,12 @@ function eventFor(t, tz) {
     if (showClass) summary = t.tag + (kindWord ? ' ' + kindWord + ': ' : ' — ') + t.title;
     else if (kindWord) summary = kindWord[0].toUpperCase() + kindWord.slice(1) + ': ' + t.title;
   }
+  const lastDay = t.dueEnd && t.dueEnd > t.due ? t.dueEnd : t.due;
+  const endsLater = !!(t.dueTime && t.dueEndTime && (lastDay > t.due || t.dueEndTime > t.dueTime));
   const ev = t.dueTime
-    ? { summary, allDay: false, start: `${t.due}T${t.dueTime}:00`, end: addMinutesIso(t.due, t.dueTime, 30), tz }
-    : { summary, allDay: true, date: t.due, endDate: addDays(t.due, 1) };
+    // an end of its own (the date popup): to that time, or across those days
+    ? { summary, allDay: false, start: `${t.due}T${t.dueTime}:00`, end: endsLater ? `${lastDay}T${t.dueEndTime}:00` : addMinutesIso(t.due, t.dueTime, 30), tz }
+    : { summary, allDay: true, date: t.due, endDate: addDays(lastDay, 1) };
   if (t.tag) ev.description = 'Tag: ' + t.tag;
   if (t.ws === 'school' && t.notes) ev.description = (t.tag ? 'Class: ' + t.tag + '\n\n' : '') + String(t.notes).slice(0, 4000);
   return ev;

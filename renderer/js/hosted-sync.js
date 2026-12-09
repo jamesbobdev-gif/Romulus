@@ -40,22 +40,11 @@ async function hostedAccountId(rowKey){
   return Array.from(new Uint8Array(h),function(b){ return b.toString(16).padStart(2,'0'); }).join('');
 }
 
-/* A fresh encrypted setup on the Romulus project. {moved:'v2'} goes under every plain key first: a device
-   paired later (or an older build) that looks there switches to the encrypted lists (syncAdoptV2) and the
-   database refuses anything but that marker under those keys, so the lists never go up in the clear. */
-/* {moved:'v2'} under every plain key of these lists on project p ({url,key}): a device paired later (or an older
-   build) that looks there switches to the encrypted lists (syncAdoptV2), and the database refuses anything but
-   that marker under those keys. Used for a fresh start here, and when the lists move to a project of one's own
-   (settings.js), so moving never turns the encryption off. */
-async function hostedSealMarkers(p,sk){
-  for(const k of hostedMarkerKeys(sk)){
-    // a side row the database doesn't know yet (an older setup.sql) can't be written in the clear either: only a list's own key has to take it
-    if((await syncRpc(p,'sync_set',{p_sync_key:k,p_doc:{moved:'v2'}}))!==true&&k.indexOf(':')===-1){
-      const why=await syncRefusal(Object.assign({syncKey:k,v2:false},p));
-      throw new Error(why||'the sync server said no');
-    }
-  }
-}
+/* A fresh encrypted setup sends the server nothing made of the sync key but its lookup ids. It used to leave
+   {moved:'v2'} under every plain key as well, for a device that held the key but not the "encrypted" setting; that
+   put the key itself in the database, and the key is what the content key is made from, so whoever could read the
+   database could open the lists. A device in that spot now looks under the lookup id first (syncProbeV2 in sync.js)
+   and follows what it finds, so the plain key never has to leave the device. */
 /* A list set up on a project of one's own (Settings, Save & sync) starts end-to-end encrypted too, when nothing
    is under its key yet: there is no older device, connector or feed reading it that could stop working. A key
    that already holds plain lists keeps the button, and so does a setup with a list on a key of its own.
@@ -78,7 +67,11 @@ function hostedMarkerTodo(done,now){ // pure, for tests: done = what localStorag
   if(d.sig===sig&&d.at&&now-d.at<24*3600*1000)return false;
   return true;
 }
+const HOSTED_NO_PLAIN_MARKERS=true;
 async function hostedTopUpMarkers(){
+  // no longer done: a marker's row key is the plain sync key, which must not reach the server (see hostedStart).
+  // A device without the "encrypted" setting finds the encrypted lists by their lookup id instead (syncProbeV2).
+  if(HOSTED_NO_PLAIN_MARKERS)return 0;
   const p=syncState.cfg&&syncState.cfg.personal;
   if(!p||!validProfile(p)||!p.v2||!syncCryptoOk())return 0;
   let done=null; try{ done=localStorage.getItem(HOSTED_MARKED_KEY); }catch(e){}
@@ -122,8 +115,7 @@ async function hostedAutoSeal(){
 async function hostedStart(){
   const h=hostedServer();
   if(!h||!syncCryptoOk())return false;
-  const sk=newSyncKey();
-  await hostedSealMarkers({url:h.url,key:h.key},sk);
+  const sk=newSyncKey(); // never sent: the server only ever sees the lookup ids made from it
   syncState.cfg=normalizeSyncCfg({personal:{url:h.url,key:h.key,syncKey:sk,v2:true}});
   await syncCfgPersist(syncState.cfg);
   hostedSetOptOut(false);
@@ -605,4 +597,4 @@ if(typeof document!=='undefined'&&document.getElementById('hostedBox')){
   if(hostedServer())SYNC_REFUSED.full='sync paused: your free online space is full. Your lists are safe on this device. Settings → Device sync has the options.';
 }
 
-if(typeof module!=='undefined')module.exports={syncNewListPlan,hostedAutoSealDue,HOSTED_AUTOSEAL_WAIT,hostedJustPaid,hostedMyPlanText,hostedMarkerKeys,hostedSealMarkers,hostedMarkerTodo,HOSTED_SIDE_ROWS,hostedPlanPitch,hostedPlanText,hostedRestorePlan,hostedDayLabel,hostedIs,hostedMb,hostedInStore,hostedCanPay,hostedDeleteBody,hostedDeleteCode,hostedDeleteCodeShown,hostedDeleteCodeMatches,hostedDeleteStepText};
+if(typeof module!=='undefined')module.exports={syncNewListPlan,hostedAutoSealDue,HOSTED_AUTOSEAL_WAIT,hostedJustPaid,hostedMyPlanText,hostedMarkerKeys,hostedStart,hostedTopUpMarkers,hostedMarkerTodo,HOSTED_SIDE_ROWS,hostedPlanPitch,hostedPlanText,hostedRestorePlan,hostedDayLabel,hostedIs,hostedMb,hostedInStore,hostedCanPay,hostedDeleteBody,hostedDeleteCode,hostedDeleteCodeShown,hostedDeleteCodeMatches,hostedDeleteStepText};

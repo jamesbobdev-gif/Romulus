@@ -98,6 +98,7 @@ const SETTINGS_OPEN_KEY='tasks.settingsOpen';
             return !box.contains(y)&&y.dataset.disconnected===what; })[0];
           if(!t)return;
         }
+        if(window.agentProfileFor)window.agentProfileFor(t); // one of the Agent's: his profile opens on that part
         for(let d=t.closest('details');d;d=d.parentElement&&d.parentElement.closest('details'))d.open=true;
         t.scrollIntoView({block:'center'});
         t.classList.remove('settings-flash'); void t.offsetWidth; t.classList.add('settings-flash');
@@ -119,6 +120,7 @@ function setSettingsOpen(open){
   if(open)drawHowtos(); // new ones since it was last open
   document.body.classList.toggle('settings-open',open);
   $('settingsBtn').classList.toggle('active',open);
+  if(!open&&window.agentProfileClosed)window.agentProfileClosed(); // the Agent's profile is this page too (agent-profile.js)
   if(open){
     syncFillForm();
     try{ $('themeCss').value=localStorage.getItem(THEME_KEY)||''; }catch(e){}
@@ -133,12 +135,14 @@ function setSettingsOpen(open){
   window.scrollTo(0,0);
 }
 $('settingsBtn').addEventListener('click',function(){ setSettingsOpen($('settingsPanel').hidden); });
-$('settingsBack').addEventListener('click',function(){ setSettingsOpen(false); });
+// inside one part of the Agent's profile, Back and Esc return to its list first (agent-profile.js)
+function settingsStepBack(){ if(window.agentProfileBack&&window.agentProfileBack())return; setSettingsOpen(false); }
+$('settingsBack').addEventListener('click',settingsStepBack);
 // while it's open, the list's shortcuts (/, Ctrl+F, arrows, Space, Delete) stay off the hidden tasks
 document.addEventListener('keydown',function(e){
   if($('settingsPanel').hidden)return;
   const a=document.activeElement, inField=a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT');
-  if(e.key==='Escape'&&!inField){ e.preventDefault(); e.stopImmediatePropagation(); setSettingsOpen(false); return; }
+  if(e.key==='Escape'&&!inField){ e.preventDefault(); e.stopImmediatePropagation(); settingsStepBack(); return; }
   if(!inField||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'))e.stopImmediatePropagation();
 },true);
 /* Claude's preference notes: their own row next to the agent channel, so task
@@ -602,19 +606,18 @@ $('syncSaveBtn').addEventListener('click',function(){
       if(bad){ setSyncStatus(bad,true); return; }
     }
     // leaving the Romulus server, where the lists are end-to-end encrypted: they stay encrypted in the new project
-    // too. The markers go first, so a device paired there later finds the encrypted lists, never plain ones.
-    if(leaving&&leaving.v2&&typeof hostedSealMarkers==='function'&&syncCryptoOk()){
-      try{ await hostedSealMarkers({url:url,key:key},sk); }
-      catch(e){ setSyncStatus('couldn’t set up encryption in that project: '+e.message,true); return; }
-      raw.personal.v2=true;
-    }
+    // too. Nothing goes under the plain key (that would put the key in that database): a device given the key later
+    // finds the encrypted lists by their lookup id (syncProbeV2 in sync.js).
+    if(leaving&&leaving.v2&&syncCryptoOk())raw.personal.v2=true;
     // a project of one's own with nothing under this key yet starts end-to-end encrypted (syncNewListPlan)
-    if(!raw.personal.v2&&!(hosted&&hostedIs(url))&&typeof syncNewListPlan==='function'&&typeof hostedSealMarkers==='function'){
+    // Encrypted lists already under this key's lookup id are followed without the plain key being sent at all; it is
+    // sent only to see whether older, readable lists are there, and nothing is written under it.
+    if(!raw.personal.v2&&!(hosted&&hostedIs(url))&&typeof syncNewListPlan==='function'&&syncCryptoOk()&&!(raw.work||raw.agent||raw.school)){
       try{
-        const plan=syncNewListPlan(await syncRpc({url:url,key:key},'sync_get',{p_sync_key:sk}),syncCryptoOk(),!!(raw.work||raw.agent||raw.school));
-        if(plan==='seal')await hostedSealMarkers({url:url,key:key},sk);
+        const there=await syncRpc({url:url,key:key},'sync_get',{p_sync_key:await syncV2RowKey(sk)});
+        const plan=there&&there[0]&&syncIsSealed(there[0].doc)?'adopt':syncNewListPlan(await syncRpc({url:url,key:key},'sync_get',{p_sync_key:sk}),true,false);
         if(plan!=='leave')raw.personal.v2=true;
-      }catch(e){} // a project that can't take the marker (an older setup.sql): the lists sync as before, and the button stays
+      }catch(e){} // the project couldn't be asked: the lists sync as before, and the button stays
     }
     clearInterval(syncState.pollTimer); clearTimeout(syncState.pushTimer);
     for(let i=0;i<40&&syncState.busy;i++)await new Promise(function(r){ setTimeout(r,250); }); // let a sync already running finish

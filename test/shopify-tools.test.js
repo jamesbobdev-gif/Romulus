@@ -101,13 +101,15 @@ test('the tool server reads always, changes only when he allowed them, final ste
   } finally { global.fetch = realFetch; delete process.env.APPS_FILE; delete process.env.APPS_FINAL; mcp.state.clear(); }
 });
 
-test('a quote inside a comment opens no string, so what follows is still read', () => {
-  const { classOf } = require('../agent/shopify-tools.js');
-  const q = '"""';
-  assert.strictEqual(classOf('# ' + q + '\nmutation\n# ' + q + '\n{ productDelete(input: {id: "gid://shopify/Product/1"}) { deletedProductId } }'), 'final');
-  assert.strictEqual(classOf('mutation {\n# ' + q + '\n orderCancel(orderId: "x") { job { id } }\n# ' + q + '\n tagsAdd(id: "x", tags: ["a"]) { node { id } } }'), 'final');
-  assert.strictEqual(classOf('mutation { productUpdate(input: {id: "x"\n# ' + q + '\n status: ACTIVE\n# ' + q + '\n}) { product { id } } }'), 'final');
-  // and the other way round: a # inside a string starts no comment
-  assert.strictEqual(classOf('{ products(first: 1, query: "tag:#sale") { nodes { id } } }'), 'read');
-  assert.strictEqual(classOf('mutation { tagsAdd(id: "x", tags: ["#1 mutation orderCancel"]) { node { id } } }'), 'change');
+test('a quote inside a comment hides nothing: the document is read the way Shopify reads it', () => {
+  const hidden = '# """\nmutation\n# """\n{ giftCardCreate(input: {initialValue: "500"}) { giftCard { id } } }';
+  assert.strictEqual(sh.classOf(hidden), 'final');
+  assert.match(sh.callClass('query', { query: hidden }).error, /use the change tool/);
+  assert.strictEqual(sh.callClass('change', { mutation: '# """\nmutation { productUpdate(product: {id: "1"}) { product { id } } }\n# """\nmutation { productDelete(input: {id: "1"}) { deletedProductId } }' }), 'final');
+  assert.strictEqual(sh.classOf('# "\nmutation { orderCancel(orderId: "1") { job { id } } } # "'), 'final');
+  assert.strictEqual(sh.classOf('mutation { tagsAdd(id: "1", tags: ["a # b"]) { node { id } } }'), 'change');
+  // words inside strings and comments still don't count
+  assert.strictEqual(sh.classOf('{ products(first: 1, query: "mutation { x }") { nodes { id } } } # mutation'), 'read');
+  assert.strictEqual(sh.classOf('{ shop { name } }\n"""\nmutation { productDelete }\n"""'), 'read');
+  assert.strictEqual(sh.classOf('{ a(note: """ say \\""" then mutation { x } """) { id } }'), 'read');
 });

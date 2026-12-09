@@ -20,7 +20,7 @@ const HOME_SRC_WORDS = [
   ['notes', /\b(?:notes?|noted|wrote down|written down|jotted)\b/i],
   ['kitchen', /\b(?:pantry|fridge|freezer|cupboard|recipes?|meal plan|meal prep|cook(?:ing)?|dinner|lunch|breakfast|ingredients?|kitchen)\b/i],
   ['groceries', /\b(?:grocer(?:y|ies)|shopping list|last order|orders?|ordered|ran out|run out)\b/i],
-  ['health', /\b(?:steps?|sleep|slept|work(?:ed)? ?out|workouts?|exercised?|weigh[ts]?|calories|kcal|heart rate|health)\b/i],
+  ['health', /\b(?:steps?|sleep(?:ing|s)?|slept|work(?:ed|ing)? ?out|workouts?|exercis(?:e|ed|es|ing)|weigh(?:[ts]|ed|ing)?|calories|kcal|protein|heart rate|resting|fitness|health)\b/i],
   ['hours', /\b(?:hours|time ?-?sheets?|clocked|logged)\b/i],
   ['group', /\b(?:group|family|shared list|household)\b/i],
   ['mail', /\b(?:e-?mails?|inbox|gmail|mail(?:ed)?)\b/i],

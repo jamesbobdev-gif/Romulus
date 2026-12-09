@@ -103,11 +103,25 @@ function cvDraw() {
   if (cvViewNow() === 'month') cvMonth(); else cvGrid();
 }
 
+// a to-do's last day: its end date when it runs over several days (date-pop.js), else its due date
+function cvTaskEnd(t) { return t.dueEnd && t.dueEnd > t.due ? t.dueEnd : t.due; }
+// put a to-do on another day; one that runs over several days keeps its length
+function cvMoveTask(id, key) {
+  const t = state.tasks.find((x) => x.id === id); if (!t || t.done || !t.due || t.due === key) return;
+  if (t.dueEnd) t.dueEnd = calDKey(cvAdd(calDDay(t.dueEnd), Math.round((calDDay(key) - calDDay(t.due)) / 86400000)));
+  t.due = key; touch();
+}
+// somewhere a held to-do can be dropped: dayAt(event) says which day
+function cvDropZone(node, dayAt) {
+  node.addEventListener('dragover', (e) => { if (!cvState.heldTask) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; node.classList.add('cv-drop'); });
+  node.addEventListener('dragleave', (e) => { if (!node.contains(e.relatedTarget)) node.classList.remove('cv-drop'); });
+  node.addEventListener('drop', (e) => { node.classList.remove('cv-drop'); const id = cvState.heldTask; cvState.heldTask = null; if (!id) return; e.preventDefault(); const k = dayAt(e); if (k) cvMoveTask(id, k); });
+}
 /* ── what goes on a day: events, and tasks with that due date ── */
 function cvTasks(r) {
   const a = calDKey(r.from), b = calDKey(cvAdd(r.to, -1));
   const evs = cvState.events;
-  return state.tasks.filter((t) => t && t.due && t.due >= a && t.due <= b && taskWs(t) !== 'agent' &&
+  return state.tasks.filter((t) => t && t.due && cvTaskEnd(t) >= a && t.due <= b && taskWs(t) !== 'agent' &&
     // a calendar event that also came in as a to-do: the event shows, not both
     !(/^cal-/.test(t.id) && evs.some((e) => e.title.toLowerCase() === String(t.title).toLowerCase() && calDKey(calDTimes(e).s) === t.due)));
 }
@@ -145,12 +159,16 @@ function cvGrid() {
     b.style.gridColumn = (c0 + 2) + ' / ' + (c1 + 2); b.style.gridRow = String(row + 1);
     allDay.appendChild(b);
   });
-  tasks.filter((t) => !t.dueTime).forEach((t) => {
-    const c = Math.round((calDDay(t.due) - r.from) / 86400000); if (c < 0 || c >= n) return;
-    const row = place(c, c + 1), b = cvTaskChip(t);
-    b.style.gridColumn = String(c + 2); b.style.gridRow = String(row + 1);
+  // tasks with no time, and ones that run over several days (those go across, like an event does)
+  tasks.filter((t) => !t.dueTime || cvTaskEnd(t) > t.due).forEach((t) => {
+    const c0 = Math.max(0, Math.round((calDDay(t.due) - r.from) / 86400000)), c1 = Math.min(n, Math.round((calDDay(cvTaskEnd(t)) - r.from) / 86400000) + 1);
+    if (c1 <= c0) return;
+    const row = place(c0, c1), b = cvTaskChip(t);
+    b.style.gridColumn = (c0 + 2) + ' / ' + (c1 + 2); b.style.gridRow = String(row + 1);
     allDay.appendChild(b);
   });
+  // drop a held to-do on a day's column of this row to move it there
+  cvDropZone(allDay, (e) => { const box = allDay.getBoundingClientRect(), w = (box.width - 56) / n, c = Math.floor((e.clientX - box.left - 56) / w); return c >= 0 && c < n ? calDKey(r.days[c]) : null; });
   allDay.querySelector('.cv-allday-lab').style.gridRow = '1 / ' + (Math.max(1, ...lanes.map((l) => (l ? l.length : 0))) + 1);
   body.appendChild(allDay);
   // the hours
@@ -163,7 +181,7 @@ function cvGrid() {
     col.dataset.day = calDKey(d); col.dataset.i = i;
     const dayEnd = cvAdd(d, 1);
     const items = evs.filter((e) => !e.allDay).map((e) => { const t = calDTimes(e); return t.s < dayEnd && t.e > d ? { s: t.s < d ? d : t.s, e: t.e > dayEnd ? dayEnd : t.e, ev: e, cutTop: t.s < d, cutEnd: t.e > dayEnd } : null; }).filter(Boolean)
-      .concat(tasks.filter((t) => t.dueTime && t.due === calDKey(d)).map((t) => { const x = calDTaskTimes(t); return { s: x.s, e: x.e, task: t }; }));
+      .concat(tasks.filter((t) => t.dueTime && t.due === calDKey(d) && cvTaskEnd(t) === t.due).map((t) => { const x = calDTaskTimes(t); return { s: x.s, e: x.e, task: t }; }));
     calDLayout(items).forEach((x) => col.appendChild(cvBlock(x)));
     if (calDKey(d) === todayK) { const line = el('div', 'cv-now'); line.style.top = ((now - d) / 3600000 * CV_HOUR) + 'px'; col.appendChild(line); }
     col.addEventListener('pointerdown', cvColDown);
@@ -230,7 +248,13 @@ function cvChip(e, wide) {
   return b;
 }
 function cvTaskChip(t) {
-  const b = el('div', 'cv-chip task' + (t.done ? ' done' : '') + (!t.done && t.due < calDKey(new Date()) ? ' late' : ''));
+  const b = el('div', 'cv-chip task' + (t.done ? ' done' : '') + (!t.done && cvTaskEnd(t) < calDKey(new Date()) ? ' late' : ''));
+  // pick it up and put it on another day (the month's days and the all-day row take it)
+  if (!t.done) {
+    b.draggable = true;
+    b.addEventListener('dragstart', (e) => { cvState.heldTask = t.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.title); b.classList.add('cv-held'); cvClosePop(); });
+    b.addEventListener('dragend', () => { cvState.heldTask = null; b.classList.remove('cv-held'); });
+  }
   const box = el('button', 'cv-check' + (t.done ? ' on' : '')); box.setAttribute('aria-label', t.done ? 'Mark as not done' : 'Mark as done');
   box.addEventListener('click', (e) => { e.stopPropagation(); setDone(t, !t.done); touch(); });
   b.appendChild(box); b.appendChild(el('span', 'cv-chip-title', t.title));
@@ -253,11 +277,12 @@ function cvMonth() {
     num.addEventListener('click', (e) => { e.stopPropagation(); cvState.anchor = d; cvSetView('day'); });
     cell.appendChild(num);
     const items = evs.filter((e) => { const t = calDTimes(e); return t.s < dayEnd && t.e > d; }).sort((a, b) => Number(b.allDay) - Number(a.allDay) || calDTimes(a).s - calDTimes(b).s)
-      .map((e) => cvChip(e)).concat(tasks.filter((t) => t.due === k).sort((a, b) => String(a.dueTime || '').localeCompare(String(b.dueTime || ''))).map(cvTaskChip));
+      .map((e) => cvChip(e)).concat(tasks.filter((t) => t.due <= k && cvTaskEnd(t) >= k).sort((a, b) => String(a.dueTime || '').localeCompare(String(b.dueTime || ''))).map(cvTaskChip));
     items.forEach((n) => cell.appendChild(n));
     cell._open = () => { cvState.anchor = d; cvSetView('day'); };
     cell.addEventListener('click', (e) => { if (e.target === cell) cvNewAt(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9), 60, cell); });
     cell.addEventListener('dblclick', (e) => { if (e.target === cell) { cvState.anchor = d; cvSetView('day'); } });
+    cvDropZone(cell, () => k);
     g.appendChild(cell);
   });
   body.appendChild(g);
@@ -376,7 +401,13 @@ function cvEvDown(e) {
     const days = Math.round((calDDay(col.dataset.day) - calDDay(col0.dataset.day)) / 86400000);
     const s = new Date(x.s.getFullYear(), x.s.getMonth(), x.s.getDate() + (resize ? 0 : days), x.s.getHours(), x.s.getMinutes() + (resize ? 0 : dMin));
     const en = resize ? new Date(Math.max(x.s.getTime() + CV_SNAP * 60000, x.e.getTime() + dMin * 60000)) : new Date(s.getTime() + (x.e - x.s));
-    if (t) { t.due = calDKey(s); t.dueTime = cvHm(s); if (resize) t.minutes = Math.round((en - s) / 60000); touch(); return; }
+    if (t) {
+      t.due = calDKey(s); t.dueTime = cvHm(s);
+      // one with an end time of its own (date-pop.js) keeps it in step; otherwise a resize is remembered as its length
+      if (t.dueEndTime && calDKey(en) === t.due) { t.dueEnd = t.due; t.dueEndTime = cvHm(en); delete t.minutes; }
+      else { delete t.dueEnd; delete t.dueEndTime; if (resize || t.minutes) t.minutes = Math.round((en - s) / 60000); }
+      touch(); return;
+    }
     cvMoveEvent(ev, s, en);
   };
   document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', cancel);

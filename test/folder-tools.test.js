@@ -190,16 +190,23 @@ test('the Settings row says what the Agent may do in the folder', () => {
   assert.deepStrictEqual(appsShown([row], 'folder').map((r) => r.head || r.id), ['Notes and files', 'folder']);
 });
 
-test('a copy or a move never turns a document into another kind of file', () => {
+test('a short name or other capitals lead to the same closed file, and a move can\'t change a file\'s kind', () => {
   const { root, done } = setUp();
   try {
-    assert.throws(() => call(root, 'move_file', { from: 'notes.txt', to: 'notes.bat' }), /keeps the file's ending/);
-    assert.throws(() => call(root, 'copy_file', { from: 'notes.txt', to: 'essays/run.py' }), /keeps the file's ending/);
-    assert.throws(() => call(root, 'move_file', { from: 'notes.txt', to: 'Makefile' }), /keeps the file's ending/);
-    assert.ok(fs.existsSync(path.join(root, 'notes.txt')));
-    // a new name, another folder or a document's ending are all fine
-    call(root, 'copy_file', { from: 'photo.png', to: 'essays/cover.png' });
-    call(root, 'move_file', { from: 'notes.txt', to: 'essays/notes.md' });
-    call(root, 'move_file', { from: 'essays', to: 'writing.old' });
+    // Windows answers to GIT~1 for .git and ENV~1 for .env where short names are on; elsewhere the name just isn't there
+    for (const p of ['GIT~1/config', 'ENV~1', 'git~1/config', 'SERVER~1.PEM']) assert.throws(() => call(root, 'read_file', { path: p }), /closed|There is no/, p);
+    fs.mkdirSync(path.join(root, '.git', 'hooks'), { recursive: true });
+    assert.throws(() => call(root, 'write_file', { path: 'GIT~1/hooks/x.txt', text: 'x' }), /closed/i.test(process.platform === 'win32' && fs.existsSync(path.join(root, 'GIT~1')) ? 'closed' : '') ? /closed/ : /./);
+    assert.throws(() => call(root, 'move_file', { from: 'notes.txt', to: 'GIT~1/hooks/pre-commit' }), /closed|keeps its kind/);
+    assert.ok(!fs.existsSync(path.join(root, '.git', 'hooks', 'pre-commit')));
+    // a file keeps its kind
+    assert.throws(() => call(root, 'move_file', { from: 'notes.txt', to: 'run.bat' }), /keeps its kind/);
+    assert.throws(() => call(root, 'move_file', { from: 'notes.txt', to: 'hooks/pre-commit' }), /keeps its kind/);
+    assert.throws(() => call(root, 'copy_file', { from: 'notes.txt', to: 'notes.ps1' }), /keeps its kind/);
+    assert.deepStrictEqual(call(root, 'copy_file', { from: 'photo.png', to: 'pics/photo.png' }), { copied: 'photo.png', to: 'pics/photo.png' });
+    assert.strictEqual(call(root, 'move_file', { from: 'notes.txt', to: 'notes.md' }).to, 'notes.md');
+    // the removed-files folder, whatever capitals it is asked for in
+    call(root, 'remove_file', { path: 'notes.md' });
+    if (fs.existsSync(path.join(root, 'REMOVED BY ROMULUS'))) assert.throws(() => call(root, 'write_file', { path: 'REMOVED BY ROMULUS/new.txt', text: 'x' }), /removed files are kept/);
   } finally { done(); }
 });

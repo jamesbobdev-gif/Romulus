@@ -1,6 +1,17 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.165",
+  "notes": [
+   "Health tab: ask about your health",
+   "Settings: Tabs & look is one simple list"
+  ],
+  "details": [
+   "Health tab: ask about your health, the week in words, where the numbers come from. The Today page opens on an Ask box with suggested questions; a question goes to Home's quick answer, which reads the health numbers on your own model unless you chose otherwise. Below the numbers: the last 7 days in plain sentences, and a Connected card with the health store, when it last read, and the apps behind the numbers. Home takes more health words (sleeping, working out, protein, resting). An empty Goals card no longer shows.",
+   "Settings: Tabs & look is one simple list. Each tab is one row with its switch and up/down arrows, in tab-bar order, in place of the grouped switches and the separate Order row. One line says what to do. The Theme buttons use plain words, not small capitals, and \"Custom CSS (advanced)\" reads \"Make your own colors (advanced)\"."
+  ]
+ },
+ {
   "version": "1.3.164",
   "notes": [
    "iPhone: the Agent's notifications"
@@ -22,11 +33,11 @@ window.ROMULUS_NOTES=[
   "version": "1.3.162",
   "notes": [
    "Product Hunt listing and gallery images",
-   "Calendar tab like Notion Calendar"
+   "Lint: widgets-phone.js is a phone page script"
   ],
   "details": [
    "Product Hunt listing and gallery images. Demo at phone size.",
-   "Calendar tab like Notion Calendar. Instant calendar answers on Home. The Calendar tab shows day, week (3 days on a phone) and month, with every connected calendar's events beside dated tasks, coloured by calendar. Drag to make an event (typed words like \"lunch tomorrow 1pm\" set the time), drag to move, pull the bottom edge to resize, click for details with a Join button, edit, delete, or make a task. Sidebar: small month and calendar switches. Keys T, D, W, M, J, K, N, Esc."
+   "Lint: widgets-phone.js is a phone page script, like cal-phone.js."
   ]
  },
  {
@@ -41,19 +52,23 @@ window.ROMULUS_NOTES=[
  {
   "version": "1.3.160",
   "notes": [
-   "Calendar tab like Notion Calendar"
+   "Calendar tab like Notion Calendar",
+   "Security: Electron 45.6.0"
   ],
   "details": [
-   "Calendar tab like Notion Calendar. Instant calendar answers on Home. The Calendar tab shows day, week (3 days on a phone) and month, with every connected calendar's events beside dated tasks, coloured by calendar. Drag to make an event (typed words like \"lunch tomorrow 1pm\" set the time), drag to move, pull the bottom edge to resize, click for details with a Join button, edit, delete, or make a task. Sidebar: small month and calendar switches. Keys T, D, W, M, J, K, N, Esc."
+   "Calendar tab like Notion Calendar. Instant calendar answers on Home. The Calendar tab shows day, week (3 days on a phone) and month, with every connected calendar's events beside dated tasks, coloured by calendar. Drag to make an event (typed words like \"lunch tomorrow 1pm\" set the time), drag to move, pull the bottom edge to resize, click for details with a Join button, edit, delete, or make a task. Sidebar: small month and calendar switches. Keys T, D, W, M, J, K, N, Esc.",
+   "Security: Electron 45.6.0, tar 8 for the phone build tools, fixed search_path on four helpers. Electron 45.3.4 -> 45.6.0 (Chromium security fixes in the 45 line). mobile/: tar 8.0.5 override, as the desktop already has; clears the critical and high advisories under @capacitor/cli."
   ]
  },
  {
   "version": "1.3.159",
   "notes": [
-   "Home: Made view removed"
+   "Home: Made view removed",
+   "Home: a question starting with hmm"
   ],
   "details": [
-   "Home: Made view removed. A wide window hides the Chat / Tasks switch."
+   "Home: Made view removed. A wide window hides the Chat / Tasks switch.",
+   "Home: a question starting with hmm, um, ok so... is answered at once, not made a to-do."
   ]
  },
  {
@@ -115,10 +130,12 @@ window.ROMULUS_NOTES=[
  {
   "version": "1.3.152",
   "notes": [
-   "Home: stop jumping to the bottom"
+   "Home: stop jumping to the bottom",
+   "Home: brief lists one task a line"
   ],
   "details": [
-   "Home: stop jumping to the bottom. A \"still waiting on you\" message was dropped by sync as a duplicate card, added back on the next draw, and each re-add scrolled Home to the end. Sync now keeps Romulus's own messages, and a new message only scrolls down when you are already near the bottom."
+   "Home: stop jumping to the bottom. A \"still waiting on you\" message was dropped by sync as a duplicate card, added back on the next draw, and each re-add scrolled Home to the end. Sync now keeps Romulus's own messages, and a new message only scrolls down when you are already near the bottom.",
+   "Home: brief lists one task a line, each a link. Suggestions at the top of the chat."
   ]
  },
  {
@@ -175,15 +192,6 @@ window.ROMULUS_NOTES=[
   ],
   "details": [
    "Calendar: the month in one card, in the app's new style. The days sit inside one rounded card without boxes of their own; today has a light tint and its date in a blue circle; the weekday names and dates are plain text, not small capitals; the arrows and Today are round outlined buttons; task chips, the day list and its add button are rounder. On a phone the task bars use the theme's faint colour, so they aren't bright grey in dark mode."
-  ]
- },
- {
-  "version": "1.3.145",
-  "notes": [
-   "Hours: cards and quieter labels"
-  ],
-  "details": [
-   "Hours: cards and quieter labels, in the app's new style. The hours not turned in, the next time sheet and each day's entries sit in cards like the rest of the app; School and Work and the amounts are plain words instead of small capitals; the week card is rounder and the boxes are pills."
   ]
  }
 ];

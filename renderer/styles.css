@@ -88,11 +88,8 @@ h1{font-size:26px;font-weight:650;letter-spacing:-.02em;margin:0}
 .settings-inp.flash,.settings-label.flash{outline:2px solid var(--accent);outline-offset:2px}
 .needs-bar{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;margin-top:6px;overflow:hidden;white-space:nowrap}
 .needs-bar[hidden]{display:none}
-.needs-label{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-right:2px;flex:none}
 .needs-chip{flex:none;display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10px;line-height:1;background:var(--chip);border:1px solid var(--hairline);color:var(--ink);border-radius:999px;padding:3px 8px 3px 6px;cursor:pointer}
 .needs-chip::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent)}
-.needs-chip.more{color:var(--muted);padding:3px 8px}
-.needs-chip.more::before{display:none}
 .needs-chip:hover,.needs-chip.on{border-color:var(--muted)}
 .stuck{display:grid;gap:4px;white-space:normal}
 .stuck-fix{color:var(--muted)}
@@ -858,11 +855,16 @@ body.settings-open .top-right>*:not(#settingsBtn){display:none!important}
 .settings-back{border:1px solid var(--hairline);background:var(--surface);color:var(--ink);border-radius:8px;padding:5px 11px;font-family:var(--mono);font-size:11.5px;cursor:pointer}
 .settings-back:hover{border-color:var(--ink)}
 /* on/off switch */
-.tab-pick-group{margin-bottom:12px} /* Settings > Tabs, sorted into groups (tab-picker.js) */
-.tab-pick-head{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
-.tab-pick-row{display:flex;flex-wrap:wrap;gap:8px 22px}
-.tab-order-row{gap:8px} /* Settings > Tabs > Order: each showing tab with an arrow either side */
-.tab-order-item{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--hairline);border-radius:7px;padding:2px 3px;font-size:13px}
+/* Settings > Tabs (tab-picker.js): one list, each tab a switch and two arrows */
+.tab-pick-hint{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.tab-pick-list{max-width:380px;border:1px solid var(--hairline);border-radius:10px;overflow:hidden}
+.tab-pick-item{display:flex;align-items:center;gap:2px;padding:6px 8px 6px 12px}
+.tab-pick-item+.tab-pick-item{border-top:1px solid var(--hairline)}
+.tab-pick-item .switch{flex:1;padding:4px 0}
+.tab-pick-item.is-off .switch span:last-child{color:var(--muted)}
+.tab-pick-same{margin-top:14px}
+.theme-modes .chip{font-family:inherit;font-size:13px;text-transform:none;letter-spacing:0;padding:6px 12px;border-radius:8px} /* Settings > Theme: plain words, not small capitals */
+#themeSection summary.settings-label{font-family:inherit;font-size:13px;text-transform:none;letter-spacing:0;color:var(--muted);cursor:pointer}
 .tab-order-btn{border:0;background:transparent;color:var(--muted);cursor:pointer;padding:5px 8px;font-size:14px;line-height:1;border-radius:5px}
 .tab-order-btn:hover:not(:disabled){color:var(--ink);background:var(--chip)}
 .tab-order-btn:disabled{opacity:.25;cursor:default}
@@ -1723,6 +1725,36 @@ body.yrs-open{overflow:hidden}
 .health-spark-svg{width:100%;height:44px;display:block}
 .health-spark-svg polyline{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
 .health-spark-r{font-family:var(--mono);font-size:11px;color:var(--muted)}
+/* Ask about your health (health-view.js drawAsk): a question box over the numbers, answers from Home's quick answer */
+.health-ask{background:var(--surface);border:1px solid var(--hairline);border-radius:20px;padding:18px 18px 14px;margin:4px 0 16px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px -16px rgba(39,66,200,.25)}
+.health-ask-h{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:-.02em;margin:0}
+.health-ask-p{margin:4px 0 12px}
+.health-ask-log{display:flex;flex-direction:column;gap:8px;margin:0 0 12px;max-height:340px;overflow-y:auto}
+.health-ask-q{align-self:flex-end;max-width:85%;background:var(--chip);border-radius:16px 16px 4px 16px;padding:8px 12px;font-size:14px;overflow-wrap:anywhere}
+.health-ask-a{align-self:flex-start;max-width:100%;font-size:14px;line-height:1.5;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.health-ask-a>*{margin:0}
+.health-ask-a.failed{color:var(--muted)}
+.health-ask-wait{color:var(--muted);font-size:13px}
+.health-ask-form{display:flex;gap:8px;align-items:center;background:var(--bg);border:1px solid var(--hairline);border-radius:999px;padding:4px 4px 4px 14px}
+.health-ask-form:focus-within{border-color:var(--accent)}
+.health-ask-in{flex:1;min-width:0;font:inherit;font-size:15px;color:var(--ink);background:transparent;border:0;outline:0;padding:6px 0}
+.health-ask-form .btn-accent{border-radius:999px;margin:0}
+.health-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.health-chip{font:inherit;font-size:12.5px;color:var(--ink);background:transparent;border:1px solid var(--hairline);border-radius:999px;padding:6px 11px;cursor:pointer;text-align:left}
+.health-chip:hover{border-color:var(--accent);color:var(--accent)}
+.health-ask-all{display:block;margin:10px 0 0}
+/* the week in words, and where the numbers come from */
+.health-says{list-style:none;margin:0;padding:0 0 6px}
+.health-say{position:relative;padding:7px 0 7px 16px;font-size:13.5px;line-height:1.4;border-top:1px solid var(--hairline)}
+.health-say:first-child{border-top:0}
+.health-say::before{content:'';position:absolute;left:2px;top:14px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.health-src{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:4px 0}
+.health-src-n{font-size:14px;font-weight:600}
+.health-src-s{font-size:11px;color:var(--muted)}
+.health-src-s.on{color:var(--accent)}
+.health-src-when{margin:2px 0 8px}
+.health-src-apps{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.health-src-app{font-size:12px;background:var(--chip);border-radius:999px;padding:4px 10px}
 /* ── Settings: Get set up (renderer/js/setup-list.js) and Local model → Set it up for me ── */
 .setup-list{margin:0 0 16px;padding:12px 14px;border:1px solid var(--hairline);border-radius:10px;background:var(--surface)}
 .setup-list[hidden]{display:none}
@@ -2279,3 +2311,61 @@ body.home-mode .home-bar{display:flex;justify-content:center;margin:0 0 10px}
 .wn-note:focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:2px}
 .wn-more{margin:4px 0 8px;font-size:13px;line-height:1.5;color:var(--muted)}
 .wn-foot{display:flex;justify-content:flex-end;padding:10px 20px 16px;border-top:1px solid var(--hairline)}
+/* Home kept calm (home-calm.js): what needs him folds into one quiet line; Romulus writes as plain text, not in bubbles;
+   task cards sit lightly in the thread; the needs-you chips over the tabs repeat the line, so Home leaves them out */
+.home-calm{flex:none;align-self:stretch;display:flex;align-items:center;gap:9px;width:100%;box-sizing:border-box;margin:0 0 10px;padding:8px 12px;border:0;border-radius:12px;background:var(--chip);color:var(--ink);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
+.home-calm[hidden]{display:none}
+.home-calm:hover{background:color-mix(in srgb,var(--chip) 70%,var(--hairline))}
+.home-calm-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.home-calm-words{flex:none;font-weight:600}
+.home-calm-first{flex:1;min-width:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-calm-first[hidden]{display:block;visibility:hidden}
+.home-calm-arrow{flex:none;margin-left:auto;color:var(--muted);font-size:12.5px}
+.home-calm-shut #homeStuck,.home-calm-shut #homeSuggest{display:none!important}
+body.home-mode #needsBar{display:none}
+.home-card{background:transparent;border-color:transparent;padding:6px 2px}
+.home-card.need{border-color:transparent;box-shadow:none}
+.home-card .home-who{display:none}
+.home-card .chip.st{background:transparent;border:0;padding:0;color:var(--muted);font-size:11px}
+.home-card.need .chip.st{color:var(--accent)}
+@media(min-width:521px){
+  .home-from{background:transparent;padding:2px 2px;border-radius:0}
+  .home-from+.home-from{margin-top:0}
+}
+
+/* The Agent's profile (agent-profile.js): Settings' page, showing his name and a row for each part of him in
+   place of Settings' own panels. The gear's Settings leaves the Agent and About you groups to it. */
+#agentProfile{display:none}
+body.agent-profile #agentProfile{display:block}
+body:not(.agent-profile) #settingsPanel>#agentGroup,body:not(.agent-profile) #settingsPanel>#aboutGroup{display:none!important}
+body.agent-profile #settingsPanel>*:not(.settings-head):not(#agentProfile):not(#agentGroup):not(#aboutGroup){display:none!important}
+/* the list of rows: the sections wait; one part open: the list and the other sections wait */
+body.agent-profile:not([data-ap-page]) #settingsPanel>:is(#agentGroup,#aboutGroup){display:none!important}
+body.agent-profile[data-ap-page] :is(.ap-head,.ap-rows){display:none}
+body.agent-profile:not([data-ap-page="scheduled"]) .ap-sched{display:none}
+body.agent-profile[data-ap-page] #settingsPanel>:is(#agentGroup,#aboutGroup)>summary{display:none}
+body.agent-profile[data-ap-page] #settingsPanel>:is(#agentGroup,#aboutGroup)>.settings-sub:not(.ap-on){display:none!important}
+body.agent-profile[data-ap-page] #settingsPanel>:is(#agentGroup,#aboutGroup):not(:has(>.ap-on:not([hidden]))){display:none!important}
+#settingsPanel .settings-sub.ap-first{border-top:0;margin-top:0;padding-top:0}
+.ap-head{display:flex;align-items:center;gap:14px;margin:4px 0 18px}
+.ap-face{flex:none;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.ap-face svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ap-who h2{margin:0;font-family:var(--display);font-size:22px;font-weight:700;color:var(--ink)}
+.ap-status{margin:2px 0 0;font-size:13.5px;color:var(--muted)}
+.ap-rows,.ap-sched{padding:6px}
+.ap-sched>.settings-hint{margin:12px}
+.ap-row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.ap-row:hover,.ap-row:focus-visible{background:var(--chip)}
+.ap-row .settings-icon{width:36px;height:36px;border-radius:10px}
+.ap-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ap-text b{font-family:var(--display);font-size:14.5px;font-weight:600}
+.ap-text span{font-size:13px;color:var(--muted);line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ap-go{flex:none;color:var(--faint);font-size:18px;line-height:1}
+/* his name opens it: the header's on a computer, a pill over the chat on a phone */
+.top h1.ap-name{cursor:pointer;border-radius:6px}
+.top h1.ap-name:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.home-name{display:none}
+@media(max-width:520px){
+  body.home-mode .home-bar{gap:8px;align-items:center}
+  .home-name{display:inline-flex;align-items:center;border:1px solid var(--hairline);border-radius:10px;background:var(--surface);color:var(--ink);font-family:var(--display);font-size:14px;font-weight:600;padding:8px 12px;cursor:pointer}
+}

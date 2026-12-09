@@ -100,6 +100,10 @@ async function addTask(){
   // typed "#home" and "every sunday" (quick-add.js): the tag and the repeat come out of the title.
   // Not for the Agent: its #legion is a tag of its own, and its repeats are t.repeat (agent-chat.js)
   let recur=null;
+  // what the date popup added to the date box: an end, a reminder, a repeat (due-picker.js)
+  const picked=due&&ws!=='agent'?{dueEnd:$('newDueEnd').value||null,dueEndTime:$('newEndTime').value||null,remind:$('newRemind').value||null,recur:$('newRepeat').value||''}:null;
+  // "remind me to call mom tomorrow at 3": asked for in so many words, so it gets a reminder
+  const askedRemind=ws!=='agent'&&/^\s*remind me\b/i.test(title);
   if(ws!=='agent'){
     if(!tag){ const g=tagFromWords(title); if(g.tag){ title=g.title; tag=g.tag; } }
     recur=recurFromWords(title); if(recur)title=recur.title;
@@ -121,6 +125,10 @@ async function addTask(){
   }
   const t={id:uid(),title:title,done:false,due:due,dueTime:dueTime,tag:tag,ws:ws,subs:[],googleEventId:null,created:Date.now()};
   if(recur)t.recur={every:recur.every,dom:Number(t.due.slice(8)),series:t.id};
+  if(picked){ const v=dpNormalize({due:due,dueTime:dueTime,dueEnd:picked.dueEnd,dueEndTime:picked.dueEndTime,remind:picked.remind});
+    if(v.dueEnd)t.dueEnd=v.dueEnd; if(v.dueEndTime)t.dueEndTime=v.dueEndTime; if(v.remind)t.remind=v.remind;
+    if(!recur&&picked.recur&&RECUR_CHIPS[picked.recur])t.recur={every:picked.recur,dom:Number(t.due.slice(8)),series:t.id}; }
+  if(askedRemind&&t.due&&!t.remind)t.remind=t.dueTime?'m0':'d0';
   // "legion I need to…" / "Deep research: …" typed as the first words: the same as the Legion button (agent/legion.js LEAD_IN)
   if(ws==='agent'&&!/(^|\s)#(legion|research)\b/i.test(t.title)){
     const lead=/^\s*(deep research|legion|research legion)(\s*[:\-–]\s*|\s+(?=\S))/i;
