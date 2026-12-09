@@ -963,18 +963,17 @@ function render(){
   const needing=state.tasks.filter(function(t){ return taskWs(t)==='agent'&&!t.done&&t.status==='needs-you'&&!t.parked; })
     .sort(function(a,b){ return getSortKey(a)-getSortKey(b); }); // same order as the Agent tab
   $('counts').innerHTML=cHtml;
-  // one chip per task that needs you; tapping it opens that task on the Agent tab
+  // one count, not a chip per task: the tasks themselves wear a "needs you" badge on the Agent tab.
+  // Tapping it opens the next one that needs you, so tapping again walks through them
   const nb=$('needsBar'); nb.innerHTML=''; nb.hidden=!needing.length;
-  if(needing.length)nb.appendChild(el('span','needs-label','needs you:'));
-  const shortNames=uniqueShortNames(needing.map(function(t){ return t.title; }));
-  needing.forEach(function(t,i){
-    const c=el('button','needs-chip'+(state.activeTab==='agent'&&state.selectedId===t.id?' on':''));
-    c.textContent=shortNames[i];
-    c.title=t.title+(t.note?'\n\n'+t.note.replace(/\s+/g,' ').slice(0,200):''); // the name lives in the hover
-    c.addEventListener('click',function(){ openTaskById(t.id); });
+  if(needing.length){
+    const at=state.activeTab==='agent'?needing.findIndex(function(t){ return t.id===state.selectedId; }):-1;
+    const c=el('button','needs-chip'+(at!==-1?' on':''));
+    c.textContent=needing.length+(needing.length===1?' needs you':' need you');
+    c.title=needing.map(function(t){ return t.title; }).slice(0,12).join('\n')+(needing.length>12?'\n…':''); // the names live in the hover
+    c.addEventListener('click',function(){ openTaskById(needing[(at+1)%needing.length].id); });
     nb.appendChild(c);
-  });
-  fitNeedsBar();
+  }
   $('newAttBtn').hidden=!onAgent||!attachProfile(); drawComposerAtts();
   $('legionBtn').hidden=!onAgent; if(!onAgent)setLegion(false);
   $('newTitle').placeholder=onAgent&&legionOn?'What should the legion research?':onAgent?'Add a task for the Agent…':onSchool?'Add an assignment… (tag = class)':onWork?'Add a work task…':onFamily?'Add something for the family…':'Add a task…';
