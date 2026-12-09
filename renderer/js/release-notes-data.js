@@ -1,6 +1,16 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.168",
+  "notes": [
+   "Pairing codes work again",
+   "Settings: Tabs are chips you drag"
+  ],
+  "details": [
+   "Pairing: a typed or scanned code no longer fails with \"didn't hold a sync project address\". The address check read the sync code's \"url\", but the code keeps it under \"u\", so every pairing code was refused after the server had handed it over."
+  ]
+ },
+ {
   "version": "1.3.167",
   "notes": [
    "Dates: type a day or pick one",
@@ -185,15 +195,6 @@ window.ROMULUS_NOTES=[
   ],
   "details": [
    "Home: \"stop the daily internship thing\" turns off that task's repeat, after a yes. A message that starts with stop, cancel, no more or \"I no longer want\" and names a repeating task (an Agent repeat or your own recurring to-do) asks to stop it and answers in the chat, the same as tapping the repeat chip. No task is made. Nothing matching, or two equal matches: as before."
-  ]
- },
- {
-  "version": "1.3.147",
-  "notes": [
-   "Home: \"add X to my todos for work\""
-  ],
-  "details": [
-   "Home: \"add X to my todos for work\" files X on the Work tab. The ask's own words come off the title, and \"for work\" or \"to my work list\" puts it under work. Same in the command bar."
   ]
  }
 ];
