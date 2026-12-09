@@ -858,11 +858,16 @@ body.settings-open .top-right>*:not(#settingsBtn){display:none!important}
 .settings-back{border:1px solid var(--hairline);background:var(--surface);color:var(--ink);border-radius:8px;padding:5px 11px;font-family:var(--mono);font-size:11.5px;cursor:pointer}
 .settings-back:hover{border-color:var(--ink)}
 /* on/off switch */
-.tab-pick-group{margin-bottom:12px} /* Settings > Tabs, sorted into groups (tab-picker.js) */
-.tab-pick-head{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
-.tab-pick-row{display:flex;flex-wrap:wrap;gap:8px 22px}
-.tab-order-row{gap:8px} /* Settings > Tabs > Order: each showing tab with an arrow either side */
-.tab-order-item{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--hairline);border-radius:7px;padding:2px 3px;font-size:13px}
+/* Settings > Tabs (tab-picker.js): one list, each tab a switch and two arrows */
+.tab-pick-hint{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.tab-pick-list{max-width:380px;border:1px solid var(--hairline);border-radius:10px;overflow:hidden}
+.tab-pick-item{display:flex;align-items:center;gap:2px;padding:6px 8px 6px 12px}
+.tab-pick-item+.tab-pick-item{border-top:1px solid var(--hairline)}
+.tab-pick-item .switch{flex:1;padding:4px 0}
+.tab-pick-item.is-off .switch span:last-child{color:var(--muted)}
+.tab-pick-same{margin-top:14px}
+.theme-modes .chip{font-family:inherit;font-size:13px;text-transform:none;letter-spacing:0;padding:6px 12px;border-radius:8px} /* Settings > Theme: plain words, not small capitals */
+#themeSection summary.settings-label{font-family:inherit;font-size:13px;text-transform:none;letter-spacing:0;color:var(--muted);cursor:pointer}
 .tab-order-btn{border:0;background:transparent;color:var(--muted);cursor:pointer;padding:5px 8px;font-size:14px;line-height:1;border-radius:5px}
 .tab-order-btn:hover:not(:disabled){color:var(--ink);background:var(--chip)}
 .tab-order-btn:disabled{opacity:.25;cursor:default}
