@@ -1,6 +1,16 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.169",
+  "notes": [
+   "Devices: remove several at once",
+   "Remove waits while the sync key changes"
+  ],
+  "details": [
+   "Devices: several come off sync in one key change, and Remove waits while one runs. Each Remove made a new sync key of its own, and the buttons stayed live while a key change was still running. Removing a row of devices made a chain of keys that ran into each other, and the phone and the computer ended on different ones. With two or more other devices, tick the ones to take off: one button removes them all in one key change. While a key change runs, Remove and the ticks wait, and a second key change is refused."
+  ]
+ },
+ {
   "version": "1.3.168",
   "notes": [
    "Pairing codes work again",
@@ -186,15 +196,6 @@ window.ROMULUS_NOTES=[
   ],
   "details": [
    "Home works like Claude Duet: one thread Romulus also starts, Approve on the card, Chat / Tasks / Made. A task waiting on your yes shows Approve / Not now on its card; orders, drafts and emails open to be read first. Chat / Tasks / Made switch at the top of Home; Made lists what the Agent finished in the last 30 days."
-  ]
- },
- {
-  "version": "1.3.148",
-  "notes": [
-   "Home: \"stop the daily internship thing\" turns off"
-  ],
-  "details": [
-   "Home: \"stop the daily internship thing\" turns off that task's repeat, after a yes. A message that starts with stop, cancel, no more or \"I no longer want\" and names a repeating task (an Agent repeat or your own recurring to-do) asks to stop it and answers in the chat, the same as tapping the repeat chip. No task is made. Nothing matching, or two equal matches: as before."
   ]
  }
 ];
