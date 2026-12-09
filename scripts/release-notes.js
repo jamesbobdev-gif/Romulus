@@ -45,6 +45,16 @@ function shortNote(s) {
   while (words.length > 2 && DANGLING.test(words[words.length - 1].replace(/[^A-Za-z]/g, ''))) words.pop();
   return words.join(' ').replace(/[,.;:]+$/, '');
 }
+// a note is whole when it is the subject's first clause uncut. A comma ends a clause ("Health tab: ask about your
+// health, the week in words") unless it is a list that goes on ("warns when health, email and notes can go")
+function wholeNote(full, line) {
+  const t = String(full).replace(/\s*\(.*$/, '').trim();
+  const m = t.match(/;\s|,\s|\s[-–—]\s/);
+  const first = (m ? t.slice(0, m.index) : t).trim().replace(/[,.;:]+$/, '');
+  if (line !== first) return false;
+  if (m && m[0][0] === ',') return !/\b(and|or)\b/i.test(t.slice(m.index + 2).split(/;\s|\s[-–—]\s/)[0]);
+  return true;
+}
 
 // the details under a note: the whole subject, then the body's sentences that don't name code; '' when that says no more than the note
 const CODE_RE = /\b[\w./-]+\.(js|mjs|ts|json|sql|md|css|html|java|kt|swift|py|sh|yml)\b|`|\b\w+\(\)|\b[a-z]{2,}[A-Z]\w*|\b[a-z]+_[a-z_]+\b|\bv\d+\.\d+\.\d+|\b(commit|npm|tests?)\b/;
@@ -92,7 +102,7 @@ function notesFromLog(subjects, version) {
     if (!cur || !s || SKIP_RE.test(s)) continue;
     const full = youVoice(s);
     const line = shortNote(full);
-    if (line && !cur.all.some((c) => c.line === line)) cur.all.push({ line, detail: detailText(s, body, line), whole: line === full.replace(/\s*\([^)]*\)\s*$/, '').split(/;\s|\s[-–—]\s/)[0].trim().replace(/[,.;:]+$/, '') });
+    if (line && !cur.all.some((c) => c.line === line)) cur.all.push({ line, detail: detailText(s, body, line), whole: wholeNote(full, line) });
   }
   if (cur) out.push(cur);
   return out.map(pickNotes).filter((e) => e.notes.length).slice(0, KEEP_VERSIONS);

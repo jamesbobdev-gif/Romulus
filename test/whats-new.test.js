@@ -29,6 +29,9 @@ test('notes are short: two a version at most, eight words a note at most, whole 
   const v159 = ['Settings: Home answers warns when health, email and notes can go to a cloud AI', 'Home: Made view removed; a wide window hides the switch', 'v1.0.1'];
   assert.deepStrictEqual(notesFromLog(v159, '1.0.2')[0].notes, ['Home: Made view removed']);
   assert.deepStrictEqual(notesFromLog([v159[0], 'Home: one two three four five six seven eight nine', 'v1.0.1'], '1.0.2')[0].notes, ['Settings: Home answers warns when health']);
+  // a comma that ends a clause leaves a whole note (v1.3.165 lost the Health tab this way)
+  const v165 = ['Needs-you bar: one "N need you" pill instead of a chip per task', 'Health tab: ask about your health, the week in words, where the numbers come from', 'Settings: Tabs & look is one simple list', 'v1.0.1'];
+  assert.deepStrictEqual(notesFromLog(v165, '1.0.2')[0].notes, ['Health tab: ask about your health', 'Settings: Tabs & look is one simple list']);
 });
 
 test('a commit merged in after a version commit goes to the next version, not that one', () => {
