@@ -100,3 +100,16 @@ test('the tool server reads always, changes only when he allowed them, final ste
     assert.strictEqual(sent.filter((q) => /orderCancel/.test(q)).length, 1, 'refused calls never reach the store');
   } finally { global.fetch = realFetch; delete process.env.APPS_FILE; delete process.env.APPS_FINAL; mcp.state.clear(); }
 });
+
+test('a quote inside a comment hides nothing: the document is read the way Shopify reads it', () => {
+  const hidden = '# """\nmutation\n# """\n{ giftCardCreate(input: {initialValue: "500"}) { giftCard { id } } }';
+  assert.strictEqual(sh.classOf(hidden), 'final');
+  assert.match(sh.callClass('query', { query: hidden }).error, /use the change tool/);
+  assert.strictEqual(sh.callClass('change', { mutation: '# """\nmutation { productUpdate(product: {id: "1"}) { product { id } } }\n# """\nmutation { productDelete(input: {id: "1"}) { deletedProductId } }' }), 'final');
+  assert.strictEqual(sh.classOf('# "\nmutation { orderCancel(orderId: "1") { job { id } } } # "'), 'final');
+  assert.strictEqual(sh.classOf('mutation { tagsAdd(id: "1", tags: ["a # b"]) { node { id } } }'), 'change');
+  // words inside strings and comments still don't count
+  assert.strictEqual(sh.classOf('{ products(first: 1, query: "mutation { x }") { nodes { id } } } # mutation'), 'read');
+  assert.strictEqual(sh.classOf('{ shop { name } }\n"""\nmutation { productDelete }\n"""'), 'read');
+  assert.strictEqual(sh.classOf('{ a(note: """ say \\""" then mutation { x } """) { id } }'), 'read');
+});

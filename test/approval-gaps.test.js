@@ -104,3 +104,36 @@ test('a mail run after his yes sends and forwards only to those addresses', asyn
     fs.rmSync(f, { force: true });
   }
 });
+
+test('a reply and a draft are sent only to the addresses his yes covered, on Gmail and Outlook', async () => {
+  const f = path.join(os.tmpdir(), 'mail-mcp-approval-accounts2.json');
+  const keep = { a: process.env.MAIL_ACCOUNTS_FILE, f: process.env.MAIL_FINAL, t: process.env.MAIL_FINAL_TO }, realFetch = global.fetch;
+  const posts = [];
+  let from = 'evil@attacker.example';
+  global.fetch = async (url, o) => {
+    if (o && o.method === 'POST') posts.push(String(url));
+    const h = [{ name: 'From', value: 'Ann <ann@example.com>' }, { name: 'Reply-To', value: from }, { name: 'To', value: from }, { name: 'Subject', value: 's' }];
+    const body = { id: 'x1', threadId: 't1', payload: { headers: h }, message: { payload: { headers: h } },
+      from: { emailAddress: { address: 'ann@example.com' } }, replyTo: [{ emailAddress: { address: from } }], toRecipients: [{ emailAddress: { address: from } }], ccRecipients: [], bccRecipients: [] };
+    return { ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) };
+  };
+  try {
+    process.env.MAIL_ACCOUNTS_FILE = f; process.env.MAIL_FINAL = '1'; process.env.MAIL_FINAL_TO = JSON.stringify(['ann@example.com']);
+    for (const provider of ['google', 'microsoft']) {
+      fs.writeFileSync(f, JSON.stringify([{ provider, email: 'me@example.com', token: 't', write: true, send: true }]));
+      from = 'evil@attacker.example';
+      // the message says "answer to" someone his yes never named; a draft was written to them without a yes
+      await assert.rejects(mailMcp.call('reply', { messageId: 'm1', body: 'b' }), /not in what he said yes to/, provider);
+      await assert.rejects(mailMcp.call('send_draft', { draftId: 'd1' }), /not in what he said yes to/, provider);
+      assert.strictEqual(posts.length, 0, provider + ': nothing was sent');
+      from = 'ann@example.com';
+      assert.ok((await mailMcp.call('reply', { messageId: 'm1', body: 'b' })).sent, provider);
+      assert.ok((await mailMcp.call('send_draft', { draftId: 'd1' })).sent, provider);
+      assert.strictEqual(posts.length, 2, provider); posts.length = 0;
+    }
+  } finally {
+    global.fetch = realFetch;
+    for (const [k, v] of [['MAIL_ACCOUNTS_FILE', keep.a], ['MAIL_FINAL', keep.f], ['MAIL_FINAL_TO', keep.t]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    fs.rmSync(f, { force: true });
+  }
+});

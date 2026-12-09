@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import Anthropic from "npm:@anthropic-ai/sdk@1.10.0";
+import { accountProved } from "../_shared/account-proof.mjs";
 
 // Home's quick answers on Romulus cloud: one question about the person's own day ("what is next on my agenda
 // today"), answered from the lists their phone sends with it. For a phone with no AI of its own, when none of
@@ -169,6 +170,8 @@ Deno.serve(async (req: Request) => {
   try { b = await req.json(); } catch { return json({ error: "bad request" }, 400); }
   const question = clip(b && b.question, 500).trim(), notes = clip(b && b.notes, 12000).trim();
   if (!b || !okKey(b.syncKey) || !okPub(b.pub) || !question || !notes) return json({ error: "bad request" }, 400);
+  // as at cloud-agent: the account's hash is not a secret, so the caller shows it holds the row key
+  if (!(await accountProved(b.syncKey, b.proof, Deno.env.get("CLOUD_ALLOW_HASH_ONLY") === "1"))) return json({ error: "not your account: update the app" }, 403);
   const ip = await ipHash(req);
   if (tooMany(ip)) return json({ error: "slow down" }, 429);
   try {

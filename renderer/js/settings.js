@@ -606,19 +606,18 @@ $('syncSaveBtn').addEventListener('click',function(){
       if(bad){ setSyncStatus(bad,true); return; }
     }
     // leaving the Romulus server, where the lists are end-to-end encrypted: they stay encrypted in the new project
-    // too. The markers go first, so a device paired there later finds the encrypted lists, never plain ones.
-    if(leaving&&leaving.v2&&typeof hostedSealMarkers==='function'&&syncCryptoOk()){
-      try{ await hostedSealMarkers({url:url,key:key},sk); }
-      catch(e){ setSyncStatus('couldn’t set up encryption in that project: '+e.message,true); return; }
-      raw.personal.v2=true;
-    }
+    // too. Nothing goes under the plain key (that would put the key in that database): a device given the key later
+    // finds the encrypted lists by their lookup id (syncProbeV2 in sync.js).
+    if(leaving&&leaving.v2&&syncCryptoOk())raw.personal.v2=true;
     // a project of one's own with nothing under this key yet starts end-to-end encrypted (syncNewListPlan)
-    if(!raw.personal.v2&&!(hosted&&hostedIs(url))&&typeof syncNewListPlan==='function'&&typeof hostedSealMarkers==='function'){
+    // Encrypted lists already under this key's lookup id are followed without the plain key being sent at all; it is
+    // sent only to see whether older, readable lists are there, and nothing is written under it.
+    if(!raw.personal.v2&&!(hosted&&hostedIs(url))&&typeof syncNewListPlan==='function'&&syncCryptoOk()&&!(raw.work||raw.agent||raw.school)){
       try{
-        const plan=syncNewListPlan(await syncRpc({url:url,key:key},'sync_get',{p_sync_key:sk}),syncCryptoOk(),!!(raw.work||raw.agent||raw.school));
-        if(plan==='seal')await hostedSealMarkers({url:url,key:key},sk);
+        const there=await syncRpc({url:url,key:key},'sync_get',{p_sync_key:await syncV2RowKey(sk)});
+        const plan=there&&there[0]&&syncIsSealed(there[0].doc)?'adopt':syncNewListPlan(await syncRpc({url:url,key:key},'sync_get',{p_sync_key:sk}),true,false);
         if(plan!=='leave')raw.personal.v2=true;
-      }catch(e){} // a project that can't take the marker (an older setup.sql): the lists sync as before, and the button stays
+      }catch(e){} // the project couldn't be asked: the lists sync as before, and the button stays
     }
     clearInterval(syncState.pollTimer); clearTimeout(syncState.pushTimer);
     for(let i=0;i<40&&syncState.busy;i++)await new Promise(function(r){ setTimeout(r,250); }); // let a sync already running finish
