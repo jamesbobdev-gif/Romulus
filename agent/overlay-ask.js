@@ -56,7 +56,7 @@ async function postJson(fetch, url, headers, body, ms) {
 const dataUrl = (img) => 'data:' + img.mime + ';base64,' + img.b64;
 
 /* one call → the answer's text (throws when there's none). maxTokens: a longer answer (agent/ai-json.js) */
-async function callOne(step, cfg, { text, image, maxTokens }, deps) {
+async function callOne(step, cfg, { text, image, maxTokens, format }, deps) {
   const s = providers.settings(cfg), f = deps.fetch;
   const key = (k) => String(((cfg || {}).ai || {})[k] || s[k] || '').trim();
   if (step.how === 'anthropic') {
@@ -100,7 +100,9 @@ async function callOne(step, cfg, { text, image, maxTokens }, deps) {
   if (step.how === 'ollama') {
     const msg = { role: 'user', content: text };
     if (image) msg.images = [image.b64];
-    const j = await postJson(f, deps.local.url + '/api/chat', {}, { model: deps.local.model, stream: false, think: false, messages: [msg] }, LOCAL_MS);
+    const body = { model: deps.local.model, stream: false, think: false, messages: [msg] };
+    if (format) body.format = format; // a JSON schema the answer must fit (agent/ai-json.js)
+    const j = await postJson(f, deps.local.url + '/api/chat', {}, body, LOCAL_MS);
     return (j.message && j.message.content) || '';
   }
   throw new Error('unknown');

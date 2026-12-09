@@ -131,6 +131,7 @@ contextBridge.exposeInMainWorld('desktop', {
   mailStatus: () => ipcRenderer.invoke('mail:status'),
   mailSetEnabled: (on) => ipcRenderer.invoke('mail:set-enabled', on),
   mailCheck: () => ipcRenderer.invoke('mail:check'),
+  mailSetLocalOnly: (on) => ipcRenderer.invoke('mail:set-local-only', on),
   // an email the Agent wrote, sent only when he presses Send (agent/mail-send.js)
   mailSendAccounts: () => ipcRenderer.invoke('mail:send-accounts'),
   mailSend: (req) => ipcRenderer.invoke('mail:send', req),
