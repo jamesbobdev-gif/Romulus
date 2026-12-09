@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="calendar.css">
+<link rel="stylesheet" href="date-pop.css">
 </head>
 <body>
 <main>
@@ -519,16 +520,12 @@
       <button id="micBtn" class="att-btn mic-btn" type="button" title="Say a task. Mention a day and it gets that date." hidden></button>
     </div>
     <div class="composer-meta">
-      <!-- one Date button with quick picks; the real date and time boxes are inside its popup (due-picker.js) -->
+      <!-- one Date button; it opens the date popup (date-pop.js). The boxes addTask and voice read and write are kept here, out of sight (due-picker.js) -->
       <span class="due-wrap">
         <button id="dueBtn" class="sm due-btn" type="button" aria-haspopup="dialog" aria-expanded="false"></button>
         <button id="dueClear" class="due-clear" type="button" aria-label="Remove the date" title="Remove the date" hidden></button>
-        <div id="duePop" class="due-pop" role="dialog" aria-label="Due date" hidden>
-          <div id="dueQuick" class="due-quick"></div>
-          <label class="due-row"><span>Day</span><input type="date" id="newDue" class="sm" aria-label="Due date"></label>
-          <label class="due-row"><span>Time</span><input type="time" id="newTime" class="sm" aria-label="Due time"></label>
-          <div class="due-hint">Or type it in the task: "dentist friday at 3"</div>
-        </div>
+        <input type="date" id="newDue" hidden aria-hidden="true" tabindex="-1"><input type="time" id="newTime" hidden aria-hidden="true" tabindex="-1">
+        <input type="hidden" id="newDueEnd"><input type="hidden" id="newEndTime"><input type="hidden" id="newRemind"><input type="hidden" id="newRepeat">
       </span>
       <input id="newTag" class="sm" list="tagOptions" placeholder="tag" aria-label="Tag" autocomplete="off">
       <datalist id="tagOptions"></datalist>
@@ -800,6 +797,8 @@
 <script src="js/shared-settings.js"></script>
 <script src="js/wiring.js"></script>
 <script src="js/tab-drag.js"></script>
+<script src="js/task-reminders.js"></script>
+<script src="js/date-pop.js"></script>
 <script src="js/due-picker.js"></script>
 <script src="js/theme-colors.js"></script>
 <script src="js/settings.js"></script>

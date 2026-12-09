@@ -65,6 +65,8 @@ function calDFromPhone(list) {
 function calDTaskTimes(t) {
   const s = calDDay(t.due); const p = String(t.dueTime || '').split(':').map(Number);
   s.setHours(p[0] || 0, p[1] || 0, 0, 0);
+  // an end time on the same day (date-pop.js) says how long; else his resize on the calendar, else half an hour
+  if (t.dueEndTime && (!t.dueEnd || t.dueEnd === t.due) && t.dueEndTime > t.dueTime) { const q = t.dueEndTime.split(':').map(Number); const e = new Date(s); e.setHours(q[0] || 0, q[1] || 0, 0, 0); return { s, e }; }
   const mins = Number(t.minutes) > 0 ? Math.min(Number(t.minutes), 600) : 30;
   return { s, e: new Date(s.getTime() + mins * 60000) };
 }

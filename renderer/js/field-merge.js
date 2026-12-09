@@ -13,7 +13,7 @@
 'use strict';
 
 // the parts of a task merged on their own; fields that only make sense together are one part
-const FM_PARTS=[['title'],['done','doneAt'],['due','dueTime'],['tag'],['pin'],['notes'],['subs'],['images'],['recur','recurNext']];
+const FM_PARTS=[['title'],['done','doneAt'],['due','dueTime','dueEnd','dueEndTime','remind'],['tag'],['pin'],['notes'],['subs'],['images'],['recur','recurNext']];
 
 // "nothing there" reads the same however it was saved: missing, null, false, '' or an empty list
 function fmPlain(v){ return v==null||v===false||v===''||(Array.isArray(v)&&!v.length)?null:v; }

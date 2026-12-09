@@ -33,7 +33,7 @@ function currentDoc(){ return {v:1,tasks:state.tasks,tombstones:state.tombstones
 function persist(){
   if(state.loadFailed){ voiceToast('Not saved: your tasks file couldn’t be read at start-up. Restart Romulus.',true); return; }
   clearTimeout(saveTimer);
-  saveTimer=setTimeout(function(){ stampChanges(); store.save(currentDoc()); schedulePush(); if(typeof billAlerts==='function')billAlerts(); },200);
+  saveTimer=setTimeout(function(){ stampChanges(); store.save(currentDoc()); schedulePush(); if(typeof billAlerts==='function')billAlerts(); if(typeof taskReminders==='function')taskReminders(); },200);
 }
 function touch(){ persist(); renderActive(); }
 // a phone or tablet: fingers, and a keyboard that comes and goes on screen
@@ -50,16 +50,24 @@ function fmtTime(time){
   const d=new Date(); d.setHours(p[0],p[1],0,0);
   return d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace(' ','').toLowerCase();
 }
-function dateInfo(due,time){
-  const p=due.split('-').map(Number);
-  const dt=new Date(p[0],p[1]-1,p[2]);
-  const diff=Math.round((dt-todayStart())/864e5);
-  const suffix=time?' '+fmtTime(time):'';
+// what a date chip says. end / endTime: a to-do that runs to a later day, or to a later time (date-pop.js)
+function dateInfo(due,time,end,endTime){
+  const day=function(key){ const p=key.split('-').map(Number); return new Date(p[0],p[1]-1,p[2]); };
+  const dt=day(due), today=todayStart();
+  const diff=Math.round((dt-today)/864e5);
+  const name=function(d,n){ return n===0?'today':n===1?'tomorrow':n>1&&n<7?d.toLocaleDateString('en-GB',{weekday:'short'}):d.toLocaleDateString('en-GB',{day:'numeric',month:'short'}); };
+  if(end&&end>due){
+    // over several days: late once the last day has gone by, "today" while it's on
+    const de=day(end), ediff=Math.round((de-today)/864e5), tail=endTime?' '+fmtTime(endTime):'';
+    if(ediff<0)return{text:'overdue '+(-ediff)+'d',cls:'late',diff:ediff};
+    if(diff<=0)return{text:(ediff===0?'ends today':'until '+name(de,ediff))+tail,cls:'today',diff:0};
+    return{text:name(dt,diff)+(time?' '+fmtTime(time):'')+' → '+name(de,ediff)+tail,cls:diff===1?'soon':'',diff:diff};
+  }
+  const suffix=time?' '+fmtTime(time)+(endTime?'–'+fmtTime(endTime):''):'';
   if(diff<0)  return{text:'overdue '+(-diff)+'d'+suffix,cls:'late',diff:diff};
   if(diff===0)return{text:'today'+suffix,cls:'today',diff:diff};
   if(diff===1)return{text:'tomorrow'+suffix,cls:'soon',diff:diff};
-  if(diff<7)  return{text:dt.toLocaleDateString('en-GB',{weekday:'short'})+suffix,cls:'',diff:diff};
-  return{text:dt.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+suffix,cls:'',diff:diff};
+  return{text:name(dt,diff)+suffix,cls:'',diff:diff};
 }
 
 /* ── icons ── */
@@ -71,6 +79,7 @@ const I={
   pen:  '<svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M8.5 1.8l1.7 1.7L4 9.7l-2.3.6.6-2.3 6.2-6.2z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
   chev: '<svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   grip: '<svg width="8" height="13" viewBox="0 0 8 13" fill="currentColor"><circle cx="2" cy="2" r="1.3"/><circle cx="6" cy="2" r="1.3"/><circle cx="2" cy="6.5" r="1.3"/><circle cx="6" cy="6.5" r="1.3"/><circle cx="2" cy="11" r="1.3"/><circle cx="6" cy="11" r="1.3"/></svg>',
+  bell: '<svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M3 8.6V5.4a3 3 0 0 1 6 0v3.2l1 1.1H2l1-1.1z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M5 10.9h2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
   cal:  '<svg width="11" height="11" viewBox="0 0 12 12" fill="none"><rect x="1" y="2" width="10" height="9" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M1 5h10" stroke="currentColor" stroke-width="1.3"/><path d="M4 1v2M8 1v2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
   snooze:'<svg width="11" height="11" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="4.7" stroke="currentColor" stroke-width="1.3"/><path d="M6 3.8V6l1.8 1.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   bot:  '<svg width="11" height="11" viewBox="0 0 12 12" fill="none"><rect x="1.8" y="3.8" width="8.4" height="6.4" rx="1.6" stroke="currentColor" stroke-width="1.3"/><path d="M6 1.4v2.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="4.4" cy="7" r=".9" fill="currentColor"/><circle cx="7.6" cy="7" r=".9" fill="currentColor"/></svg>',

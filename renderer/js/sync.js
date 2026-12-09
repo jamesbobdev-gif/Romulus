@@ -544,7 +544,7 @@ function mergeRemoteWs(remoteDoc,ws,base){
   const changedRemote=canonTasks(merged.map(stripWs))!==canonTasks(rTasksRaw.map(histUpForm))||upTombs.length!==rTombs.length;
   state.tasks=others.concat(merged);
   state.tombstones=mergedTombs;
-  if(changedLocal&&typeof billAlerts==='function')billAlerts(); // a bill to-do came from the computer (bill-reminders.js)
+  if(changedLocal&&typeof billAlerts==='function')billAlerts(); if(changedLocal&&typeof taskReminders==='function')taskReminders(); // a bill to-do came from the computer (bill-reminders.js)
   if(ws==='agent'&&changedLocal&&typeof cardStepSync==='function')cardStepSync(); // an answer that stops at a card or PIN step: his to-do (card-step.js)
   return {changedLocal:changedLocal,changedRemote:changedRemote};
 }
