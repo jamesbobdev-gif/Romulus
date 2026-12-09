@@ -196,7 +196,8 @@ test('a short name or other capitals lead to the same closed file, and a move ca
     // Windows answers to GIT~1 for .git and ENV~1 for .env where short names are on; elsewhere the name just isn't there
     for (const p of ['GIT~1/config', 'ENV~1', 'git~1/config', 'SERVER~1.PEM']) assert.throws(() => call(root, 'read_file', { path: p }), /closed|There is no/, p);
     fs.mkdirSync(path.join(root, '.git', 'hooks'), { recursive: true });
-    assert.throws(() => call(root, 'write_file', { path: 'GIT~1/hooks/x.txt', text: 'x' }), /closed/i.test(process.platform === 'win32' && fs.existsSync(path.join(root, 'GIT~1')) ? 'closed' : '') ? /closed/ : /./);
+    // only where the short name is there: anywhere else GIT~1 is an ordinary new folder, and writing into it is allowed
+    if (fs.existsSync(path.join(root, 'GIT~1'))) assert.throws(() => call(root, 'write_file', { path: 'GIT~1/hooks/x.txt', text: 'x' }), /closed/);
     assert.throws(() => call(root, 'move_file', { from: 'notes.txt', to: 'GIT~1/hooks/pre-commit' }), /closed|keeps its kind/);
     assert.ok(!fs.existsSync(path.join(root, '.git', 'hooks', 'pre-commit')));
     // a file keeps its kind
