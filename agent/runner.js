@@ -17,7 +17,7 @@ const studyPlan = require('./study-plan');
 const courseSites = require('./course-sites');
 const { cloudOrder, cloudReady, runOrder, homeCloud, claudeLast, couldntDo, saidNotedButDidnt, PINNED_CLOUDS, acctCfg, nameOf } = require('./ai-connections');
 const accounts = require('./ai-accounts');
-const { BROWSER_DENIED, findNode, prepareAgentBrowser, mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, saidYes, approvedHostsFor, approvedAddressesFor, STORE_HOSTS, stepsFile, spentFile, closeStoreTabs, SHOPS, SHOPS_DENIED, shopAgents, formFiles } = require('./agent-browser');
+const { BROWSER_DENIED, findNode, prepareAgentBrowser, mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, saidYes, approvedHostsFor, approvedAddressesFor, approvedAppsFor, STORE_HOSTS, stepsFile, spentFile, closeStoreTabs, SHOPS, SHOPS_DENIED, shopAgents, formFiles } = require('./agent-browser');
 const { trimRunLog, offline, falseOrderClaim, ORDER_NOT_PLACED } = require('./helpers');
 const agentFiles = require('./agent-files');
 const fileSeal = require('./file-seal');
@@ -113,7 +113,7 @@ const clearMailTools = () => { try { fs.writeFileSync(path.join(mailDir(), 'acco
    for that app; deleting, sending and paying only in a run his yes unlocked (agent/apps-mcp.js). */
 const appsDir = () => path.join(ctx.userData(), 'agent-apps');
 const codeFile = () => path.join(appsDir(), 'pending-code.json'); // scripts for his folder that wait for his yes (agent/folder-code.js)
-async function prepareAppTools(ids, final, taskIds) {
+async function prepareAppTools(ids, final, taskIds, yesTask) {
   const dir = appsDir();
   fs.mkdirSync(dir, { recursive: true });
   const script = path.join(dir, 'apps-mcp.js'), appsFile = path.join(dir, 'apps.json'), cfgFile = path.join(dir, 'mcp.json');
@@ -124,7 +124,7 @@ async function prepareAppTools(ids, final, taskIds) {
   agentLog(list.length ? 'app tools: ' + list.map((a) => a.name).join(', ') + (final ? ', changes unlocked by his yes' : '')
     : 'apps: none of the apps this task names could be reached (the Apps page): the run will say so');
   fs.writeFileSync(appsFile, JSON.stringify(list), { mode: 0o600 });
-  const node = findNode(), env = { APPS_FILE: appsFile, APPS_FINAL: final ? '1' : '0', APPS_CODE_FILE: codeFile(), APPS_TASKS: JSON.stringify(taskIds || []), APPS_RUN_AT: String(Date.now()) };
+  const node = findNode(), env = { APPS_FILE: appsFile, APPS_FINAL: final ? '1' : '0', APPS_FINAL_APPS: JSON.stringify(final && yesTask ? approvedAppsFor(yesTask, list) : []), APPS_CODE_FILE: codeFile(), APPS_TASKS: JSON.stringify(taskIds || []), APPS_RUN_AT: String(Date.now()) };
   if (!node) env.ELECTRON_RUN_AS_NODE = '1';
   fs.writeFileSync(cfgFile, JSON.stringify({ mcpServers: { apps: { command: node || process.execPath, args: [script], env } } }));
   return cfgFile;
@@ -430,7 +430,7 @@ async function runQueuedTasks() {
   const appIds = mailRun ? [...new Set(tasks.flatMap((t) => apps.wanted(t)))] : [], appNames = apps.names(appIds);
   const inboxRun = mailRun && (cfg.gmail === true || tasks.some(wantsInbox) || !appIds.length);
   const mailCfg = inboxRun ? await prepareMailTools(tasks.length === 1 && saidYes(tasks[0]), approvedAddressesFor(tasks[0])).catch((e) => { agentLog('mail tools: ' + e.message); return null; }) : null;
-  const appsCfg = appIds.length ? await prepareAppTools(appIds, tasks.length === 1 && saidYes(tasks[0]), ids).catch((e) => { agentLog('app tools: ' + e.message); return null; }) : null;
+  const appsCfg = appIds.length ? await prepareAppTools(appIds, tasks.length === 1 && saidYes(tasks[0]), ids, tasks[0]).catch((e) => { agentLog('app tools: ' + e.message); return null; }) : null;
   const grocer = loadSkills().find((s) => s.name === 'groceries');
   runTimeoutMs = grocer && grocer.match && tasks.some((t) => grocer.match.test(skillText(t))) ? GROCERY_TIMEOUT_MS : AGENT_TIMEOUT_MS;
   // A shopping run (groceries, or a task whose links are store pages) is kept to the stores and the task's own

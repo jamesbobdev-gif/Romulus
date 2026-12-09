@@ -126,7 +126,12 @@ function sameKind(from, to) {
   if (extOf(path.basename(from)) !== extOf(path.basename(to)) && !WRITE_EXT.test(to))
     throw new Error('A file keeps its kind when it is copied or moved: "' + to + '" would turn ".' + (extOf(path.basename(from)) || 'no ending') + '" into ".' + (extOf(path.basename(to)) || 'no ending') + '".');
 }
-const notInBin = (rel) => { if (rel === BIN || rel.startsWith(BIN + '/')) throw new Error('"' + BIN + '" is where removed files are kept: take one back out with move_file, nothing new goes in.'); };
+// where the app keeps the copy of a script that waits for his yes (agent/folder-code.js DIR): he reads it there, so
+// the Agent may read it too but never write, move, replace or remove anything in it
+const SCRIPTS = 'Scripts for Romulus';
+const under = (rel, dir) => { const r = String(rel).toLowerCase(), d = dir.toLowerCase(); return r === d || r.startsWith(d + '/'); }; // Windows names ignore capitals
+const notInScripts = (rel) => { if (under(rel, SCRIPTS)) throw new Error('"' + SCRIPTS + '" is the app\'s own: the scripts waiting for his yes are kept there for him to read, and nothing in it is changed from here.'); };
+const notInBin = (rel) => { notInScripts(rel); if (under(rel, BIN)) throw new Error('"' + BIN + '" is where removed files are kept: take one back out with move_file, nothing new goes in.'); };
 
 const impl = {
   list_files(root, a) {
@@ -185,7 +190,8 @@ const impl = {
   move_file(root, a) {
     const f = need(root, a.from), t = resolveIn(root, a.to);
     if (!f.rel) throw new Error('`from` is the file or folder to move.');
-    if (f.rel === BIN) throw new Error('"' + BIN + '" stays where it is.');
+    if (f.rel.toLowerCase() === BIN.toLowerCase()) throw new Error('"' + BIN + '" stays where it is.');
+    notInScripts(f.rel);
     notInBin(t.rel);
     if (!t.rel || statOf(t.full)) throw new Error('"' + (t.rel || '.') + '" is already there: moving never overwrites. Pick another name.');
     if (f.st.isDirectory() && (t.rel + '/').startsWith(f.rel + '/')) throw new Error('A folder can\'t be moved into itself.');

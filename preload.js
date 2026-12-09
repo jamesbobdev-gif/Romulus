@@ -207,6 +207,11 @@ contextBridge.exposeInMainWorld('desktop', {
   chatAppsSend: (app, text, replyTo) => ipcRenderer.invoke('chatapps:send', app, text, replyTo),
   onChatAppsMessage: (cb) => ipcRenderer.on('chatapps:message', (_event, msg) => cb(msg)),
   onChatAppsChanged: (cb) => ipcRenderer.on('chatapps:changed', () => cb()),
+  // Screen time (main/screen-time.js): what he chose on this computer → its status; the minutes recorded since the last ask
+  screenTimeSet: (o) => ipcRenderer.invoke('screen:set', o),
+  screenTimePause: (v) => ipcRenderer.invoke('screen:pause', !!v),
+  screenTimeTake: () => ipcRenderer.invoke('screen:take'),
+  onScreenTimeChanged: (cb) => ipcRenderer.on('screen:changed', (_event, s) => cb(s)),
   // Speak on desktop: Windows dictation; partials stream in while listening
   voiceListen: () => ipcRenderer.invoke('voice:listen'),
   voiceStop: () => ipcRenderer.invoke('voice:stop'),

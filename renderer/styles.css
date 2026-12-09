@@ -855,19 +855,19 @@ body.settings-open .top-right>*:not(#settingsBtn){display:none!important}
 .settings-back{border:1px solid var(--hairline);background:var(--surface);color:var(--ink);border-radius:8px;padding:5px 11px;font-family:var(--mono);font-size:11.5px;cursor:pointer}
 .settings-back:hover{border-color:var(--ink)}
 /* on/off switch */
-/* Settings > Tabs (tab-picker.js): one list, each tab a switch and two arrows */
+/* Settings > Tabs (tab-picker.js): a row of chips, lit when the tab shows; drag one to move it */
 .tab-pick-hint{margin:0 0 10px;font-size:13px;color:var(--muted)}
-.tab-pick-list{max-width:380px;border:1px solid var(--hairline);border-radius:10px;overflow:hidden}
-.tab-pick-item{display:flex;align-items:center;gap:2px;padding:6px 8px 6px 12px}
-.tab-pick-item+.tab-pick-item{border-top:1px solid var(--hairline)}
-.tab-pick-item .switch{flex:1;padding:4px 0}
-.tab-pick-item.is-off .switch span:last-child{color:var(--muted)}
+.tab-pick-list{display:flex;flex-wrap:wrap;gap:6px}
+.tab-pick-chip{font:inherit;font-size:13px;line-height:1.2;padding:6px 12px;border-radius:8px;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--ink);cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:background .15s,border-color .15s,color .15s,transform .12s}
+.tab-pick-chip.is-off{border:1px dashed color-mix(in srgb,var(--muted) 55%,transparent);background:transparent;color:var(--muted)}
+.tab-pick-chip:hover{border-color:var(--ink)}
+.tab-pick-chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tab-pick-chip[aria-disabled="true"]{cursor:default}
+.tab-pick-list.sorting,.tab-pick-list.sorting .tab-pick-chip{cursor:grabbing}
+.tab-pick-chip.dragging{transform:scale(1.06);box-shadow:0 4px 14px rgba(0,0,0,.25);border-style:solid;border-color:var(--ink)}
 .tab-pick-same{margin-top:14px}
 .theme-modes .chip{font-family:inherit;font-size:13px;text-transform:none;letter-spacing:0;padding:6px 12px;border-radius:8px} /* Settings > Theme: plain words, not small capitals */
 #themeSection summary.settings-label{font-family:inherit;font-size:13px;text-transform:none;letter-spacing:0;color:var(--muted);cursor:pointer}
-.tab-order-btn{border:0;background:transparent;color:var(--muted);cursor:pointer;padding:5px 8px;font-size:14px;line-height:1;border-radius:5px}
-.tab-order-btn:hover:not(:disabled){color:var(--ink);background:var(--chip)}
-.tab-order-btn:disabled{opacity:.25;cursor:default}
 .tab-order-reset{display:block;border:0;background:transparent;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:12.5px;padding:8px 0 0}
 .switch{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13.5px;color:var(--ink);user-select:none}
 .switch input{position:absolute;opacity:0;width:1px;height:1px}

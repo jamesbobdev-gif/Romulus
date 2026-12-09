@@ -369,8 +369,9 @@ function listCardsChanged(cards,ch){
 function cardsStrip(t,list){
   const box=el('div','mini-cards');
   (list||t.cards).slice(0,40).forEach(function(it){
-    const c=el(it.url?'a':'div','mini-card');
-    if(it.url){ c.href=it.url; c.target='_blank'; c.rel='noopener'; c.title='Open '+it.name; }
+    const link=webUrl(it.url); // from the AI's answer or a synced row: a web address or no link at all
+    const c=el(link?'a':'div','mini-card');
+    if(link){ c.href=link; c.target='_blank'; c.rel='noopener'; c.title='Open '+it.name; }
     c.addEventListener('click',function(e){ e.stopPropagation(); });
     const ph=el('div','mini-pic');
     if(it.image&&/^https:\/\//i.test(String(it.image))){ const im=document.createElement('img'); im.src=it.image; im.alt=''; im.loading='lazy'; im.referrerPolicy='no-referrer';

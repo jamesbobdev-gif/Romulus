@@ -108,9 +108,18 @@ async function devicesHandoff(doc,keepIds,text){
   }
   return {handoff:handoff,left:left};
 }
+/* May this hand-off be followed? raw: the sync settings it carries; cur: the ones this device has now. Every list in
+   it has to be on a server this device already syncs with, with that server's own access key. */
+function devicesHandoffStays(raw,cur){
+  const lists=function(c){ if(!c||typeof c!=='object')return []; if(c.url)c={personal:c}; return Object.keys(c).map(function(k){ return c[k]; }).filter(function(p){ return p&&typeof p==='object'; }); };
+  const at=function(p){ return String(p.url||'').trim().replace(/\/+$/,'').toLowerCase()+' '+String(p.key||''); };
+  const mine={}; lists(cur).forEach(function(p){ if(p.url)mine[at(p)]=1; });
+  const theirs=lists(raw);
+  return theirs.length>0&&theirs.every(function(p){ return p.url&&mine[at(p)]===1; });
+}
 
 if(typeof module!=='undefined'&&module.exports){
-  module.exports={devicesWithMe,devicesNeedBeat,devicesList,devicesSeenLabel,devicesKindLabel,devicesNewest,devicesVersionLabel,devicesSeal,devicesOpen,devicesHandoff,DEVICES_BEAT_MS};
+  module.exports={devicesHandoffStays,devicesWithMe,devicesNeedBeat,devicesList,devicesSeenLabel,devicesKindLabel,devicesNewest,devicesVersionLabel,devicesSeal,devicesOpen,devicesHandoff,DEVICES_BEAT_MS};
 } else {
   /* ── this device ── */
   const DEV_ID_KEY='tasks.deviceId', DEV_NAME_KEY='tasks.deviceName';
@@ -197,6 +206,10 @@ if(typeof module!=='undefined'&&module.exports){
     const sealed=r.handoff&&r.handoff[id];
     let raw=null;
     if(sealed){ try{ const k=await deviceKeys(); if(k.priv)raw=JSON.parse(await devicesOpen(k.priv,sealed)); }catch(e){ raw=null; } }
+    // A hand-off only ever changes the key: the lists stay on the server they were on. Anyone who holds the old key
+    // (a phone that was taken off sync) can write a hand-off of their own into this row, so one that names another
+    // server, or another server's access key, is not followed: this device stops syncing and asks to be paired again.
+    if(raw&&!devicesHandoffStays(raw,syncState.cfg))raw=null;
     clearInterval(syncState.pollTimer); clearTimeout(syncState.pushTimer); liveStop();
     syncState.docs={};
     if(raw&&normalizeSyncCfg(raw)){

@@ -916,6 +916,7 @@ $('tabHours').addEventListener('click',function(){ switchTab('hours'); });
 $('tabKitchen').addEventListener('click',function(){ switchTab('kitchen'); });
 $('tabFinance').addEventListener('click',function(){ switchTab('finance'); });
 $('tabHealth').addEventListener('click',function(){ switchTab('health'); });
+$('tabScreen').addEventListener('click',function(){ switchTab('screen'); });
 $('doneToggle').addEventListener('click',function(){ state.showDone=!state.showDone; render(); });
 let clearTimer=null;
 $('clearDone').addEventListener('click',function(){

@@ -395,14 +395,14 @@ async function schedBrowser() {
 // one scheduled task with the browser → {status, note, options}; spent.cents counts the AI and the browser's
 // minutes, also when it throws. The browser is rented only if the AI opens a page, and is always closed here.
 // deno-lint-ignore no-explicit-any
-async function askWithBrowser(first: string, cfg: any, spent: { cents: number }, sb: { cap: number; perMinute: number }) {
+async function askWithBrowser(first: string, cfg: any, spent: { cents: number }, sb: { cap: number; perMinute: number }, priv: { kept: string; task: string }) {
   const started = Date.now(), ai = { cents: 0 };
   const session = sbSession({ key: BROWSER_KEY, project: BROWSER_PROJECT, seconds: SB_SESSION_SECONDS });
   const cost = () => ({ aiCents: ai.cents, browserMs: session.ms(), perMinute: sb.perMinute, cap: sb.cap,
     plainCap: Number(cfg.task_cents) || 60, ranMs: Date.now() - started, maxMs: RUN_MS - 100 * 1000 });
   try {
     const out = await sbRun({
-      browser: session,
+      browser: session, kept: priv.kept, task: priv.task,
       over: () => sbOver(cost()), // past the run's cap or nearly out of time: the next round has to answer
       // deno-lint-ignore no-explicit-any
       ask: (turns: any[], last: boolean) => {
@@ -441,7 +441,9 @@ async function runScheduled(c: any) {
     const when = today + " (a scheduled run: nobody is at the app right now)";
     const sb = await schedBrowser(); // null: no browser of its own, and the run is the same as it always was
     const a = sb
-      ? await askWithBrowser(taskText(task, clip(kept.prefs, 6000), when, clip(kept.learned, 3000)), c, spent, sb)
+      ? await askWithBrowser(taskText(task, clip(kept.prefs, 6000), when, clip(kept.learned, 3000)), c, spent, sb,
+        // what is kept about them never leaves in an address or a box; the task's own words may be searched for
+        { kept: clip(kept.prefs, 6000) + "\n" + clip(kept.learned, 3000), task: taskText(task, "", "", "") })
       : await ask(task, clip(kept.prefs, 6000), when, c, spent, clip(kept.learned, 3000));
     await done(await seal(c.pub, a), null, a.status !== "done"); // a question waits for them before it runs again
   } catch (e) {

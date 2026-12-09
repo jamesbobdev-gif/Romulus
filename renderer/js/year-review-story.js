@@ -1,7 +1,7 @@
 /* Year in review, the story: the year told one full screen at a time before the page of numbers
    (year-review-view.js), the way Spotify Wrapped does it: one big moment per screen in its own color, numbers
    that count up, bars that grow, a name for the kind of year it was (yearPersona in year-review.js), and one
-   last screen with the whole year at a glance. Each screen is a tall card (the whole screen on a phone) in a
+   last screen with the whole year at a glance, fireworks going off behind it. Each screen is a tall card (the whole screen on a phone) in a
    flat, loud pair of colors with big shapes that pop in; the card's look is all in styles.css (.yrs). It moves on by itself; tap the right side to go on, the left to
    go back, hold to pause, and Skip (or Esc) drops to the numbers. With "reduce motion" on, nothing moves and
    it waits for a tap. Money screens show only with made-up data or with Finance already unlocked, hidden from
@@ -38,7 +38,7 @@ function yrsRank(slide,rows){
   });
 }
 
-/* the screens for one year. d: { y, soFar, t (tasksYear), a (agentYear), hr (hoursYear), m (moneyYear or null), cur, persona }
+/* the screens for one year. d: { y, soFar, t (tasksYear), a (agentYear), hr (hoursYear), sc (screenYear), m (moneyYear or null), cur, persona }
    → [{tone, el}] */
 function yrStorySlides(d){
   const out=[], t=d.t, a=d.a, hr=d.hr, m=d.m, y=d.y;
@@ -125,6 +125,22 @@ function yrStorySlides(d){
     yrsLine(s,'yrs-big',d.persona.name);
     yrsLine(s,'yrs-line',d.persona.line);
   });
+  // screen time, last before the year at a glance: the hours on his devices and what they went to (screen-time.js)
+  const sc=d.sc;
+  if(sc&&sc.total){
+    add('violet',function(s){
+      yrsLine(s,'yrs-eyebrow','Screen time');
+      yrsCount(s,'yrs-huge',sc.total);
+      yrsLine(s,'yrs-line','hours on your devices, about '+sc.perDay+' a day.');
+      yrsCols(s,sc.byMonth,YR_MONTH_NAMES.map(function(n){ return n.slice(0,1); }));
+      if(sc.byCat[0])yrsLine(s,'yrs-small','Most of it went to '+sc.byCat[0].name.toLowerCase()+': '+yrNum(sc.byCat[0].value)+' hours.');
+    });
+    if(sc.top.length>1)add('gold',function(s){
+      yrsLine(s,'yrs-eyebrow','Where the hours went');
+      yrsRank(s,sc.top.map(function(r){ return {name:r.name,value:yrNum(r.value)+' h'}; }));
+      if(sc.phoneShare>=0.05&&sc.phoneShare<=0.95)yrsLine(s,'yrs-small',Math.round(sc.phoneShare*100)+'% of it was on your phone.');
+    });
+  }
   add('ink',function(s){
     s.classList.add('end');
     const head=yrsLine(s,'yrs-sum-head');
@@ -140,14 +156,14 @@ function yrStorySlides(d){
     else list('Top lists',lists.map(function(l){ return l.name; }));
     list('Best of',[month,YR_DAYS[wd]+'s',t.streak.days>1&&t.streak.days+'-day run',t.bestDay&&t.bestDay.count>1&&t.bestDay.count+' on '+yrDayText(t.bestDay.day)].filter(Boolean));
     const nums=yrsLine(s,'yrs-sum-nums');
-    [['Things done',yrNum(t.total)],a.answers&&['Agent answers',yrNum(a.answers)],hr.total&&['Hours',yrNum(hr.total)],['Days active',yrNum(t.activeDays)]].filter(Boolean).slice(0,4).forEach(function(x){
+    [['Things done',yrNum(t.total)],a.answers&&['Agent answers',yrNum(a.answers)],hr.total&&['Hours',yrNum(hr.total)],sc&&sc.total&&['Screen hours',yrNum(sc.total)],['Days active',yrNum(t.activeDays)]].filter(Boolean).slice(0,4).forEach(function(x){
       const tile=el('div'); tile.appendChild(el('span',null,x[0])); tile.appendChild(el('b',null,x[1])); nums.appendChild(tile);
     });
     const acts=yrsLine(s,'yrs-acts');
     const all=el('button',null,'See all the numbers'); all.addEventListener('click',function(){ yrsBuzz('tap'); yrStoryClose(); }); acts.appendChild(all);
     const again=el('button','quiet','Play it again'); again.addEventListener('click',function(){ yrsBuzz('tap'); yrStoryShow(0); }); acts.appendChild(again);
   });
-  out[out.length-1].plain=true;
+  out[out.length-1].plain=true; out[out.length-1].fire=true; // fireworks behind the last screen (yrsFire)
   return out;
 }
 
@@ -197,12 +213,59 @@ function yrStoryShow(i,byHand){
 // the shapes behind a screen, new each time so they pop in again; the first screen has its year rolling past instead
 function yrsShapes(box,s){
   box.textContent='';
-  if(s.plain)return;
+  if(s.plain){ if(s.fire&&!yrsCalm())yrsFire(box); return; }
   if(s.roll){
     ['r1','r2'].forEach(function(r){ const row=el('div','yrs-roll '+r); row.appendChild(el('span',null,(s.roll+' ').repeat(8))); box.appendChild(row); });
     return;
   }
   ['s1','s2','s3'].forEach(function(c){ box.appendChild(el('i',c)); });
+}
+/* fireworks behind the last screen: rockets climb from the bottom of the card and burst, thick for the first few
+   seconds, then one now and then for as long as the screen is up. Drawn on a canvas of its own under the words;
+   it stops by itself when the screen is left (the canvas leaves the page). Not with "reduce motion" on. */
+function yrsFire(box){
+  const cv=document.createElement('canvas'); cv.className='yrs-fire'; box.appendChild(cv);
+  const g=cv.getContext('2d'); if(!g)return;
+  const COLORS=['#FFD54A','#FF6B6B','#6EE7F9','#B28DFF','#7CFFB2','#FF9F43','#FFFFFF'];
+  const k=Math.min(2,window.devicePixelRatio||1);
+  let w=0, h=0, rockets=[], sparks=[], t0=0, last=0, nextAt=0;
+  const size=function(){ const r=cv.getBoundingClientRect(); w=Math.max(1,r.width); h=Math.max(1,r.height); cv.width=Math.round(w*k); cv.height=Math.round(h*k); g.setTransform(k,0,0,k,0,0); };
+  const launch=function(){
+    const x=w*(0.15+Math.random()*0.7);
+    rockets.push({x:x,y:h+6,vx:(Math.random()-0.5)*w*0.08,vy:-h*(0.95+Math.random()*0.35),top:h*(0.14+Math.random()*0.36),color:COLORS[Math.floor(Math.random()*COLORS.length)]});
+  };
+  const burst=function(r){
+    const n=44+Math.floor(Math.random()*28), speed=Math.min(w,h)*(0.5+Math.random()*0.3), two=Math.random()<0.35?COLORS[Math.floor(Math.random()*COLORS.length)]:r.color;
+    for(let i=0;i<n;i++){
+      const a=Math.PI*2*i/n+Math.random()*0.12, v=speed*(0.55+Math.random()*0.45);
+      sparks.push({x:r.x,y:r.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:0,ttl:1.1+Math.random()*0.7,color:i%2?r.color:two});
+    }
+    yrsBuzz('tick');
+  };
+  const step=function(now){
+    if(!cv.isConnected)return;
+    if(!t0){ t0=now; last=now; size(); }
+    const dt=Math.min(0.05,(now-last)/1000), age=(now-t0)/1000; last=now;
+    if(now>=nextAt){ launch(); if(age<6&&Math.random()<0.4)launch(); nextAt=now+(age<6?260+Math.random()*380:1400+Math.random()*1800); }
+    // drawn fresh each frame; every rocket and spark is a short streak back along the way it came
+    g.clearRect(0,0,w,h); g.globalCompositeOperation='lighter'; g.lineCap='round';
+    const streak=function(x,y,vx,vy,back,width,color){ g.strokeStyle=color; g.lineWidth=width; g.beginPath(); g.moveTo(x-vx*back,y-vy*back); g.lineTo(x,y); g.stroke(); };
+    rockets=rockets.filter(function(r){
+      r.x+=r.vx*dt; r.y+=r.vy*dt; r.vy+=h*0.35*dt;
+      g.globalAlpha=0.9; streak(r.x,r.y,r.vx,r.vy,0.07,2.4,r.color);
+      if(r.y<=r.top||r.vy>=0){ burst(r); return false; }
+      return true;
+    });
+    sparks=sparks.filter(function(p){
+      p.life+=dt; if(p.life>=p.ttl)return false;
+      p.vx*=1-1.6*dt; p.vy=p.vy*(1-1.6*dt)+h*0.32*dt; p.x+=p.vx*dt; p.y+=p.vy*dt;
+      g.globalAlpha=Math.max(0,1-p.life/p.ttl); streak(p.x,p.y,p.vx,p.vy,0.06,2.2,p.color);
+      return true;
+    });
+    g.globalAlpha=1;
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 function yrStoryTick(now){
   const st=yrStory; if(!st.open)return;
@@ -246,7 +309,7 @@ function yrStoryPlay(){
   let m=null, cur='USD', real=false;
   if(s)m=moneyYear(s.accounts,s.kinds,y,now);
   else if(finApi&&fin.data&&fin.data.accounts&&fin.data.accounts.length){ yrScreenOn(); real=true; cur=fin.data.accounts[0].currency; m=moneyYear(fin.data.accounts,fin.data.kinds||{},y,now); }
-  yrStoryOpen({y:y,soFar:new Date(now).getFullYear()===y,t:t,a:a,hr:hoursYear(hours,y),m:m,cur:cur,persona:yearPersona(t,a),money:real&&!!m});
+  yrStoryOpen({y:y,soFar:new Date(now).getFullYear()===y,t:t,a:a,hr:hoursYear(hours,y),sc:screenYear(s?s.screen:state.screen,y),m:m,cur:cur,persona:yearPersona(t,a),money:real&&!!m});
   return true;
 }
 if(finApi&&finApi.onFinanceLocked)finApi.onFinanceLocked(function(){ if(yrStory.open&&yrStory.money)yrStoryClose(); });

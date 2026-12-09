@@ -196,6 +196,24 @@ function drawReview(){
   if(s)yrDrawMoney(money,s.accounts,s.kinds,'USD');
   else yrMoneyGate(money);
 
+  // 7. screen time: where the hours on his devices went (screen-time.js)
+  const sc=screenYear(s?s.screen:state.screen,y);
+  if(sc.total){
+    const hrs=function(v){ return yrNum(v)+' h'; };
+    const c=yrCard('Screen time',yrNum(sc.total),'hours on your devices, on '+yrPlural(sc.days,'day')+': about '+sc.perDay+' a day.');
+    c.appendChild(yrMonthCols(sc.byMonth,hrs));
+    c.appendChild(yrBars(sc.byCat.map(function(r){ return {name:r.name,value:r.value,color:SCT_COLORS[r.key]}; }),hrs));
+    if(sc.top.length){
+      c.appendChild(el('div','mono fin-label','Most time'));
+      c.appendChild(yrBars(sc.top.map(function(r){ return {name:r.name,value:r.value,color:SCT_COLORS[r.cat]}; }),hrs));
+    }
+    c.appendChild(yrFacts([sc.bestDay&&['Longest day',yrDayText(sc.bestDay.day)+', '+hrs(sc.bestDay.hours)],
+      sc.busiestMonth>=0&&['Most in',YR_MONTH_NAMES[sc.busiestMonth]],
+      sc.phoneShare>0&&sc.phoneShare<1&&['On your phone',Math.round(sc.phoneShare*100)+'%'],
+      sc.peakHour>=0&&['Busiest hour',new Date(2000,0,1,sc.peakHour).toLocaleTimeString(undefined,{hour:'numeric'})]]));
+    p.appendChild(c);
+  }
+
   const end=el('section','yr-end');
   end.appendChild(el('b',null,soFar?'That’s '+y+' so far.':'That was '+y+'.'));
   end.appendChild(el('p','fin-note',soFar?'The full look back opens on January 1.':'See you at the end of '+(y+1)+'.'));

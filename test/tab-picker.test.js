@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { tabOrderMerge, tabOrderMove } = require('../renderer/js/tab-picker.js');
+const { tabOrderMerge, tabOrderMove, tabOrderPlace } = require('../renderer/js/tab-picker.js');
 
 const ALL = ['home', 'list', 'agent', 'calendar', 'ideas'];
 
@@ -28,4 +28,9 @@ test('the first tab cannot move earlier, nor the last later', () => {
   assert.deepStrictEqual(tabOrderMove(ALL, 'home', -1, ALL), ALL);
   assert.deepStrictEqual(tabOrderMove(ALL, 'ideas', 1, ALL), ALL);
   assert.deepStrictEqual(tabOrderMove(ALL, 'nope', 1, ALL), ALL);
+});
+
+test('a dragged order goes into the places the listed tabs had; a tab not listed stays put', () => {
+  assert.deepStrictEqual(tabOrderPlace(ALL, ['ideas', 'home', 'agent', 'list']), ['ideas', 'home', 'agent', 'calendar', 'list']);
+  assert.deepStrictEqual(tabOrderPlace(ALL, ALL), ALL);
 });
