@@ -314,7 +314,7 @@ const imSquash = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 function imSql(after) {
   return 'select m.ROWID as id, h.id as handle, m.text as text, hex(m.attributedBody) as body from message m ' +
     'join handle h on h.ROWID = m.handle_id where m.ROWID > ' + (Math.floor(Number(after)) || 0) +
-    ' and m.is_from_me = 0 and m.associated_message_type = 0 order by m.ROWID limit 100';
+    ' and m.is_from_me = 0 and m.associated_message_type = 0 and m.service = \'iMessage\' order by m.ROWID limit 100'; // a text message's sender is whatever it says: only iMessage counts as him
 }
 // rows → {last, messages, sent}: only from his address, without the answers this Mac just sent itself
 function imRead(rows, address, after, sent) {

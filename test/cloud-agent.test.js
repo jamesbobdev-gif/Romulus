@@ -208,3 +208,13 @@ test('Romulus cloud can’t buy: "ordered" in answer to his yes is corrected', (
   assert.strictEqual(c.cloudAgNotOrdered(task({ reply: 'yes' }), ask), ask);
   assert.strictEqual(c.cloudAgNotOrdered(task({ reply: 'yes' }), null), null);
 });
+
+test('every server function the app calls with its account name finds the account the same way', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const dir = path.join(__dirname, '..', 'supabase', 'migrations');
+  // from 20261122 on the app sends 'tk_acct_' + a hash, which only cloud_agent_account_of reads
+  for (const f of fs.readdirSync(dir).filter((x) => /cloud_agent/.test(x) && x > '20261122_cloud_agent_account_id.sql')) {
+    const sql = fs.readFileSync(path.join(dir, f), 'utf8').replace(/--[^\n]*/g, '');
+    assert.doesNotMatch(sql, /:= public\.sync_account_of\(/, f);
+  }
+});
