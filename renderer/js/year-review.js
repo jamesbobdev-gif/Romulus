@@ -3,7 +3,8 @@
    change, which for a done task is about when it was ticked), plus the ones he cleared away, kept in a small
    log (reviewLogCleared) so "clear" doesn't wipe them from the year; the log is joined across his devices
    (reviewLogMerge; year-review-view.js syncs it), so a task cleared on the phone counts on the computer. Agent: the answers in each Agent task's
-   conversation, by who wrote them. Hours: the Hours tab's entries. Money: the Finance tab's own income
+   conversation, by who wrote them. Hours: the Hours tab's entries. Screen time: the Screen time tab's record
+   (screenYear in screen-time.js). Money: the Finance tab's own income
    statement (finance-statements.js) over the year's months, so transfers, card payments and brokerage moves
    don't count and refunds come off spending, exactly as on the tab; net worth at each end of the year is
    worked back from today's balances. Months before the oldest transaction kept have no money data.
@@ -14,6 +15,7 @@
 
 const YR_STMT=typeof module!=='undefined'&&module.exports?require('./finance-statements'):{incomeStatement:incomeStatement,stmtBalanceAt:stmtBalanceAt,stmtIsInvest:stmtIsInvest};
 const YR_COSTKEY=typeof module!=='undefined'&&module.exports?require('./finance-costs').costKey:costKey;
+const YR_SCREEN=typeof module!=='undefined'&&module.exports?require('./screen-time'):{sctSample:sctSample}; // the Screen time tab's made-up year
 const YR_DAY=86400000;
 const YR_MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const YR_LISTS=['personal','work','school','agent'];
@@ -212,7 +214,7 @@ function moneyYear(accounts,kinds,year,now){
     places:places,bills:bills,purchases:purchases,biggest:biggest,worth:worth};
 }
 
-/* a whole made-up year (for `year`, up to `now` when it's this year): tasks, cleared log, hours, bank accounts.
+/* a whole made-up year (for `year`, up to `now` when it's this year): tasks, cleared log, hours, bank accounts, screen time.
    Same seed, same year: always the same numbers. Nothing here is his. */
 function reviewSample(year,now){
   let seed=year*7919;
@@ -275,7 +277,7 @@ function reviewSample(year,now){
     {id:'sc',name:'Everyday Checking',org:'Sample Bank',currency:'USD',balance:4820.15,transactions:chk},
     {id:'sv',name:'Rewards Visa',org:'Sample Bank',currency:'USD',balance:-612.4,transactions:card},
     {id:'sb',name:'Individual Brokerage',org:'Sample Invest',currency:'USD',balance:15340,holdings:[{symbol:'VTI'}],transactions:brk}];
-  return {tasks:tasks,log:log,hours:entries,accounts:accounts,kinds:{}};
+  return {tasks:tasks,log:log,hours:entries,accounts:accounts,kinds:{},screen:YR_SCREEN.sctSample(year,now)};
 }
 
 if(typeof module!=='undefined'&&module.exports){ module.exports={reviewYearFor:reviewYearFor,tasksYear:tasksYear,yearPersona:yearPersona,agentYear:agentYear,hoursYear:hoursYear,moneyYear:moneyYear,reviewLogAdd:reviewLogAdd,reviewLogEntry:reviewLogEntry,reviewLogMerge:reviewLogMerge,reviewSample:reviewSample}; }

@@ -29,9 +29,9 @@ test('no side row is left without a marker: the list here covers every row the a
   const list = (s) => s.split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean);
   for (const sfx of list(rows[1])) assert.ok(h.HOSTED_SIDE_ROWS.personal.includes(sfx), 'personal ' + sfx);
   for (const sfx of list(rows[2])) assert.ok(h.HOSTED_SIDE_ROWS.agent.includes(sfx), 'agent ' + sfx);
-  // every row the database takes; ':health' is always sealed (health.js), so it needs none
+  // every row the database takes; ':health' and ':screen' are always sealed (health.js, screen-time-view.js), so they need none
   const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'setup.sql'), 'utf8');
-  for (const name of sql.match(/\(:\(([a-z|-]+)\)\)\?\$/)[1].split('|')) if (name !== 'health') assert.ok(marked.includes(':' + name), 'the database takes :' + name);
+  for (const name of sql.match(/\(:\(([a-z|-]+)\)\)\?\$/)[1].split('|')) if (name !== 'health' && name !== 'screen') assert.ok(marked.includes(':' + name), 'the database takes :' + name);
 });
 
 test('the markers for newer rows are topped up once, tried again a day later if some did not take', () => {

@@ -7,7 +7,7 @@
 
 const TABS_OFF_KEY='tabsOff';
 const TAB_PICK=[['tabHome','home','Home'],['tabList','list','To do'],['tabAgent','agent','Agent'],['tabSchool','school','School'],['tabWork','work','Work'],
-  ['tabCal','calendar','Calendar'],['tabIdeas','ideas','Notes'],['tabHours','hours','Hours'],['tabKitchen','kitchen','Kitchen'],['tabFinance','finance','Finance'],['tabHealth','health','Health'],['tabFamily','family','Group']];
+  ['tabCal','calendar','Calendar'],['tabIdeas','ideas','Notes'],['tabHours','hours','Hours'],['tabKitchen','kitchen','Kitchen'],['tabFinance','finance','Finance'],['tabHealth','health','Health'],['tabScreen','screen','Screen time'],['tabFamily','family','Group']];
 // what a new install shows; everything else, Finance and Group included, waits in Settings > Tabs
 const TABS_START_ON=['home','list','agent','ideas'];
 const TABS_TOUCHED_KEY='tabsTouched'; // tabs the person switched by hand: the app never switches those back on for them

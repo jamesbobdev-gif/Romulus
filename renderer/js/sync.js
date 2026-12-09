@@ -618,6 +618,10 @@ async function syncOnce(){
       // making the row was refused: a database without the :health key yet
       // (supabase/migrations/20261116_sync_health_key.sql). The lists sync as before; try again in an hour
       onRefused:function(row){ if(row.updatedAt)return false; healthRun.noRowUntil=Date.now()+3600000; return true; }},
+    // the Screen time tab's record (screen-time-view.js): sealed like the health totals; a database without the
+    // ':screen' key yet (supabase/migrations/20261209_sync_screen_key.sql) is asked again in an hour
+    {what:'screen time',p:typeof screenProfile==='function'?screenProfile():null,merge:mergeScreen,doc:screenDoc,has:function(){ return screenHas(); },
+      onRefused:function(row){ if(row.updatedAt)return false; sctRun.noRowUntil=Date.now()+3600000; return true; }},
   ];
   for(const s of sides){
     if(!s.p)continue;
@@ -710,6 +714,7 @@ function liveTargets(){
   if(typeof ideasProfile==='function')add(ideasProfile());
   if(typeof hoursProfile==='function')add(hoursProfile());
   if(typeof healthProfile==='function')add(healthProfile());
+  if(typeof screenProfile==='function')add(screenProfile());
   if(typeof kitchenProfile==='function')add(kitchenProfile());
   if(typeof familyProfile==='function')add(familyProfile());
   if(typeof window.sharedProfile==='function')add(window.sharedProfile()); // the Home conversation: a question asked on the phone reaches a computer now

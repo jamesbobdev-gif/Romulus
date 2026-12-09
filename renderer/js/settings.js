@@ -673,6 +673,8 @@ function syncRotateMoves(c,newKey){ // every row that follows the personal key: 
     // can't go on reading it
     if(ws==='personal'&&typeof healthProfileOf==='function'&&typeof syncCryptoOk==='function'&&syncCryptoOk()){
       out.push({ws:ws,sfx:':health',oldBase:prof.syncKey,newBase:nk,from:healthProfileOf(prof,true),to:healthProfileOf({url:prof.url,key:prof.key,syncKey:nk},true)});
+      // the Screen time record sits sealed the same way (screen-time-view.js)
+      out.push({ws:ws,sfx:':screen',oldBase:prof.syncKey,newBase:nk,from:{url:prof.url,key:prof.key,syncKey:prof.syncKey+':screen',v2:true},to:{url:prof.url,key:prof.key,syncKey:nk+':screen',v2:true}});
     }
   });
   return out;

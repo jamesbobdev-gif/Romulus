@@ -9,10 +9,11 @@ function switchTab(tab){
   closeDayPop();
   if(tab!==state.activeTab)state.selectedId=null;
   if(tab==='hours'&&state.activeTab!=='hours'&&typeof hoursEnter==='function')hoursEnter(); // the Hours tab opens on today
+  if(tab==='screen'&&state.activeTab!=='screen'&&typeof screenEnter==='function')screenEnter(); // so does Screen time, with what was just recorded
   state.activeTab=tab;
   if(tab!=='ideas')ideaLeave();
   if(tab!=='finance')financeLeave();
-  [['tabHome','home'],['tabList','list'],['tabAgent','agent'],['tabSchool','school'],['tabWork','work'],['tabCal','calendar'],['tabIdeas','ideas'],['tabHours','hours'],['tabKitchen','kitchen'],['tabFinance','finance'],['tabHealth','health'],['tabFamily','family'],['tabApps','apps']].forEach(function(p){
+  [['tabHome','home'],['tabList','list'],['tabAgent','agent'],['tabSchool','school'],['tabWork','work'],['tabCal','calendar'],['tabIdeas','ideas'],['tabHours','hours'],['tabKitchen','kitchen'],['tabFinance','finance'],['tabHealth','health'],['tabScreen','screen'],['tabFamily','family'],['tabApps','apps']].forEach(function(p){
     $(p[0]).classList.toggle('active',tab===p[1]);
     $(p[0]).setAttribute('aria-selected',String(tab===p[1]));
   });
@@ -29,10 +30,11 @@ function switchTab(tab){
   $('kitchenView').hidden=tab!=='kitchen';
   $('financeView').hidden=tab!=='finance';
   $('healthView').hidden=tab!=='health';
+  $('screenView').hidden=tab!=='screen';
   $('kitchenView').hidden=tab!=='kitchen';
   $('familyView').hidden=tab!=='family';
   $('appsPanel').hidden=tab!=='apps'; // apps.js
   document.querySelector('.composer').hidden=tab==='home'||tab==='calendar'||isViewTab(tab); // the calendar makes events and tasks itself
   document.body.classList.toggle('ideas-mode',tab==='ideas');
-  if(tab==='calendar') renderCal(); else if(tab==='ideas') renderIdeas(); else if(tab==='hours') renderHours(); else if(tab==='finance') renderFinance(); else if(tab==='health') renderHealth(); else if(tab==='kitchen') renderKitchen(); else if(tab==='family') renderFamily(); else if(tab==='apps'){ if(window.appsEnter)window.appsEnter(); } else render();
+  if(tab==='calendar') renderCal(); else if(tab==='ideas') renderIdeas(); else if(tab==='hours') renderHours(); else if(tab==='finance') renderFinance(); else if(tab==='health') renderHealth(); else if(tab==='screen') renderScreen(); else if(tab==='kitchen') renderKitchen(); else if(tab==='family') renderFamily(); else if(tab==='apps'){ if(window.appsEnter)window.appsEnter(); } else render();
 }
