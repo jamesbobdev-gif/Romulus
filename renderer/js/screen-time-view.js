@@ -193,8 +193,8 @@ function renderScreen(){
     if(st&&!st.can)set.appendChild(el('p','sct-note','Recording works on Windows and on a Mac. This computer still shows what your other devices recorded.'));
     else {
       set.appendChild(sctSwitch('Record on this computer','Four times a minute, while you are at it, Romulus notes the name of the program and window in front and files it under a kind. The window’s name itself is not kept.',sctOn(),function(v){ sctKeep(SCT_ON_KEY,v); sctApply(); }));
-      if(sctOn()&&st&&st.titles)set.appendChild(sctSwitch('Let my own model look at the screen when the name isn’t enough',
-        st.model?'Only your own model is asked, never a cloud AI. It gets a small picture, answers with one word, and the picture is dropped. Never while a password manager, a bank, a sign-in page, a private window or Finance is in front.':'Needs your own model (Settings, Your own model). Until then, a window Romulus has no rule for counts as Browsing or Other.',
+      if(sctOn()&&st&&st.titles)set.appendChild(sctSwitch('Let my own model look at the window when its name isn’t enough',
+        st.model?'Only your own model is asked, never a cloud AI. It gets a small picture of that one window, answers with one word, and the picture is dropped. Never while a password manager, a bank, a sign-in page, a private window or Finance is in front.':'Needs your own model (Settings, Your own model). Until then, a window Romulus has no rule for counts as Browsing or Other.',
         sctShots()&&st.model,function(v){ sctKeep(SCT_SHOTS_KEY,v); sctApply(); }));
       if(sctOn()){
         const line=el('p','sct-state'+(st&&st.paused?' paused':''));

@@ -103,7 +103,7 @@ function sctAskWords(w,withPicture){
   return 'Someone is using their computer. Say what they are doing right now as ONE of these words: '+
     SCT_CATS.map(function(c){ return c[0]+' ('+c[1].toLowerCase()+')'; }).join(', ')+'.\n'+
     'Program: '+sctClip(w.name||w.app,80)+'\nWindow title: '+sctClip(w.title,200)+'\n'+
-    (withPicture?'The picture is their screen. ':'')+
+    (withPicture?'The picture is that window. ':'')+
     'Answer with the one word, a comma, then the short name of the site or program (two or three words at most). '+
     'Nothing else. If you cannot tell, answer: unsure';
 }

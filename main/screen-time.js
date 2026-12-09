@@ -4,7 +4,7 @@
    ('screen:take') and keeps them with the rest of his data; nothing is written to disk here, and a window's title
    never leaves this file except to his own model.
    When the name alone doesn't say what he is doing (a web page nobody has a rule for), his own model is asked
-   about the title (never a cloud AI), and only if he switched that on, about a small picture of the screen, which
+   about the title (never a cloud AI), and only if he switched that on, about a small picture of that one window, which
    is held in memory for the one question and dropped. Password managers, banks, sign-in pages, private browser
    windows and the Finance tab are never asked about and never pictured.
    Off until he turns it on in the tab; the tray menu can pause it. Windows reads the window through one
@@ -35,24 +35,25 @@ public static class RomulusFront {
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
-  public static string Title(out uint pid) {
-    pid = 0;
+  public static string Title(out uint pid, out long hwnd) {
+    pid = 0; hwnd = 0;
     IntPtr h = GetForegroundWindow();
     if (h == IntPtr.Zero) return "";
+    hwnd = h.ToInt64();
     GetWindowThreadProcessId(h, out pid);
     var sb = new StringBuilder(512);
     GetWindowText(h, sb, 512);
     return sb.ToString();
   }
 }`;
-// one line in ("q"), one line out: the program's file name, how it names itself, the window's title, as base64 of UTF-8 JSON
+// one line in ("q"), one line out: the program's file name, how it names itself, the window's title and its handle, as base64 of UTF-8 JSON
 const PS = 'Add-Type -TypeDefinition @\'\n' + CS + '\n\'@\n' +
   '[Console]::Out.WriteLine("ready"); [Console]::Out.Flush()\n' +
   'while ($null -ne ($line = [Console]::In.ReadLine())) {\n' +
-  '  $o = @{ app = ""; name = ""; title = "" }\n' +
+  '  $o = @{ app = ""; name = ""; title = ""; hwnd = "" }\n' +
   '  try {\n' +
-  '    $procId = [uint32]0\n' +
-  '    $o.title = [RomulusFront]::Title([ref]$procId)\n' +
+  '    $procId = [uint32]0; $hw = [int64]0\n' +
+  '    $o.title = [RomulusFront]::Title([ref]$procId, [ref]$hw); $o.hwnd = [string]$hw\n' +
   '    if ($procId -gt 0) {\n' +
   '      $p = Get-Process -Id $procId -ErrorAction Stop\n' +
   '      $o.app = $p.ProcessName\n' +
@@ -112,13 +113,15 @@ function front() {
 
 /* ── asking his own model about a window the rules don't know ── */
 function financeShowing() { try { return require('./window').financeShowing(); } catch (e) { return false; } }
-async function picture() {
+// a picture of one window only (hwnd: its handle, as front() gave it), never the whole screen: what is open beside
+// it stays out. Windows names a window's capture source by its handle ('window:<handle>:0'); no match, no picture
+async function picture(hwnd) {
   try {
-    const { desktopCapturer, screen } = require('electron');
-    const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-    const w = Math.round(d.size.width * d.scaleFactor), h = Math.round(d.size.height * d.scaleFactor), k = Math.min(1, SHOT_W / w);
-    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: Math.round(w * k), height: Math.round(h * k) } });
-    const src = sources.find((s) => String(s.display_id) === String(d.id)) || sources[0];
+    hwnd = String(hwnd || '');
+    if (!/^[1-9][0-9]*$/.test(hwnd)) return null;
+    const { desktopCapturer } = require('electron');
+    const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: SHOT_W, height: SHOT_W } });
+    const src = sources.find((s) => String(s.id).split(':')[1] === hwnd);
     if (!src || src.thumbnail.isEmpty()) return null;
     return { mime: 'image/jpeg', b64: src.thumbnail.toJPEG(60).toString('base64') };
   } catch (e) { return null; }
@@ -143,7 +146,7 @@ async function ask(w, key) {
       // a picture only of the window that was asked about: if something else came to the front meanwhile, none is taken
       const again = await front(), c = again && core.sctClassify(again);
       if (c && !c.private && core.sctAskKey(again) === key) {
-        const image = await picture();
+        const image = await picture(again.hwnd);
         if (image) r = await askOnce(w, image); // the picture is this one variable: it goes out of reach as this returns
       }
     }
