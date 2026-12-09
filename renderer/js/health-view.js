@@ -1,8 +1,46 @@
 /* The Health tab itself (moved out of health.js, which keeps the goals, the phone's reads, sync and the Food plan's
-   pure parts): today's numbers, the last 7 days, goals, training, workouts, trends and the Food plan form.
+   pure parts): an Ask box (a question about his numbers, answered by Home's quick answer), today's numbers, the
+   week in plain words, goals, training, where the numbers come from, the last 7 days, workouts, trends and the
+   Food plan form.
    One of the page scripts in renderer/js: they share one global scope and load in the order index.html lists
    them; this one comes right after health.js. */
 'use strict';
+
+/* ── the Ask box at the top of the tab (pure, for tests) ── */
+// his question as Home is handed it. Home answers at once, from the health numbers and on his own model, only a
+// question with a health word and a "my" or an "I" in it (home.js homeQuick, home-sources.js); one asked here that
+// has neither gets "(my health)" before its last mark, so it is not mistaken for a plain question or a to-do.
+// topicsOf: home-sources.js homeSrcTopics
+function healthAskWords(q,topicsOf){
+  const s=String(q||'').replace(/\s+/g,' ').trim(); if(!s)return '';
+  const health=typeof topicsOf==='function'&&topicsOf(s).indexOf('health')>=0;
+  if(health&&/\b(?:my|i|i'm|im|me)\b/i.test(s))return s;
+  return s.replace(/\s*([?.!]*)$/,function(m,p){ return ' (my health)'+(p||'?'); });
+}
+// the questions offered under the box: the ones his numbers can answer, the Food plan's when he has one
+function healthAskIdeas(days,today,plan){
+  const has=function(f){ return Object.keys(days||{}).some(function(d){ return d<=today&&days[d][f]!=null; }); };
+  const out=[];
+  if(has('sleepMin'))out.push('How did I sleep this week?');
+  if(has('steps'))out.push('How many steps did I average this week?');
+  if(has('workouts')||has('exerciseMin'))out.push('Am I working out more than last week?');
+  if(has('restHr'))out.push('How is my resting heart rate trending?');
+  if(has('weightKg'))out.push('How has my weight changed this month?');
+  if(plan&&plan.protein)out.push('Am I getting enough protein for my plan?');
+  if(!out.length)out.push('How did I sleep this week?','How active was I this week?');
+  return out.slice(0,4);
+}
+// the apps and devices behind the last n days' numbers and workouts, the busiest first: ['Garmin Connect', 'Oura']
+function healthSources(days,today,n){
+  const count={}, add=function(name){ const s=String(name||'').trim(); if(s)count[s]=(count[s]||0)+1; };
+  for(let i=0;i<(n||14);i++){
+    const d=days&&days[healthYmdAdd(today,-i)]; if(!d)continue;
+    healthFromAll(d).forEach(add);
+    (d.workouts||[]).forEach(function(w){ add(w.from); });
+  }
+  return Object.keys(count).sort(function(a,b){ return count[b]-count[a]||a.localeCompare(b); });
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={healthAskWords:healthAskWords,healthAskIdeas:healthAskIdeas,healthSources:healthSources};
 
 /* the Health tab: today's numbers and the goals (from the phone's totals, synced to a computer), and the Food plan */
 let healthUi=null, healthSetPlan=null; // healthSetPlan: an Agent answer's `macros` → the Food plan (agent-results.js)
@@ -168,7 +206,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
     const goals=state.tasks.filter(function(t){
       return taskWs(t)!=='agent'&&(!t.due||t.due===tk)&&(!t.done||(t.doneAt&&healthYmd(new Date(t.doneAt))===tk))&&healthGoal(t.title);
     });
-    if(!goals.length)return wrap;
+    if(!goals.length)return null;
     wrap.appendChild(el('h3','settings-subhead','Goals'));
     const ul=el('div','health-goals'), day=state.health.days[tk]||{};
     goals.forEach(function(t){
@@ -358,6 +396,109 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
     if(st.length>=2)row('Steps, 30 days',st,function(v){ return v.toLocaleString('en-US'); });
     return wrap;
   };
+  /* Ask about your health: his question goes to Home's quick answer (home.js homeSend), which reads the health
+     numbers and, unless he chose otherwise in Settings, answers on his own model only. The last few questions and
+     answers are kept on this device and shown here; the same ones are in the Home conversation. */
+  const ASK_KEY='health.ask.v1';
+  let asks=[], askMsg=''; try{ asks=JSON.parse(localStorage.getItem(ASK_KEY)||'[]'); if(!Array.isArray(asks))asks=[]; }catch(e){ asks=[]; }
+  asks.forEach(function(a){ if(a&&a.wait){ delete a.wait; a.home=true; } }); // one still waiting when the app closed: its answer is on Home
+  const askKeep=function(){ asks=asks.slice(-6); try{ localStorage.setItem(ASK_KEY,JSON.stringify(asks)); }catch(e){} };
+  const goHome=function(){ if(typeof switchTab==='function')switchTab('home'); };
+  const askSend=async function(q){
+    q=String(q||'').trim();
+    if(!q||typeof homeSend!=='function'||!$('homeInput'))return;
+    if(typeof homeBusy!=='undefined'&&homeBusy){ askMsg='Romulus is still on the last one. Try again in a moment.'; draw(); return; }
+    askMsg='';
+    const item={q:q,at:Date.now(),wait:true}; asks.push(item); askKeep(); draw();
+    const inp=$('homeInput'), draft=inp.value, words=healthAskWords(q,typeof homeSrcTopics==='function'?homeSrcTopics:null);
+    inp.value=words;
+    let e=null; try{ e=await homeSend(); }catch(x){ e=null; }
+    if(inp.value===words||!inp.value)inp.value=draft; // what he had typed on Home stays there
+    delete item.wait;
+    if(e&&e.quick&&e.text){ item.text=e.text; if(e.failed)item.failed=true; }
+    else item.home=true; // given to the Agent, or Home asked him how to take it
+    askKeep();
+    if(state.activeTab==='health')draw();
+  };
+  const askPrivacy=function(){
+    const mode=typeof window.homeSrcModeNow==='function'?window.homeSrcModeNow():'split';
+    return mode==='cloud'?'Answered from your numbers by the quickest AI you have set up. Change that in Settings, Home answers.'
+      :'Answered from your numbers by your own model. Your health numbers are not sent to a cloud AI.';
+  };
+  const drawAsk=function(){
+    const card=el('section','health-ask');
+    card.appendChild(el('h2','health-ask-h','Ask about your health'));
+    card.appendChild(el('p','settings-hint health-ask-p',askPrivacy()));
+    const shown=asks.slice(-2);
+    if(shown.length){
+      const log=el('div','health-ask-log');
+      shown.forEach(function(a){
+        log.appendChild(el('div','health-ask-q',a.q));
+        const ans=el('div','health-ask-a'+(a.failed?' failed':''));
+        if(a.wait)ans.appendChild(el('span','health-ask-wait','Looking at your numbers…'));
+        else if(a.text)ans.appendChild(typeof richText==='function'?richText(a.text):document.createTextNode(a.text));
+        else{
+          ans.appendChild(el('span','settings-hint','Sent to Home.'));
+          const b=el('button','ghost mono health-ask-open','Open Home'); b.type='button';
+          b.addEventListener('click',goHome); ans.appendChild(b);
+        }
+        log.appendChild(ans);
+      });
+      card.appendChild(log);
+    }
+    const form=el('form','health-ask-form');
+    const inp=document.createElement('input'); inp.type='text'; inp.className='health-ask-in'; inp.enterKeyHint='send';
+    inp.placeholder='How did I sleep this week?'; inp.setAttribute('aria-label','Ask about your health');
+    const btn=el('button','btn-accent','Ask'); btn.type='submit';
+    form.appendChild(inp); form.appendChild(btn);
+    form.addEventListener('submit',function(ev){ ev.preventDefault(); const q=inp.value; inp.value=''; askSend(q); });
+    card.appendChild(form);
+    if(askMsg)card.appendChild(el('p','settings-hint',askMsg));
+    const chips=el('div','health-chips');
+    healthAskIdeas(state.health.days,today(),plan).forEach(function(q){
+      const c=el('button','health-chip',q); c.type='button';
+      c.addEventListener('click',function(){ askSend(q); });
+      chips.appendChild(c);
+    });
+    card.appendChild(chips);
+    if(asks.length>2||asks.some(function(a){ return a.home; })){
+      const more=el('button','ghost mono health-ask-all','See the whole conversation on Home'); more.type='button';
+      more.addEventListener('click',goHome); card.appendChild(more);
+    }
+    return card;
+  };
+  // the last 7 days in a few plain sentences (healthWeekSay, arithmetic, no AI)
+  const drawWeekSay=function(){
+    const lines=healthWeekSay(state.health.days,today());
+    if(!lines.length)return null;
+    const wrap=el('div','health-goals-sec');
+    wrap.appendChild(el('h3','settings-subhead','Your week'));
+    const ul=el('ul','health-says');
+    lines.slice(0,5).forEach(function(s){ ul.appendChild(el('li','health-say',s)); });
+    wrap.appendChild(ul);
+    return wrap;
+  };
+  // where the numbers come from: the phone's health store, and the apps and devices that wrote to it
+  const drawSources=function(){
+    const wrap=el('div','health-goals-sec');
+    wrap.appendChild(el('h3','settings-subhead','Connected'));
+    const cap=healthCap(), days=state.health.days, tk=today();
+    const last=Object.keys(days).reduce(function(m,d){ return Math.max(m,days[d].at||0); },0);
+    const row=el('div','health-src');
+    row.appendChild(el('span','health-src-n',cap?healthStoreName():'Your phone'));
+    const state1=cap?(healthOn()?'Connected':'Not connected'):(last?'Synced':'Nothing synced yet');
+    row.appendChild(el('span','mono health-src-s'+(cap&&!healthOn()||!cap&&!last?'':' on'),state1));
+    wrap.appendChild(row);
+    if(last)wrap.appendChild(el('p','settings-hint health-src-when','Last read '+new Date(last).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'.'));
+    else if(!cap)wrap.appendChild(el('p','settings-hint health-src-when','Turn on Health in Romulus on your phone (Settings, Health). Its numbers show here once it syncs.'));
+    const apps=healthSources(days,tk,14);
+    if(apps.length){
+      const box=el('div','health-src-apps');
+      apps.slice(0,8).forEach(function(a){ box.appendChild(el('span','health-src-app',a)); });
+      wrap.appendChild(box);
+    }
+    return wrap;
+  };
   // three pages, a row of names over them like Finance's: Today (the numbers and what he's aiming at), Activity
   // (the week, workouts and trends) and the Food plan. The one he was on is kept on this device.
   const PAGES=[['today','Today'],['activity','Activity'],['food','Food plan']];
@@ -373,7 +514,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
     });
     view.appendChild(nav);
     const add=function(n){ if(n)view.appendChild(n); };
-    if(on==='today'){ add(drawNumbers()); add(drawGoals()); add(drawTraining()); }
+    if(on==='today'){ add(drawAsk()); add(drawNumbers()); add(drawWeekSay()); add(drawGoals()); add(drawTraining()); add(drawSources()); }
     else if(on==='activity'){
       const week=drawWeek(), workouts=drawWorkouts(), trends=drawTrends();
       add(week); add(workouts); add(trends);

@@ -1728,6 +1728,36 @@ body.yrs-open{overflow:hidden}
 .health-spark-svg{width:100%;height:44px;display:block}
 .health-spark-svg polyline{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
 .health-spark-r{font-family:var(--mono);font-size:11px;color:var(--muted)}
+/* Ask about your health (health-view.js drawAsk): a question box over the numbers, answers from Home's quick answer */
+.health-ask{background:var(--surface);border:1px solid var(--hairline);border-radius:20px;padding:18px 18px 14px;margin:4px 0 16px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px -16px rgba(39,66,200,.25)}
+.health-ask-h{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:-.02em;margin:0}
+.health-ask-p{margin:4px 0 12px}
+.health-ask-log{display:flex;flex-direction:column;gap:8px;margin:0 0 12px;max-height:340px;overflow-y:auto}
+.health-ask-q{align-self:flex-end;max-width:85%;background:var(--chip);border-radius:16px 16px 4px 16px;padding:8px 12px;font-size:14px;overflow-wrap:anywhere}
+.health-ask-a{align-self:flex-start;max-width:100%;font-size:14px;line-height:1.5;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.health-ask-a>*{margin:0}
+.health-ask-a.failed{color:var(--muted)}
+.health-ask-wait{color:var(--muted);font-size:13px}
+.health-ask-form{display:flex;gap:8px;align-items:center;background:var(--bg);border:1px solid var(--hairline);border-radius:999px;padding:4px 4px 4px 14px}
+.health-ask-form:focus-within{border-color:var(--accent)}
+.health-ask-in{flex:1;min-width:0;font:inherit;font-size:15px;color:var(--ink);background:transparent;border:0;outline:0;padding:6px 0}
+.health-ask-form .btn-accent{border-radius:999px;margin:0}
+.health-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.health-chip{font:inherit;font-size:12.5px;color:var(--ink);background:transparent;border:1px solid var(--hairline);border-radius:999px;padding:6px 11px;cursor:pointer;text-align:left}
+.health-chip:hover{border-color:var(--accent);color:var(--accent)}
+.health-ask-all{display:block;margin:10px 0 0}
+/* the week in words, and where the numbers come from */
+.health-says{list-style:none;margin:0;padding:0 0 6px}
+.health-say{position:relative;padding:7px 0 7px 16px;font-size:13.5px;line-height:1.4;border-top:1px solid var(--hairline)}
+.health-say:first-child{border-top:0}
+.health-say::before{content:'';position:absolute;left:2px;top:14px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.health-src{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:4px 0}
+.health-src-n{font-size:14px;font-weight:600}
+.health-src-s{font-size:11px;color:var(--muted)}
+.health-src-s.on{color:var(--accent)}
+.health-src-when{margin:2px 0 8px}
+.health-src-apps{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.health-src-app{font-size:12px;background:var(--chip);border-radius:999px;padding:4px 10px}
 /* ── Settings: Get set up (renderer/js/setup-list.js) and Local model → Set it up for me ── */
 .setup-list{margin:0 0 16px;padding:12px 14px;border:1px solid var(--hairline);border-radius:10px;background:var(--surface)}
 .setup-list[hidden]{display:none}
