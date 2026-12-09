@@ -31,7 +31,12 @@ function tabOrderMove(order,name,dir,showing){
   const out=order.slice(); out.splice(at,1); out.splice(to,0,name);
   return out;
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { tabOrderMerge, tabOrderMove };
+// the tabs Settings lists, dragged into a new order: each lands in a place one of them had; a tab not listed keeps its own
+function tabOrderPlace(order,shown){
+  let i=0;
+  return order.map(function(t){ return shown.indexOf(t)===-1?t:shown[i++]; });
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { tabOrderMerge, tabOrderMove, tabOrderPlace };
 
 function tabsOrderLoad(){
   let saved=[]; try{ saved=JSON.parse(localStorage.getItem(TABS_ORDER_KEY)||'[]'); }catch(e){}
@@ -87,36 +92,20 @@ function applyTabsOff(atStart){
   }
 }
 
-// one list in tab-bar order: each tab a switch (off leaves the tab bar) and two arrows to move it up or down
+// one row of chips in tab-bar order: a tap shows or hides a tab, a drag (or the arrow keys) moves it
 function drawTabPicker(){
   const box=$('tabPicker'); if(!box)return;
   box.textContent='';
   const off=tabsOffLoad();
   const rows=tabPickOrdered().filter(tabAvailable);
-  const names=rows.map(function(p){ return p[1]; });
   const onCount=rows.filter(function(p){ return off.indexOf(p[1])===-1; }).length;
-  const hint=el('p','tab-pick-hint'); hint.textContent='Switch off the tabs you do not use. The arrows move a tab up or down.'; box.appendChild(hint);
+  const coarse=!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches);
+  const hint=el('p','tab-pick-hint');
+  hint.textContent=coarse?'Tap a tab to show or hide it. Hold one and drag to move it.':'Click a tab to show or hide it. Drag one to move it.';
+  box.appendChild(hint);
   const list=el('div','tab-pick-list'); box.appendChild(list);
-  rows.forEach(function(p,i){
-    const row=el('div','tab-pick-item'+(off.indexOf(p[1])===-1?'':' is-off'));
-    row.appendChild(tabPickSwitch(p,off,onCount));
-    const label=($(p[0]).textContent||'').trim()||p[2];
-    [[-1,'↑','up'],[1,'↓','down']].forEach(function(a){
-      const b=el('button','tab-order-btn'); b.type='button'; b.textContent=a[1];
-      b.setAttribute('aria-label','Move '+label+' '+a[2]); b.title=b.getAttribute('aria-label');
-      b.dataset.move=p[1]+':'+a[0];
-      b.disabled=a[0]<0?i===0:i===rows.length-1;
-      b.addEventListener('click',function(){
-        tabsOrderStore(tabOrderMove(tabsOrderLoad(),p[1],a[0],names));
-        applyTabsOrder(); drawTabPicker();
-        // the picker was redrawn: keep the keyboard on the same arrow, or its twin when this one hit the end
-        const again=$('tabPicker').querySelector('[data-move="'+b.dataset.move+'"]:not(:disabled)')||$('tabPicker').querySelector('[data-move="'+p[1]+':'+(-a[0])+'"]');
-        if(again)again.focus();
-      });
-      row.appendChild(b);
-    });
-    list.appendChild(row);
-  });
+  rows.forEach(function(p){ list.appendChild(tabPickChip(p,off,onCount)); });
+  tabPickDrag(list);
   let custom=false; try{ custom=localStorage.getItem(TABS_ORDER_KEY)!==null; }catch(e){}
   if(custom){
     const reset=el('button','tab-order-reset'); reset.type='button'; reset.textContent='Back to the usual order';
@@ -134,22 +123,88 @@ function drawTabPicker(){
     box.appendChild(lab);
   }
 }
-function tabPickSwitch(p,off,onCount){
-    const lab=el('label','switch');
-    const inp=document.createElement('input'); inp.type='checkbox'; inp.checked=off.indexOf(p[1])===-1;
-    // the last tab showing can't be switched off
-    if(inp.checked&&onCount<=1){ inp.disabled=true; lab.title='At least one tab has to stay'; }
-    inp.addEventListener('change',function(){
-      let list=tabsOffLoad().filter(function(t){ return t!==p[1]; });
-      if(!inp.checked)list.push(p[1]);
-      tabsOffStore(list); tabsTouch(p[1]);
-      applyTabsOff(); drawTabPicker();
-    });
-    const track=el('span','track'); track.setAttribute('aria-hidden','true');
-    // the tab bar's own label, so a renamed tab reads the same here
-    const name=document.createElement('span'); name.textContent=($(p[0]).textContent||'').trim()||p[2];
-    lab.appendChild(inp); lab.appendChild(track); lab.appendChild(name);
-    return lab;
+function tabPickNames(list){ return Array.prototype.map.call(list.querySelectorAll('.tab-pick-chip'),function(c){ return c.dataset.tab; }); }
+// the picker was redrawn: keep the keyboard on the same chip
+function tabPickFocus(name){ const c=$('tabPicker').querySelector('.tab-pick-chip[data-tab="'+name+'"]'); if(c)c.focus(); }
+function tabPickChip(p,off,onCount){
+  const on=off.indexOf(p[1])===-1;
+  const b=el('button','tab-pick-chip'+(on?'':' is-off')); b.type='button';
+  b.textContent=($(p[0]).textContent||'').trim()||p[2]; // the tab bar's own label, so a renamed tab reads the same here
+  b.dataset.tab=p[1]; b.setAttribute('aria-pressed',on?'true':'false');
+  const last=on&&onCount<=1; // the last tab showing can't be switched off
+  if(last){ b.setAttribute('aria-disabled','true'); b.title='At least one tab has to stay'; }
+  b.addEventListener('click',function(){
+    if(last)return;
+    const list=tabsOffLoad().filter(function(t){ return t!==p[1]; });
+    if(on)list.push(p[1]);
+    tabsOffStore(list); tabsTouch(p[1]);
+    applyTabsOff(); drawTabPicker(); tabPickFocus(p[1]);
+  });
+  b.addEventListener('keydown',function(e){
+    const dir=(e.key==='ArrowLeft'||e.key==='ArrowUp')?-1:(e.key==='ArrowRight'||e.key==='ArrowDown')?1:0;
+    if(!dir)return;
+    e.preventDefault();
+    tabsOrderStore(tabOrderMove(tabsOrderLoad(),p[1],dir,tabPickNames(b.parentNode)));
+    applyTabsOrder(); drawTabPicker(); tabPickFocus(p[1]);
+  });
+  return b;
+}
+// drag a chip among the others: a mouse straight away, a finger after a short hold (a plain swipe still scrolls the page)
+function tabPickDrag(list){
+  let d=null, swallowUntil=0;
+  const chipAt=function(x,y){
+    const t=document.elementFromPoint(x,y), c=t&&t.closest&&t.closest('.tab-pick-chip');
+    return c&&c.parentNode===list?c:null;
+  };
+  const start=function(){
+    if(!d||d.active)return;
+    d.active=true; d.before=tabPickNames(list).join();
+    d.chip.classList.add('dragging'); list.classList.add('sorting');
+    try{ list.setPointerCapture(d.id); }catch(e){}
+    if(typeof buzz==='function')buzz('grab');
+  };
+  const end=function(e,cancelled){
+    if(!d||e.pointerId!==d.id)return;
+    const was=d; d=null; clearTimeout(was.timer);
+    if(!was.active)return;
+    swallowUntil=Date.now()+400; // letting go is also a click on the chip
+    const names=tabPickNames(list);
+    if(!cancelled&&names.join()!==was.before){ tabsOrderStore(tabOrderPlace(tabsOrderLoad(),names)); applyTabsOrder(); }
+    drawTabPicker();
+  };
+  list.addEventListener('pointerdown',function(e){
+    const chip=e.target.closest&&e.target.closest('.tab-pick-chip'); if(!chip)return;
+    if(e.pointerType==='mouse'&&e.button!==0)return;
+    if(d)clearTimeout(d.timer);
+    d={id:e.pointerId,chip:chip,x0:e.clientX,y0:e.clientY,active:false,last:null,touch:e.pointerType!=='mouse',timer:0};
+    if(d.touch)d.timer=setTimeout(start,280);
+  });
+  list.addEventListener('pointermove',function(e){
+    if(!d||e.pointerId!==d.id)return;
+    if(!d.active){
+      const far=Math.abs(e.clientX-d.x0)+Math.abs(e.clientY-d.y0);
+      if(d.touch){ if(far>10){ clearTimeout(d.timer); d=null; } return; } // moved before the hold: scrolling
+      if(!e.buttons){ d=null; return; }
+      if(far<6)return; // a click that wobbled is still a click
+      start();
+    }
+    e.preventDefault();
+    const over=chipAt(e.clientX,e.clientY);
+    if(!over||over===d.chip){ d.last=null; return; }
+    if(over===d.last)return; // just traded places with it: wait until the pointer leaves it
+    const after=!!(d.chip.compareDocumentPosition(over)&Node.DOCUMENT_POSITION_FOLLOWING);
+    list.insertBefore(d.chip,after?over.nextSibling:over);
+    d.last=over;
+    if(typeof buzz==='function')buzz('tab');
+  });
+  list.addEventListener('pointerup',function(e){ end(e,false); });
+  list.addEventListener('pointercancel',function(e){ end(e,true); });
+  list.addEventListener('touchmove',function(e){ if(d&&d.active)e.preventDefault(); },{passive:false});
+  list.addEventListener('contextmenu',function(e){ if(d&&d.touch)e.preventDefault(); }); // a held finger is a drag, not a menu
+  list.addEventListener('click',function(e){
+    if(Date.now()>swallowUntil)return;
+    swallowUntil=0; e.stopPropagation(); e.preventDefault();
+  },true);
 }
 
 if(typeof document!=='undefined'){
