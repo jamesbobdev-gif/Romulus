@@ -67,3 +67,40 @@ test('the hand-off opens only with the kept device\'s own key', async () => {
   assert.ok(!JSON.stringify(h).includes('tk_new')); // nothing readable in what's stored
   await assert.rejects(d.devicesOpen(removed.priv, h.handoff.phone)); // the removed device can't open anyone's
 });
+
+test('several devices leave in one key change: the ids as a list, each once', () => {
+  assert.deepStrictEqual(d.devicesRemoveIds('a'), ['a']);
+  assert.deepStrictEqual(d.devicesRemoveIds(['a', 'b', 'a']), ['a', 'b']);
+  assert.deepStrictEqual(d.devicesRemoveIds(null), []);
+  assert.deepStrictEqual(d.devicesRemoveIds(undefined), []);
+  assert.deepStrictEqual(d.devicesRemoveIds(['', null, 7, 'c']), ['c']);
+});
+
+test('the removed devices are named in a sentence', () => {
+  assert.strictEqual(d.devicesNames(['Phone']), 'Phone');
+  assert.strictEqual(d.devicesNames(['Phone', 'Laptop']), 'Phone and Laptop');
+  assert.strictEqual(d.devicesNames(['Phone', '', 'Tablet']), 'Phone, a device and Tablet');
+  assert.strictEqual(d.devicesNames([]), '');
+});
+
+test('removing two devices hands the new key to the kept ones only', async () => {
+  const kept = await pair(), out1 = await pair(), out2 = await pair();
+  const doc = { v: 1, devices: { me: { name: 'PC' }, k: { name: 'Lupa', pub: kept.pub }, x: { name: 'Old phone', pub: out1.pub }, y: { name: 'Old laptop', pub: out2.pub } } };
+  const gone = d.devicesRemoveIds(['x', 'y']);
+  const keep = Object.keys(doc.devices).filter((id) => id !== 'me' && gone.indexOf(id) < 0);
+  const h = await d.devicesHandoff(doc, keep, 'the new settings');
+  assert.deepStrictEqual(Object.keys(h.handoff), ['k']);
+  assert.strictEqual(await d.devicesOpen(kept.priv, h.handoff.k), 'the new settings');
+});
+
+// the key change itself is page code; these hold the two rules that keep his devices on one key
+test('a key change refuses to start while another runs, and the Remove buttons wait for it', () => {
+  const fs = require('fs'), path = require('path');
+  const settings = fs.readFileSync(path.join(__dirname, '../renderer/js/settings.js'), 'utf8');
+  const fn = settings.slice(settings.indexOf('async function syncRotateKey('), settings.indexOf('/* One key for every list'));
+  assert.ok(fn.indexOf('if(syncState.rotating)') > 0 && fn.indexOf('if(syncState.rotating)') < fn.indexOf('newSyncKey()'), 'checked before a new key is made');
+  assert.ok(fn.indexOf('syncState.rotating=true') < fn.indexOf('syncCopyRows(moves)'), 'set before any row moves');
+  assert.ok(fn.lastIndexOf('syncState.rotating=false') > fn.lastIndexOf('}catch(e){'), 'cleared after a failure too');
+  const page = fs.readFileSync(path.join(__dirname, '../renderer/js/devices.js'), 'utf8');
+  assert.ok(/if\(!e\.me\)b\.disabled=busy/.test(page) && /function devicesRemove\(list\)\{[^\n]*\n\s*if\(syncState\.rotating/.test(page));
+});

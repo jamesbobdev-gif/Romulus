@@ -108,6 +108,15 @@ async function devicesHandoff(doc,keepIds,text){
   }
   return {handoff:handoff,left:left};
 }
+// the devices a key change leaves out: one id, a list of ids, or none → a list with each id once
+function devicesRemoveIds(remove){
+  return (Array.isArray(remove)?remove:[remove]).filter(function(x,i,a){ return typeof x==='string'&&x&&a.indexOf(x)===i; });
+}
+// "Phone", "Phone and Laptop", "Phone, Laptop and Tablet"
+function devicesNames(names){
+  const n=names.map(function(x){ return x||'a device'; });
+  return n.length<2?(n[0]||''):n.slice(0,-1).join(', ')+' and '+n[n.length-1];
+}
 /* May this hand-off be followed? raw: the sync settings it carries; cur: the ones this device has now. Every list in
    it has to be on a server this device already syncs with, with that server's own access key. */
 function devicesHandoffStays(raw,cur){
@@ -119,7 +128,7 @@ function devicesHandoffStays(raw,cur){
 }
 
 if(typeof module!=='undefined'&&module.exports){
-  module.exports={devicesHandoffStays,devicesWithMe,devicesNeedBeat,devicesList,devicesSeenLabel,devicesKindLabel,devicesNewest,devicesVersionLabel,devicesSeal,devicesOpen,devicesHandoff,DEVICES_BEAT_MS};
+  module.exports={devicesRemoveIds,devicesNames,devicesHandoffStays,devicesWithMe,devicesNeedBeat,devicesList,devicesSeenLabel,devicesKindLabel,devicesNewest,devicesVersionLabel,devicesSeal,devicesOpen,devicesHandoff,DEVICES_BEAT_MS};
 } else {
   /* ── this device ── */
   const DEV_ID_KEY='tasks.deviceId', DEV_NAME_KEY='tasks.deviceName';
@@ -238,9 +247,22 @@ if(typeof module!=='undefined'&&module.exports){
     const items=devicesList(devState.doc,deviceId()), now=Date.now(), newest=devicesNewest(items);
     // what the last Remove / Rotate did stays here a while (the sync status line is overwritten by the next sync)
     const said=devState.notice&&devState.notice.until>now?devState.notice.text+' ':'';
-    note.textContent=said+(items.length?'A device shows once it has synced on this version.':'Looking for devices…');
+    // one key change at a time: while one runs, nothing here starts another (a second one made a second new key,
+    // and the devices ended up on different keys)
+    const busy=!!syncState.rotating;
+    // with two or more other devices, tick the ones to take off and they all go in one key change
+    const others=items.filter(function(e){ return !e.me; }), several=others.length>1;
+    const picked=devState.picked||(devState.picked={});
+    Object.keys(picked).forEach(function(id){ if(!others.some(function(e){ return e.id===id; }))delete picked[id]; });
+    note.textContent=said+(busy?'Changing the sync key… ':'')+(items.length?'A device shows once it has synced on this version.'+(several?' To take off several, tick them and remove them together.':''):'Looking for devices…');
     items.forEach(function(e){
       const row=document.createElement('div'); row.className='device-row'; row.style.cssText='display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--hairline)';
+      if(several&&!e.me){
+        const c=document.createElement('input'); c.type='checkbox'; c.className='device-pick'; c.checked=!!picked[e.id]; c.disabled=busy;
+        c.setAttribute('aria-label','Take '+(e.name||'this device')+' off sync');
+        c.addEventListener('change',function(){ if(c.checked)picked[e.id]=1; else delete picked[e.id]; devicesDraw(); });
+        row.appendChild(c);
+      }
       const txt=document.createElement('div'); txt.className='device-text'; txt.style.cssText='flex:1;min-width:0';
       const nm=document.createElement('div'); nm.className='device-name'; nm.style.cssText='color:var(--ink)'; nm.textContent=e.name||'Unnamed device';
       if(e.me){ const t=document.createElement('span'); t.className='device-me mono'; t.style.cssText='margin-left:8px;font-size:11px;color:var(--accent)'; t.textContent='this device'; nm.appendChild(t); }
@@ -249,9 +271,18 @@ if(typeof module!=='undefined'&&module.exports){
       txt.append(nm,sub); row.appendChild(txt);
       const b=document.createElement('button'); b.className='ghost mono'+(e.me?'':' danger');
       b.textContent=e.me?'Rename':'Remove';
-      b.addEventListener('click',function(){ if(e.me)devicesRename(row,e); else devicesRemove(e); });
+      if(!e.me)b.disabled=busy;
+      b.addEventListener('click',function(){ if(e.me)devicesRename(row,e); else devicesRemove([e]); });
       row.appendChild(b); list.appendChild(row);
     });
+    const chosen=others.filter(function(e){ return picked[e.id]; });
+    if(chosen.length){
+      const row=document.createElement('div'); row.style.cssText='padding:10px 0;border-top:1px solid var(--hairline)';
+      const b=document.createElement('button'); b.id='devicesRemovePicked'; b.className='ghost mono danger'; b.disabled=busy;
+      b.textContent='Remove '+chosen.length+(chosen.length>1?' devices':' device');
+      b.addEventListener('click',function(){ devicesRemove(chosen); });
+      row.appendChild(b); list.appendChild(row);
+    }
   }
   window.devicesDraw=devicesDraw;
   function devicesRename(row,e){
@@ -267,11 +298,14 @@ if(typeof module!=='undefined'&&module.exports){
     inp.addEventListener('keydown',function(ev){ if(ev.key==='Enter')done(); else if(ev.key==='Escape')devicesDraw(); });
     row.append(inp,save); inp.focus(); inp.select();
   }
-  function devicesRemove(e){
-    const others=devicesList(devState.doc,deviceId()).filter(function(x){ return !x.me&&x.id!==e.id; });
+  function devicesRemove(list){ // one device or several: one new sync key either way
+    if(syncState.rotating||!list.length)return;
+    const ids=list.map(function(e){ return e.id; }), one=list.length===1;
+    const others=devicesList(devState.doc,deviceId()).filter(function(x){ return !x.me&&ids.indexOf(x.id)<0; });
     const old=others.filter(function(x){ return !x.pub; }).map(function(x){ return x.name; });
-    if(!confirm('Remove '+(e.name||'this device')+' from sync?\n\nYour lists move to a new sync key that it never gets, so it stops syncing (what is already on it stays there). '+(others.length?'Your other devices move to the new key by themselves the next time they sync.':'')+(old.length?'\n\nThese need pairing again afterwards (they run an older version): '+old.join(', ')+'.':'')))return;
-    syncRotateKey({remove:e.id,confirmed:true});
+    if(!confirm('Remove '+devicesNames(list.map(function(e){ return e.name||'this device'; }))+' from sync?\n\nYour lists move to a new sync key that '+(one?'it never gets, so it stops':'they never get, so they stop')+' syncing (what is already on '+(one?'it':'them')+' stays there). '+(others.length?'Your other devices move to the new key by themselves the next time they sync.':'')+(old.length?'\n\nThese need pairing again afterwards (they run an older version): '+old.join(', ')+'.':'')))return;
+    devState.picked={};
+    syncRotateKey({remove:ids,confirmed:true});
   }
   document.addEventListener('DOMContentLoaded',devicesDraw);
 }

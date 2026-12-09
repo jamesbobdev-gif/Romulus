@@ -690,14 +690,20 @@ async function syncCopyRows(moves){ // each row copied to its new key and read b
     if(stableJson(back)!==stableJson(doc))throw new Error('the copy of '+m.ws+m.sfx+' did not read back');
   }
 }
-// opts.remove: a device id from Settings → Devices (devices.js) that doesn't get the new key; opts.confirmed: asked already
+// opts.remove: a device id, or a list of them, from Settings → Devices (devices.js) that don't get the new key;
+// opts.confirmed: asked already
 async function syncRotateKey(opts){
   opts=opts&&opts.confirmed?opts:{}; // the button's click hands in an event
+  // one at a time: a second key change started while the first still ran made a second new key from a half-moved
+  // one, and his devices ended up on different keys
+  if(syncState.rotating){ setSyncStatus('the sync key is already being changed: wait for it to finish',true); return; }
   const c=syncState.cfg, p=c&&c.personal;
   if(!validProfile(p)){ setSyncStatus('save the sync settings first',true); return; }
+  const gone=devicesRemoveIds(opts.remove);
   const moving=['Personal (with Notes and Hours)'].concat(['work','agent','school'].filter(function(ws){ return validProfile(c[ws])&&c[ws].derived; }).map(function(ws){ return ws==='agent'?'Agent (with what Claude knows about you, the Locked profile and the routing rules)':ws[0].toUpperCase()+ws.slice(1); }));
   if(!opts.confirmed&&!confirm('Make a new sync key?\n\nThese lists move to keys made from the new one: '+moving.join(', ')+'. The old rows are blanked.\n\nThe devices listed under Devices move to the new key by themselves the next time they sync. A device not listed there (an older version) stops syncing until you pair it again. Lists with a key of their own are left alone.'))return;
   const newKey=newSyncKey();
+  syncState.rotating=true; if(typeof devicesDraw==='function')devicesDraw(); // the Remove buttons wait too
   const rotateBtn=$('syncRotateBtn'); if(rotateBtn)rotateBtn.disabled=true;
   // nothing may upload to the old keys while the rows move
   clearInterval(syncState.pollTimer); clearTimeout(syncState.pushTimer);
@@ -720,25 +726,25 @@ async function syncRotateKey(opts){
     await syncCfgPersist(syncState.cfg);
     // 2b. the hand-off under the old key, and the device list without the removed one under the new key
     // no device list (a database without the ':devices' row yet): nobody can be handed the new key
-    let pairAgain=devDoc&&devDoc.devices?[]:['your other devices'], removedName=null;
+    let pairAgain=devDoc&&devDoc.devices?[]:['your other devices'], removedNames=[];
     if(devDoc&&devDoc.devices&&!devDoc.rotated){
       const me=deviceId(), meNow=await deviceMe();
-      const keep=Object.keys(devDoc.devices).filter(function(id){ return id!==me&&id!==opts.remove; });
+      const keep=Object.keys(devDoc.devices).filter(function(id){ return id!==me&&gone.indexOf(id)<0; });
       try{
         const h=await devicesHandoff(devDoc,keep,JSON.stringify(raw));
         pairAgain=h.left;
-        await syncPushDoc(oldDevices,{v:1,devices:devDoc.devices,rotated:{at:Date.now(),by:{id:me,name:meNow.name},removed:opts.remove||null,handoff:h.handoff}});
-        const kept={}; Object.keys(devDoc.devices).forEach(function(id){ if(id!==opts.remove)kept[id]=devDoc.devices[id]; });
+        await syncPushDoc(oldDevices,{v:1,devices:devDoc.devices,rotated:{at:Date.now(),by:{id:me,name:meNow.name},removed:gone.length>1?gone:gone[0]||null,handoff:h.handoff}});
+        const kept={}; Object.keys(devDoc.devices).forEach(function(id){ if(gone.indexOf(id)<0)kept[id]=devDoc.devices[id]; });
         const next=devicesWithMe({v:1,devices:kept},me,meNow,Date.now());
         await syncPushDoc(newDevices,next);
         devState.doc=next;
-        if(opts.remove&&devDoc.devices[opts.remove])removedName=devDoc.devices[opts.remove].name||'That device';
+        removedNames=gone.filter(function(id){ return devDoc.devices[id]; }).map(function(id){ return devDoc.devices[id].name||'That device'; });
       }catch(e){ pairAgain=['every other device (the hand-off wasn’t saved: '+e.message+')']; }
     }
     // 3. the old rows are blanked (an old device then shows an empty list, never live data)
     let left=0;
     for(const m of moves){ try{ await syncPushDoc(m.from,m.sfx?Object.assign({text:''},SYNC_TOMBSTONE):SYNC_TOMBSTONE); }catch(e){ left++; } }
-    const said=(removedName?removedName+' is off sync. ':'')+'New sync key saved'+(pairAgain.length?'; pair these again with Add a device: '+pairAgain.join(', '):': your other devices follow by themselves')+(left?' ('+left+' old rows could not be blanked; try again later)':'')+'.';
+    const said=(removedNames.length?devicesNames(removedNames)+(removedNames.length>1?' are':' is')+' off sync. ':'')+'New sync key saved'+(pairAgain.length?'; pair these again with Add a device: '+pairAgain.join(', '):': your other devices follow by themselves')+(left?' ('+left+' old rows could not be blanked; try again later)':'')+'.';
     devState.notice={text:said,until:Date.now()+3*60000};
     syncFillForm();
     setSyncStatus(said);
@@ -746,6 +752,7 @@ async function syncRotateKey(opts){
     setSyncStatus('rotation stopped before switching keys: '+e.message+' (this device is unchanged)',true);
   }
   if(rotateBtn)rotateBtn.disabled=false;
+  syncState.rotating=false; if(typeof devicesDraw==='function')devicesDraw();
   startSyncLoop();
 }
 /* One key for every list: a setup from before the Work, Agent and School keys were made from the sync key
