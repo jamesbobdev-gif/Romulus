@@ -623,7 +623,7 @@ async function runOpenRouter(cfg, opts) {
       const r = await loop.runLoop(api, browser || { tools: [] }, { timeoutMs: timeoutMs || 600000, onProc: browser && onProc });
       if (r.text) { meter.noteCall('openrouter', { tokens: r.tokens }); return withLog({ text: String(r.text), model: r.model || model }, r); }
       r.log = loopLog(r);
-      if (FREE_RE.test(model) && !r.auth) {
+      if (FREE_RE.test(model) && !r.auth && r.why !== 'stopped') { // stopped by him (Retry, sleep): not the model's doing, no next one
         // its free models' daily cap (50 a day, 1,000 once $10 of credit was ever bought): none until it resets
         if (/per-day|per day/i.test(r.log || '')) freeOffUntil = nextUtcMidnight();
         r.gone = true; // a free model that's busy, capped or has no endpoint for his privacy settings: on to the next

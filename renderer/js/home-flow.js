@@ -114,7 +114,7 @@ function homeBrief(tasks,now){
   const open=(tasks||[]).filter(function(t){ return t&&t.title&&!t.done&&t.status!=='suggested'&&t.ws!=='family'; });
   const mine=open.filter(function(t){ return t.ws!=='agent'; });
   const due=mine.filter(function(t){ return t.due===today; });
-  const late=mine.filter(function(t){ return t.due&&t.due<today; });
+  const late=mine.filter(function(t){ return t.due&&(t.dueEnd&&t.dueEnd>t.due?t.dueEnd:t.due)<today; }); // a stretch is late after its last day
   const agent=open.filter(function(t){ return t.ws==='agent'&&!homeQuiet(t); });
   const needs=agent.filter(function(t){ return t.status==='needs-you'&&!t.parked; });
   const going=agent.filter(function(t){ return t.status==='working'||t.status==='queued'; });

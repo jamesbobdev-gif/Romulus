@@ -154,3 +154,28 @@ test('time in plain words, and a made-up year for the review’s sample', () => 
   assert.ok(a.total > 500 && a.top.length === 5 && a.days > 300);
   assert.deepStrictEqual(a, b, 'the same year: the same numbers');
 });
+
+test('a phone’s day on the night the clocks go back: time in the hour that comes twice is counted once', () => {
+  const tz = process.env.TZ; process.env.TZ = 'America/New_York';
+  try {
+    const second = Date.UTC(2026, 10, 1, 6, 10); // 1:10 AM EST, the second 1 o'clock of Nov 1 2026
+    const s = st.sctSlotsFrom([{ label: 'Maps', cat: 'browse', start: second, end: second + 600000 }], '2026-11-01');
+    assert.deepStrictEqual(s, { 4: [['Maps', 'browse', 300]], 5: [['Maps', 'browse', 300]] });
+  } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
+});
+
+test('a phone’s day read again after Delete everything: nothing from before the delete comes back', () => {
+  const spans = [{ label: 'Maps', cat: 'browse', start: at(9, 10), end: at(9, 20) }, { label: 'TikTok', cat: 'social', start: at(9, 40), end: at(9, 50) }];
+  assert.deepStrictEqual(st.sctSlotsFrom(spans, '2026-12-09', at(9, 30)), { 38: [['TikTok', 'social', 300]], 39: [['TikTok', 'social', 300]] });
+  assert.deepStrictEqual(st.sctSlotsFrom(spans, '2026-12-09', at(9, 45)), { 39: [['TikTok', 'social', 300]] });
+  assert.deepStrictEqual(st.sctSlotsFrom(spans, '2026-12-09', at(10, 0)), {});
+});
+
+test('a bank, sign-in or checkout window in an app the rules don’t know is never asked about', () => {
+  [{ app: 'thorium', title: 'Sign in - Google Accounts - Thorium' }, { app: 'floorp', title: 'Chase Bank - Account Summary' },
+    { app: 'msedgewebview2', title: 'PayPal: Checkout' }, { app: 'SumatraPDF', title: 'Wells Fargo statement Nov.pdf' }].forEach((w) => {
+    const c = st.sctClassify(w);
+    assert.ok(c.private || c.sure, w.title);
+  });
+  assert.strictEqual(st.sctClassify({ app: 'thorium', title: 'Sourdough starter guide - Thorium' }).sure, false, 'an ordinary window is still asked about');
+});

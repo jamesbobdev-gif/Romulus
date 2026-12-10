@@ -74,3 +74,17 @@ test('a backup file can\'t answer for him or start a run: no yes onto a waiting 
 test('the file is named for its day', () => {
   assert.strictEqual(backupFileName(new Date(2026, 10, 3, 12).getTime()), 'Romulus backup 2026-11-03.json');
 });
+
+test('an Agent task that waits for a trigger or its turn in a goal does not come back able to start by itself', () => {
+  const file = { tasks: [
+    { id: 't', ws: 'agent', status: 'done', trigger: { kind: 'page', url: 'https://example.com/', what: 'in stock' }, history: [{ who: 'you', text: 'yes' }] },
+    { id: 's', ws: 'agent', status: 'waiting', goalWait: true, goalStep: 2 }, { id: 'g', ws: 'agent', status: 'working', goalStarted: true },
+    { id: 'p', ws: 'agent', status: 'done', done: true }] };
+  const back = backupForRestore(file, {}, 2000);
+  const t = back.find((x) => x.id === 't'), s = back.find((x) => x.id === 's'), g = back.find((x) => x.id === 'g');
+  assert.ok(!t.trigger && !s.goalWait && !g.goalStarted);
+  assert.strictEqual(t.status, 'needs-you'); assert.match(t.note, /waiting for was not brought back/);
+  assert.strictEqual(s.status, 'needs-you'); assert.strictEqual(g.status, 'needs-you');
+  assert.strictEqual(back.find((x) => x.id === 'p'), file.tasks[3], 'a finished one with nothing to start it comes back as it was');
+  assert.ok(file.tasks[0].trigger, 'the file’s own copy is not changed');
+});

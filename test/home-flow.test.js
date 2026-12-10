@@ -83,3 +83,10 @@ test('homeQuiet: a background look at his orders stays out of the thread and the
   assert.deepStrictEqual(homeSignInLooks([{ ...look, note: 'DoorDash asked for a sign-in, so I couldn’t check' }, { ...look, id: 'N', status: 'needs-you', note: 'Log in to DoorDash' },
     { ...look, id: 'S', note: 'Skipped for now.' }, { ...look, id: 'F', note: 'Found 2 orders' }, { ...look, id: 'D', done: true, note: 'sign in' }]).map((t) => t.id), ['L', 'N']);
 });
+
+test('homeBrief: a to-do over several days is late only after its last day', () => {
+  const key = (n) => { const d = new Date(now); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const on = homeBrief([{ title: 'Pack for the trip', due: key(-1), dueEnd: key(2) }, { title: 'Pay rent', due: key(0) }], now);
+  assert.ok(!/Late/.test(on) && !/Pack for the trip/.test(on), 'still on: not late');
+  assert.match(homeBrief([{ title: 'Pack for the trip', due: key(-3), dueEnd: key(-1) }], now), /\*\*Late\*\*\n- Pack for the trip/);
+});

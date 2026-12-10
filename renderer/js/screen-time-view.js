@@ -73,7 +73,7 @@ async function sctPhoneRead(){
       return c.private?{label:SCT_PRIVATE,cat:'other',start:x.start,end:x.end}:{label:c.label,cat:c.cat,start:x.start,end:x.end};
     }).filter(Boolean);
     const me=sctMe(); let changed=false;
-    [yest,today].forEach(function(day){ if(sctSetDay(state.screen,me,day,sctSlotsFrom(spans,day),now))changed=true; });
+    [yest,today].forEach(function(day){ if(sctSetDay(state.screen,me,day,sctSlotsFrom(spans,day,state.screen.cleared),now))changed=true; });
     if(changed)sctSave(true);
   }catch(e){ sctUi.msg='Couldn’t read this phone’s app usage just now.'; }
   finally{ sctUi.busy=false; if(state.activeTab==='screen')renderScreen(); }

@@ -131,7 +131,7 @@ function privateRefusal(msg, here) {
 const WEB_URL = /^(https?:\/\/|about:blank$)/i;
 // this computer, the LAN and private ranges: the browser's own debugging port, the mini PC, a router (same rule as agent/helpers.js isPublicUrl)
 function privateHost(url) {
-  let h; try { h = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, ''); } catch (e) { return true; }
+  let h; try { h = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, ''); } catch (e) { return true; } // "localhost." is localhost
   if (!h || h === 'localhost' || /\.(localhost|local|internal|home|lan|arpa|test|invalid)$/.test(h) || !h.includes('.') && !h.includes(':')) return true;
   if (/^\d+(\.\d+){3}$/.test(h)) { const [a, b] = h.split('.').map(Number); return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224; }
   if (h.includes(':')) return h === '::1' || h === '::' || /^(fc|fd|fe[89ab])/i.test(h) || /^::ffff:/i.test(h);
@@ -267,7 +267,9 @@ function mailRefusal(msg, here) {
 }
 // Playwright's answer → the line to pass on: marks the run when it shows a mail page, or (block mode) hides it
 function mailFilter(line) {
-  if (!MAIL_MODE || !/mail|outlook|google|icloud|onedrive|proton/i.test(line)) return line;
+  if (!MAIL_MODE) return line;
+  const low = line.toLowerCase();
+  if (!PRIVATE.some((h) => low.includes(h))) return line; // quick look before parsing: none of his private sites is named
   let m = null; try { m = JSON.parse(line); } catch (e) { return line; }
   if (!m || m.id == null || !m.result) return line;
   const hit = shownUrls(resultText(m)).find(isPrivate);
@@ -300,7 +302,7 @@ function lockState() {
   } catch (e) { return { hosts: [], approved: false }; } // unreadable lock file: lock everything
 }
 const hostAllowed = (url, hosts) => {
-  try { const h = new URL(url).hostname.toLowerCase(); return hosts.some((a) => h === a || h.endsWith('.' + a)); } catch (e) { return false; }
+  try { const h = new URL(url).hostname.toLowerCase().replace(/\.$/, ''); return hosts.some((a) => h === a || h.endsWith('.' + a)); } catch (e) { return false; }
 };
 // secondary links: a link shown on a page of an allowed site can be opened too (e.g. a reading Blackboard
 // links to on another site). One hop only: links on those pages don't open further sites.
@@ -317,8 +319,13 @@ function learnLinks(text) {
 }
 const refLabels = {}; // ref → accessible name, learned from every page snapshot Playwright sends back
 // a name with a colon in it comes YAML-quoted: - 'button "Submit: final" [ref=e9]'
+// a quote inside a name comes escaped (- button "\"Express\" Place order"): the whole name is read, not the part before it
+const QUOTED = '"((?:[^"\\\\\\n]|\\\\.)*)"';
+const unquote = (s) => s.replace(/\\(.)/g, '$1');
 function learnRefs(text) {
-  for (const m of text.matchAll(/- '?(\w+) "([^"\n]*)"[^\n]*\[ref=(\w+)\]/g)) refLabels[m[3]] = m[1] + ' ' + m[2];
+  // refs start again at e1 on every new page and tab: what this text shows replaces what an earlier page called that ref
+  for (const m of text.matchAll(/\[ref=(\w+)\]/g)) delete refLabels[m[1]];
+  for (const m of text.matchAll(new RegExp("- '?(\\w+) " + QUOTED + '[^\\n]*\\[ref=(\\w+)\\]', 'g'))) refLabels[m[3]] = m[1] + ' ' + unquote(m[2]);
   for (const m of text.matchAll(/- '?(\w+)[^\n"]*\[ref=(\w+)\][^\n:]*: ([^\n]+)/g)) if (!refLabels[m[2]]) refLabels[m[2]] = m[1] + ' ' + m[3];
   // a nameless wrapper (a generic box around the order button, with the text on the lines nested under it)
   // takes the first name found inside it, so clicking the box instead of the button meets the same gates
@@ -328,24 +335,27 @@ function learnRefs(text) {
     if (!m || refLabels[m[3]]) return;
     const indent = m[1].length;
     for (let j = i + 1; j < lines.length && j <= i + 8; j++) {
-      const n = /^(\s*)- '?\w+ "([^"\n]*)"/.exec(lines[j]);
+      const n = new RegExp("^(\\s*)- '?\\w+ " + QUOTED).exec(lines[j]);
       if (!/^\s*- /.test(lines[j]) || (lines[j].match(/^\s*/) || [''])[0].length <= indent) break; // back out of the box
-      if (n) { refLabels[m[3]] = m[2] + ' ' + n[2]; break; }
+      if (n) { refLabels[m[3]] = m[2] + ' ' + unquote(n[2]); break; }
     }
   });
 }
 // → a reason to refuse this tool call, or null
 function lockedOut(msg) {
   const lock = lockState();
-  if (!lock || !msg.params) return null;
+  if (!msg.params) return null;
   const name = msg.params.name, a = msg.params.arguments || {};
+  // signing out is never done, in a locked run or any other
+  if ((name === 'browser_navigate' || (name === 'browser_tabs' && a.url)) && SIGN_OUT.test(String(a.url || ''))) return 'Locked: never sign out. The user stays logged in to his sites on this browser.';
+  const signOut = name === 'browser_click' ? (refLabels[a.target || a.ref] || '') + ' ' + String(a.element || '') : '';
+  if (SIGN_OUT.test(signOut)) return 'Locked: "' + signOut.trim() + '" would sign the user out. Never sign out; carry on with the task.';
+  if (!lock) return null;
   if (name === 'browser_navigate' || (name === 'browser_tabs' && a.url)) {
     const exact = (() => { try { return linkedHosts.has(new URL(String(a.url || '')).hostname.toLowerCase()); } catch (e) { return false; } })();
     if (!exact && !hostAllowed(String(a.url || ''), lock.hosts)) return 'This browser is locked to the links in the task (' + (lock.hosts.join(', ') || 'none') + ') and links shown on their pages. ' + a.url + ' is not one of them.';
-    if (SIGN_OUT.test(String(a.url || ''))) return 'Locked: never sign out. The user stays logged in to his sites on this browser.';
   }
-  const label = name === 'browser_click' ? (refLabels[a.target || a.ref] || '') + ' ' + String(a.element || '') : '';
-  if (SIGN_OUT.test(label)) return 'Locked: "' + label.trim() + '" would sign the user out. Never sign out; carry on with the task.';
+  const label = signOut;
   if (lock.approved && !isSpent()) return null;
   if (name === 'browser_click') {
     if (FINAL.test(label)) return 'Locked: "' + label.trim() + '" looks like a final step (submit, send, buy, book…). Stop here and ask the user to reply yes.';
@@ -390,6 +400,9 @@ function buyRefusal(msg, here) {
     return 'Never type a PIN, card number or security code. Stop here: say in your note that checkout is ready and the last step (entering it) is his.';
   if (name === 'browser_fill_form' && (Array.isArray(a.fields) ? a.fields : []).some((f) => SECRET.test(labelOf(f.ref || f.target, f.name))))
     return 'Never fill in a PIN, card number or security code. Stop here: the last step is his.';
+  // the same field, one key at a time
+  if (name === 'browser_press_key' && [...String(a.key || '')].length === 1 && SECRET.test(lastField || ''))
+    return 'Never type a PIN, card number or security code, a key at a time or otherwise. Stop here: the last step (entering it) is his.';
   // Amazon's "Buy Now" can order in one tap, skipping the review page he said yes to: never, yes or not
   if (name === 'browser_click' && /\bbuy now\b/i.test(labelOf(a.target || a.ref, a.element)) && /amazon\./i.test(here || ''))
     return 'Not "Buy Now": it skips the review page. Tap Add to Cart, then go through checkout.';
@@ -653,7 +666,7 @@ function blank(line) {
   for (let i = 0; i < held.length; i += 2) {
     const number = held[i], cvc = held[i + 1];
     if (number) line = line.replace(new RegExp(number.split('').join('[\\s-]?'), 'g'), '•••• •••• •••• ' + number.slice(-4));
-    if (cvc) line = line.replace(new RegExp('((?:cvc|cvv|security code|security number|csc|cid|card code)[^0-9]{0,80}?)' + cvc + '\\b', 'gi'), '$1•••');
+    if (cvc) line = line.replace(new RegExp('((?:cvc|cvv|security code|security number|csc|cid|card code)[^0-9]{0,80}?(?:\\[ref=\\w+\\][^0-9]{0,40}?)?)' + cvc + '\\b', 'gi'), '$1•••');
   }
   return line;
 }

@@ -87,7 +87,7 @@ function isYesTo(text, asked) {
 function isPublicUrl(url) {
   let u; try { u = new URL(String(url)); } catch (e) { return false; }
   if (!/^https?:$/.test(u.protocol)) return false;
-  const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, ''); // "localhost." is localhost
   if (!h || h === 'localhost' || /\.(localhost|local|internal|home|lan|arpa|test|invalid)$/.test(h)) return false;
   if (/^\d+(\.\d+){3}$/.test(h)) {
     const [a, b] = h.split('.').map(Number);

@@ -133,3 +133,12 @@ test('the month is six weeks from a Sunday', () => {
   assert.strictEqual(g[2], '2026-12-01');
   assert.strictEqual(g[41], '2027-01-09');
 });
+
+test('a stretch typed across midnight ends the next morning', () => {
+  assert.deepStrictEqual(all('fri 11pm to 1am'), { due: '2026-12-11', dueTime: '23:00', dueEnd: '2026-12-12', dueEndTime: '01:00' });
+  assert.deepStrictEqual(all('fri 11pm to 1'), { due: '2026-12-11', dueTime: '23:00', dueEnd: '2026-12-12', dueEndTime: '01:00' });
+  assert.deepStrictEqual(all('fri 3pm to 5'), { due: '2026-12-11', dueTime: '15:00', dueEnd: '2026-12-11', dueEndTime: '17:00' });
+  // with no day said, the end follows the day the start lands on
+  const n = dpNormalize(dpMerge({}, all('11pm to 1am'), NOW), remindFit);
+  assert.deepStrictEqual([n.due, n.dueTime, n.dueEnd, n.dueEndTime], ['2026-12-09', '23:00', '2026-12-10', '01:00']);
+});

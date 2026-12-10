@@ -60,7 +60,7 @@ function webPicture(u){ u=String(u==null?'':u).trim(); return /^(https:\/\/[^\s/
    background picture). So a theme never fetches: no url(), image-set(), src() or @import, and no backslash, which
    is how CSS spells those in disguise. Colors, sizes and fonts already on the device are all a theme needs. */
 function themeSafeCss(css){
-  return String(css==null?'':css).replace(/\\/g,'').replace(/@import\b[^;]*;?/gi,'').replace(/\b(url|image-set|-webkit-image-set|src|image|cross-fade|element)\s*\(/gi,'none(');
+  return String(css==null?'':css).replace(/\\/g,'').replace(/@import\b/gi,'@x-import').replace(/\b(url|image-set|-webkit-image-set|src|image|cross-fade|element)\s*\(/gi,'none(');
 }
 /* The last line of defence for the same thing: a click on any link whose address is not a web page, a mail address,
    a file this page made (blob:) or a place on this page goes nowhere, wherever on the page the link was built. */

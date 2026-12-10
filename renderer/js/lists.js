@@ -946,7 +946,7 @@ function render(){
 
   const open=tasks.filter(function(t){ return !t.done; });
   let overdue=0,dueToday=0;
-  open.forEach(function(t){ if(!t.due)return; const d=dateInfo(t.due).diff; if(d<0)overdue++; else if(d===0)dueToday++; });
+  open.forEach(function(t){ if(!t.due)return; const d=dateInfo(t.due,null,t.dueEnd).diff; if(d<0)overdue++; else if(d===0)dueToday++; });
   let cHtml=open.length+' open';
   if(overdue)cHtml+=' &middot; <span class="warn">'+overdue+' overdue</span>';
   else if(dueToday)cHtml+=' &middot; '+dueToday+' due today';

@@ -33,3 +33,8 @@ test('no picture on the image server (a 1-pixel gif): the card keeps its link, n
 test('amazonAsinPicture: no product number, no picture', async () => {
   assert.strictEqual(await previews.amazonAsinPicture('https://www.amazon.com/s?k=eye+cream'), null);
 });
+
+test('an empty place in an AI’s list of options is left out, not an error', async () => {
+  assert.strictEqual(await previews.enrichOption(null), null);
+  assert.strictEqual(await previews.enrichOption('https://example.com/'), null);
+});

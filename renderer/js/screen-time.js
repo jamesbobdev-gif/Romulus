@@ -89,7 +89,9 @@ function sctClassify(w){
   const k=sctKnown(app)||sctKnown(name);
   if(k)return {cat:k[0],label:k[1],sure:true};
   if(w.sys>=0&&w.sys<SCT_ANDROID.length)return {cat:SCT_ANDROID[w.sys],label:sctAppName(name),sure:true};
-  return {cat:'other',label:sctAppName(name),sure:false};
+  // a bank, a sign-in or a checkout in an app the rules don't know (a browser not on the list, a PDF): counted under
+  // the app's name and never asked about, so neither its title nor a picture of it goes to the model
+  return {cat:'other',label:sctAppName(name),sure:!!(title&&SCT_PRIVATE_TITLE.test(title))};
 }
 // a program's name, tidied: "Google Chrome", not "chrome.exe" or "GOOGLE CHROME (64-bit)"
 function sctAppName(name){
@@ -180,14 +182,14 @@ function sctPut(screen,dev,at,label,cat,sec,now){
   return true;
 }
 /* a phone's day from the system's own list of what was in front and when: [{label, cat, start, end}] (ms) →
-   the slots of `day`, as a device record keeps them */
-function sctSlotsFrom(spans,day){
+   the slots of `day`, as a device record keeps them. Nothing from before `since` (Delete everything) */
+function sctSlotsFrom(spans,day,since){
   const from=sctDayStart(day), to=sctDayStart(sctAddDays(day,1)), s={};
   (spans||[]).forEach(function(x){
-    let a=Math.max(from,+x.start||0); const b=Math.min(to,+x.end||0);
+    let a=Math.max(from,+since||0,+x.start||0); const b=Math.min(to,+x.end||0);
     while(a<b){
-      const slot=sctSlotOf(a), d=new Date(a); d.setMinutes(Math.floor(d.getMinutes()/15)*15+15,0,0);
-      const stop=Math.min(b,d.getTime());
+      // the next quarter hour, counted from the day's start: on the night the clocks go back an hour comes twice
+      const slot=sctSlotOf(a), stop=Math.min(b,a+(900000-((a-from)%900000)));
       (s[slot]=s[slot]||[]).push([x.label,x.cat,Math.round((stop-a)/1000)]);
       a=stop;
     }
