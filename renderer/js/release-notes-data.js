@@ -1,6 +1,17 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.170",
+  "notes": [
+   "Removing a device no longer changes the sync key",
+   "Pairing is a 6-digit code"
+  ],
+  "details": [
+   "Each device now holds a pass of its own. Remove in Settings, Devices cancels that one device, and the others carry on without doing anything. A device on an older version stops syncing after the first Remove until it is updated and paired again.",
+   "Add a device shows six digits. Type them on the new device, check that both screens show the same check word, then allow it on the first device."
+  ]
+ },
+ {
   "version": "1.3.169",
   "notes": [
    "Devices: remove several at once",
@@ -187,15 +198,6 @@ window.ROMULUS_NOTES=[
   "details": [
    "Sync: one compare-and-swap loop for every side row. Each side row (notes, hours, health, kitchen, shared settings, year in review, standing permissions, update answers, devices, Agent memory, Group lists) had its own copy of download, merge, upload-or-retry.",
    "Agent routing: fixed rules only. Remove d1 and route learning. Tasks now go the same way every time: tags, money, legion, study, coach, #claude, vague school work, private words, an ongoing conversation, your rules, your default, then auto (keywords plus which side is up and how much cloud usage is left). The d1 pre-check on the mini PC and the per-type lane scores are gone, so no task waits on d1 and the Routed note says exactly why. Old :learned rows keep their routes key, unread."
-  ]
- },
- {
-  "version": "1.3.149",
-  "notes": [
-   "Home works like Claude Duet: one thread Romulus"
-  ],
-  "details": [
-   "Home works like Claude Duet: one thread Romulus also starts, Approve on the card, Chat / Tasks / Made. A task waiting on your yes shows Approve / Not now on its card; orders, drafts and emails open to be read first. Chat / Tasks / Made switch at the top of Home; Made lists what the Agent finished in the last 30 days."
   ]
  }
 ];
