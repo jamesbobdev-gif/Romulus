@@ -98,6 +98,8 @@ function cmdNotesOn(){ const b=$('tabIdeas'); return !!b&&!b.hidden&&!b.classLis
 // a new task, mine or the Agent's, made the way the add box makes it; the add box keeps what was being typed in it
 async function cmdAdd(text,who){
   const keep={title:$('newTitle').value,due:$('newDue').value,time:$('newTime').value,tag:$('newTag').value};
+  // the date's end, reminder and repeat go when the date box is emptied (due-picker.js), so they are kept too
+  const more=['newDueEnd','newEndTime','newRemind','newRepeat'], keepMore=more.map(function(id){ return $(id).value; });
   const before={}; state.tasks.forEach(function(t){ before[t.id]=1; });
   const mine=who==='me'?homeMine(text):null;
   $('newTitle').value=mine?mine.title:text;
@@ -107,6 +109,7 @@ async function cmdAdd(text,who){
   try{ res=await addTask(); }catch(e){ res='error'; } finally{ addWsOverride=null; }
   if(res==='same'&&sameAskHeld){ sameId=sameAskHeld.id; hideSameAsk(); }
   $('newTitle').value=keep.title; $('newDue').value=keep.due; $('newTime').value=keep.time; $('newTime').disabled=!keep.due; $('newTag').value=keep.tag;
+  more.forEach(function(id,i){ $(id).value=keepMore[i]; });
   if(document.activeElement===$('newTitle')&&!keep.title)$('newTitle').blur();
   if(res==='error'){ voiceToast('That didn’t go through. Try it again.',true); return; }
   if(sameId){ openTaskById(sameId); voiceToast('You already have this one.'); return; }
