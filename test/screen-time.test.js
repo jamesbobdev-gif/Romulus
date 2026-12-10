@@ -163,3 +163,10 @@ test('a phone’s day on the night the clocks go back: time in the hour that com
     assert.deepStrictEqual(s, { 4: [['Maps', 'browse', 300]], 5: [['Maps', 'browse', 300]] });
   } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
 });
+
+test('a phone’s day read again after Delete everything: nothing from before the delete comes back', () => {
+  const spans = [{ label: 'Maps', cat: 'browse', start: at(9, 10), end: at(9, 20) }, { label: 'TikTok', cat: 'social', start: at(9, 40), end: at(9, 50) }];
+  assert.deepStrictEqual(st.sctSlotsFrom(spans, '2026-12-09', at(9, 30)), { 38: [['TikTok', 'social', 300]], 39: [['TikTok', 'social', 300]] });
+  assert.deepStrictEqual(st.sctSlotsFrom(spans, '2026-12-09', at(9, 45)), { 39: [['TikTok', 'social', 300]] });
+  assert.deepStrictEqual(st.sctSlotsFrom(spans, '2026-12-09', at(10, 0)), {});
+});

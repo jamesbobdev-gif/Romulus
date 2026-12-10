@@ -180,11 +180,11 @@ function sctPut(screen,dev,at,label,cat,sec,now){
   return true;
 }
 /* a phone's day from the system's own list of what was in front and when: [{label, cat, start, end}] (ms) →
-   the slots of `day`, as a device record keeps them */
-function sctSlotsFrom(spans,day){
+   the slots of `day`, as a device record keeps them. Nothing from before `since` (Delete everything) */
+function sctSlotsFrom(spans,day,since){
   const from=sctDayStart(day), to=sctDayStart(sctAddDays(day,1)), s={};
   (spans||[]).forEach(function(x){
-    let a=Math.max(from,+x.start||0); const b=Math.min(to,+x.end||0);
+    let a=Math.max(from,+since||0,+x.start||0); const b=Math.min(to,+x.end||0);
     while(a<b){
       // the next quarter hour, counted from the day's start: on the night the clocks go back an hour comes twice
       const slot=sctSlotOf(a), stop=Math.min(b,a+(900000-((a-from)%900000)));
