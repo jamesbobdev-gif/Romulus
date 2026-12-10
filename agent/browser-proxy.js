@@ -131,7 +131,7 @@ function privateRefusal(msg, here) {
 const WEB_URL = /^(https?:\/\/|about:blank$)/i;
 // this computer, the LAN and private ranges: the browser's own debugging port, the mini PC, a router (same rule as agent/helpers.js isPublicUrl)
 function privateHost(url) {
-  let h; try { h = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, ''); } catch (e) { return true; }
+  let h; try { h = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, ''); } catch (e) { return true; } // "localhost." is localhost
   if (!h || h === 'localhost' || /\.(localhost|local|internal|home|lan|arpa|test|invalid)$/.test(h) || !h.includes('.') && !h.includes(':')) return true;
   if (/^\d+(\.\d+){3}$/.test(h)) { const [a, b] = h.split('.').map(Number); return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224; }
   if (h.includes(':')) return h === '::1' || h === '::' || /^(fc|fd|fe[89ab])/i.test(h) || /^::ffff:/i.test(h);
@@ -300,7 +300,7 @@ function lockState() {
   } catch (e) { return { hosts: [], approved: false }; } // unreadable lock file: lock everything
 }
 const hostAllowed = (url, hosts) => {
-  try { const h = new URL(url).hostname.toLowerCase(); return hosts.some((a) => h === a || h.endsWith('.' + a)); } catch (e) { return false; }
+  try { const h = new URL(url).hostname.toLowerCase().replace(/\.$/, ''); return hosts.some((a) => h === a || h.endsWith('.' + a)); } catch (e) { return false; }
 };
 // secondary links: a link shown on a page of an allowed site can be opened too (e.g. a reading Blackboard
 // links to on another site). One hop only: links on those pages don't open further sites.

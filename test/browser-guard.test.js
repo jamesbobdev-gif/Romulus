@@ -143,7 +143,7 @@ test('a nameless box around the order button meets the same gates as the button'
 });
 
 test('no acting on a page that is this computer or its network, however the browser got there', () => {
-  for (const u of ['http://127.0.0.1:8790/hub/import', 'http://lupa:11434/', 'http://192.168.1.1/admin']) {
+  for (const u of ['http://127.0.0.1:8790/hub/import', 'http://lupa:11434/', 'http://192.168.1.1/admin', 'http://localhost.:9334/json/list', 'http://hub.local./']) {
     assert.match(proxy.privateRefusal(call('browser_click', { target: 'e1' }), u), /may not act/, u);
     assert.match(proxy.privateRefusal(call('browser_type', { ref: 'e8', text: 'x' }), u), /may not act/, u);
     assert.strictEqual(proxy.privateRefusal(call('browser_navigate', { url: 'https://www.walmart.com/' }), u), null); // leaving is fine

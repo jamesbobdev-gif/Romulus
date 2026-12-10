@@ -26,7 +26,7 @@ test('isPublicUrl: the web, not this computer or its network', () => {
   for (const u of ['https://www.walmart.com/checkout', 'http://example.org/', 'https://8.8.8.8/x', 'https://[2606:4700::1111]/'])
     assert.ok(helpers.isPublicUrl(u), u);
   for (const u of ['http://localhost:9334/json/list', 'http://127.0.0.1:11434/api/tags', 'http://10.0.0.5/', 'http://192.168.1.1/', 'http://172.20.0.1/',
-    'http://169.254.169.254/latest/meta-data', 'http://100.64.0.1/', 'http://[::1]:8790/', 'http://[fd00::1]/', 'http://lupa/', 'http://hub.local/',
+    'http://169.254.169.254/latest/meta-data', 'http://localhost.:9334/json/list', 'http://hub.local./', 'http://127.0.0.1.:11434/', 'http://lupa./', 'http://100.64.0.1/', 'http://[::1]:8790/', 'http://[fd00::1]/', 'http://lupa/', 'http://hub.local/',
     'file:///C:/x', 'javascript:alert(1)', 'ftp://example.org/', 'not a url', ''])
     assert.ok(!helpers.isPublicUrl(u), u);
 });
