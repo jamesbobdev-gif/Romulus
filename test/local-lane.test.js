@@ -78,3 +78,18 @@ test('searchMyData: best matches first, stop words ignored', () => {
   assert.strictEqual(tools.searchMyData('the a', {}, sources), 'Search with a few specific words.');
   assert.match(tools.searchMyData('zebra', {}, sources), /^Nothing in his Tasks app matches/);
 });
+
+// A placed order was reported as "nothing was bought, reply yes" when the button's words weren't on this list,
+// and a second yes would have bought it again.
+test('every order button the launcher holds for his yes counts as a final click here', () => {
+  process.env.TASKS_BROWSER_MAIL = '';
+  const { BUY } = require('../agent/browser-proxy');
+  for (const label of ['Buy now', 'Complete purchase', 'Order now', 'Reserve now', 'Place your order', 'Pay now', 'Confirm booking',
+    'Buy tickets', 'Submit order', 'Complete checkout', 'Jetzt kaufen', 'Zahlungspflichtig bestellen', 'Comprar ahora', 'Realizar pedido',
+    'Commander', 'Acheter maintenant', 'Valider la commande', 'Book now']) {
+    assert.ok(BUY.test(label), label + ' is one the launcher holds');
+    assert.ok(lane.FINAL_BUTTON.test('button ' + label), label);
+  }
+  assert.ok(!lane.FINAL_BUTTON.test('link Proceed to checkout'), 'going to the checkout page is not the order');
+  assert.ok(!lane.FINAL_BUTTON.test('button Add to cart'));
+});
