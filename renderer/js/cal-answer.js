@@ -288,6 +288,7 @@ function calAnswer(question, events, tasks, now, covered) {
     const list = calAIn(ev, sp.from, sp.to, sp.part).filter((e) => !e.allDay && (!kind || /^(?:events?|plans?)$/.test(kind) || calAKindFits(e, kind)) && (!words.length || named(e)));
     const busyMs = list.reduce((s, e) => s + (Math.min(e.end, sp.to) - Math.max(e.start, sp.from)), 0);
     const noun = kind && !/^(?:events?|plans?)$/.test(kind) ? calAOne(kind) : 'event';
+    if (!list.length && words.length) return null; // "how many steps this week": not about the calendar, the AI reads his other things
     if (!list.length) return 'None. Nothing ' + (noun === 'event' ? '' : 'like that ') + 'is on your calendar ' + sp.label + '.';
     return list.length + ' ' + noun + (list.length === 1 ? '' : noun.endsWith('s') ? 'es' : 's') + ' ' + sp.label + ', ' + calAHours(busyMs) + ' in all.\n' +
       calAList(list.slice(0, 12).map((e) => calALine(e, now, sp.to - sp.from > 86400000)));
