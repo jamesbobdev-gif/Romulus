@@ -106,12 +106,14 @@ function dpParse(text,now,words){
   const from=a.due?dpDay(a.due):now;
   let b=null;
   // "3pm to 5": the 5 is a time, the first one after the start
-  if(a.dueTime&&/^\d{1,2}$/.test(parts[1].trim())){ let h=Number(parts[1]); const sh=Number(a.dueTime.slice(0,2)); if(h<=12&&h<=sh&&h+12<=23)h+=12; if(h<=23)b={dueTime:dpHm(h,0)}; }
+  if(a.dueTime&&/^\d{1,2}$/.test(parts[1].trim())){ let h=Number(parts[1]); const sh=Number(a.dueTime.slice(0,2)); if(h<=12&&h<=sh&&h+12<=23&&h+12>=sh)h+=12; if(h<=23)b={dueTime:dpHm(h,0)}; }
   if(!b)b=dpParseOne(parts[1],from,words);
   if(!b)return null;
   const out={}; if(a.due)out.due=a.due; if(a.dueTime)out.dueTime=a.dueTime;
   if(b.due)out.dueEnd=b.due; else if(a.due)out.dueEnd=a.due;
   if(b.dueTime)out.dueEndTime=b.dueTime;
+  // "fri 11pm to 1am": an end time before the start, with no end day said, is the next morning
+  if(a.due&&!b.due&&a.dueTime&&b.dueTime&&b.dueTime<a.dueTime)out.dueEnd=dpAdd(a.due,1);
   return out;
 }
 
@@ -175,7 +177,7 @@ function dpMerge(v,r,now){
     out.due=at>now?dpKey(now):dpAdd(dpKey(now),1);
   }
   if(r.dueTime)out.dueTime=r.dueTime;
-  if(r.dueEnd)out.dueEnd=r.dueEnd; else if(r.dueEndTime&&!out.dueEnd)out.dueEnd=out.due;
+  if(r.dueEnd)out.dueEnd=r.dueEnd; else if(r.dueEndTime&&!out.dueEnd)out.dueEnd=r.dueTime&&r.dueEndTime<r.dueTime?dpAdd(out.due,1):out.due;
   if(r.dueEndTime)out.dueEndTime=r.dueEndTime;
   return out;
 }
