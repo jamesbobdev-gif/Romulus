@@ -154,3 +154,12 @@ test('time in plain words, and a made-up year for the review’s sample', () => 
   assert.ok(a.total > 500 && a.top.length === 5 && a.days > 300);
   assert.deepStrictEqual(a, b, 'the same year: the same numbers');
 });
+
+test('a phone’s day on the night the clocks go back: time in the hour that comes twice is counted once', () => {
+  const tz = process.env.TZ; process.env.TZ = 'America/New_York';
+  try {
+    const second = Date.UTC(2026, 10, 1, 6, 10); // 1:10 AM EST, the second 1 o'clock of Nov 1 2026
+    const s = st.sctSlotsFrom([{ label: 'Maps', cat: 'browse', start: second, end: second + 600000 }], '2026-11-01');
+    assert.deepStrictEqual(s, { 4: [['Maps', 'browse', 300]], 5: [['Maps', 'browse', 300]] });
+  } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
+});

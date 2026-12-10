@@ -186,8 +186,8 @@ function sctSlotsFrom(spans,day){
   (spans||[]).forEach(function(x){
     let a=Math.max(from,+x.start||0); const b=Math.min(to,+x.end||0);
     while(a<b){
-      const slot=sctSlotOf(a), d=new Date(a); d.setMinutes(Math.floor(d.getMinutes()/15)*15+15,0,0);
-      const stop=Math.min(b,d.getTime());
+      // the next quarter hour, counted from the day's start: on the night the clocks go back an hour comes twice
+      const slot=sctSlotOf(a), stop=Math.min(b,a+(900000-((a-from)%900000)));
       (s[slot]=s[slot]||[]).push([x.label,x.cat,Math.round((stop-a)/1000)]);
       a=stop;
     }
