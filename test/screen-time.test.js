@@ -170,3 +170,12 @@ test('a phone’s day read again after Delete everything: nothing from before th
   assert.deepStrictEqual(st.sctSlotsFrom(spans, '2026-12-09', at(9, 45)), { 39: [['TikTok', 'social', 300]] });
   assert.deepStrictEqual(st.sctSlotsFrom(spans, '2026-12-09', at(10, 0)), {});
 });
+
+test('a bank, sign-in or checkout window in an app the rules don’t know is never asked about', () => {
+  [{ app: 'thorium', title: 'Sign in - Google Accounts - Thorium' }, { app: 'floorp', title: 'Chase Bank - Account Summary' },
+    { app: 'msedgewebview2', title: 'PayPal: Checkout' }, { app: 'SumatraPDF', title: 'Wells Fargo statement Nov.pdf' }].forEach((w) => {
+    const c = st.sctClassify(w);
+    assert.ok(c.private || c.sure, w.title);
+  });
+  assert.strictEqual(st.sctClassify({ app: 'thorium', title: 'Sourdough starter guide - Thorium' }).sure, false, 'an ordinary window is still asked about');
+});

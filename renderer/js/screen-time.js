@@ -89,7 +89,9 @@ function sctClassify(w){
   const k=sctKnown(app)||sctKnown(name);
   if(k)return {cat:k[0],label:k[1],sure:true};
   if(w.sys>=0&&w.sys<SCT_ANDROID.length)return {cat:SCT_ANDROID[w.sys],label:sctAppName(name),sure:true};
-  return {cat:'other',label:sctAppName(name),sure:false};
+  // a bank, a sign-in or a checkout in an app the rules don't know (a browser not on the list, a PDF): counted under
+  // the app's name and never asked about, so neither its title nor a picture of it goes to the model
+  return {cat:'other',label:sctAppName(name),sure:!!(title&&SCT_PRIVATE_TITLE.test(title))};
 }
 // a program's name, tidied: "Google Chrome", not "chrome.exe" or "GOOGLE CHROME (64-bit)"
 function sctAppName(name){
