@@ -660,7 +660,7 @@ function blank(line) {
   for (let i = 0; i < held.length; i += 2) {
     const number = held[i], cvc = held[i + 1];
     if (number) line = line.replace(new RegExp(number.split('').join('[\\s-]?'), 'g'), '•••• •••• •••• ' + number.slice(-4));
-    if (cvc) line = line.replace(new RegExp('((?:cvc|cvv|security code|security number|csc|cid|card code)[^0-9]{0,80}?)' + cvc + '\\b', 'gi'), '$1•••');
+    if (cvc) line = line.replace(new RegExp('((?:cvc|cvv|security code|security number|csc|cid|card code)[^0-9]{0,80}?(?:\\[ref=\\w+\\][^0-9]{0,40}?)?)' + cvc + '\\b', 'gi'), '$1•••');
   }
   return line;
 }
