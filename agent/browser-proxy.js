@@ -267,7 +267,9 @@ function mailRefusal(msg, here) {
 }
 // Playwright's answer → the line to pass on: marks the run when it shows a mail page, or (block mode) hides it
 function mailFilter(line) {
-  if (!MAIL_MODE || !/mail|outlook|google|icloud|onedrive|proton/i.test(line)) return line;
+  if (!MAIL_MODE) return line;
+  const low = line.toLowerCase();
+  if (!PRIVATE.some((h) => low.includes(h))) return line; // quick look before parsing: none of his private sites is named
   let m = null; try { m = JSON.parse(line); } catch (e) { return line; }
   if (!m || m.id == null || !m.result) return line;
   const hit = shownUrls(resultText(m)).find(isPrivate);
