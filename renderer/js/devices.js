@@ -9,6 +9,14 @@
      to each kept device's public key (ephemeral ECDH → HKDF → AES-GCM). A kept device reads its hand-off on
      its next sync and moves over by itself. The removed one finds no hand-off for itself, so it stops
      syncing: the new key never reached it. A device from before this (no key pair) has to be paired again.
+   Device passes (supabase/migrations/20261210_sync_device_passes.sql) make that simpler where the server has them:
+   - Each device also holds a pass of its own, a random secret the server keeps only the SHA-256 of. It is sent
+     with every request (syncHeaders in sync.js) and its id (not the secret) is in the device's entry here.
+   - Remove tells the server to keep the passes of the devices that stay and cancel the rest. The removed
+     device is refused from then on; the sync key stays, and no other device has to do anything.
+   - A device gives itself a pass while the account doesn't ask for them yet (before its first Remove). After
+     that only a device with a pass can make one, which it does for a device it is pairing (pair.js).
+   Where the server has no passes (an own project without that migration), Remove changes the key as before.
    The pure parts (doc merge, labels, sealing) are module-loadable for test/devices.test.js. */
 'use strict';
 
@@ -29,7 +37,7 @@ function devicesWithMe(doc,id,me,now){
 function devicesNeedBeat(doc,id,me,now){
   const e=doc&&doc.devices&&doc.devices[id];
   if(!e)return true;
-  if(['name','kind','os','version'].some(function(k){ return (e[k]||null)!==(me[k]||null); }))return true;
+  if(['name','kind','os','version','pass'].some(function(k){ return (e[k]||null)!==(me[k]||null); }))return true;
   if(JSON.stringify(e.pub||null)!==JSON.stringify(me.pub||null))return true;
   // its usage readings, for the devices that have none of their own (usage-share.js)
   if(me.usage&&typeof usageShareChanged==='function'&&usageShareChanged(e.usage,me.usage,now))return true;
@@ -108,6 +116,25 @@ async function devicesHandoff(doc,keepIds,text){
   }
   return {handoff:handoff,left:left};
 }
+/* A pass: 'id.secret'. The id is 16 hex characters and not secret (the device list names it); the secret is 32
+   random bytes, of which the server only ever stores the SHA-256. */
+const PASS_SHAPE=/^([0-9a-f]{16})\.([A-Za-z0-9_-]{32,64})$/;
+function passIdOf(text){ const m=PASS_SHAPE.exec(String(text||'')); return m?m[1]:''; }
+async function passNew(){
+  const hex=function(b){ return Array.from(b,function(x){ return x.toString(16).padStart(2,'0'); }).join(''); };
+  const id=hex(crypto.getRandomValues(new Uint8Array(8)));
+  const secret=devB64(crypto.getRandomValues(new Uint8Array(32))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const hash=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret))));
+  return {id:id,text:id+'.'+secret,hash:hash};
+}
+// Remove: the pass ids that stay. Every listed device that isn't being removed, and always this device's own.
+function devicesKeepPasses(devices,goneIds,mine){
+  const out=[];
+  const add=function(x){ if(/^[0-9a-f]{16}$/.test(String(x||''))&&out.indexOf(x)<0)out.push(x); };
+  add(mine);
+  Object.keys(devices||{}).forEach(function(id){ if(goneIds.indexOf(id)<0)add(devices[id]&&devices[id].pass); });
+  return out;
+}
 // the devices a key change leaves out: one id, a list of ids, or none → a list with each id once
 function devicesRemoveIds(remove){
   return (Array.isArray(remove)?remove:[remove]).filter(function(x,i,a){ return typeof x==='string'&&x&&a.indexOf(x)===i; });
@@ -128,7 +155,7 @@ function devicesHandoffStays(raw,cur){
 }
 
 if(typeof module!=='undefined'&&module.exports){
-  module.exports={devicesRemoveIds,devicesNames,devicesHandoffStays,devicesWithMe,devicesNeedBeat,devicesList,devicesSeenLabel,devicesKindLabel,devicesNewest,devicesVersionLabel,devicesSeal,devicesOpen,devicesHandoff,DEVICES_BEAT_MS};
+  module.exports={PASS_SHAPE,passIdOf,passNew,devicesKeepPasses,devicesRemoveIds,devicesNames,devicesHandoffStays,devicesWithMe,devicesNeedBeat,devicesList,devicesSeenLabel,devicesKindLabel,devicesNewest,devicesVersionLabel,devicesSeal,devicesOpen,devicesHandoff,DEVICES_BEAT_MS};
 } else {
   /* ── this device ── */
   const DEV_ID_KEY='tasks.deviceId', DEV_NAME_KEY='tasks.deviceName';
@@ -179,6 +206,7 @@ if(typeof module!=='undefined'&&module.exports){
     let name=null; try{ name=localStorage.getItem(DEV_NAME_KEY); }catch(e){}
     const k=await deviceKeys();
     const me={name:(name||devState.info.name).slice(0,60),kind:devState.info.kind,os:devState.info.os,version:devState.info.version,pub:k.pub};
+    const pid=passIdOf(syncState.cfg&&syncState.cfg.personal&&syncState.cfg.personal.pass); if(pid)me.pass=pid; // which pass is this device's (the id, never the secret)
     if(window.usageShared)me.usage=window.usageShared; // what this computer's Usage card reads (wiring.js)
     return me;
   }
@@ -188,9 +216,61 @@ if(typeof module!=='undefined'&&module.exports){
   window.devicesProfileOf=function(p){ return validProfile(p)?Object.assign({},p,{syncKey:p.syncKey+DEVICES_SFX}):null; };
   function devicesProfile(){ return devicesProfileOf(syncState.cfg&&syncState.cfg.personal); }
 
+  /* ── this device's pass ──
+     passState.live: the server knows this device's pass, so Remove can cancel a pass and leave the key alone. */
+  const passState={checked:'',triedAt:0,live:false,unsupported:{}};
+  window.passState=passState;
+  const PASS_OFF='off';
+  /* Once per key and start (and again a minute later while there is no answer): is this device's pass known to the
+     server? No pass yet and none asked for → it makes one and saves it with the sync settings.
+     → 'off' when passes are asked for and this device has none (it was removed), else null. */
+  window.syncPassTick=async function(){
+    const c=syncState.cfg, p=c&&c.personal;
+    if(!validProfile(p)||passState.unsupported[p.url])return null;
+    const k=p.url+'|'+p.syncKey+'|'+(p.pass||''), now=Date.now();
+    if(passState.checked===k)return null;
+    if(passState.triedAt&&now-passState.triedAt<60000)return null;
+    passState.triedAt=now; passState.live=false;
+    let st, rk;
+    try{ rk=await syncRowKey(p); st=await syncRpc(p,'sync_pass_state',{p_sync_key:rk}); }
+    catch(e){ if(e&&e.removed)return PASS_OFF; if(/HTTP 404/.test(String(e&&e.message)))passState.unsupported[p.url]=true; return null; } // a server from before passes
+    if(st==='ok'){ passState.checked=k; passState.live=true; passState.triedAt=0; return null; }
+    if(st==='off')return PASS_OFF;
+    if(st!=='open')return null; // 'none': the account starts with this device's first upload; asked again in a minute
+    const n=await passNew();
+    let r; try{ r=await syncRpc(p,'sync_pass_add',{p_sync_key:rk,p_id:n.id,p_hash:n.hash}); }catch(e){ return null; }
+    if(r==='off')return PASS_OFF;
+    if(r!=='ok'||syncState.cfg!==c)return null; // the settings changed while this ran: the next sync asks again
+    syncState.cfg=normalizeSyncCfg(Object.assign({},c,{personal:Object.assign({},p,{pass:n.text})}));
+    await syncCfgPersist(syncState.cfg);
+    passState.checked=p.url+'|'+p.syncKey+'|'+n.text; passState.live=true; passState.triedAt=0;
+    return null;
+  };
+  // a pass for a device being paired from here (pair.js, the sync code): '' where the server has none to give
+  window.syncPassMint=async function(){
+    const p=syncState.cfg&&syncState.cfg.personal;
+    if(!validProfile(p)||passState.unsupported[p.url])return '';
+    try{
+      const n=await passNew();
+      return (await syncRpc(p,'sync_pass_add',{p_sync_key:await syncRowKey(p),p_id:n.id,p_hash:n.hash}))==='ok'?n.text:'';
+    }catch(e){ if(/HTTP 404/.test(String(e&&e.message)))passState.unsupported[p.url]=true; return ''; }
+  };
+  // sync stops here and the settings are forgotten; the tasks stay
+  window.devicesTakenOff=devicesTakenOff;
+  async function devicesTakenOff(msg){
+    clearInterval(syncState.pollTimer); clearTimeout(syncState.pushTimer); liveStop();
+    syncState.docs={}; syncState.cfg=null; await syncCfgPersist(null);
+    devState.doc=null; passState.checked=''; passState.live=false;
+    if(typeof syncFillForm==='function')syncFillForm();
+    setSyncStatus(msg||SYNC_REMOVED,true);
+    if(typeof render==='function')render();
+    return 'off';
+  }
+
   /* Called at the start of each sync (sync.js syncOnce). → 'moved' (this device switched to a new sync key: sync
      again), 'off' (it was removed: sync is off now), or null. Never throws: the lists sync either way. */
   window.devicesTick=async function(){
+    try{ if(await window.syncPassTick()===PASS_OFF)return await devicesTakenOff(); }catch(e){}
     const p=devicesProfile(); if(!p||devState.unsupported)return null;
     try{
       const id=deviceId(), me=await deviceMe();
@@ -205,7 +285,10 @@ if(typeof module!=='undefined'&&module.exports){
       }});
       if(rotated)return await devicesFollow(rotated,id);
       if(r.wrote)devState.doc=r.doc;
-    }catch(e){ /* the devices list is a nicety; the lists sync without it */ }
+    }catch(e){
+      if(e&&e.removed)return await devicesTakenOff(); // this device's pass was cancelled: Remove on another device
+      /* otherwise the devices list is a nicety; the lists sync without it */
+    }
     devicesDraw();
     return null;
   };
@@ -228,12 +311,7 @@ if(typeof module!=='undefined'&&module.exports){
       setSyncStatus('moved to the new sync key '+by+' made');
       return 'moved';
     }
-    syncState.cfg=null; await syncCfgPersist(null);
-    devState.doc=null;
-    if(typeof syncFillForm==='function')syncFillForm();
-    setSyncStatus(sealed?'the sync key changed and this device couldn’t open its copy: pair it again':'this device was taken off sync by '+by+'. Your tasks stay here; pair it again to sync',true);
-    if(typeof render==='function')render();
-    return 'off';
+    return devicesTakenOff(sealed?'the sync key changed and this device couldn’t open its copy: pair it again':'this device was taken off sync by '+by+'. Your tasks stay here; pair it again to sync');
   }
 
   /* ── the list in Settings ── */
@@ -249,12 +327,12 @@ if(typeof module!=='undefined'&&module.exports){
     const said=devState.notice&&devState.notice.until>now?devState.notice.text+' ':'';
     // one key change at a time: while one runs, nothing here starts another (a second one made a second new key,
     // and the devices ended up on different keys)
-    const busy=!!syncState.rotating;
+    const busy=!!syncState.rotating||!!devState.removing;
     // with two or more other devices, tick the ones to take off and they all go in one key change
     const others=items.filter(function(e){ return !e.me; }), several=others.length>1;
     const picked=devState.picked||(devState.picked={});
     Object.keys(picked).forEach(function(id){ if(!others.some(function(e){ return e.id===id; }))delete picked[id]; });
-    note.textContent=said+(busy?'Changing the sync key… ':'')+(items.length?'A device shows once it has synced on this version.'+(several?' To take off several, tick them and remove them together.':''):'Looking for devices…');
+    note.textContent=said+(devState.removing?'Removing… ':busy?'Changing the sync key… ':'')+(items.length?'A device shows once it has synced on this version.'+(several?' To take off several, tick them and remove them together.':''):'Looking for devices…');
     items.forEach(function(e){
       const row=document.createElement('div'); row.className='device-row'; row.style.cssText='display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--hairline)';
       if(several&&!e.me){
@@ -267,7 +345,7 @@ if(typeof module!=='undefined'&&module.exports){
       const nm=document.createElement('div'); nm.className='device-name'; nm.style.cssText='color:var(--ink)'; nm.textContent=e.name||'Unnamed device';
       if(e.me){ const t=document.createElement('span'); t.className='device-me mono'; t.style.cssText='margin-left:8px;font-size:11px;color:var(--accent)'; t.textContent='this device'; nm.appendChild(t); }
       const sub=document.createElement('div'); sub.className='device-sub mono'; sub.style.cssText='font-size:11px;color:var(--muted);margin-top:2px';
-      sub.textContent=[devicesKindLabel(e),devicesVersionLabel(e,newest),e.me?null:devicesSeenLabel(e.seen,now),e.pub?null:'pairs again after a key change'].filter(Boolean).join(' · ');
+      sub.textContent=[devicesKindLabel(e),devicesVersionLabel(e,newest),e.me?null:devicesSeenLabel(e.seen,now),passState.live?(e.me||e.pass?null:'older version: stops syncing when a device is removed'):(e.pub?null:'pairs again after a key change')].filter(Boolean).join(' · ');
       txt.append(nm,sub); row.appendChild(txt);
       const b=document.createElement('button'); b.className='ghost mono'+(e.me?'':' danger');
       b.textContent=e.me?'Rename':'Remove';
@@ -298,10 +376,39 @@ if(typeof module!=='undefined'&&module.exports){
     inp.addEventListener('keydown',function(ev){ if(ev.key==='Enter')done(); else if(ev.key==='Escape')devicesDraw(); });
     row.append(inp,save); inp.focus(); inp.select();
   }
-  function devicesRemove(list){ // one device or several: one new sync key either way
-    if(syncState.rotating||!list.length)return;
+  /* Remove by pass: the server keeps the passes of the devices that stay and cancels every other one, then the
+     removed devices leave the list. The sync key doesn't change, so nothing else has to move. */
+  async function devicesRemoveByPass(ids){
+    const p=syncState.cfg.personal, dp=devicesProfile();
+    const doc=await syncPull(dp); // the list as it is now: a device that joined a minute ago keeps its pass
+    const keep=devicesKeepPasses(doc&&doc.devices,ids,passIdOf(p.pass));
+    const n=await syncRpc(p,'sync_pass_keep',{p_sync_key:await syncRowKey(p),p_keep:keep});
+    if(!(n>=0))throw new Error('the server didn’t accept this device’s own pass');
+    const r=await syncRowEdit(dp,function(cur){
+      const dv=Object.assign({},(cur&&cur.devices)||{}); let changed=false;
+      ids.forEach(function(id){ if(dv[id]){ delete dv[id]; changed=true; } });
+      return changed?Object.assign({},cur,{v:1,devices:dv}):null;
+    },{tries:4});
+    if(r&&r.doc)devState.doc=r.doc;
+  }
+  async function devicesRemove(list){ // one device or several
+    if(syncState.rotating||devState.removing||!list.length)return;
     const ids=list.map(function(e){ return e.id; }), one=list.length===1;
     const others=devicesList(devState.doc,deviceId()).filter(function(x){ return !x.me&&ids.indexOf(x.id)<0; });
+    if(passState.live){ // the server has this device's pass: theirs are cancelled and the sync key stays
+      const names=devicesNames(list.map(function(e){ return e.name||'this device'; }));
+      const stale=others.filter(function(x){ return !x.pass; }).map(function(x){ return x.name||'a device'; });
+      if(!confirm('Remove '+names+' from sync?\n\n'+(one?'It stops':'They stop')+' syncing straight away (what is already on '+(one?'it':'them')+' stays there). Your other devices carry on as they are.'+(stale.length?'\n\nThese run an older version of the app and stop syncing too, until they are updated and paired again: '+stale.join(', ')+'.':'')))return;
+      devState.picked={}; devState.removing=true; devicesDraw();
+      try{
+        await devicesRemoveByPass(ids);
+        const said=names+(one?' is':' are')+' off sync.';
+        devState.notice={text:said,until:Date.now()+3*60000}; setSyncStatus(said);
+      }catch(e){ setSyncStatus('couldn’t remove '+names+': '+e.message,true); }
+      devState.removing=false; devicesDraw();
+      return;
+    }
+    // no passes on this server: one new sync key that the removed devices never get
     const old=others.filter(function(x){ return !x.pub; }).map(function(x){ return x.name; });
     if(!confirm('Remove '+devicesNames(list.map(function(e){ return e.name||'this device'; }))+' from sync?\n\nYour lists move to a new sync key that '+(one?'it never gets, so it stops':'they never get, so they stop')+' syncing (what is already on '+(one?'it':'them')+' stays there). '+(others.length?'Your other devices move to the new key by themselves the next time they sync.':'')+(old.length?'\n\nThese need pairing again afterwards (they run an older version): '+old.join(', ')+'.':'')))return;
     devState.picked={};

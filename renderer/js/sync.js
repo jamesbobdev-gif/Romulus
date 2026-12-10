@@ -193,7 +193,7 @@ function normalizeSyncCfg(raw){
   // the family list (family-list.js) always has a key of its own: it's shared, so nobody's personal key may lead to it
   ['work','agent','school','family'].forEach(function(k){ const p=raw[k]; if(p&&p.url&&p.syncKey&&!p.derived)out[k]=p; });
   const p=out.personal;
-  if(p&&p.url&&p.key&&p.syncKey)['work','agent','school'].forEach(function(k){ if(!out[k]){ out[k]={url:p.url,key:p.key,syncKey:deriveSyncKey(p.syncKey,k),derived:true}; if(p.v2)out[k].v2=true; } });
+  if(p&&p.url&&p.key&&p.syncKey)['work','agent','school'].forEach(function(k){ if(!out[k]){ out[k]={url:p.url,key:p.key,syncKey:deriveSyncKey(p.syncKey,k),derived:true}; if(p.v2)out[k].v2=true; if(p.pass)out[k].pass=p.pass; } }); // this device's pass (devices.js) goes with every list made from the key
   return (out.personal||out.work)?out:null;
 }
 /* Where the config lives. The sync key is the password to every list, so on the desktop it stays in
@@ -263,7 +263,19 @@ function inTab(t,tab){
   if(tab==='family')return ws==='family'; // the family's list stays on its own tab
   return ws==='personal'||ws==='work'||(ws==='school'&&schoolSurfaced(t));
 }
-function syncHeaders(p){ return {'apikey':p.key,'Authorization':'Bearer '+p.key,'Content-Type':'application/json'}; }
+/* This device's pass (devices.js): its own secret, sent with every request to the project its lists are in, so the
+   server can shut out one device and leave the rest alone. It is kept on the personal profile; the many small
+   profiles built for one row ({url, key, syncKey}) don't carry it, so it is looked up here. */
+function syncPassOf(p){
+  if(p&&p.pass)return p.pass;
+  const me=syncState.cfg&&syncState.cfg.personal, at=function(u){ return String(u||'').trim().replace(/\/+$/,'').toLowerCase(); };
+  return me&&me.pass&&p&&at(p.url)===at(me.url)?me.pass:'';
+}
+function syncHeaders(p){
+  const h={'apikey':p.key,'Authorization':'Bearer '+p.key,'Content-Type':'application/json'};
+  const pass=syncPassOf(p); if(pass)h['x-romulus-pass']=pass;
+  return h;
+}
 /* Every read and write goes through a database function that needs the list's sync key (sync_get,
    sync_put, sync_set: supabase/migrations/20261021_sync_rpc_lockdown.sql). The table itself is closed to
    the anon key, so the key in the app can't list or touch anything but what it knows the key of. */
@@ -278,6 +290,8 @@ async function syncRpc(p,fn,body){
     // the Romulus server limits downloads (supabase/migrations/20261111_sync_read_limits.sql): say so, it clears by itself
     let msg=''; try{ msg=String((await res.json()).message||''); }catch(e){}
     if(msg==='read_limit')throw new Error(SYNC_READ_LIMIT);
+    // this device's pass was cancelled on another device (Settings → Devices → Remove), or it never had one
+    if(msg==='device_removed'){ const e=new Error(SYNC_REMOVED); e.removed=true; throw e; }
     throw new Error('HTTP '+res.status);
   }
   return res.json();
@@ -286,6 +300,7 @@ async function syncRpc(p,fn,body){
    locked after a restart), the sealed text 'enc:v1:...' comes through in place of the key: never send that. */
 function syncKeyLocked(p){ return !!p&&(/^enc:/.test(String(p.key||''))||/^enc:/.test(String(p.syncKey||''))); }
 const SYNC_LOCKED='this computer couldn’t unlock its saved sync key. The system keyring is probably locked: unlock it (or sign out and back in with your password), then restart Romulus.';
+const SYNC_REMOVED='this device isn’t allowed to sync these lists any more. Your tasks stay here. To sync again, pair it from a device that still syncs: Settings → Device sync → Add a device there.';
 const SYNC_OFFLINE='couldn’t reach the sync server just now (no connection?). Everything is safe on this device, and it tries again on its own.';
 const SYNC_READ_LIMIT='sync paused for a while: this account downloaded a lot in a short time. Your lists are safe on this device, and it picks up again on its own.';
 /* End-to-end encryption (sync-crypto.js). A profile with v2:true is found under its lookup id and its rows
@@ -604,6 +619,8 @@ async function syncOnce(){
         if(attempt===3)throw new Error('the list kept changing; will retry');
       }
     }catch(e){
+      // this device's pass was cancelled (Settings → Devices → Remove on another device): sync stops here
+      if(e&&e.removed&&typeof devicesTakenOff==='function'){ await devicesTakenOff(); return; }
       if(!firstErr)firstErr=e;
     }
   }

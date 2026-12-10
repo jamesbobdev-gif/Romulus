@@ -104,3 +104,41 @@ test('a key change refuses to start while another runs, and the Remove buttons w
   const page = fs.readFileSync(path.join(__dirname, '../renderer/js/devices.js'), 'utf8');
   assert.ok(/if\(!e\.me\)b\.disabled=busy/.test(page) && /function devicesRemove\(list\)\{[^\n]*\n\s*if\(syncState\.rotating/.test(page));
 });
+
+/* ── device passes (supabase/migrations/20261210_sync_device_passes.sql) ── */
+test('a pass is an id and a secret; only the SHA-256 of the secret is for the server', async () => {
+  const a = await d.passNew(), b = await d.passNew();
+  assert.match(a.text, d.PASS_SHAPE);
+  assert.notStrictEqual(a.text, b.text);
+  assert.strictEqual(d.passIdOf(a.text), a.id);
+  const secret = a.text.split('.')[1];
+  assert.strictEqual(a.hash, require('crypto').createHash('sha256').update(secret).digest('hex'));
+  assert.ok(!a.hash.includes(secret) && !a.id.includes(secret));
+  assert.strictEqual(d.passIdOf('nonsense'), '');
+  assert.strictEqual(d.passIdOf(''), '');
+});
+
+test('Remove keeps the pass of every device that stays, and always this one', () => {
+  const devices = { d_me: { pass: 'a'.repeat(16) }, d_phone: { pass: 'b'.repeat(16) }, d_laptop: { pass: 'c'.repeat(16) }, d_old: { name: 'no pass yet' }, d_odd: { pass: 'not-a-pass' } };
+  assert.deepStrictEqual(d.devicesKeepPasses(devices, ['d_laptop'], 'a'.repeat(16)), ['a'.repeat(16), 'b'.repeat(16)]);
+  assert.deepStrictEqual(d.devicesKeepPasses(devices, ['d_laptop', 'd_phone'], 'a'.repeat(16)), ['a'.repeat(16)]);
+  // this device's entry hasn't reached the list yet: its pass stays all the same
+  assert.deepStrictEqual(d.devicesKeepPasses({ d_phone: { pass: 'b'.repeat(16) } }, ['d_phone'], 'a'.repeat(16)), ['a'.repeat(16)]);
+  assert.deepStrictEqual(d.devicesKeepPasses(null, [], ''), []);
+});
+
+test('a device says which pass is its own, and says so again when it changes', () => {
+  const me = { name: 'PC', kind: 'computer', os: 'Windows', version: '1.0.0', pass: 'a'.repeat(16) };
+  const doc = d.devicesWithMe(null, 'd_me', me, NOW);
+  assert.strictEqual(doc.devices.d_me.pass, 'a'.repeat(16));
+  assert.strictEqual(d.devicesNeedBeat(doc, 'd_me', me, NOW + 1000), false);
+  assert.strictEqual(d.devicesNeedBeat(doc, 'd_me', Object.assign({}, me, { pass: 'b'.repeat(16) }), NOW + 1000), true);
+});
+
+test('with passes, Remove leaves the sync key alone', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../renderer/js/devices.js'), 'utf8');
+  const by = src.slice(src.indexOf('async function devicesRemoveByPass'), src.indexOf('async function devicesRemove(list)'));
+  assert.ok(/sync_pass_keep/.test(by) && !/syncRotateKey/.test(by));
+  const rm = src.slice(src.indexOf('async function devicesRemove(list)'));
+  assert.ok(rm.indexOf('if(passState.live)') < rm.indexOf('syncRotateKey('), 'the key changes only where the server has no passes');
+});

@@ -62,3 +62,51 @@ test('a sync code that came through a pairing code names its project, as Copy sy
   assert.strictEqual(pair.pairCodeHost(code({ u: 'https://x.supabase.co', k: 'k', s: 'tk_abc' }), 'tasks-sync:'), 'x.supabase.co');
   for (const bad of [code({ k: 'k' }), code({ u: 'not an address' }), 'tasks-sync:###', '']) assert.strictEqual(pair.pairCodeHost(bad, 'tasks-sync:'), '', bad);
 });
+
+/* ── the 6-digit code (supabase/migrations/20261210_sync_device_passes.sql) ── */
+test('a 6-digit code is six digits, shown as two threes, and read back however it is typed', () => {
+  const seen = new Set();
+  for (let i = 0; i < 300; i++) { const c = pair.pair6NewCode(); assert.match(c, /^\d{6}$/); seen.add(c); }
+  assert.ok(seen.size > 290);
+  assert.strictEqual(pair.pair6Format('048291'), '048 291');
+  assert.strictEqual(pair.pair6Normalize(' 048 291 '), '048291');
+  assert.strictEqual(pair.pair6Normalize('048-291'), '048291');
+  assert.strictEqual(pair.pair6Normalize('04829'), null);
+  assert.strictEqual(pair.pair6Normalize('K7QM-4XR9-PB2T'), null);
+  assert.strictEqual(pair.pairNormalize('048291'), null, 'six digits are never taken for a 12-character code');
+  assert.strictEqual(pair.pairFromQr(pair.PAIR_QR_PREFIX + '048291'), '048291');
+  assert.strictEqual(pair.pairFromQr(pair.PAIR_QR_PREFIX + 'K7QM4XR9PB2T'), 'K7QM4XR9PB2T');
+});
+
+test('the slot a 6-digit code names is a hash, the same on both devices', async () => {
+  const id = await pair.pair6Id('048291');
+  assert.strictEqual(id, require('crypto').createHash('sha256').update('romulus-pair6:048291').digest('hex'));
+  assert.notStrictEqual(id, await pair.pair6Id('048292'));
+});
+
+test('the check word is the same for one public key and differs for another', async () => {
+  const jwk = async () => { const k = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']); const j = await crypto.subtle.exportKey('jwk', k.publicKey); return { key: k, pub: { kty: j.kty, crv: j.crv, x: j.x, y: j.y } }; };
+  const a = await jwk(), b = await jwk();
+  const w = await pair.pairCheckWord(a.pub);
+  assert.match(w, /^[0-9A-Z]{4}$/);
+  assert.strictEqual(w, await pair.pairCheckWord(JSON.parse(JSON.stringify(a.pub))));
+  assert.notStrictEqual(w, await pair.pairCheckWord(b.pub));
+});
+
+test('the settings a 6-digit pairing hands over open only with the asking device’s key, and carry its pass', async () => {
+  const dev = require('../renderer/js/devices');
+  const mk = async () => { const k = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']); const j = await crypto.subtle.exportKey('jwk', k.publicKey); return { priv: k.privateKey, pub: { kty: j.kty, crv: j.crv, x: j.x, y: j.y } }; };
+  const asking = await mk(), other = await mk();
+  const P = 'tasks-sync:', code = P + btoa(JSON.stringify({ u: 'https://example.supabase.co', k: 'anon-key-example', s: 'tk_' + 'a'.repeat(36) }));
+  const pass = (await dev.passNew()).text;
+  const withPass = pair.pairCodeWithPass(code, P, pass);
+  assert.strictEqual(pair.pairCodePass(withPass, P), pass);
+  assert.strictEqual(pair.pairCodeHost(withPass, P), 'example.supabase.co');
+  assert.strictEqual(pair.pairCodePass(code, P), '');
+  assert.strictEqual(pair.pairCodeWithPass(code, P, ''), code, 'no pass to give: the code as it was');
+  assert.strictEqual(pair.pairCodePass(pair.pairCodeWithPass(code, P, 'not a pass'), P), '', 'only something shaped like a pass is taken');
+  const sealed = JSON.parse(JSON.stringify(await dev.devicesSeal(asking.pub, withPass)));
+  assert.ok(!JSON.stringify(sealed).includes('tk_aaaa'));
+  assert.strictEqual(await dev.devicesOpen(asking.priv, sealed), withPass);
+  await assert.rejects(dev.devicesOpen(other.priv, sealed));
+});

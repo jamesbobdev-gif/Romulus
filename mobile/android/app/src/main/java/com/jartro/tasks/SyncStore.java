@@ -187,6 +187,9 @@ final class SyncStore {
         c.setRequestProperty("apikey", cfg.getString("key"));
         c.setRequestProperty("Authorization", "Bearer " + cfg.getString("key"));
         c.setRequestProperty("Content-Type", "application/json");
+        // this device's pass, when the widget's config has one (renderer/js/devices.js)
+        String pass = cfg.optString("pass", "");
+        if (!pass.isEmpty()) c.setRequestProperty("x-romulus-pass", pass);
         return c;
     }
     static String readAll(InputStream in) throws Exception {

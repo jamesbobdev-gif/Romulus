@@ -62,7 +62,7 @@ function apply(ai, set) {
 // the personal list's place on the server, from config.json; null when sync isn't set up
 function personal(cfg) {
   const p = cfg && cfg.sync && cfg.sync.personal;
-  return p && p.url && p.key && p.syncKey ? Object.assign({ url: p.url, key: p.key, syncKey: p.syncKey }, p.v2 ? { v2: true } : {}) : null;
+  return p && p.url && p.key && p.syncKey ? Object.assign({ url: p.url, key: p.key, syncKey: p.syncKey }, p.v2 ? { v2: true } : {}, p.pass ? { pass: p.pass } : {}) : null;
 }
 
 const readJson = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return fallback; } };

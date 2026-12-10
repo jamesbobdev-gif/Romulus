@@ -8,7 +8,15 @@
    Server side: supabase/migrations/20261101_sync_pairing.sql (one use, rate limits, a watch token so only
    the device that made the code can see it was taken or withdraw it).
    Where codes meet: the official release's project (window.ROMULUS_PAIR, written by the release build into
-   pair-server.js), else this device's own sync project. Loaded after settings.js (syncCodeNow, fillFromSyncCode). */
+   pair-server.js), else this device's own sync project. Loaded after settings.js (syncCodeNow, fillFromSyncCode).
+
+   Six digits (supabase/migrations/20261210_sync_device_passes.sql), where the server has them: "Add a device"
+   shows a code like 482 913. Six digits can be guessed, so here they protect nothing by themselves; they only
+   say which slot on the server two devices meet in. The new device makes a key pair and leaves the public half
+   in the slot; this device asks "allow it?" with a check word made from that key, which the new device shows
+   too, then seals the sync code to that public key (devicesSeal in devices.js). Only the new device's private
+   key opens it, so neither a guesser nor the server's operator can read it. One request a slot, 30 tries an
+   hour a network, 10 minutes. A server without them gets the 12 characters above. */
 'use strict';
 
 const PAIR_ALPHABET='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -18,8 +26,31 @@ function pairNewCode(){
   return Array.from(b,function(x){ return PAIR_ALPHABET[x&31]; }).join(''); // 256 is a multiple of 32: no bias
 }
 const PAIR_QR_PREFIX='tasks-pair:';
-// a scanned QR → the 12 characters, or null
-function pairFromQr(text){ const t=String(text||'').trim(); return t.indexOf(PAIR_QR_PREFIX)===0?pairNormalize(t.slice(PAIR_QR_PREFIX.length)):null; }
+// a scanned QR → the six digits or the 12 characters, or null
+function pairFromQr(text){ const t=String(text||'').trim(); if(t.indexOf(PAIR_QR_PREFIX)!==0)return null; const c=t.slice(PAIR_QR_PREFIX.length); return pair6Normalize(c)||pairNormalize(c); }
+// six random digits, each equally likely (a draw above the last whole million is thrown away)
+function pair6NewCode(){
+  const b=new Uint32Array(1);
+  do{ crypto.getRandomValues(b); }while(b[0]>=4294000000);
+  return String(b[0]%1000000).padStart(6,'0');
+}
+function pair6Format(code){ return code.slice(0,3)+' '+code.slice(3); }
+// what he typed → the six digits, or null. Spaces and dashes are fine.
+function pair6Normalize(text){ const s=String(text||'').replace(/[\s-]+/g,''); return /^\d{6}$/.test(s)?s:null; }
+// the slot two devices meet in
+async function pair6Id(code){ return pairHex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('romulus-pair6:'+code)))); }
+// four characters both devices show for one public key, so he can see the request is from the device in his hand
+async function pairCheckWord(pub){
+  const b=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(pub&&pub.x)+'|'+String(pub&&pub.y))));
+  return Array.from(b.slice(0,4),function(x){ return PAIR_ALPHABET[x&31]; }).join('');
+}
+// the sync code with a pass for the device that will use it (devices.js), and reading it back out ('' = none)
+function pairCodeWithPass(text,prefix,pass){
+  try{ const o=JSON.parse(atob(String(text).slice(prefix.length))); if(!pass)return text; o.p=pass; return prefix+btoa(JSON.stringify(o)); }catch(e){ return text; }
+}
+function pairCodePass(text,prefix){
+  try{ const p=JSON.parse(atob(String(text).slice(prefix.length))).p; return typeof p==='string'&&/^[0-9a-f]{16}\.[A-Za-z0-9_-]{32,64}$/.test(p)?p:''; }catch(e){ return ''; }
+}
 function pairFormat(code){ return code.match(/.{1,4}/g).join('-'); }
 // what he typed → the 12 characters, or null. Lowercase, spaces and dashes are fine; O reads as 0, I and L as 1.
 function pairNormalize(text){
@@ -70,12 +101,12 @@ async function pairRpc(server,fn,body){
 
 if(typeof document!=='undefined'&&document.getElementById('pairAddBtn')){
   const addBtn=$('pairAddBtn'), box=$('pairBox'), codeEl=$('pairCode'), infoEl=$('pairInfo'), qrEl=$('pairQr');
-  let live=null; // {server, id, watch, timer, until}
+  let live=null; // {server, id, watch, timer, until, six (a 6-digit code), sc (the sync code to hand over)}
   const server=function(){ return pairServer($('syncUrl').value.trim(),$('syncAnonKey').value.trim()); };
   const stop=function(withdraw){
     if(!live)return;
     clearInterval(live.timer);
-    if(withdraw)pairRpc(live.server,'sync_pair_cancel',{p_id:live.id,p_watch:live.watch}).catch(function(){});
+    if(withdraw)pairRpc(live.server,live.six?'sync_pair6_cancel':'sync_pair_cancel',{p_id:live.id,p_watch:live.watch}).catch(function(){});
     live=null; box.hidden=true; codeEl.textContent=''; qrEl.innerHTML=''; qrEl.hidden=true; addBtn.textContent='Add a device';
   };
   const tick=async function(){
@@ -83,10 +114,59 @@ if(typeof document!=='undefined'&&document.getElementById('pairAddBtn')){
     const left=live.until-Date.now();
     if(left<=0){ stop(true); setSyncStatus('that code ran out: press Add a device for a new one',true); return; }
     infoEl.textContent=(qrEl.hidden?'Type it on the other device.':'Scan it with the phone, or type it.')+' '+Math.ceil(left/60000)+' min left.';
+    if(live.six){ await tick6(); return; }
     const st=await pairRpc(live.server,'sync_pair_state',{p_id:live.id,p_watch:live.watch}).catch(function(){ return null; });
     if(!live)return;
     if(st==='taken'){ stop(false); setSyncStatus('paired: the other device has your sync settings now. If that wasn’t you, generate a new sync key.'); }
     else if(st==='gone'||st==='expired'){ stop(false); setSyncStatus('that code is gone: press Add a device for a new one',true); }
+  };
+  /* A 6-digit code: when a device has typed it, ask here before anything is handed over. The settings go out
+     sealed to that device's public key, with a pass made for it. */
+  const tick6=async function(){
+    const mine=live; if(mine.asking)return;
+    const r=await pairRpc(mine.server,'sync_pair6_state',{p_id:mine.id,p_watch:mine.watch}).catch(function(){ return null; });
+    if(live!==mine||!r)return;
+    if(r.state==='taken'||r.state==='given'){ if(r.state==='taken'){ stop(false); setSyncStatus('paired: the other device has your sync settings now.'); } return; }
+    if(r.state==='gone'||r.state==='expired'){ stop(false); setSyncStatus('that code is gone: press Add a device for a new one',true); return; }
+    if(r.state!=='asked')return;
+    mine.asking=true;
+    try{
+      let pub=null; try{ pub=JSON.parse(r.pub); }catch(e){}
+      if(!pub||pub.kty!=='EC'||pub.crv!=='P-256'||typeof pub.x!=='string'||typeof pub.y!=='string'){ stop(true); setSyncStatus('that request couldn’t be read: press Add a device for a new code',true); return; }
+      pub={kty:'EC',crv:'P-256',x:pub.x,y:pub.y};
+      const word=await pairCheckWord(pub);
+      if(!confirm('A device typed your code and is asking for your lists.\n\nIt should be showing the check word '+word+'.\n\nAllow it only if the device in your hand shows that same word.')){ stop(true); setSyncStatus('not paired: the code was withdrawn'); return; }
+      if(live!==mine)return;
+      const p=syncState.cfg&&syncState.cfg.personal;
+      const pass=p&&p.syncKey===$('syncKey').value.trim()&&typeof syncPassMint==='function'?await syncPassMint():'';
+      if(!pass&&window.passState&&window.passState.live){ stop(true); setSyncStatus('couldn’t make a pass for the new device: check this one is online, then press Add a device again',true); return; }
+      const sealed=JSON.stringify(await devicesSeal(pub,pairCodeWithPass(mine.sc,SYNC_CODE_PREFIX,pass)));
+      const ok=await pairRpc(mine.server,'sync_pair6_give',{p_id:mine.id,p_watch:mine.watch,p_sealed:sealed});
+      if(ok!==true){ stop(true); setSyncStatus('the code ran out before the settings were sent: press Add a device for a new one',true); return; }
+      stop(false); setSyncStatus('paired: the other device has your sync settings now.');
+    }catch(e){ stop(true); setSyncStatus('couldn’t pair: '+e.message,true); }
+    finally{ mine.asking=false; }
+  };
+  // → true when a 6-digit code is up, false when this server has none (the 12 characters are used), or a message shown
+  const add6=async function(srv,sc){
+    for(let i=0;i<4;i++){
+      const code=pair6NewCode(), id=await pair6Id(code), watch=pairHex(crypto.getRandomValues(new Uint8Array(32)));
+      let why;
+      try{ why=await pairRpc(srv,'sync_pair6_open',{p_id:id,p_watch:watch}); }
+      catch(e){ if(/no pairing codes yet/.test(e.message))return false; throw e; }
+      if(why==='taken')continue; // another pairing somewhere drew the same digits: draw again
+      if(why){ setSyncStatus(why==='rate'?'too many codes from this network: try again in an hour':why==='busy'?'pairing is busy right now: try again in a few minutes':'couldn’t make a code',true); return true; }
+      live={six:true,sc:sc,server:srv,id:id,watch:watch,until:Date.now()+PAIR_TTL_MS,timer:setInterval(tick,3000)};
+      codeEl.textContent=pair6Format(code); box.hidden=false; addBtn.textContent='Hide the code';
+      if(window.desktop&&window.desktop.syncQr){
+        const q=await window.desktop.syncQr(PAIR_QR_PREFIX+code).catch(function(){ return null; });
+        if(q&&q.ok&&live&&live.id===id){ qrEl.innerHTML=q.svg; qrEl.hidden=false; }
+      }
+      setSyncStatus('type this code on your other device, then press Allow here when it asks');
+      tick();
+      return true;
+    }
+    setSyncStatus('couldn’t make a code: try again',true); return true;
   };
   addBtn.addEventListener('click',async function(){
     if(live){ stop(true); return; }
@@ -94,6 +174,7 @@ if(typeof document!=='undefined'&&document.getElementById('pairAddBtn')){
     const srv=server(); if(!srv){ setSyncStatus('fill in the project URL and key first',true); return; }
     addBtn.disabled=true; setSyncStatus('making a code…');
     try{
+      if(await add6(srv,sc))return;
       const code=pairNewCode(), d=await pairDerive(code);
       const watch=pairHex(crypto.getRandomValues(new Uint8Array(32)));
       const why=await pairRpc(srv,'sync_pair_put',{p_id:d.id,p_sealed:await pairSeal(d.key,sc),p_watch:watch});
@@ -112,16 +193,40 @@ if(typeof document!=='undefined'&&document.getElementById('pairAddBtn')){
   });
   $('syncSection').addEventListener('toggle',function(){ if(!this.open)stop(true); });
   const useBtn=$('pairUseBtn'), input=$('pairCodeIn');
+  /* Six digits typed here: leave a public key in the slot, show the check word, and wait for the other device
+     to say yes. → the sync code, or null with the reason shown. */
+  const take6=async function(srv,code){
+    const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);
+    const j=await crypto.subtle.exportKey('jwk',pair.publicKey), pub={kty:j.kty,crv:j.crv,x:j.x,y:j.y};
+    const id=await pair6Id(code), claim=pairHex(crypto.getRandomValues(new Uint8Array(32)));
+    const r=await pairRpc(srv,'sync_pair6_join',{p_id:id,p_pub:JSON.stringify(pub),p_claim:claim});
+    if(r==='rate'){ setSyncStatus('too many tries from this network: wait an hour, then try again',true); return null; }
+    if(r!=='ok'){ setSyncStatus('that code didn’t work: it may be mistyped, used or run out. Press Add a device on the other device for a new one.',true); return null; }
+    const word=await pairCheckWord(pub), until=Date.now()+PAIR_TTL_MS;
+    while(Date.now()<until){
+      setSyncStatus('Check word: '+word+'. The other device is asking now: press OK there if it shows the same word.');
+      await new Promise(function(done){ setTimeout(done,2000); });
+      const f=await pairRpc(srv,'sync_pair6_fetch',{p_id:id,p_claim:claim}).catch(function(){ return null; });
+      if(!f||f.state==='waiting')continue;
+      if(f.state!=='ready')break;
+      try{ return await devicesOpen(pair.privateKey,JSON.parse(f.sealed)); }catch(e){ break; }
+    }
+    setSyncStatus('not paired: the other device didn’t allow it, or the code ran out',true); return null;
+  };
   const use=async function(){
-    const code=pairNormalize(input.value);
-    if(!code){ setSyncStatus('a pairing code is 12 letters and numbers, like K7QM-4XR9-PB2T',true); return; }
+    const six=pair6Normalize(input.value), code=six?null:pairNormalize(input.value);
+    if(!six&&!code){ setSyncStatus('a pairing code is 6 numbers, like 482 913',true); return; }
     const srv=server(); if(!srv){ setSyncStatus('this build has no pairing server: use Copy sync code on the other device instead',true); return; }
     useBtn.disabled=true; setSyncStatus('pairing…');
     try{
-      const d=await pairDerive(code);
-      const r=(await pairRpc(srv,'sync_pair_take',{p_id:d.id}))[0];
-      if(r&&r.refused==='rate'){ setSyncStatus('too many tries from this network: wait an hour, then try again',true); return; }
-      const text=r&&r.sealed?await pairOpen(d.key,r.sealed):null;
+      let text;
+      if(six){ text=await take6(srv,six); if(!text)return; }
+      else{
+        const d=await pairDerive(code);
+        const r=(await pairRpc(srv,'sync_pair_take',{p_id:d.id}))[0];
+        if(r&&r.refused==='rate'){ setSyncStatus('too many tries from this network: wait an hour, then try again',true); return; }
+        text=r&&r.sealed?await pairOpen(d.key,r.sealed):null;
+      }
       if(!text||text.indexOf(SYNC_CODE_PREFIX)!==0){ setSyncStatus('that code didn’t work: it may be mistyped, used or run out. Make a new one on the other device.',true); return; }
       input.value='';
       // say whose project this is before adopting it: a code someone else talked him into typing would otherwise
@@ -145,11 +250,11 @@ if(typeof document!=='undefined'&&document.getElementById('pairAddBtn')){
       try{ text=String((await cap.nativePromise('FinanceVault','scan',{})).text||'').trim(); }
       catch(e){ if(!/cancel/i.test(String(e&&(e.code||e.message))))setSyncStatus('the scanner didn’t start',true); return; }
       const code=pairFromQr(text);
-      if(code){ input.value=pairFormat(code); use(); return; }
+      if(code){ input.value=code.length===6?pair6Format(code):pairFormat(code); use(); return; }
       if(text.indexOf(SYNC_CODE_PREFIX)===0){ if(fillFromSyncCode(text)){ setSyncStatus('paired: saving…'); $('syncSaveBtn').click(); } return; }
       setSyncStatus('that isn’t a pairing code: press Add a device on the computer and scan the code it shows',true);
     });
   }
 }
 
-if(typeof module!=='undefined')module.exports={pairCodeHost,pairNewCode,pairFormat,pairFromQr,PAIR_QR_PREFIX,pairNormalize,pairDerive,pairSeal,pairOpen,pairServer,PAIR_ALPHABET,PAIR_LEN};
+if(typeof module!=='undefined')module.exports={pair6NewCode,pair6Format,pair6Normalize,pair6Id,pairCheckWord,pairCodeWithPass,pairCodePass,pairCodeHost,pairNewCode,pairFormat,pairFromQr,PAIR_QR_PREFIX,pairNormalize,pairDerive,pairSeal,pairOpen,pairServer,PAIR_ALPHABET,PAIR_LEN};

@@ -92,3 +92,25 @@ test('a key the keyring could not open (still enc:v1:...) is never sent; the err
   await assert.rejects(supabase.rpc(Object.assign({}, a, { syncKey: 'enc:v1:djE0abc' }), 'sync_get', {}, { fetch: f }), /keyring/);
   assert.strictEqual(called, false);
 });
+
+test('this computer’s pass goes with every request, and with the agent list made from the personal key', () => {
+  const sb = require('../agent/supabase');
+  const a = { url: 'https://example.supabase.co', key: 'anon', syncKey: 'tk_agent_' + 'a'.repeat(36), pass: 'a'.repeat(16) + '.' + 'b'.repeat(43) };
+  assert.strictEqual(sb.headers(a)['x-romulus-pass'], a.pass);
+  assert.strictEqual(sb.headers(a, { 'Content-Type': 'application/json' })['Content-Type'], 'application/json');
+  assert.ok(!('x-romulus-pass' in sb.headers({ url: a.url, key: 'anon', syncKey: a.syncKey })));
+  const ch = sb.channel({ sync: { personal: { url: a.url, key: 'anon', syncKey: 'tk_' + 'a'.repeat(36), pass: a.pass } } });
+  assert.strictEqual(ch.pass, a.pass);
+  assert.strictEqual(sb.headers(ch)['x-romulus-pass'], a.pass);
+});
+
+test('setup.sql holds the device-pass functions the migration adds, word for word', () => {
+  const fs = require('fs'), path = require('path');
+  const mig = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261210_sync_device_passes.sql'), 'utf8').replace(/\r\n/g, '\n');
+  const setup = fs.readFileSync(path.join(__dirname, '../supabase/setup.sql'), 'utf8').replace(/\r\n/g, '\n');
+  const fns = mig.split(/(?=^create or replace function )/m).filter((x) => x.startsWith('create or replace function')).map((x) => x.slice(0, x.indexOf('end $$;') + 7));
+  assert.ok(fns.length >= 12, 'found ' + fns.length);
+  for (const f of fns) assert.ok(setup.includes(f), f.split('\n')[0]);
+  assert.ok(/where public\.sync_pass_need\(p_sync_key\)/.test(setup), 'sync_get refuses a removed device');
+  assert.ok(/if not public\.sync_pass_ok\(p_sync_key\) then return 'removed'; end if;/.test(setup), 'sync_guard refuses its writes');
+});

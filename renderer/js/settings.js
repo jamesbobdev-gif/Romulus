@@ -513,10 +513,9 @@ $('syncSection').addEventListener('toggle',function(){ if(this.open)syncShowFirs
 // one code carries the whole form to another device (the anon key box hides its text, so it can't be copied on its own)
 const SYNC_CODE_PREFIX='tasks-sync:';
 const SYNC_CODE_FIELDS=[['u','syncUrl'],['k','syncAnonKey'],['s','syncKey'],['w','syncKeyW'],['a','syncKeyA'],['c','syncKeyS'],['f','syncKeyF']];
-$('syncCopyBtn').addEventListener('click',function(){
-  const o={}; SYNC_CODE_FIELDS.forEach(function(x){ const v=$(x[1]).value.trim(); if(v)o[x[0]]=v; });
-  if(!o.u||!o.k||!o.s){ setSyncStatus('fill in the three fields first',true); return; }
-  const code=SYNC_CODE_PREFIX+btoa(JSON.stringify(o));
+$('syncCopyBtn').addEventListener('click',async function(){
+  const code=await syncCodeForDevice();
+  if(!code){ setSyncStatus('fill in the three fields first',true); return; }
   const done=function(){ setSyncStatus('sync code copied: paste it into the first box on the other device'); };
   const oldCopy=function(){ const ta=document.createElement('textarea'); ta.value=code; ta.style.cssText='position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(e){} ta.remove(); if(ok)done(); else setSyncStatus('couldn’t copy',true); };
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(code).then(done,oldCopy); else oldCopy();
@@ -525,9 +524,21 @@ function syncCodeNow(){
   const o={}; SYNC_CODE_FIELDS.forEach(function(x){ const v=$(x[1]).value.trim(); if(v)o[x[0]]=v; });
   return o.u&&o.k&&o.s?SYNC_CODE_PREFIX+btoa(JSON.stringify(o)):null;
 }
+/* The sync code for another device to use: with a pass of its own in it (devices.js), made here, when the form
+   holds the key this device syncs with and the server has passes. Otherwise the plain code. */
+async function syncCodeForDevice(){
+  const code=syncCodeNow(); if(!code)return null;
+  const p=syncState.cfg&&syncState.cfg.personal;
+  if(!p||p.syncKey!==$('syncKey').value.trim()||typeof syncPassMint!=='function')return code;
+  const pass=await syncPassMint();
+  return pass?pairCodeWithPass(code,SYNC_CODE_PREFIX,pass):code;
+}
+let syncPendingPass=null; // the pass a sync code brought for this device, until Save & sync keeps it: {key, pass}
 function fillFromSyncCode(t){
   let o; try{ o=JSON.parse(atob(t.slice(SYNC_CODE_PREFIX.length))); }catch(err){ setSyncStatus('that sync code is cut off: try again',true); return false; }
   SYNC_CODE_FIELDS.forEach(function(f){ $(f[1]).value=o[f[0]]||''; });
+  const pass=typeof pairCodePass==='function'?pairCodePass(t,SYNC_CODE_PREFIX):'';
+  syncPendingPass=pass&&o.s?{key:String(o.s).trim(),pass:pass}:null;
   return true;
 }
 /* phone pairing by QR: the computer draws the sync code (main/device-sync.js sync:qr), the phone scans it
@@ -538,7 +549,7 @@ if(window.desktop&&window.desktop.syncQr){
   qb.hidden=false;
   qb.addEventListener('click',async function(){
     if(!box.hidden){ hideQr(); return; }
-    const code=syncCodeNow(); if(!code){ setSyncStatus('fill in the three fields first',true); return; }
+    const code=await syncCodeForDevice(); if(!code){ setSyncStatus('fill in the three fields first',true); return; }
     const r=await window.desktop.syncQr(code).catch(function(e){ return {ok:false,error:e.message}; });
     if(!r.ok){ setSyncStatus('couldn’t draw the code: '+r.error,true); return; }
     box.innerHTML=r.svg; box.hidden=false; qb.textContent='Hide the code';
@@ -585,6 +596,10 @@ $('syncSaveBtn').addEventListener('click',function(){
   // the lists share the project; a key typed for one is its own, blank = made from the sync key
   const raw={personal:{url:url,key:key,syncKey:sk}};
   const cur=syncState.cfg&&syncState.cfg.personal; if(cur&&cur.v2&&cur.syncKey===sk)raw.personal.v2=true; // the same key stays end-to-end encrypted
+  // this device's pass (devices.js): the one a pairing code just brought, else the one it already has for this key
+  const pend=syncPendingPass; syncPendingPass=null;
+  if(pend&&pend.key===sk)raw.personal.pass=pend.pass;
+  else if(cur&&cur.pass&&cur.syncKey===sk&&cur.url===url)raw.personal.pass=cur.pass;
   const own=[['work','syncKeyW'],['agent','syncKeyA'],['school','syncKeyS']];
   for(const x of own){ const v=$(x[1]).value.trim(); if(!v)continue; if(v===sk){ setSyncStatus('a list’s own key must differ from the sync key',true); return; } if(!SYNC_KEY_SHAPE.test(v)){ setSyncStatus('a list’s key starts with tk_ and has only letters, digits, - and _',true); return; } raw[x[0]]={url:url,key:key,syncKey:v}; }
   if(raw.agent&&!/^tk_agent_/.test(raw.agent.syncKey)){ setSyncStatus('an Agent key has to start with tk_agent_',true); return; }
@@ -614,8 +629,8 @@ $('syncSaveBtn').addEventListener('click',function(){
     // sent only to see whether older, readable lists are there, and nothing is written under it.
     if(!raw.personal.v2&&!(hosted&&hostedIs(url))&&typeof syncNewListPlan==='function'&&syncCryptoOk()&&!(raw.work||raw.agent||raw.school)){
       try{
-        const there=await syncRpc({url:url,key:key},'sync_get',{p_sync_key:await syncV2RowKey(sk)});
-        const plan=there&&there[0]&&syncIsSealed(there[0].doc)?'adopt':syncNewListPlan(await syncRpc({url:url,key:key},'sync_get',{p_sync_key:sk}),true,false);
+        const there=await syncRpc({url:url,key:key,pass:raw.personal.pass||''},'sync_get',{p_sync_key:await syncV2RowKey(sk)});
+        const plan=there&&there[0]&&syncIsSealed(there[0].doc)?'adopt':syncNewListPlan(await syncRpc({url:url,key:key,pass:raw.personal.pass||''},'sync_get',{p_sync_key:sk}),true,false);
         if(plan!=='leave')raw.personal.v2=true;
       }catch(e){} // the project couldn't be asked: the lists sync as before, and the button stays
     }
