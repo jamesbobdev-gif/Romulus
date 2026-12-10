@@ -184,3 +184,12 @@ test('buttons that commit him to something wait for his yes, by the page\'s own 
   // what the model calls the button doesn't change what the page calls it
   assert.match(String(proxy.buyRefusal(call('browser_click', { ref: 'c5', element: 'the search box' }), 'https://shop.example.com/item/1')), /Not without a yes/);
 });
+
+test('a ref seen again on a new page takes that page’s label; a quote in a name does not cut it short', () => {
+  proxy.learnRefs('- link "Home" [ref=e812]');
+  assert.strictEqual(proxy.buyRefusal(call('browser_click', { target: 'e812', element: 'the box' }), here), null);
+  proxy.learnRefs('- generic [ref=e812] [cursor=pointer]: Place order');
+  assert.match(proxy.buyRefusal(call('browser_click', { target: 'e812', element: 'the box' }), here), /places the order/);
+  proxy.learnRefs('- button "\\"Express\\" Place order" [ref=e813]');
+  assert.match(proxy.buyRefusal(call('browser_click', { target: 'e813' }), here), /places the order/);
+});

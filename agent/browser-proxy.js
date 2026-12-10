@@ -317,8 +317,13 @@ function learnLinks(text) {
 }
 const refLabels = {}; // ref → accessible name, learned from every page snapshot Playwright sends back
 // a name with a colon in it comes YAML-quoted: - 'button "Submit: final" [ref=e9]'
+// a quote inside a name comes escaped (- button "\"Express\" Place order"): the whole name is read, not the part before it
+const QUOTED = '"((?:[^"\\\\\\n]|\\\\.)*)"';
+const unquote = (s) => s.replace(/\\(.)/g, '$1');
 function learnRefs(text) {
-  for (const m of text.matchAll(/- '?(\w+) "([^"\n]*)"[^\n]*\[ref=(\w+)\]/g)) refLabels[m[3]] = m[1] + ' ' + m[2];
+  // refs start again at e1 on every new page and tab: what this text shows replaces what an earlier page called that ref
+  for (const m of text.matchAll(/\[ref=(\w+)\]/g)) delete refLabels[m[1]];
+  for (const m of text.matchAll(new RegExp("- '?(\\w+) " + QUOTED + '[^\\n]*\\[ref=(\\w+)\\]', 'g'))) refLabels[m[3]] = m[1] + ' ' + unquote(m[2]);
   for (const m of text.matchAll(/- '?(\w+)[^\n"]*\[ref=(\w+)\][^\n:]*: ([^\n]+)/g)) if (!refLabels[m[2]]) refLabels[m[2]] = m[1] + ' ' + m[3];
   // a nameless wrapper (a generic box around the order button, with the text on the lines nested under it)
   // takes the first name found inside it, so clicking the box instead of the button meets the same gates
@@ -328,9 +333,9 @@ function learnRefs(text) {
     if (!m || refLabels[m[3]]) return;
     const indent = m[1].length;
     for (let j = i + 1; j < lines.length && j <= i + 8; j++) {
-      const n = /^(\s*)- '?\w+ "([^"\n]*)"/.exec(lines[j]);
+      const n = new RegExp("^(\\s*)- '?\\w+ " + QUOTED).exec(lines[j]);
       if (!/^\s*- /.test(lines[j]) || (lines[j].match(/^\s*/) || [''])[0].length <= indent) break; // back out of the box
-      if (n) { refLabels[m[3]] = m[2] + ' ' + n[2]; break; }
+      if (n) { refLabels[m[3]] = m[2] + ' ' + unquote(n[2]); break; }
     }
   });
 }
