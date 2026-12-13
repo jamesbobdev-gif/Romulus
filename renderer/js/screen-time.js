@@ -52,6 +52,7 @@ const SCT_KNOWN=[
   ['watch','Podcasts',/podcast|pocket ?casts/i],['watch','Audible',/audible/i],
   ['games','Steam',/\bsteam\b/i],['games','Epic Games',/epic games/i],['games','Riot',/riot client|valorant|league of legends/i],['games','Minecraft',/minecraft/i],['games','Roblox',/roblox/i],
   ['games','Fortnite',/fortnite/i],['games','Battle.net',/battle\.net/i],['games','Xbox',/\bxbox\b/i],['games','Genshin Impact',/genshin/i],['games','osu!',/\bosu!?/i],['games','Chess',/chess\.com|lichess/i],
+  ['games','0 A.D.',/pyrogenesis|^0 ?a\.?d\.?(?:$|\s)/i], // its program is pyrogenesis.exe
   ['work','Excel',/\bexcel\b/i],['work','Word',/winword|microsoft word|- word$|^word$/i],['work','PowerPoint',/powerpnt|powerpoint/i],['work','OneNote',/onenote/i],['work','Google Docs',/google docs/i],
   ['work','Google Sheets',/google sheets/i],['work','Google Slides',/google slides/i],['work','Google Drive',/google drive/i],['work','Notion',/notion/i],['work','Obsidian',/obsidian/i],
   ['work','QuickBooks',/quickbooks/i],['work','Jira',/\bjira\b/i],['work','Asana',/asana/i],['work','Trello',/trello/i],['work','Linear',/^linear$|linear\.app/i],['work','Shopify',/shopify/i],
