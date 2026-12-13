@@ -130,58 +130,115 @@
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* Layout: one narrow column (72ch) like the app window itself, with a wider hero for the screenshots.
-   The tokens are the app's own (renderer/styles.css, light and dark: ink on near-white, one blue). */
+   The structure is the app's own (its header, tab bar, Home chat and cards); the colours are the site's. */
+/* The palette is a desert at two hours: "midday haze" (light: warm sand, ochre and burnt orange under a
+   pale-gold sky) and "night on the dunes" (dark: deep brown shadows, ember light). --sky is the page's top
+   band, --dunes the horizon under each hero, --walker the one small figure on it, --grain a fine film grain,
+   --drift the colour of the sand blowing over the ridges. All of it is original art drawn here, no files. */
 :root{
-  --bg:#FBFBFA;--surface:#FFFFFF;--ink:#161616;--muted:#71716C;--faint:#9A9A94;
-  --hairline:#E9E9E5;--chip:#F1F1EE;--accent:#2742C8;--accent-dim:#1F36AC;--accent-ink:#FFFFFF;
-  --accent-soft:#E9ECFA;--good:#1F7A3E;--good-bg:#E6F2EA;--late:#C03B2B;--late-bg:#FAEBE8;
-  --shadow:0 1px 2px rgba(22,22,22,.06),0 12px 32px -16px rgba(22,22,22,.18);
+  --bg:#F1E5CB;--surface:#FBF4E3;--ink:#2A1A0D;--muted:#634A2C;--faint:#71583A;
+  --hairline:#DDCAA4;--chip:#E9D9B8;--accent:#93390A;--accent-dim:#7C2F07;--accent-ink:#FFF7E8;
+  --accent-soft:#F3DCBC;--good:#2F6A2A;--good-bg:#E2E5C2;--late:#A0301C;--late-bg:#F5D8C6;
+  --shadow:0 1px 2px rgba(74,42,12,.08),0 14px 34px -16px rgba(74,42,12,.3);
+  --veil:rgba(42,26,13,.46);--drift:rgba(255,248,228,.5);
+  --sky:radial-gradient(circle at 76% 210px,rgba(255,252,240,.95) 0,rgba(255,250,232,.9) 30px,rgba(255,246,220,.45) 84px,rgba(255,244,214,0) 320px) no-repeat,
+    linear-gradient(#E6CB94,#ECD7AA 200px,#F1E5CB 600px) top/100% 600px no-repeat;
+  --dunes:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 320' preserveAspectRatio='none'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.68' cy='.34' r='.3'%3E%3Cstop offset='0' stop-color='%23FFFBEC' stop-opacity='0.9'/%3E%3Cstop offset='1' stop-color='%23FFFBEC' stop-opacity='0'/%3E%3C/radialGradient%3E%3ClinearGradient id='a' x2='0' y2='1'%3E%3Cstop offset='.2' stop-color='%23E3C590'/%3E%3Cstop offset='1' stop-color='%23EBD3A6'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x2='0' y2='1'%3E%3Cstop offset='.35' stop-color='%23D8A964'/%3E%3Cstop offset='1' stop-color='%23E3BC82'/%3E%3C/linearGradient%3E%3ClinearGradient id='c' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23C8843F'/%3E%3Cstop offset='.5' stop-color='%23DDB078'/%3E%3Cstop offset='1' stop-color='%23F1E5CB'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1440' height='320' fill='url(%23g)'/%3E%3Cpath d='M0 120C180 96 330 70 520 92C660 108 760 128 900 104C1060 76 1250 84 1440 112V320H0Z' fill='url(%23a)'/%3E%3Cpath d='M0 176C160 170 300 128 470 118C560 113 620 150 720 168C800 182 850 140 893 132C940 124 1100 170 1440 180V320H0Z' fill='url(%23b)'/%3E%3Cpath d='M470 118C560 113 620 150 720 168C640 178 540 172 470 118ZM893 132C940 124 1100 170 1440 180C1200 186 1010 176 893 132Z' fill='%238A4A1C' fill-opacity='0.3'/%3E%3Cpath d='M0 176C160 170 300 128 470 118C560 113 620 150 720 168C800 182 850 140 893 132C940 124 1100 170 1440 180' fill='none' stroke='%23FFF3D6' stroke-opacity='0.7' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M0 250C240 236 420 190 640 214C860 238 1040 280 1440 228V320H0Z' fill='url(%23c)'/%3E%3Cpath d='M640 214C860 238 1040 280 1440 228V262C1100 300 900 262 640 214Z' fill='%238A4A1C' fill-opacity='0.12'/%3E%3Cpath d='M0 250C240 236 420 190 640 214C860 238 1040 280 1440 228' fill='none' stroke='%23FFF3D6' stroke-opacity='0.7' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --walker:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 26'%3E%3Cpath d='M6 1.6a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM3.7 6.8h4.6l1.5 9.8-1.9.3-.5 8.5H6.5L6 18.4l-.5 7H3.6l-.3-8.5-1.6-.3z' fill='%233B2413'/%3E%3C/svg%3E");
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.22 0 0 0 0 0.08 0.2 0 0 0 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
   --display:'Schibsted Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
   --mono:'Spline Sans Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  --title:'Cinzel',Georgia,'Times New Roman',serif;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --bg:#15161A;--surface:#1E1F24;--ink:#E8E8EA;--muted:#A3A3AB;--faint:#75757E;
-    --hairline:#2F3037;--chip:#282930;--accent:#6E86F5;--accent-dim:#5A72E6;--accent-ink:#FFFFFF;
-    --accent-soft:#252B45;--good:#7BD69E;--good-bg:#173222;--late:#FF8B7B;--late-bg:#3A201C;
-    --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -16px rgba(0,0,0,.7);
+  --bg:#130E0A;--surface:#1E1610;--ink:#F2E5CC;--muted:#BDA88A;--faint:#9A856A;
+  --hairline:#35281B;--chip:#2A1F15;--accent:#EE9A4D;--accent-dim:#F5AC66;--accent-ink:#1C0F05;
+  --accent-soft:#3A2412;--good:#A9CF7E;--good-bg:#1F2A14;--late:#FF9A80;--late-bg:#3D1D14;
+  --shadow:0 1px 2px rgba(0,0,0,.45),0 14px 34px -16px rgba(0,0,0,.75);
+  --veil:rgba(6,4,2,.62);--drift:rgba(226,160,96,.16);
+  --sky:radial-gradient(circle at 6% 48px,rgba(255,232,196,0.7) 0,rgba(255,232,196,0.7) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 14% 150px,rgba(255,232,196,0.45) 0,rgba(255,232,196,0.45) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 23% 82px,rgba(255,232,196,0.6) 0,rgba(255,232,196,0.6) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 31% 210px,rgba(255,232,196,0.35) 0,rgba(255,232,196,0.35) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 38% 38px,rgba(255,232,196,0.5) 0,rgba(255,232,196,0.5) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 47% 128px,rgba(255,232,196,0.7) 0,rgba(255,232,196,0.7) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 55% 64px,rgba(255,232,196,0.4) 0,rgba(255,232,196,0.4) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 63% 176px,rgba(255,232,196,0.55) 0,rgba(255,232,196,0.55) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 71% 30px,rgba(255,232,196,0.75) 0,rgba(255,232,196,0.75) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 78% 110px,rgba(255,232,196,0.4) 0,rgba(255,232,196,0.4) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 86% 196px,rgba(255,232,196,0.5) 0,rgba(255,232,196,0.5) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 93% 70px,rgba(255,232,196,0.65) 0,rgba(255,232,196,0.65) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 97% 150px,rgba(255,232,196,0.35) 0,rgba(255,232,196,0.35) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 18% 262px,rgba(255,232,196,0.3) 0,rgba(255,232,196,0.3) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 67% 250px,rgba(255,232,196,0.3) 0,rgba(255,232,196,0.3) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 44% 292px,rgba(255,232,196,0.25) 0,rgba(255,232,196,0.25) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    linear-gradient(#0B0A10,#110D0D 240px,#130E0A 600px) top/100% 600px no-repeat;
+  --dunes:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 320' preserveAspectRatio='none'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.68' cy='.34' r='.3'%3E%3Cstop offset='0' stop-color='%23B5622A' stop-opacity='0.5'/%3E%3Cstop offset='1' stop-color='%23B5622A' stop-opacity='0'/%3E%3C/radialGradient%3E%3ClinearGradient id='a' x2='0' y2='1'%3E%3Cstop offset='.2' stop-color='%233A2616'/%3E%3Cstop offset='1' stop-color='%232A1C11'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x2='0' y2='1'%3E%3Cstop offset='.35' stop-color='%232B1C10'/%3E%3Cstop offset='1' stop-color='%2322160D'/%3E%3C/linearGradient%3E%3ClinearGradient id='c' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23241709'/%3E%3Cstop offset='.5' stop-color='%231A120B'/%3E%3Cstop offset='1' stop-color='%23130E0A'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1440' height='320' fill='url(%23g)'/%3E%3Cpath d='M0 120C180 96 330 70 520 92C660 108 760 128 900 104C1060 76 1250 84 1440 112V320H0Z' fill='url(%23a)'/%3E%3Cpath d='M0 176C160 170 300 128 470 118C560 113 620 150 720 168C800 182 850 140 893 132C940 124 1100 170 1440 180V320H0Z' fill='url(%23b)'/%3E%3Cpath d='M470 118C560 113 620 150 720 168C640 178 540 172 470 118ZM893 132C940 124 1100 170 1440 180C1200 186 1010 176 893 132Z' fill='%23070402' fill-opacity='0.5'/%3E%3Cpath d='M0 176C160 170 300 128 470 118C560 113 620 150 720 168C800 182 850 140 893 132C940 124 1100 170 1440 180' fill='none' stroke='%23C98445' stroke-opacity='0.4' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M0 250C240 236 420 190 640 214C860 238 1040 280 1440 228V320H0Z' fill='url(%23c)'/%3E%3Cpath d='M640 214C860 238 1040 280 1440 228V262C1100 300 900 262 640 214Z' fill='%23070402' fill-opacity='0.2'/%3E%3Cpath d='M0 250C240 236 420 190 640 214C860 238 1040 280 1440 228' fill='none' stroke='%23C98445' stroke-opacity='0.4' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --walker:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 26'%3E%3Cpath d='M6 1.6a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM3.7 6.8h4.6l1.5 9.8-1.9.3-.5 8.5H6.5L6 18.4l-.5 7H3.6l-.3-8.5-1.6-.3z' fill='%23080503'/%3E%3C/svg%3E");
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 0.88 0 0 0 0 0.68 0.07 0 0 0 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#15161A;--surface:#1E1F24;--ink:#E8E8EA;--muted:#A3A3AB;--faint:#75757E;
-  --hairline:#2F3037;--chip:#282930;--accent:#6E86F5;--accent-dim:#5A72E6;--accent-ink:#FFFFFF;
-  --accent-soft:#252B45;--good:#7BD69E;--good-bg:#173222;--late:#FF8B7B;--late-bg:#3A201C;
-  --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -16px rgba(0,0,0,.7);
+  --bg:#130E0A;--surface:#1E1610;--ink:#F2E5CC;--muted:#BDA88A;--faint:#9A856A;
+  --hairline:#35281B;--chip:#2A1F15;--accent:#EE9A4D;--accent-dim:#F5AC66;--accent-ink:#1C0F05;
+  --accent-soft:#3A2412;--good:#A9CF7E;--good-bg:#1F2A14;--late:#FF9A80;--late-bg:#3D1D14;
+  --shadow:0 1px 2px rgba(0,0,0,.45),0 14px 34px -16px rgba(0,0,0,.75);
+  --veil:rgba(6,4,2,.62);--drift:rgba(226,160,96,.16);
+  --sky:radial-gradient(circle at 6% 48px,rgba(255,232,196,0.7) 0,rgba(255,232,196,0.7) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 14% 150px,rgba(255,232,196,0.45) 0,rgba(255,232,196,0.45) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 23% 82px,rgba(255,232,196,0.6) 0,rgba(255,232,196,0.6) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 31% 210px,rgba(255,232,196,0.35) 0,rgba(255,232,196,0.35) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 38% 38px,rgba(255,232,196,0.5) 0,rgba(255,232,196,0.5) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 47% 128px,rgba(255,232,196,0.7) 0,rgba(255,232,196,0.7) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 55% 64px,rgba(255,232,196,0.4) 0,rgba(255,232,196,0.4) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 63% 176px,rgba(255,232,196,0.55) 0,rgba(255,232,196,0.55) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 71% 30px,rgba(255,232,196,0.75) 0,rgba(255,232,196,0.75) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 78% 110px,rgba(255,232,196,0.4) 0,rgba(255,232,196,0.4) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 86% 196px,rgba(255,232,196,0.5) 0,rgba(255,232,196,0.5) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 93% 70px,rgba(255,232,196,0.65) 0,rgba(255,232,196,0.65) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 97% 150px,rgba(255,232,196,0.35) 0,rgba(255,232,196,0.35) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 18% 262px,rgba(255,232,196,0.3) 0,rgba(255,232,196,0.3) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 67% 250px,rgba(255,232,196,0.3) 0,rgba(255,232,196,0.3) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    radial-gradient(circle at 44% 292px,rgba(255,232,196,0.25) 0,rgba(255,232,196,0.25) .6px,transparent 1.4px) 0 0/100% 320px no-repeat,
+    linear-gradient(#0B0A10,#110D0D 240px,#130E0A 600px) top/100% 600px no-repeat;
+  --dunes:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 320' preserveAspectRatio='none'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.68' cy='.34' r='.3'%3E%3Cstop offset='0' stop-color='%23B5622A' stop-opacity='0.5'/%3E%3Cstop offset='1' stop-color='%23B5622A' stop-opacity='0'/%3E%3C/radialGradient%3E%3ClinearGradient id='a' x2='0' y2='1'%3E%3Cstop offset='.2' stop-color='%233A2616'/%3E%3Cstop offset='1' stop-color='%232A1C11'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x2='0' y2='1'%3E%3Cstop offset='.35' stop-color='%232B1C10'/%3E%3Cstop offset='1' stop-color='%2322160D'/%3E%3C/linearGradient%3E%3ClinearGradient id='c' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23241709'/%3E%3Cstop offset='.5' stop-color='%231A120B'/%3E%3Cstop offset='1' stop-color='%23130E0A'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1440' height='320' fill='url(%23g)'/%3E%3Cpath d='M0 120C180 96 330 70 520 92C660 108 760 128 900 104C1060 76 1250 84 1440 112V320H0Z' fill='url(%23a)'/%3E%3Cpath d='M0 176C160 170 300 128 470 118C560 113 620 150 720 168C800 182 850 140 893 132C940 124 1100 170 1440 180V320H0Z' fill='url(%23b)'/%3E%3Cpath d='M470 118C560 113 620 150 720 168C640 178 540 172 470 118ZM893 132C940 124 1100 170 1440 180C1200 186 1010 176 893 132Z' fill='%23070402' fill-opacity='0.5'/%3E%3Cpath d='M0 176C160 170 300 128 470 118C560 113 620 150 720 168C800 182 850 140 893 132C940 124 1100 170 1440 180' fill='none' stroke='%23C98445' stroke-opacity='0.4' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M0 250C240 236 420 190 640 214C860 238 1040 280 1440 228V320H0Z' fill='url(%23c)'/%3E%3Cpath d='M640 214C860 238 1040 280 1440 228V262C1100 300 900 262 640 214Z' fill='%23070402' fill-opacity='0.2'/%3E%3Cpath d='M0 250C240 236 420 190 640 214C860 238 1040 280 1440 228' fill='none' stroke='%23C98445' stroke-opacity='0.4' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --walker:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 26'%3E%3Cpath d='M6 1.6a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM3.7 6.8h4.6l1.5 9.8-1.9.3-.5 8.5H6.5L6 18.4l-.5 7H3.6l-.3-8.5-1.6-.3z' fill='%23080503'/%3E%3C/svg%3E");
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 0.88 0 0 0 0 0.68 0.07 0 0 0 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
   color-scheme:dark;
 }
 
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--display);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body{--gut-l:max(16px,env(safe-area-inset-left,0px));--gut-r:max(16px,env(safe-area-inset-right,0px));
+  margin:0;background:var(--sky),var(--bg);color:var(--ink);font-family:var(--display);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;
+  padding-left:var(--gut-l);padding-right:var(--gut-r)}
+/* a fine grain over the sand, the sky and the dunes; it sits behind the text and the cards */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--grain)}
 img{max-width:100%;height:auto;display:block}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline;text-underline-offset:3px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
 h1,h2,h3{text-wrap:balance;margin:0;line-height:1.1;font-weight:700;letter-spacing:-.02em}
+h1,h2{font-family:var(--title);text-transform:uppercase;font-weight:600;letter-spacing:.14em;line-height:1.4}
 p{margin:0}
-.mono{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+.mono{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.16em;color:var(--muted)}
 code,kbd{font-family:var(--mono);font-size:.88em;background:var(--chip);border:1px solid var(--hairline);border-radius:999px;padding:1px 7px;white-space:nowrap}
 .wrap{max-width:72ch;margin:0 auto}
 .wide{max-width:1040px;margin:0 auto}
-section{padding-block:56px}
+section{padding-block:64px}
 .eyebrow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:18px}
 .lede{font-size:19px;color:var(--muted);max-width:60ch}
-h2{font-size:30px;margin-bottom:10px}
+h2{font-size:21px;margin-bottom:12px}
 h3{font-size:17px;letter-spacing:-.01em}
 .sub{color:var(--muted);max-width:60ch;margin-bottom:28px}
 
 /* top: the app's own header, the wordmark with a small status line under it and a stamp on the right, then a hairline */
 .bar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;max-width:1040px;margin:0 auto;padding:34px 0 16px;border-bottom:1px solid var(--hairline)}
-.brand{display:flex;align-items:center;gap:12px;color:var(--ink);font-family:'Cinzel',Georgia,serif;font-weight:600;font-size:24px;letter-spacing:.14em;text-transform:uppercase;line-height:1}
+.brand{display:flex;align-items:center;gap:12px;color:var(--ink);font-family:var(--title);font-weight:600;font-size:24px;letter-spacing:.24em;text-transform:uppercase;line-height:1}
 .brand img{width:28px;height:28px;border-radius:7px}
 .brand:hover{text-decoration:none}
 .bar .status{margin-top:9px}
@@ -194,18 +251,18 @@ h3{font-size:17px;letter-spacing:-.01em}
 .nav a svg{flex:none}
 [id]{scroll-margin-top:76px} /* a jump to a section lands below the bar */
 .nav a:hover{color:var(--ink);text-decoration:none}
-.nav a.on{color:var(--ink);background:var(--chip);border-color:var(--faint);box-shadow:0 0 10px color-mix(in srgb,var(--accent) 26%,transparent)}
+.nav a.on{color:var(--ink);background:var(--chip);border-color:var(--faint);box-shadow:0 0 12px color-mix(in srgb,var(--accent) 30%,transparent)}
 @media (max-width:640px){.bar{padding-top:22px}.brand{font-size:20px}.bar .stamp{display:none}.nav a{flex:none;padding:8px 11px}}
 
 /* hero */
-.hero{padding-block:40px 64px}
-.hero h1{font-size:clamp(36px,6vw,60px);font-weight:700;letter-spacing:-.035em;max-width:16ch}
-.hero .lede{margin-top:20px}
+.hero{padding-block:clamp(56px,11vh,160px) 64px}
+.hero h1{font-size:clamp(27px,5vw,58px);font-weight:500;max-width:min(20ch,calc(100% - var(--gut-l) - var(--gut-r)))}
+.hero .lede{margin-top:28px;max-width:min(44ch,calc(100% - var(--gut-l) - var(--gut-r)))}
 /* the hero reads like Home: who is talking in small capitals, then the message, then the app's example chips */
-.hero .who{margin-bottom:14px}
-.asks{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.hero .who{margin-bottom:26px;letter-spacing:.5em;text-indent:.5em}
+.asks{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:30px}
 .asks span{background:var(--surface);border:1px solid var(--hairline);border-radius:999px;padding:6px 13px;font-size:13.5px;color:var(--ink)}
-.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:30px}
+.cta{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;align-items:center;margin-top:34px}
 .btn{display:inline-flex;align-items:center;gap:10px;border-radius:999px;padding:13px 20px;font-weight:600;font-size:15px;line-height:1;border:1px solid transparent;cursor:pointer;font-family:inherit;transition:transform .12s ease,background .12s ease}
 .btn:hover{text-decoration:none;transform:translateY(-1px)}
 .btn:active{transform:translateY(0)}
@@ -219,7 +276,31 @@ h3{font-size:17px;letter-spacing:-.01em}
 .others a{font-weight:500}
 .others .sep{color:var(--faint)}
 
-.shot.demo{max-width:680px;margin:56px auto 0}
+/* the horizon: every hero is open sky with its words alone in it, and a line of dunes underneath that runs
+   the full width of the window and fades into the sand the rest of the page sits on */
+.hero{--dune-h:clamp(150px,24vw,330px);display:flex;flex-direction:column;align-items:center;text-align:center;max-width:none;
+  margin-inline:calc(-1*var(--gut-l)) calc(-1*var(--gut-r));padding-inline:0;overflow-x:clip}
+.hero>*{width:100%;max-width:min(1040px,calc(100% - var(--gut-l) - var(--gut-r)))}
+.hero::before,.hero::after{content:"";order:1;flex:none;align-self:flex-start;width:100%;height:var(--dune-h);pointer-events:none}
+.hero::before{position:relative;z-index:-2;margin-top:clamp(20px,5vh,80px);
+  -webkit-mask-image:linear-gradient(transparent,#000 22%);mask-image:linear-gradient(transparent,#000 22%);
+  background:var(--walker) 62% calc(var(--dune-h)*.351)/calc(var(--dune-h)*.03) calc(var(--dune-h)*.065) no-repeat,var(--dunes) 0 0/100% 100% no-repeat}
+/* sand blowing over the ridges: long pale streaks. They drift only where motion is welcome, and only in a
+   browser that can clip the hero's sides (the moving layer is two windows wide) */
+.hero::after{margin-top:calc(-1*var(--dune-h));
+  background:radial-gradient(ellipse 21% 4% at 20% 34%,var(--drift),transparent 72%),
+    radial-gradient(ellipse 27% 3% at 58% 55%,var(--drift),transparent 72%),
+    radial-gradient(ellipse 16% 5% at 80% 26%,var(--drift),transparent 72%),
+    radial-gradient(ellipse 24% 3% at 34% 76%,var(--drift),transparent 72%),
+    radial-gradient(ellipse 14% 2.5% at 84% 68%,var(--drift),transparent 72%);
+  background-size:100% 100%}
+@media (prefers-reduced-motion:no-preference){@supports (overflow:clip){
+  .hero::after{width:200%;background-size:50% 100%;animation:sand-drift 90s linear infinite}
+}}
+@keyframes sand-drift{from{transform:translateX(-50%)}to{transform:translateX(0)}}
+/* the walkthrough comes after the horizon, down on the sand */
+.hero .shot.demo,.hero .demo-note{order:2}
+.shot.demo{max-width:min(680px,calc(100% - var(--gut-l) - var(--gut-r)));margin:28px auto 0}
 .shot{background:var(--surface);border:1px solid var(--hairline);border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.04);overflow:hidden}
 .shot figcaption{padding:11px 18px;border-top:1px solid var(--hairline);display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:13px;color:var(--muted)}
 .shot figcaption b{color:var(--ink);font-weight:600}
@@ -300,12 +381,12 @@ footer a{color:var(--muted);font-weight:500}
 footer .supporters{flex-basis:100%;margin:6px 0 0;line-height:1.6}
 
 /* The short survey a poster's QR code opens (the script at the bottom); someone who types the address never sees it */
-.survey{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgba(22,22,22,.38);padding:16px}
+.survey{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:var(--veil);padding:16px}
 .survey[hidden]{display:none}
 .survey .card{width:100%;max-width:440px;background:var(--surface);border:1px solid var(--hairline);border-radius:16px;box-shadow:var(--shadow);padding:22px 20px 18px;margin-bottom:env(safe-area-inset-bottom,0px)}
 @media (min-width:640px){.survey{align-items:center}}
 .survey .step{font-family:var(--mono);font-size:12px;color:var(--faint);letter-spacing:.04em}
-.survey h2{font-size:21px;margin:6px 0 14px}
+.survey h2{font-family:var(--display);text-transform:none;font-weight:700;letter-spacing:-.02em;line-height:1.2;font-size:21px;margin:6px 0 14px}
 .survey .opts{display:grid;gap:8px}
 .survey .opts button{font:inherit;font-size:15px;text-align:left;padding:13px 14px;border-radius:10px;border:1px solid var(--hairline);background:var(--bg);color:var(--ink);cursor:pointer}
 .survey .opts button:hover{border-color:var(--accent);background:var(--accent-soft)}
