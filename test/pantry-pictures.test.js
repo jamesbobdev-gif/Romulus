@@ -56,6 +56,18 @@ test('instacartPick: the search result closest to the name, the food itself abov
   assert.strictEqual(instacartPick('', 'Yams'), null);
 });
 
+test('browserPicture: an Instacart page read in the browser gives the picture of what the link searched', () => {
+  const { browserPicture } = require('../agent/previews');
+  const img = (file, alt) => '<img src="https://www.instacart.com/image-server/514x514/filters:fill(FFFFFF,true):format(jpg)/d2lnr5mha7bycj.cloudfront.net/product-image/file/large_' + file + '.jpg" alt="' + alt + '">';
+  const read = 'imgs:' + img('breast', 'Example Farms 99% Fat Free Ground Turkey Breast') + img('turkey', 'Example Farms Fresh Ground Turkey');
+  const pic = (f) => 'https://www.instacart.com/image-server/394x394/filters:fill(FFFFFF,true):format(jpg)/d2lnr5mha7bycj.cloudfront.net/product-image/file/large_' + f + '.jpg';
+  assert.strictEqual(browserPicture(read, 'https://www.instacart.com/store/aldi/s?k=Fresh%20Ground%20Turkey'), pic('turkey'));
+  assert.strictEqual(browserPicture(read, 'https://www.instacart.com/products/1-ground-turkey'), pic('breast')); // a product page: the first is the item's
+  assert.strictEqual(browserPicture('imgs:', 'https://www.instacart.com/store/s?k=Yams'), null);
+  assert.strictEqual(browserPicture('https://example.com/a.jpg', 'https://example.com/p'), 'https://example.com/a.jpg'); // any other page's preview picture
+  assert.strictEqual(browserPicture(undefined, 'https://example.com/p'), null);
+});
+
 test('ppSources: a picture that would not load counts as none', () => {
   const items = [{ id: 'a', name: 'Hummus', image: 'https://x.com/dead.jpg' }, { id: 'b', name: 'Bananas', image: 'https://x.com/ok.jpg' }];
   const tasks = [{ orders: [{ store: 'instacart', items: [{ name: 'Hummus (17 oz)' }] }] }];

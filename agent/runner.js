@@ -677,7 +677,7 @@ async function runQueuedTasks() {
     // closest product in the store's search stands in, four at a time, so the cards aren't just letters
     const byName = picturesByName(u);
     for (let i = 0; i < byName.length; i += 4) await Promise.all(byName.slice(i, i + 4).map(async (p) => {
-      const img = await namePicture(p.name).catch(() => null); if (img) p.item.image = img; }));
+      const img = await namePicture(p.name, true).catch(() => null); if (img) p.item.image = img; }));
     if (byName.length) agentLog('pictures by name: ' + byName.filter((p) => p.item.image).length + ' of ' + byName.length);
   }
   agentLog('answered ' + valid.length + ', missing ' + pending.length);
