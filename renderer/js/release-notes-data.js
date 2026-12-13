@@ -1,21 +1,29 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
-  "version": "1.3.170",
+  "version": "1.3.171",
   "notes": [
-   "Removing a device no longer changes the sync key",
-   "Pairing is a 6-digit code"
+   "Pairing: a new device gets the right key",
+   "Screen time: 0 A.D. counts as a game"
   ],
   "details": [
-   "Each device now holds a pass of its own. Remove in Settings, Devices cancels that one device, and the others carry on without doing anything. A device on an older version stops syncing after the first Remove until it is updated and paired again.",
-   "Add a device shows six digits. Type them on the new device, check that both screens show the same check word, then allow it on the first device."
+   "Pairing: a new device gets the right key. The code carried whatever was typed in the Settings boxes, not the settings this device syncs with. A key left there unsaved paired the new device onto a key no other device was on, so it said paired and never synced.",
+   "Screen time: 0 A.D. counts as a game. Its program is pyrogenesis.exe, which no rule knew, so it was filed under Other."
+  ]
+ },
+ {
+  "version": "1.3.170",
+  "notes": [
+   "Devices: Remove cancels one device's pass"
+  ],
+  "details": [
+   "Devices: Remove cancels one device's pass and the sync key stays. Pairing is a 6-digit code. Each device now holds a pass of its own and sends it with every request. Remove tells the server to cancel that device's pass, so no other device has to move to a new key. Add a device shows six digits: the new device leaves a public key, this one asks before handing over, and the settings go sealed to that key with a pass."
   ]
  },
  {
   "version": "1.3.169",
   "notes": [
-   "Devices: remove several at once",
-   "Remove waits while the sync key changes"
+   "Devices: several come off sync in one key"
   ],
   "details": [
    "Devices: several come off sync in one key change, and Remove waits while one runs. Each Remove made a new sync key of its own, and the buttons stayed live while a key change was still running. Removing a row of devices made a chain of keys that ran into each other, and the phone and the computer ended on different ones. With two or more other devices, tick the ones to take off: one button removes them all in one key change. While a key change runs, Remove and the ticks wait, and a second key change is refused."
@@ -24,8 +32,7 @@ window.ROMULUS_NOTES=[
  {
   "version": "1.3.168",
   "notes": [
-   "Pairing codes work again",
-   "Settings: Tabs are chips you drag"
+   "Pairing: a typed or scanned code no longer"
   ],
   "details": [
    "Pairing: a typed or scanned code no longer fails with \"didn't hold a sync project address\". The address check read the sync code's \"url\", but the code keeps it under \"u\", so every pairing code was refused after the server had handed it over."
@@ -34,11 +41,9 @@ window.ROMULUS_NOTES=[
  {
   "version": "1.3.167",
   "notes": [
-   "Dates: type a day or pick one",
-   "Screen time: what you did on each device"
+   "Screen time: a tab for what you were"
   ],
   "details": [
-   "Dates: one popup to type or pick a day, with an end date, a time, a reminder and a repeat. The Date button on the add box, the date on a task and the open task all open it. Type fri 3pm, dec 12-15 or mon to wed, or click a day. A to-do can run over several days or between two times, and can remind you. The calendar shows a to-do that runs over several days across them, and a to-do can be dragged to another day. Start a to-do with remind me to and it gets a reminder.",
    "Screen time: a tab for what you were doing on each device, and the year review ends with it. A computer notes the program and window in front and files it under a kind and a short name; the window's title is never kept. A window with no rule is asked of your own model only, with a screenshot only if you switch that on. Password managers, banks, sign-in pages and private windows count as \"Private\" and nothing else. An Android phone reads its own app-usage list. With several devices on, each quarter hour counts once."
   ]
  },
@@ -187,17 +192,6 @@ window.ROMULUS_NOTES=[
   ],
   "details": [
    "Tab bar: sit closer to the top on a computer."
-  ]
- },
- {
-  "version": "1.3.150",
-  "notes": [
-   "Sync: one compare-and-swap loop for every side row",
-   "Agent routing: fixed rules only"
-  ],
-  "details": [
-   "Sync: one compare-and-swap loop for every side row. Each side row (notes, hours, health, kitchen, shared settings, year in review, standing permissions, update answers, devices, Agent memory, Group lists) had its own copy of download, merge, upload-or-retry.",
-   "Agent routing: fixed rules only. Remove d1 and route learning. Tasks now go the same way every time: tags, money, legion, study, coach, #claude, vague school work, private words, an ongoing conversation, your rules, your default, then auto (keywords plus which side is up and how much cloud usage is left). The d1 pre-check on the mini PC and the per-type lane scores are gone, so no task waits on d1 and the Routed note says exactly why. Old :learned rows keep their routes key, unread."
   ]
  }
 ];
