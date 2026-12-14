@@ -174,7 +174,16 @@ const SYNC_CFG_KEY='tasks.sync.v1';
 const syncState={ cfg:null, busy:false, again:false, pushTimer:null, pollTimer:null,
   docs:{}, // the last document pulled per row (url|key → {doc, updatedAt}): sync_get sends nothing back while it's unchanged
   noSince:false, // the project's sync_get is an older one without p_since (migration not applied): pull whole rows
-  errStreak:0, nextTryAt:0 }; // after errors the poll backs off (a minute, then doubling, up to 15 minutes)
+  errStreak:0, nextTryAt:0, retryTimer:null }; // after errors the poll backs off (syncRetryIn)
+const SYNC_RPC_MS=60*1000; // a request with no answer by then is given up, so one that hangs can't hold every later sync
+/* How long until the next try, after `streak` syncs in a row went wrong. A server that refuses (402: over its
+   plan's limit) is left alone: a minute, then doubling, up to 15 minutes. A connection that dropped is another
+   matter: it is usually back in seconds, and waiting 15 minutes on Wi-Fi that drops now and then meant hardly
+   ever syncing (2026-12-14). That is tried again in 15 seconds, then doubling, up to 2 minutes. */
+function syncRetryIn(streak,offline){
+  const n=Math.max(1,streak);
+  return offline?Math.min(2*60000,15000*Math.pow(2,n-1)):Math.min(15*60000,60000*Math.pow(2,n-1));
+}
 const SYNC_POLL_MS=90*1000; // the fallback poll when live updates aren't connected (they usually are)
 /* One project, one sync key. The Work, Agent and School lists live in the same project under keys made
    from the personal one (tk_<id> → tk_work_<id>, tk_agent_<id>, tk_school_<id>; the Agent one must start
@@ -284,8 +293,17 @@ async function syncRpc(p,fn,body){
   let res;
   // the request never got out (no connection, or a phone just woken before its network is back): the browser
   // only says "Failed to fetch", so say what it means. The next sync tries again.
-  try{ res=await fetch(p.url.replace(/\/+$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',headers:syncHeaders(p),body:JSON.stringify(body)}); }
-  catch(e){ throw new Error(SYNC_OFFLINE); }
+  // One that gets no answer (the connection died under it) is given up after a minute, the same way.
+  const ac=typeof AbortController==='function'?new AbortController():null;
+  const giveUp=ac?setTimeout(function(){ ac.abort(); },SYNC_RPC_MS):null;
+  try{
+    try{ res=await fetch(p.url.replace(/\/+$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',headers:syncHeaders(p),body:JSON.stringify(body),signal:ac?ac.signal:undefined}); }
+    catch(e){ throw new Error(SYNC_OFFLINE); }
+    if(res.ok){
+      try{ return await res.json(); }
+      catch(e){ throw e&&e.name==='SyntaxError'?e:new Error(SYNC_OFFLINE); } // cut off while the answer was arriving
+    }
+  }finally{ clearTimeout(giveUp); }
   if(!res.ok){
     // the Romulus server limits downloads (supabase/migrations/20261111_sync_read_limits.sql): say so, it clears by itself
     let msg=''; try{ msg=String((await res.json()).message||''); }catch(e){}
@@ -673,13 +691,18 @@ async function syncOnce(){
   }
   if((anyLocal||healthNew)&&typeof healthAutoCheck==='function')healthAutoCheck(); // a task's goal reached on the phone, or just synced
   if(firstErr){
-    // back off: a minute, then doubling, up to 15 minutes. Hammering a project that answers 402 (over its plan's limit) helps nobody
+    // back off (syncRetryIn): hammering a project that answers 402 (over its plan's limit) helps nobody, but a
+    // connection that dropped is tried again soon, on a timer of its own (the poll only looks every 90 seconds)
+    const offline=firstErr.message===SYNC_OFFLINE;
     syncState.errStreak=Math.min(syncState.errStreak+1,5);
-    syncState.nextTryAt=Date.now()+Math.min(15*60000,60000*Math.pow(2,syncState.errStreak-1));
+    const wait=syncRetryIn(syncState.errStreak,offline);
+    syncState.nextTryAt=Date.now()+wait;
+    clearTimeout(syncState.retryTimer);
+    if(offline)syncState.retryTimer=setTimeout(syncNow,wait);
     setSyncStatus(/HTTP 402/.test(firstErr.message)?'sync paused: Supabase says the project is over its plan’s limit (egress). It resumes when the limit resets or the plan changes.':firstErr.refused?firstErr.message:'sync error: '+firstErr.message,true);
   }
   else{
-    syncState.errStreak=0; syncState.nextTryAt=0;
+    syncState.errStreak=0; syncState.nextTryAt=0; clearTimeout(syncState.retryTimer);
     syncState.lastAt=Date.now();
     setSyncStatus('synced '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+(liveAllUp()?' · live':''));
     // an account from before the lists were encrypted, on the Romulus server: encrypt them now (hosted-sync.js).
@@ -802,6 +825,14 @@ function liveStop(){
 // The phone suspends sockets in the background: coming back reconnects straight away instead of after the backoff.
 document.addEventListener('visibilitychange',function(){
   if(document.hidden||!syncEnabled())return;
+  if(!liveAllUp()){ liveStop(); liveStart(); }
+});
+// The connection came back (Wi-Fi rejoined, the VPN is up again): sync now, not when the wait after the last miss runs out.
+if(window.addEventListener)window.addEventListener('online',function(){
+  if(!syncEnabled())return;
+  syncState.nextTryAt=0;
+  clearTimeout(syncState.retryTimer);
+  syncState.retryTimer=setTimeout(syncNow,2000); // a moment for the network to settle
   if(!liveAllUp()){ liveStop(); liveStart(); }
 });
 window.__syncNow=syncNow; // debugging hook
