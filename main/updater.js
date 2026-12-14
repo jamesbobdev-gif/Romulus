@@ -24,9 +24,22 @@ let offered = null; // a version that's out and waiting for his yes
 let downloading = null; // the version downloading now
 let ready = null; // the version waiting to install
 
-// install only when nobody is using the computer and the agent isn't mid-task
-function shouldInstallNow({ idleSec, busy }) {
-  return idleSec >= IDLE_ENOUGH_SEC && !busy;
+/* A sleeping laptop wakes for a few seconds now and then (a nudged mouse, the charger). To the app that moment
+   looks like hours of idle, so the install used to start in it, and the installer was then frozen half-way when
+   the computer went back to sleep. It finished only after he opened the lid, and closed the app each time he
+   opened it until it was done (2026-12-14). So the computer must also have been awake a while: a clock looked at
+   every half minute tells how long, since a gap between two looks is time it spent asleep. */
+const AWAKE_LOOK_MS = 30 * 1000;
+const AWAKE_ENOUGH_MS = 5 * 60 * 1000;
+// how long the computer has been awake: { from: awake since, last: the last look, now } → ms
+function awakeFor({ from, last, now }) {
+  if (now - last > 3 * AWAKE_LOOK_MS) return 0; // it slept since the last look: awake only just now
+  return Math.max(0, now - from);
+}
+
+// install only when nobody is using the computer, the agent isn't mid-task, and it isn't about to fall asleep again
+function shouldInstallNow({ idleSec, busy, awakeMs }) {
+  return idleSec >= IDLE_ENOUGH_SEC && !busy && (awakeMs == null || awakeMs >= AWAKE_ENOUGH_MS);
 }
 
 /* A computer that runs the local model for every device (localModel.worker, on Linux: the same test as
@@ -140,8 +153,15 @@ function start() {
     downloading = null; offered = null;
     ctx.agentLog('update: ' + info.version + (placed ? ' in place; starts on the next restart, or when the computer is idle' : ' ready; installs on quit or when the computer is idle'));
     tell();
+    let awakeFrom = Date.now(), lastLook = Date.now();
     setInterval(() => {
-      if (shouldInstallNow({ idleSec: ctx.powerMonitor.getSystemIdleTime(), busy: ctx.busy() })) installNow();
+      const now = Date.now();
+      if (!awakeFor({ from: awakeFrom, last: lastLook, now })) awakeFrom = now;
+      lastLook = now;
+    }, AWAKE_LOOK_MS);
+    setInterval(() => {
+      const awakeMs = awakeFor({ from: awakeFrom, last: lastLook, now: Date.now() });
+      if (shouldInstallNow({ idleSec: ctx.powerMonitor.getSystemIdleTime(), busy: ctx.busy(), awakeMs })) installNow();
     }, IDLE_CHECK_MS);
   });
   autoUpdater.on('error', (e) => {
@@ -255,4 +275,4 @@ const handlers = {
   },
 };
 
-module.exports = { init, start, wantsPrerelease, installNow, placeAppImage, shouldInstallNow, mode, unattended, onAvailable, versionNewer, shared, handlers };
+module.exports = { init, start, wantsPrerelease, installNow, placeAppImage, shouldInstallNow, awakeFor, mode, unattended, onAvailable, versionNewer, shared, handlers };

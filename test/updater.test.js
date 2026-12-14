@@ -12,6 +12,20 @@ test('installs only after 15 idle minutes with no agent work running', () => {
   assert.strictEqual(shouldInstallNow({ idleSec: 5 * 60, busy: false }), false);
 });
 
+test('does not install in the few seconds a sleeping computer is awake', () => {
+  const t = Date.parse('2026-12-14T13:00:44Z'), min = 60 * 1000;
+  // asleep since midnight, awake for 4 seconds: hours of idle, but no install
+  const blip = updater.awakeFor({ from: t - 5 * 60 * min, last: t - 4 * 60 * min, now: t });
+  assert.strictEqual(blip, 0);
+  assert.strictEqual(shouldInstallNow({ idleSec: 8 * 3600, busy: false, awakeMs: blip }), false);
+  // awake two minutes after that: still too soon
+  assert.strictEqual(shouldInstallNow({ idleSec: 8 * 3600, busy: false, awakeMs: updater.awakeFor({ from: t, last: t + 2 * min - 30000, now: t + 2 * min }) }), false);
+  // left on and untouched for twenty minutes: install
+  const on = updater.awakeFor({ from: t, last: t + 20 * min - 30000, now: t + 20 * min });
+  assert.strictEqual(on, 20 * min);
+  assert.strictEqual(shouldInstallNow({ idleSec: 20 * 60, busy: false, awakeMs: on }), true);
+});
+
 test('asks before updating unless Settings says automatically', () => {
   assert.strictEqual(mode({}), 'ask');
   assert.strictEqual(mode(null), 'ask');
