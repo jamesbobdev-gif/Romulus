@@ -1,6 +1,15 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.172",
+  "notes": [
+   "Groceries: an order saved without pictures gets them"
+  ],
+  "details": [
+   "Groceries: an order saved without pictures gets them when it is shown. A cart is given its pictures once, when the Agent answers. If the store turned the app away that minute, the cards stayed letters for good. Now a grocery cart on screen looks up each card still without a picture by name and keeps it."
+  ]
+ },
+ {
   "version": "1.3.171",
   "notes": [
    "Pairing: a new device gets the right key",
@@ -183,15 +192,6 @@ window.ROMULUS_NOTES=[
   "details": [
    "Home: stop jumping to the bottom. A \"still waiting on you\" message was dropped by sync as a duplicate card, added back on the next draw, and each re-add scrolled Home to the end. Sync now keeps Romulus's own messages, and a new message only scrolls down when you are already near the bottom.",
    "Home: brief lists one task a line, each a link. Suggestions at the top of the chat."
-  ]
- },
- {
-  "version": "1.3.151",
-  "notes": [
-   "Tab bar: sit closer to the top"
-  ],
-  "details": [
-   "Tab bar: sit closer to the top on a computer."
   ]
  }
 ];
