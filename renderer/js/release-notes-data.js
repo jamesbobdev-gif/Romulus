@@ -1,6 +1,15 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.173",
+  "notes": [
+   "Sync: a dropped connection is tried again"
+  ],
+  "details": [
+   "Sync: a dropped connection is tried again in seconds, and a hung request is given up. After a miss the next try waited up to 15 minutes, the same as for a server that refuses, and a request with no answer held every later sync. A dropped connection is now retried in 15 seconds (2 minutes at most), a request is given up after a minute, and sync runs when the connection comes back."
+  ]
+ },
+ {
   "version": "1.3.172",
   "notes": [
    "Groceries: an order saved without pictures gets them"
@@ -181,17 +190,6 @@ window.ROMULUS_NOTES=[
   ],
   "details": [
    "Home: what the Agent asks (questions, yes or no) shows at the top of Home too."
-  ]
- },
- {
-  "version": "1.3.152",
-  "notes": [
-   "Home: stop jumping to the bottom",
-   "Home: brief lists one task a line"
-  ],
-  "details": [
-   "Home: stop jumping to the bottom. A \"still waiting on you\" message was dropped by sync as a duplicate card, added back on the next draw, and each re-add scrolled Home to the end. Sync now keeps Romulus's own messages, and a new message only scrolls down when you are already near the bottom.",
-   "Home: brief lists one task a line, each a link. Suggestions at the top of the chat."
   ]
  }
 ];
