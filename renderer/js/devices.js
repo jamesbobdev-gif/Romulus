@@ -144,6 +144,9 @@ function devicesNames(names){
   const n=names.map(function(x){ return x||'a device'; });
   return n.length<2?(n[0]||''):n.slice(0,-1).join(', ')+' and '+n[n.length-1];
 }
+// Removing a device takes typing the word, so a stray click (or a click and Enter) can't do it
+const DEVICES_REMOVE_WORD='REMOVE';
+function devicesTypedRemove(text){ return String(text||'').trim().toUpperCase()===DEVICES_REMOVE_WORD; }
 /* May this hand-off be followed? raw: the sync settings it carries; cur: the ones this device has now. Every list in
    it has to be on a server this device already syncs with, with that server's own access key. */
 function devicesHandoffStays(raw,cur){
@@ -155,7 +158,7 @@ function devicesHandoffStays(raw,cur){
 }
 
 if(typeof module!=='undefined'&&module.exports){
-  module.exports={PASS_SHAPE,passIdOf,passNew,devicesKeepPasses,devicesRemoveIds,devicesNames,devicesHandoffStays,devicesWithMe,devicesNeedBeat,devicesList,devicesSeenLabel,devicesKindLabel,devicesNewest,devicesVersionLabel,devicesSeal,devicesOpen,devicesHandoff,DEVICES_BEAT_MS};
+  module.exports={PASS_SHAPE,passIdOf,passNew,devicesKeepPasses,devicesRemoveIds,devicesTypedRemove,devicesNames,devicesHandoffStays,devicesWithMe,devicesNeedBeat,devicesList,devicesSeenLabel,devicesKindLabel,devicesNewest,devicesVersionLabel,devicesSeal,devicesOpen,devicesHandoff,DEVICES_BEAT_MS};
 } else {
   /* ── this device ── */
   const DEV_ID_KEY='tasks.deviceId', DEV_NAME_KEY='tasks.deviceName';
@@ -391,14 +394,41 @@ if(typeof module!=='undefined'&&module.exports){
     },{tries:4});
     if(r&&r.doc)devState.doc=r.doc;
   }
-  async function devicesRemove(list){ // one device or several
+  /* Before a device is removed: what it means, in the page under the list, and a box to type REMOVE in. The
+     Remove button there stays off until the word is typed. It sits outside the list, which is drawn again on
+     every sync, so what he is typing is not wiped. */
+  function devicesAskClose(){ const old=document.getElementById('devicesAsk'); if(old)old.remove(); }
+  function devicesAsk(list,msg){
+    devicesAskClose();
+    const box=document.getElementById('devicesBox'); if(!box)return;
+    const one=list.length===1;
+    const ask=document.createElement('div'); ask.id='devicesAsk';
+    ask.style.cssText='margin-top:12px;padding:12px;border:1px solid var(--hairline);border-radius:8px';
+    const what=document.createElement('p'); what.className='settings-hint'; what.style.cssText='margin:0 0 10px;white-space:pre-line;color:var(--ink)'; what.textContent=msg;
+    const how=document.createElement('p'); how.className='settings-hint'; how.style.cssText='margin:0 0 8px';
+    how.textContent='To take '+(one?'it':'them')+' off sync, type '+DEVICES_REMOVE_WORD+' below.';
+    const line=document.createElement('div'); line.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';
+    const inp=document.createElement('input'); inp.className='settings-inp'; inp.maxLength=12; inp.style.cssText='flex:1;min-width:120px';
+    inp.setAttribute('aria-label','Type '+DEVICES_REMOVE_WORD+' to remove '+(one?'this device':'these devices')); inp.autocomplete='off'; inp.spellcheck=false;
+    const go=document.createElement('button'); go.id='devicesAskGo'; go.className='ghost mono danger'; go.disabled=true;
+    go.textContent='Remove '+(one?'device':list.length+' devices');
+    const no=document.createElement('button'); no.className='ghost mono'; no.textContent='Cancel';
+    const done=function(){ if(!devicesTypedRemove(inp.value))return; devicesAskClose(); devicesRemove(list,true); };
+    inp.addEventListener('input',function(){ go.disabled=!devicesTypedRemove(inp.value); });
+    inp.addEventListener('keydown',function(ev){ if(ev.key==='Enter')done(); else if(ev.key==='Escape')devicesAskClose(); });
+    go.addEventListener('click',done);
+    no.addEventListener('click',devicesAskClose);
+    line.append(inp,go,no); ask.append(what,how,line); box.appendChild(ask);
+    inp.focus();
+  }
+  async function devicesRemove(list,sure){ // one device or several; sure: he typed REMOVE for these (devicesAsk)
     if(syncState.rotating||devState.removing||!list.length)return;
     const ids=list.map(function(e){ return e.id; }), one=list.length===1;
     const others=devicesList(devState.doc,deviceId()).filter(function(x){ return !x.me&&ids.indexOf(x.id)<0; });
     if(passState.live){ // the server has this device's pass: theirs are cancelled and the sync key stays
       const names=devicesNames(list.map(function(e){ return e.name||'this device'; }));
       const stale=others.filter(function(x){ return !x.pass; }).map(function(x){ return x.name||'a device'; });
-      if(!confirm('Remove '+names+' from sync?\n\n'+(one?'It stops':'They stop')+' syncing straight away (what is already on '+(one?'it':'them')+' stays there). Your other devices carry on as they are.'+(stale.length?'\n\nThese run an older version of the app and stop syncing too, until they are updated and paired again: '+stale.join(', ')+'.':'')))return;
+      if(!sure){ devicesAsk(list,'Remove '+names+' from sync?\n\n'+(one?'It stops':'They stop')+' syncing straight away (what is already on '+(one?'it':'them')+' stays there). Your other devices carry on as they are.'+(stale.length?'\n\nThese run an older version of the app and stop syncing too, until they are updated and paired again: '+stale.join(', ')+'.':'')); return; }
       devState.picked={}; devState.removing=true; devicesDraw();
       try{
         await devicesRemoveByPass(ids);
@@ -410,7 +440,7 @@ if(typeof module!=='undefined'&&module.exports){
     }
     // no passes on this server: one new sync key that the removed devices never get
     const old=others.filter(function(x){ return !x.pub; }).map(function(x){ return x.name; });
-    if(!confirm('Remove '+devicesNames(list.map(function(e){ return e.name||'this device'; }))+' from sync?\n\nYour lists move to a new sync key that '+(one?'it never gets, so it stops':'they never get, so they stop')+' syncing (what is already on '+(one?'it':'them')+' stays there). '+(others.length?'Your other devices move to the new key by themselves the next time they sync.':'')+(old.length?'\n\nThese need pairing again afterwards (they run an older version): '+old.join(', ')+'.':'')))return;
+    if(!sure){ devicesAsk(list,'Remove '+devicesNames(list.map(function(e){ return e.name||'this device'; }))+' from sync?\n\nYour lists move to a new sync key that '+(one?'it never gets, so it stops':'they never get, so they stop')+' syncing (what is already on '+(one?'it':'them')+' stays there). '+(others.length?'Your other devices move to the new key by themselves the next time they sync.':'')+(old.length?'\n\nThese need pairing again afterwards (they run an older version): '+old.join(', ')+'.':'')); return; }
     devState.picked={};
     syncRotateKey({remove:ids,confirmed:true});
   }
