@@ -530,6 +530,13 @@ function cartStrip(t){
     c.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); toggle(e); } });
     strip.appendChild(c);
   });
+  // cards saved without a picture get one by name (cart-pictures.js), and are drawn again when it comes
+  if(typeof cartPicturesFill==='function')cartPicturesFill(t,function(name){
+    if(!strip.isConnected)return;
+    const it=items.find(function(x){ return x.name===name; });
+    strip.querySelectorAll('.cart-card').forEach(function(c){ if(it&&c.dataset.name===name)draw(c,it); });
+    sync();
+  });
   const startOff=function(){ return items.filter(function(it){ return it.suggested; }).map(function(it){ return it.name; }); };
   all.addEventListener('click',function(e){ e.stopPropagation(); const lt=liveTask(t); lt.cartOff=startOff(); delete lt.cartPick;
     strip.querySelectorAll('.cart-card').forEach(function(c){ const it=items.find(function(x){ return x.name===c.dataset.name; }); if(it)draw(c,it); });
