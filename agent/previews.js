@@ -83,6 +83,7 @@ async function hiddenWindowPreview(url) {
 // Check an Amazon link is a real product page and pull its photo/price/rating.
 // Links that don't check out are dropped, so Claude can't hand the user a made-up one.
 async function enrichOption(o, lane) {
+  if (!o || typeof o !== 'object') return null; // an AI's list with an empty place in it: that one is left out
   const url = String(o.url || '');
   const base = { label: String(o.label || '').slice(0, 80), desc: String(o.desc || '').slice(0, 200) };
   const m = url.match(/^https:\/\/(?:www\.)?amazon\.com\/(?:.*\/)?dp\/([A-Z0-9]{10})/i);

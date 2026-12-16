@@ -150,7 +150,7 @@ function routeTask(t) {
 // Lupa answers (it is signed in to his classes); with Lupa off, the cloud AIs do it in the agent browser (agent/skills/study-plan.md)
 const laneOf = (t) => t.financeSeen || isLegion(t) || ((isCoach(t) || (isStudy(t) && up('local'))) && !(t.lane === 'claude' && t.lanePick === 'claude')) ? 'local'
   : t.lane === 'claude' && !/(^|\s)#claude\b/i.test(String(t.title || '')) && privateMatch(t) ? 'local'
-  : t.lane === 'local' && t.lanePick !== 'local' && isStudy(t) && !up('local') && !privateMatch(t) ? 'claude'
+  : t.lane === 'local' && t.lanePick !== 'local' && isStudy(t) && !up('local') && !privateMatch(t) && !/(^|\s)#local\b/i.test(String(t.title || '')) ? 'claude'
   : t.lane === 'claude' || t.lane === 'local' ? t.lane : routeTask(t).lane;
 function isClaudeLane(t) { return laneOf(t) === 'claude'; }
 

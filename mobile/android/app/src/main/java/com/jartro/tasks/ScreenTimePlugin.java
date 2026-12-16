@@ -104,7 +104,7 @@ public class ScreenTimePlugin extends Plugin {
             JSArray spans = new JSArray();
             UsageEvents events = usm.queryEvents(from, to);
             UsageEvents.Event e = new UsageEvents.Event();
-            String cur = null;
+            String cur = null, curScreen = null;
             long curStart = 0, last = from;
             while (events.hasNextEvent()) {
                 events.getNextEvent(e);
@@ -115,8 +115,12 @@ public class ScreenTimePlugin extends Plugin {
                 if (type == 1) { // an app's screen came to the front
                     if (cur != null && !cur.equals(pkg)) { add(spans, apps, pm, home, cur, curStart, at); cur = null; }
                     if (cur == null) { cur = pkg; curStart = at; }
+                    curScreen = e.getClassName();
                 } else if (type == 2 || type == 23) { // it left the front (paused or stopped)
-                    if (cur != null && cur.equals(pkg)) { add(spans, apps, pm, home, cur, curStart, at); cur = null; }
+                    // only the screen in front ends the span: moving inside one app, the old screen's "stopped"
+                    // comes after the new one is already up
+                    String screen = e.getClassName();
+                    if (cur != null && cur.equals(pkg) && (curScreen == null || screen == null || curScreen.equals(screen))) { add(spans, apps, pm, home, cur, curStart, at); cur = null; }
                 } else if (type == 16 || type == 17 || type == 26) { // screen off, locked, or the phone shut down
                     if (cur != null) { add(spans, apps, pm, home, cur, curStart, at); cur = null; }
                 }

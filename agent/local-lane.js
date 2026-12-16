@@ -146,7 +146,9 @@ function claimableWhileDown(queued, held, now = Date.now(), { holdMs = LOCAL_HOL
 }
 // an answer saying something went out, and the buttons that send something
 const SUBMIT_CLAIM = /\b(was|were|has been|have been|is now|got|I)\s+(already\s+|successfully\s+)?(submitted|posted|sent|placed|published|turned in)\b|\bsuccessfully (submitted|posted|sent|placed)\b/i;
-const FINAL_BUTTON = /submit|post|send|apply|place|pay|book|publish|reply|turn in|confirm/i;
+// (the order buttons are the ones the launcher holds for his yes: browser-proxy.js BUY. One it let through
+// that isn't counted here would have a placed order reported as not placed, and a second yes asked for)
+const FINAL_BUTTON = /submit|post|send|apply|place|pay|book|publish|reply|turn in|confirm|buy now|buy tickets?|purchase|order now|reserve now|complete (?:my |your |the )?(?:reservation|checkout|order|booking)|bestellen|jetzt kaufen|realizar (?:el )?pedido|comprar ahora|pagar|commander|acheter maintenant|payer|valider (?:la |ma )?commande/i;
 handle('local:status', () => localStatus());
 /* Local model: any Ollama, on this computer (http://localhost:11434, the default) or another machine.
    local:probe asks one for its models; local:save keeps {url, model, enabled} (the rest of localModel,
@@ -1131,4 +1133,4 @@ const isBusy = () => localBusy || howtoCompacting;
 let activity = null;
 function doing(a) { activity = a ? Object.assign({ since: Date.now() }, a, a.title ? { title: String(a.title).slice(0, 80) } : {}) : null; }
 const nowDoing = () => activity ? Object.assign({}, activity) : howtoCompacting ? { what: 'tidying how-to notes' } : null;
-module.exports = { init, handlers, runHelperOn, localThink, localStatus, workerBeat, mergeLocalModel, plainHttpRisk, OLLAMA_DEFAULT, scheduleLocalRun, compactHowtos, staleMarked, forModel, localApproved, cleanStuck, isBusy, checkSignins, claimableWhileDown, LOCAL_HOLD_MS, WORKER_HOLD_MS };
+module.exports = { init, handlers, runHelperOn, localThink, localStatus, workerBeat, mergeLocalModel, plainHttpRisk, OLLAMA_DEFAULT, scheduleLocalRun, compactHowtos, staleMarked, forModel, localApproved, cleanStuck, isBusy, checkSignins, claimableWhileDown, LOCAL_HOLD_MS, WORKER_HOLD_MS, FINAL_BUTTON };
