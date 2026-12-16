@@ -1,6 +1,17 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.177",
+  "notes": [
+   "Agent: no runs on garbled files",
+   "util.js: its CRLF line endings back"
+  ],
+  "details": [
+   "Agent: no runs on garbled files. Restart when app.asar is swapped while running. A fix copied into the installed app.asar while Romulus ran left the app reading its packed files through the old file table: right lengths, wrong offsets. Once it has changed, Agent runs wait and the app restarts as soon as no agent work runs and the computer has sat idle a minute (a service copy only quits).",
+   "Util.js: its CRLF line endings back."
+  ]
+ },
+ {
   "version": "1.3.176",
   "notes": [
    "Mini PC: the lab scripts are executable"
@@ -180,15 +191,6 @@ window.ROMULUS_NOTES=[
   ],
   "details": [
    "Apps: Spotify, through its own Web API. The Agent can play, pause, skip, queue, search and read playlists; making or adding to a playlist follows the changes switch, removing songs waits for your yes. You paste the Client ID of an app made at developer.spotify.com and signs in in the browser (PKCE, fixed loopback redirect)."
-  ]
- },
- {
-  "version": "1.3.156",
-  "notes": [
-   "Demo: food photos on the cart"
-  ],
-  "details": [
-   "Demo: food photos on the cart, 30 fps video, the yes said on Home. The site plays the mp4. The demo says yes on Home, then the Agent tab places the order. Home: an order waiting on a yes has Place the order and See the order on its card."
   ]
  }
 ];
