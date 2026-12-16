@@ -40,6 +40,7 @@ const liveView = require('./agent/live-view');
 const finance = require('./main/finance');
 const downloads = require('./main/downloads');
 const updater = require('./main/updater');
+const appFiles = require('./main/app-files'); // the app's own files swapped while it runs: restart (agent runs wait)
 const overlay = require('./main/overlay');
 const screenTime = require('./main/screen-time'); // the Screen time tab's record of the window in front
 
@@ -84,6 +85,8 @@ const ctx = {
   readPicture: (q, image, maxTokens, usable, opts) => overlay.readPicture(q, image, maxTokens, usable, opts), // an EBT receipt photo (main/finance.js finance:ebtReceipt): Lupa first, then the cloud; Kitchen: the cloud first
   // the updater waits for these before restarting into a new version
   busy: () => runner.isBusy() || localLane.isBusy() || memoryTidy.isTidying(),
+  // the app's files changed under it, or its instructions came out garbled: no agent runs until it restarts (main/app-files.js)
+  appFilesStale: () => appFiles.stale(), appFilesDamaged: (why) => appFiles.damaged(why),
   onUpdate: (u) => trayMod.setUpdate(u),
   sendToWindow: win.sendToRenderer,
   openOverlay: () => overlay.toggle(), // the screen helper (main/overlay.js), from the tray
@@ -92,7 +95,7 @@ const ctx = {
   refreshTrayMenu: () => trayMod.refreshMenu(),
 };
 const modules = [trayMod, speak, feeds, persistence, gcalSync, buyEmails, deviceSync, calendarAccounts, gmailDates, lookAheadMod, triggersMod, agentLogMod,
-  usage, routingMod, ai, apps, agentBrowser, linkWallet, taskContext, qwenBrowser, previews, runner, memoryTidy, localTools, localLane, ollamaSetup, liveView, finance, downloads, updater, overlay, screenTime];
+  usage, routingMod, ai, apps, agentBrowser, linkWallet, taskContext, qwenBrowser, previews, runner, memoryTidy, localTools, localLane, ollamaSetup, liveView, finance, downloads, updater, appFiles, overlay, screenTime];
 const allHandlers = {};
 for (const m of modules) {
   m.init(ctx);
@@ -191,6 +194,7 @@ if (!gotLock) {
     trayMod.createTray();
     win.onHiddenToTray(trayMod.hiddenToTray); // Windows: the first time, a notice says the icon is under the ^ by the clock
     updater.start();
+    appFiles.start();
     overlay.start(); // the screen helper's shortcut (Ctrl+Shift+Space, or the next free one)
     refreshTrayStatus();
     setInterval(() => refreshTrayStatus(), 60 * 60 * 1000);

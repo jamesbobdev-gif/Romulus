@@ -185,4 +185,12 @@ function falseOrderClaim(u, run) {
 }
 const ORDER_NOT_PLACED = 'This was not ordered. The answer said it was, but no order button was pressed, so nothing was bought. Check the store’s orders page if you want to be sure, then reply **yes** to have it place the order.';
 
-module.exports = { claimsOrder, falseOrderClaim, ORDER_NOT_PLACED, noEmoji,MAX_QUESTIONS, HELPER_PROMPT, leaksPrivate, lockedValues, rotate, askPool, show, isYes, isYesTo, answerTo, isPublicUrl, fetchPublic, trimRunLog, offline };
+/* The Agent's instructions (agent/instant-prompt.md) as the app read them: really them, not another file's bytes. An
+   installed app whose packed file was swapped while it ran reads the right length from the wrong place, and once sent
+   Claude 28 KB of minified code where its instructions should be (main/app-files.js, 2026-12-16). → true / false */
+function looksLikeInstructions(text) {
+  const s = String(text || '');
+  return /^You are /.test(s) && s.includes('\n## HARD RULE') && !s.includes('\u0000') && !/�/.test(s);
+}
+
+module.exports = { looksLikeInstructions, claimsOrder, falseOrderClaim, ORDER_NOT_PLACED, noEmoji,MAX_QUESTIONS, HELPER_PROMPT, leaksPrivate, lockedValues, rotate, askPool, show, isYes, isYesTo, answerTo, isPublicUrl, fetchPublic, trimRunLog, offline };
