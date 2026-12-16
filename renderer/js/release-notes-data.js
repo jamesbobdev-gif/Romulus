@@ -1,6 +1,17 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.174",
+  "notes": [
+   "Connector: a list that started encrypted is found",
+   "Devices: removing a device takes typing REMOVE"
+  ],
+  "details": [
+   "Connector: a list that started encrypted is found, not read as empty. A sync key made after the move to encrypted lists has no plain row and no moved marker, so the functions read it as an empty list and would have written their first change in the clear. A sealed row under the list's lookup id now counts as moved too.",
+   "Devices: removing a device takes typing REMOVE. Remove used to be one click and an OK on a pop-up. It now opens a box under the list that says what will happen, and its Remove button stays off until the word is typed. The same goes for removing several ticked devices at once."
+  ]
+ },
+ {
   "version": "1.3.173",
   "notes": [
    "Sync: a dropped connection is tried again"
@@ -181,15 +192,6 @@ window.ROMULUS_NOTES=[
   ],
   "details": [
    "Home: a calendar link sent as a message is added in Settings, not made a task."
-  ]
- },
- {
-  "version": "1.3.153",
-  "notes": [
-   "Home: what the Agent asks"
-  ],
-  "details": [
-   "Home: what the Agent asks (questions, yes or no) shows at the top of Home too."
   ]
  }
 ];
