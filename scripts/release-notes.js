@@ -9,7 +9,8 @@ const fs = require('fs');
 const path = require('path');
 
 const KEEP_VERSIONS = 20;
-const VERSION_RE = /^v?(\d+\.\d+\.\d+)$/;
+// "v1.3.154", and "Romulus v1.3.175" (a version commit some sessions name after the app)
+const VERSION_RE = /^(?:Romulus\s+)?v?(\d+\.\d+\.\d+)$/;
 const SKIP_RE = /^(Site|Release|Build|CI|Tests?|README|Docs?|npm run release|Merge|Revert|Bump)\b|code moved only|nothing changed\)/i;
 
 function cap(word, like) { return like[0] === like[0].toUpperCase() ? word[0].toUpperCase() + word.slice(1) : word; }
