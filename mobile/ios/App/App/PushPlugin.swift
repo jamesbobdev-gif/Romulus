@@ -75,7 +75,7 @@ final class PushCenter: NSObject, UNUserNotificationCenterDelegate, Notification
     static let shared = PushCenter()
 
     func categories() {
-        let reply = UNTextInputNotificationAction(identifier: PushShared.replyAction, title: "Reply", options: [],
+        let reply = UNTextInputNotificationAction(identifier: PushShared.replyAction, title: "Reply", options: [.authenticationRequired],
                                                   textInputButtonTitle: "Send", textInputPlaceholder: "Your answer")
         let cat = UNNotificationCategory(identifier: PushShared.category, actions: [reply], intentIdentifiers: [],
                                          hiddenPreviewsBodyPlaceholder: "The Agent has an answer", options: [])
