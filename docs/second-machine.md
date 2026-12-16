@@ -25,6 +25,8 @@ Then install Romulus on the box too, and in its app:
 2. **⚙ Settings → Local model:** leave the address as `http://localhost:11434`, **Find models**, pick one, **Use it**.
 3. Switch on **Run local tasks here for all my devices**, and leave the app open there.
 
+To keep it running with no one logged in on a Linux box, `minipc/romulus.service` runs the app as a service on a virtual screen and starts it again if it stops (instructions at the top of the file). Updates install by themselves there: the app quits and the service brings up the new version.
+
 Your other computers show "<the box> is taking local tasks for all your devices" under Local model, with nothing to set up on them. Under **Who does Agent tasks**, "auto" sends writing and forms there and keeps web and shopping on the cloud AIs; private words always go there. Money questions stay with the computer that has your Finance tab.
 
 Optional, for browser tasks on that box too: `minipc/qwen-browser.service` runs a Chromium the model can drive, and `minipc/searxng.sh` sets up a private web search for it. Both are Ubuntu-specific. When it stops on a sign-in or a robot check, its browser appears live at the top of your Agent tab on any of your computers, streamed over sync, so you can log in for it. Files it downloads (a worksheet off a course site) are listed on the Agent tab too, with a Download button.

@@ -234,16 +234,25 @@ function skip() {
   return state();
 }
 
+/* Run as a service (minipc/romulus.service sets ROMULUS_SERVICE=1), the service starts the app again by itself
+   once it quits. Opening a copy here as well made two: the one opened here took the app's only place, outside the
+   service and without its screen, and went quiet, while the service's copy found the place taken, quit, and was
+   started again every 15 seconds for hours, so local tasks sat waiting (2026-12-16). A service's copy only quits. */
+function runByService(env) { return !!(env && env.ROMULUS_SERVICE); }
+
 function installNow() {
   if (!ready) return;
   ctx.agentLog('update: installing ' + ready);
   if (placed) {
-    // the new file is the app already: open it and close this one (run as a service, the service starts it again)
+    // the new file is the app already: open it and close this one, or as a service only close it
     const { app } = require('electron');
-    try {
-      require('child_process').spawn(process.env.APPIMAGE, process.argv.slice(1), { detached: true, stdio: 'ignore',
-        env: Object.assign({}, process.env, { APPIMAGE_SILENT_INSTALL: 'true' }) }).unref();
-    } catch (e) { ctx.agentLog('update: could not reopen: ' + e.message); }
+    if (runByService(process.env)) ctx.agentLog('update: closing; the service starts ' + ready);
+    else {
+      try {
+        require('child_process').spawn(process.env.APPIMAGE, process.argv.slice(1), { detached: true, stdio: 'ignore',
+          env: Object.assign({}, process.env, { APPIMAGE_SILENT_INSTALL: 'true' }) }).unref();
+      } catch (e) { ctx.agentLog('update: could not reopen: ' + e.message); }
+    }
     app.quit();
     return;
   }
@@ -275,4 +284,4 @@ const handlers = {
   },
 };
 
-module.exports = { init, start, wantsPrerelease, installNow, placeAppImage, shouldInstallNow, awakeFor, mode, unattended, onAvailable, versionNewer, shared, handlers };
+module.exports = { init, start, wantsPrerelease, installNow, placeAppImage, runByService, shouldInstallNow, awakeFor, mode, unattended, onAvailable, versionNewer, shared, handlers };

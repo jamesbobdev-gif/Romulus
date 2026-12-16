@@ -141,6 +141,16 @@ test('an AppImage update is swapped in one step, and a bad download leaves the o
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('a copy run by the mini PC service only quits to update, so the service does not start a second one', () => {
+  assert.strictEqual(updater.runByService({ ROMULUS_SERVICE: '1' }), true);
+  assert.strictEqual(updater.runByService({}), false); // opened by hand: it opens the new version itself
+  assert.strictEqual(updater.runByService(undefined), false);
+  // the service file the mini PC uses is the one that says so
+  const unit = fs.readFileSync(path.join(__dirname, '..', 'minipc', 'romulus.service'), 'utf8');
+  assert.match(unit, /^Environment=ROMULUS_SERVICE=1\r?$/m);
+  assert.match(unit, /^Restart=always\r?$/m);
+});
+
 test('a build with a version tag of its own never asks for pre-releases, so it can still update', () => {
   assert.strictEqual(updater.wantsPrerelease({ earlyAccess: true }, '1.3.54'), true);
   assert.strictEqual(updater.wantsPrerelease({ earlyAccess: true }, '1.3.32-local.1'), false);
