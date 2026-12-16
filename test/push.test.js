@@ -119,3 +119,13 @@ test('the database part is in the migration and in setup.sql, and the page uses 
   // only the functions a device calls are open to the app's key
   assert.ok(/grant execute on function public\.push_send_tokens\(text\), public\.push_token_gone\(text\) to service_role;/.test(mig));
 });
+
+test('the phone signs up again for notifications when pairing moves its lists to another account', () => {
+  const before = push.pushSignUpFor('tk_old', 'https://x.supabase.co/');
+  const after = push.pushSignUpFor('tk_new', 'https://x.supabase.co');
+  assert.strictEqual(push.pushNeedsSignUp('', before), true); // first start
+  assert.strictEqual(push.pushNeedsSignUp(before, push.pushSignUpFor('tk_old', 'https://x.supabase.co')), false); // same lists
+  assert.strictEqual(push.pushNeedsSignUp(before, after), true); // paired again: a new account
+  assert.strictEqual(push.pushNeedsSignUp(before, push.pushSignUpFor('tk_old', 'https://y.supabase.co')), true); // another server
+  assert.strictEqual(push.pushNeedsSignUp(before, push.pushSignUpFor('', 'https://x.supabase.co')), false); // no lists: nothing to do
+});
