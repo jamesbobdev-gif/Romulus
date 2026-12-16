@@ -17,8 +17,23 @@ function requeueCutOff(t,host,now){
   t.status='queued'; delete t.claimedBy; delete t.claimedAt; t.updatedAt=now;
   return true;
 }
-$('stamp').textContent=new Date().toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short'});
+function drawStamp(){ $('stamp').textContent=new Date().toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short'}); }
+drawStamp();
 $('stamp').addEventListener('click',function(){ switchTab('calendar'); });
+/* past midnight (left on, or woken from sleep): the date at the top, the open tab's "today", and Hours and the
+   Calendar where they still showed yesterday move to the new day (util.js pageNewDay) */
+let pageDay=dayKey(Date.now());
+function pageDayCheck(){
+  const k=pageNewDay(pageDay,Date.now()); if(!k)return;
+  const was=pageDay; pageDay=k;
+  drawStamp();
+  if(typeof hourUI!=='undefined'&&hourUI.day===was)hourUI.day=k;
+  if(typeof cvState!=='undefined'&&cvState.anchor&&dayKey(cvState.anchor)===was){ cvState.anchor=cvMid(new Date()); cvState.scrolled=''; }
+  if(state.activeTab!=='finance'&&state.activeTab!=='apps')renderActive();
+}
+setInterval(pageDayCheck,60*1000);
+document.addEventListener('visibilitychange',function(){ if(!document.hidden)pageDayCheck(); });
+window.addEventListener('focus',pageDayCheck);
 store.load().then(async function(data){
   // desktop: the sync settings come from config.json (sync.js started reading them; nothing is kept in localStorage)
   if(syncState.ready){ try{ await syncState.ready; }catch(e){} }

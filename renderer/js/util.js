@@ -8,6 +8,10 @@
 function utilPad2(n){ return String(n).padStart(2,'0'); }
 // a Date or a time in ms → "YYYY-MM-DD" on this device's clock (not UTC)
 function dayKey(d){ const t=d instanceof Date?d:new Date(d); return t.getFullYear()+'-'+utilPad2(t.getMonth()+1)+'-'+utilPad2(t.getDate()); }
+/* the page was drawn on day `was`: has midnight passed since? → the new "YYYY-MM-DD", or '' on the same day.
+   A computer left on (or asleep) overnight kept yesterday's date at the top and yesterday as "today" in Hours
+   and the Calendar until Romulus was restarted (init.js pageDayCheck) */
+function pageNewDay(was,now){ const k=dayKey(now); return k!==was?k:''; }
 // a Date or a time in ms → "YYYY-MM"
 function monthKey(d){ const t=d instanceof Date?d:new Date(d); return t.getFullYear()+'-'+utilPad2(t.getMonth()+1); }
 function escapeHtml(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -68,4 +72,4 @@ if (typeof document !== 'undefined') document.addEventListener('click', function
   const a=e.target&&e.target.closest?e.target.closest('a[href]'):null;
   if(a&&!/^(https?:|mailto:|blob:|#)/i.test(String(a.getAttribute('href')||'').trim()))e.preventDefault();
 }, true);
-if (typeof module !== 'undefined' && module.exports) module.exports = { webUrl, webPicture, themeSafeCss, dayKey, monthKey, escapeHtml, bytesToB64, b64ToBytes, pictureCanvas, pictureB64, pictureBlob };
+if (typeof module !== 'undefined' && module.exports) module.exports = { webUrl, webPicture, themeSafeCss, dayKey, pageNewDay, monthKey, escapeHtml, bytesToB64, b64ToBytes, pictureCanvas, pictureB64, pictureBlob };

@@ -68,3 +68,9 @@ test('a mail link is one plain address with at most a subject, and the page buil
   assert.ok(node.isMailLink('mailto:help@example.com'));
   for (const bad of ['mailto:a@b.com?body=hi', 'mailto:a@b.com,c@d.com', 'mailto:a@b.com?subject=x&cc=c@d.com', 'file:///c:/x', 'https://example.com']) assert.ok(!node.isMailLink(bad), bad);
 });
+
+test('pageNewDay: past midnight on this device clock gives the new day, the same day gives nothing', () => {
+  assert.strictEqual(page.pageNewDay('2026-12-15', new Date(2026, 11, 15, 23, 59)), '');
+  assert.strictEqual(page.pageNewDay('2026-12-15', new Date(2026, 11, 16, 0, 1)), '2026-12-16');
+  assert.strictEqual(page.pageNewDay('2026-12-15', new Date(2026, 11, 17, 9, 0).getTime()), '2026-12-17'); // asleep a day and more
+});
