@@ -540,8 +540,8 @@
     <!-- asked this already this week: go to that task instead of a second one (task-actions.js showSameAsk) -->
     <div id="sameAsk" class="nudge same-ask" role="status" aria-live="polite" hidden><span id="sameAskText"></span> <button id="sameAskOpen" class="btn-accent" type="button">Open it</button><button id="sameAskAdd" class="ghost mono" type="button">Add anyway</button></div>
   </section>
-  <!-- nothing syncing yet: recommend it, on every tab, until it is set up or put off (welcome.js drawSyncNudge) -->
-  <div id="syncNudge" class="nudge sync-nudge" hidden><span id="syncNudgeText"></span> <button id="syncNudgeBtn" class="btn-accent">Set up sync</button><button id="syncNudgeLater" class="ghost mono">Not now</button></div>
+  <!-- nothing syncing yet: recommend it on To do, in one line, until it is set up or put off (welcome.js drawSyncNudge) -->
+  <div id="syncNudge" class="nudge sync-nudge" hidden><span id="syncNudgeText"></span> <button id="syncNudgeBtn" class="btn-accent">Set up sync</button><button id="syncNudgeLater" class="nudge-x" type="button" aria-label="Not now" title="Not now">&times;</button></div>
   <!-- outside the add box, so a spoken command's result shows on Notes (no add box there) too -->
   <div id="voiceToast" class="voice-toast" hidden></div>
   <!-- "Hey Romulus": a speech bubble at the bottom, so you can see it heard you (task-actions.js wakeBubble) -->
@@ -595,7 +595,7 @@
       </div>
     </div>
     <!-- the example to-dos are on the list (demo.js): say so, and take them away in one click -->
-    <div id="demoBar" class="nudge sync-nudge" hidden><span>These to-dos are examples to try things on. Nothing here is real.</span> <button id="demoRemoveBtn" class="btn-accent">Remove the examples</button></div>
+    <div id="demoBar" class="nudge sync-nudge" hidden><span>These to-dos are examples.</span> <button id="demoRemoveBtn" class="btn-accent">Remove them</button></div>
     <!-- bringing tasks over from Todoist, TickTick, Google Tasks, a spreadsheet… (task-import.js) -->
     <div id="importCard" class="connect-card welcome import-card" hidden>
       <b>Bring your tasks over</b>
@@ -802,6 +802,7 @@
 <script src="js/shared-settings.js"></script>
 <script src="js/wiring.js"></script>
 <script src="js/tab-drag.js"></script>
+<script src="js/tab-more.js"></script>
 <script src="js/task-reminders.js"></script>
 <script src="js/date-pop.js"></script>
 <script src="js/due-picker.js"></script>

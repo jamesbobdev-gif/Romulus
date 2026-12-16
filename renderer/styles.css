@@ -1,6 +1,7 @@
 :root{
   --bg:#FBFBFA;--surface:#FFFFFF;--ink:#161616;--muted:#71716C;--faint:#9A9A94;
   --hairline:#E9E9E5;--chip:#F1F1EE;--accent:#2742C8;--accent-dim:#1F36AC;
+  --accent-fill:var(--accent);--accent-fill-dim:var(--accent-dim); /* behind white text: the dark theme's accent is too light for it */
   --late:#C03B2B;--late-bg:#FAEBE8;--late-line:#F1D2CC;
   --display:'Schibsted Grotesk',system-ui,-apple-system,sans-serif;
   --mono:'Spline Sans Mono',ui-monospace,'SF Mono',Menlo,monospace;
@@ -12,7 +13,7 @@
   :root:where(:not([data-theme="light"])){
     color-scheme:dark;
     --bg:#15161A;--surface:#1E1F24;--ink:#E8E8EA;--muted:#A3A3AB;--faint:#75757E;
-    --hairline:#2F3037;--chip:#282930;--accent:#6E86F5;--accent-dim:#5A72E6;
+    --hairline:#2F3037;--chip:#282930;--accent:#6E86F5;--accent-dim:#5A72E6;--accent-fill:#4B63DB;--accent-fill-dim:#3F56C9;
     --late:#FF8B7B;--late-bg:#3A201C;--late-line:#5C2F28;
   }
   :root:not([data-theme="light"]) .chip.ws,:root:not([data-theme="light"]) .conv-msg.you{background:#252B45}
@@ -22,7 +23,7 @@
 :root:where([data-theme="dark"]){
   color-scheme:dark;
   --bg:#15161A;--surface:#1E1F24;--ink:#E8E8EA;--muted:#A3A3AB;--faint:#75757E;
-  --hairline:#2F3037;--chip:#282930;--accent:#6E86F5;--accent-dim:#5A72E6;
+  --hairline:#2F3037;--chip:#282930;--accent:#6E86F5;--accent-dim:#5A72E6;--accent-fill:#4B63DB;--accent-fill-dim:#3F56C9;
   --late:#FF8B7B;--late-bg:#3A201C;--late-line:#5C2F28;
 }
 :root[data-theme="dark"] .chip.ws,:root[data-theme="dark"] .conv-msg.you{background:#252B45}
@@ -40,7 +41,7 @@ main{max-width:620px;margin:0 auto;padding:60px 20px 100px}
 h1{font-size:26px;font-weight:650;letter-spacing:-.02em;margin:0}
 /* the wordmark, cut in Roman inscription capitals (fonts.css Cinzel); everything else stays in the grotesk */
 .top h1{font-family:'Cinzel',Georgia,serif;font-weight:600;font-size:24px;letter-spacing:.14em;text-transform:uppercase}
-.mono{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.09em}
+.mono{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.09em}
 .stamp{color:var(--muted);background:transparent;border:0;cursor:pointer;padding:2px 4px;border-radius:5px;transition:background .15s,color .15s}
 .stamp:hover{background:var(--chip);color:var(--ink)}
 .counts{color:var(--muted);margin-top:7px;min-height:13px}
@@ -56,7 +57,7 @@ h1{font-size:26px;font-weight:650;letter-spacing:-.02em;margin:0}
 .welcome-choices button{margin:0}
 /* the other choices read as buttons too, not loose text: outlined, same size as the filled one */
 .welcome-choices .ghost{border:1.5px solid var(--accent);color:var(--ink);background:transparent;border-radius:999px;padding:6px 15px;font-family:var(--display);font-weight:600;font-size:12.5px;transition:background .15s,color .15s}
-.welcome-choices .ghost:hover{background:var(--accent);color:#fff}
+.welcome-choices .ghost:hover{background:var(--accent-fill);color:#fff}
 .connect-card.welcome>.welcome-choices:last-child{margin-bottom:0}
 .welcome-foot{font-size:12px;margin:12px 0 0 !important;color:var(--faint)}
 /* bringing tasks over (task-import.js) */
@@ -78,8 +79,11 @@ h1{font-size:26px;font-weight:650;letter-spacing:-.02em;margin:0}
 .nudge[hidden]{display:none}
 .nudge span{flex:1}
 /* no device sync yet: a recommendation, not a warning */
-.nudge.sync-nudge{border-color:var(--accent);margin:10px 0 6px}
-.nudge.sync-nudge button{flex:none;padding:6px 12px;font-size:13px}
+/* one slim line under the add box, so the list starts near the top */
+.nudge.sync-nudge{border-color:var(--hairline);margin:8px 0 2px;padding:4px 6px 4px 12px;gap:8px;font-size:12.5px;color:var(--muted);min-height:42px}
+.nudge.sync-nudge button{flex:none;padding:6px 12px;font-size:12.5px}
+.nudge-x{width:32px;height:32px;padding:0!important;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:18px!important;line-height:1;cursor:pointer}
+.nudge-x:hover{color:var(--ink);background:var(--chip)}
 /* asked this already this week: inside the add box, under the line (task-actions.js showSameAsk) */
 .nudge.same-ask{border-color:var(--accent);margin:4px 8px 8px;flex-wrap:wrap}
 .nudge.same-ask span{min-width:180px}
@@ -150,7 +154,7 @@ select option,select optgroup{color:var(--ink);background:var(--surface)}
 .agent-retry{display:block;margin-top:10px;background:none;border:1px solid var(--hairline);border-radius:8px;padding:6px 13px;font-family:var(--display);font-weight:600;font-size:12.5px;color:var(--ink);cursor:pointer}
 .agent-retry:hover{border-color:var(--ink)}
 .agent-watch{display:inline-block;margin-top:10px;background:none;border:1px solid var(--accent);border-radius:8px;padding:6px 13px;font-family:var(--display);font-weight:600;font-size:12.5px;color:var(--accent);cursor:pointer}
-.agent-watch:hover{background:var(--accent);color:#fff}
+.agent-watch:hover{background:var(--accent-fill);color:#fff}
 /* live view of the agent browser: a big panel over the app */
 .live-view{position:fixed;inset:16px;z-index:200;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--hairline);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.28);overflow:hidden;outline:none}
 .live-view:focus-visible{box-shadow:0 20px 60px rgba(0,0,0,.28),0 0 0 2px var(--accent)}
@@ -229,8 +233,8 @@ select option,select optgroup{color:var(--ink);background:var(--surface)}
 .due-hint{font-size:11px;color:var(--faint);padding:8px 8px 4px}
 input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-calendar-picker-indicator{opacity:.45;cursor:pointer}
 .sm:disabled{opacity:.4;cursor:not-allowed}
-.btn-accent{margin-left:auto;background:var(--accent);color:#fff;border:0;border-radius:999px;padding:7px 16px;font-family:var(--display);font-weight:600;font-size:12.5px;cursor:pointer}
-.btn-accent:hover{background:var(--accent-dim)}
+.btn-accent{margin-left:auto;background:var(--accent-fill);color:#fff;border:0;border-radius:999px;padding:7px 16px;font-family:var(--display);font-weight:600;font-size:12.5px;cursor:pointer}
+.btn-accent:hover{background:var(--accent-fill-dim)}
 
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin:18px 2px 0}
 /* the filter menu: a three-line button, and the list it opens under it */
@@ -293,7 +297,7 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
 .acts{display:flex;align-items:center;justify-content:flex-end;gap:2px;flex:none;min-width:103px} /* five buttons' worth (snooze is only on today's and overdue rows), so the date column keeps one right edge */
 /* the date chip has a column of its own after the chips, so dates line up down the list and the tags line up before them */
 .date-slot{flex:none;display:flex;justify-content:flex-start} /* dates start at the column's left edge, so the chips always sit one gap before them (a short date used to leave a hole there) */
-.list.has-dates .date-slot{min-width:123px} /* "tomorrow 11:00AM"; a longer one just takes more */
+.list.has-dates .date-slot{min-width:134px} /* "tomorrow 11:00AM"; a longer one just takes more */
 /* the chips dropped under the title (lists.js markWrappedRows): start that line under the title, buttons at the right */
 @media(min-width:521px){ /* phones have their own version of this below */
   .row.wrapped .meta{flex:1 1 100%;padding-left:31px}
@@ -302,10 +306,10 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
   .row.wrapped .date-slot{order:-1;min-width:0}.row.wrapped .date-slot:empty{display:none} /* the date leads the line, as on phones */
 }
 @media(max-width:520px){.row .date-slot{order:-1}.list.has-dates .date-slot{min-width:0}.date-slot:empty{display:none}} /* a phone: the date leads the line under the title, as before */
-.progress{font-family:var(--mono);font-size:10.5px;color:var(--faint)}
+.progress{font-family:var(--mono);font-size:11px;color:var(--muted)}
 .progress.sub-late{color:var(--late)}
-.chip{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.07em;padding:3px 7px;border-radius:6px;white-space:nowrap}
-.chip.tag{background:var(--chip);color:#5F5F5A;cursor:pointer;border:0}
+.chip{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.06em;padding:3px 7px;border-radius:6px;white-space:nowrap}
+.chip.tag{background:var(--chip);color:color-mix(in srgb,var(--ink) 65%,var(--chip));cursor:pointer;border:0} /* readable in the dark theme too */
 .chip.tag:hover{color:var(--ink)}
 .chip.ws{background:#E8EDFB;color:var(--accent);border:0}
 .chip.school{background:#EAF4EC;color:#2A7A3B;border:0}
@@ -400,7 +404,7 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
 .agent-opt .opt-btns .opt-share:hover{border-color:var(--ink)}
 .lb-share{margin-left:6px}
 .agent-opt .opt-btns .opt-pick{flex:1 0 100%}
-.opt-pick{background:var(--accent);border:0;color:#fff}
+.opt-pick{background:var(--accent-fill);border:0;color:#fff}
 .opt-pick:hover{background:var(--accent-dim)}
 .how-to{font-family:var(--display);font-size:13.5px;line-height:1.55;resize:vertical;margin:0 0 12px}
 .att-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%}
@@ -469,7 +473,7 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
 .agent-note.agent-mine b{color:var(--accent)}
 .agent-note b{font-family:var(--mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--faint);font-weight:500;display:block;margin-bottom:3px}
 .chip.date{border:1px solid var(--hairline);color:var(--muted)}
-.chip.date.today{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip.date.today{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff}
 .chip.date.soon{border-color:var(--accent);color:var(--accent)}
 .chip.date.late{background:var(--late-bg);border-color:var(--late-line);color:var(--late)}
 .icon{opacity:0;border:0;background:transparent;color:var(--faint);cursor:pointer;padding:4px;border-radius:6px;line-height:0;transition:opacity .12s,color .12s,background .12s,transform .15s}
@@ -553,6 +557,25 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
   .cal-grid .cal-more{font-size:8.5px;padding:0 1px;white-space:nowrap}
   .day-pop .day-pop-row{padding:11px 0} /* bigger touch targets in the day list */
 }
+/* a finger, not a mouse: every control on a task row answers a tap about 44px tall. The small ones keep their
+   size and get an unseen area around them (::after), so the rows stay as compact as they were. */
+@media(max-width:520px),(pointer:coarse){
+  .check,.subcheck,.row .meta .icon,button.chip,.chip.tap,.chip.date,.done-head .ghost{position:relative}
+  .check::after{content:"";position:absolute;inset:-15px -10px}
+  .subcheck::after{content:"";position:absolute;inset:-12px -9px}
+  .row .meta .icon{padding:10px 11px;opacity:.75;color:var(--muted)}
+  .row .meta .icon::after{content:"";position:absolute;inset:-7px 0}
+  .row .acts{gap:0}
+  button.chip::after,.chip.tap::after,.chip.date::after{content:"";position:absolute;inset:-12px -2px}
+  .done-head .ghost::after{content:"";position:absolute;inset:-10px -6px}
+  .search{padding:11px 15px}
+  .fmenu-btn{min-height:42px;min-width:44px;justify-content:center}
+  .nudge.sync-nudge .btn-accent{min-height:36px}
+  .nudge-x{width:40px;height:40px}
+}
+/* a phone: a closed row is the tick, the title, its chips and date. Its buttons (snooze, edit, hand to the
+   Agent, delete) show once the task is open, which a tap on the row does. */
+@media(max-width:520px){.task:not(.expanded) .row .acts{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* tab-slide.js: a sideways drag on a tab's page belongs to the slide to the next tab; up and down still scrolls */
 main>.composer,main>[id$="View"]{touch-action:pan-y pinch-zoom}
@@ -619,7 +642,44 @@ html.tab-sliding::view-transition-group(tab-bar),html.tab-sliding::view-transiti
 .tabs:not(.dragging) .tab.active .tab-ico .ti-b,.tabs.dragging .tab.drag-over .tab-ico .ti-b{display:block;fill:currentColor;stroke:none}
 .tabs:not(.dragging) .tab.active .tab-ico .ti-f,.tabs.dragging .tab.drag-over .tab-ico .ti-f{fill:currentColor}
 .tabs:not(.dragging) .tab.active .tab-ico .ti-d,.tabs:not(.dragging) .tab.active .tab-ico .ti-k,.tabs.dragging .tab.drag-over .tab-ico .ti-d,.tabs.dragging .tab.drag-over .tab-ico .ti-k{stroke:var(--chip)}
-@media(min-width:521px) and (max-width:999px){.tab{padding:8px 10px}.tab:not(.active):not(.drag-over) .tab-ico{display:none}} /* a narrow window: only the open tab keeps its icon, so more names fit */
+/* a computer: the tabs stand on the page itself (no pill around the row) and every tab keeps its icon. A window
+   too narrow for the sidebar shows the tabs that fit and puts the rest under More (tab-more.js); it never scrolls. */
+.tab-more-btn{display:none}
+@media(min-width:521px){
+  .tabs{border:0;background:transparent;box-shadow:none;padding:4px 0}
+  .tabs::before,.tabs::after{display:none}
+}
+@media(min-width:521px) and (max-width:999px){
+  .tabs{overflow:hidden;padding:6px}
+  .tab{padding:8px 11px}
+  .tab.tab-over{display:none}
+  .tabs.tab-measure .tab{flex:none} /* tab-more.js reads each tab's own width */
+  .tab-more-btn:not([hidden]){display:flex;flex:none;order:99;align-items:center;gap:7px;font-family:var(--display);font-size:12.5px;font-weight:600;padding:8px 11px;margin:0;border:1px solid transparent;border-radius:999px;background:transparent;cursor:pointer;color:var(--muted);white-space:nowrap}
+  .tab-more-btn:hover,.tab-more-btn[aria-expanded="true"]{color:var(--ink)}
+  .tab-more-btn[aria-expanded="true"]{background:var(--chip)}
+}
+.tab-more-menu{position:fixed;z-index:60;min-width:190px;display:flex;flex-direction:column;padding:6px;border:1px solid var(--hairline);border-radius:12px;background:var(--surface);box-shadow:0 10px 30px rgba(0,0,0,.22)}
+.tab-more-item{position:relative;display:flex;align-items:center;gap:11px;padding:9px 12px;border:0;border-radius:8px;background:transparent;font-family:var(--display);font-size:13.5px;font-weight:500;color:var(--ink);text-align:left;cursor:pointer}
+.tab-more-item:hover,.tab-more-item:focus-visible{background:var(--chip);outline:0}
+.tab-more-item .tab-ico{color:var(--muted)}
+.tab-more-item.busy::after{content:'';position:absolute;top:50%;right:12px;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--accent)}
+/* a wide window: every tab down the left side, icon then name, with Settings at the foot. The page sits beside it
+   (--side). Settings, Year in review and Apps are pages of their own with no tabs, so they take the whole window. */
+@media(min-width:1000px){
+  :root{--side:204px}
+  body:not(.settings-open):not(.review-open):not(.apps-open){padding-left:var(--side)}
+  .tabs{position:fixed;left:0;top:0;bottom:0;z-index:6;width:var(--side);margin:0;padding:22px 10px 62px;flex-direction:column;gap:2px;border-right:1px solid var(--hairline);border-radius:0;background:var(--bg);overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--hairline) transparent}
+  .tab{flex:none;min-width:0;width:100%;justify-content:flex-start;gap:11px;padding:9px 12px;border-radius:10px;font-size:13.5px}
+  main>.counts{margin-bottom:22px} /* the gap the bar used to leave under the title */
+  .tab-ico{width:18px;height:18px}
+  .tabs.has-bubble .tab-bubble{border-radius:10px;box-shadow:none;transition:top .28s cubic-bezier(.3,1.2,.5,1),height .2s}
+  .tab-bubble::after{display:none}
+  .tab:not(.active):hover{background:color-mix(in srgb,var(--chip) 60%,transparent)}
+  body:not(.settings-open):not(.review-open):not(.apps-open) #settingsBtn{position:fixed;left:10px;bottom:14px;z-index:7;width:calc(var(--side) - 20px);display:flex;align-items:center;gap:12px;padding:9px 13px;border-radius:10px;font-family:var(--display);font-size:13.5px;font-weight:600;color:var(--muted)}
+  body:not(.settings-open):not(.review-open):not(.apps-open) #settingsBtn::after{content:'Settings'}
+  body:not(.settings-open):not(.review-open):not(.apps-open) #settingsBtn:hover{color:var(--ink);background:color-mix(in srgb,var(--chip) 60%,transparent)}
+  body:not(.settings-open):not(.review-open):not(.apps-open) #settingsBtn svg{width:17px;height:17px}
+}
 @media(max-width:520px){ /* a phone: the bar floats at the bottom, an icon over each name;
     Settings is the round button at the top right, the only thing up there: no title bar, the page fades out under it.
     More tabs than fit: the bar scrolls sideways. The bar steps aside while he types. */
@@ -727,7 +787,7 @@ body.gdragging,body.gdragging *{cursor:grabbing!important;user-select:none}
 .idea-groups>.idea-empty{grid-column:1/-1;grid-row:span 40}
 @media(max-width:520px){.idea-groups{grid-template-columns:1fr}}
 /* the header and tabs stay in the usual column; only the board spreads wider, centred under it, so bigger boxes still sit side by side */
-body.ideas-mode #ideasView{width:min(1600px,calc(100vw - 40px));margin-left:calc((100% - min(1600px,calc(100vw - 40px)))/2)}
+body.ideas-mode #ideasView{width:min(1600px,calc(100vw - 40px - var(--side,0px)));margin-left:calc((100% - min(1600px,calc(100vw - 40px - var(--side,0px))))/2)} /* --side: the tab sidebar of a wide window */
 body.ideas-mode .ideas-bar{justify-content:center}
 
 /* ── calendar view ── */
@@ -745,7 +805,7 @@ body.ideas-mode .ideas-bar{justify-content:center}
 .cal-cell.other{opacity:.45}
 .cal-cell.today{background:color-mix(in srgb,var(--accent) 7%,transparent)}
 .cal-num{font-size:12px;font-variant-numeric:tabular-nums;margin-bottom:4px;display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;border-radius:50%}
-.cal-cell.today .cal-num{background:var(--accent);color:#fff;font-weight:600;padding:0 3px}
+.cal-cell.today .cal-num{background:var(--accent-fill);color:#fff;font-weight:600;padding:0 3px}
 .cal-chip .cal-chip-time{color:var(--muted);font-family:var(--mono);font-size:10px}
 .cal-chip{font-size:11.5px;padding:2px 7px;border-radius:6px;margin-bottom:3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;background:var(--chip);color:var(--ink);display:block;transition:opacity .12s}
 .cal-chip:hover{opacity:.75}
@@ -891,13 +951,13 @@ body.settings-open .top-right>*:not(#settingsBtn){display:none!important}
 .cal-opts .settings-inp{margin:0}
 
 /* ── Plan your day, the card deck (swipe.js): right = today, left = tomorrow, up = done, down = Agent ── */
-.chip.plan{background:var(--accent);color:#fff;border:0}
+.chip.plan{background:var(--accent-fill);color:#fff;border:0}
 .chip.plan.later{background:transparent;color:var(--muted);border:1px dashed var(--hairline);text-transform:none;letter-spacing:.02em}
 .plan-btn{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:999px;padding:4px 10px;cursor:pointer;white-space:nowrap}
 /* a narrow phone: the header stays one line; the button says "Plan · 1" and the date keeps its words */
 .stamp{white-space:nowrap}
 @media(max-width:430px){.plan-day{display:none}.top-right{gap:8px}}
-.plan-btn:hover{background:var(--accent);color:#fff}
+.plan-btn:hover{background:var(--accent-fill);color:#fff}
 .swipe{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;padding:max(18px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));overscroll-behavior:contain}
 .swipe[hidden]{display:none}
 .swipe-top{width:100%;max-width:440px;display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -930,7 +990,7 @@ body.settings-open .top-right>*:not(#settingsBtn){display:none!important}
 .swipe-actions{width:100%;max-width:440px;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center}
 .swipe-actions button{font-family:var(--display);font-size:15px;font-weight:600;border-radius:12px;padding:14px 10px;cursor:pointer;border:1px solid var(--hairline);background:var(--surface);color:var(--ink)}
 .swipe-actions .go-tmrw{color:#8A5A00;border-color:#EBD3A0;background:#FFF8E8}
-.swipe-actions .go-today{color:#fff;border-color:var(--accent);background:var(--accent)}
+.swipe-actions .go-today{color:#fff;border-color:var(--accent);background:var(--accent-fill)}
 .swipe-actions .undo{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.06em;padding:14px 12px}
 .swipe-actions button:disabled{opacity:.35;cursor:default}
 .swipe-done{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}
@@ -943,7 +1003,7 @@ body.settings-open .top-right>*:not(#settingsBtn){display:none!important}
 .swipe .go-agent:disabled{opacity:.35;cursor:default}
 .agent-flash{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;pointer-events:none;animation:agentFlashIn .32s cubic-bezier(.2,1.4,.4,1) both}
 .agent-flash.out{animation:agentFlashOut .35s ease-in both}
-.agent-flash-badge{width:112px;height:112px;border-radius:30px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 14px 40px rgba(39,66,200,.35)}
+.agent-flash-badge{width:112px;height:112px;border-radius:30px;background:var(--accent-fill);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 14px 40px rgba(39,66,200,.35)}
 .agent-flash-badge svg{width:64px;height:64px}
 .agent-flash-label{font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);background:var(--surface);border:1px solid var(--hairline);border-radius:999px;padding:6px 12px}
 @keyframes agentFlashIn{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:scale(1)}}
@@ -989,7 +1049,7 @@ body.settings-open .top-right>*:not(#settingsBtn){display:none!important}
 .mini-pic img{max-width:100%;max-height:100%;object-fit:contain}
 .mini-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .mini-price{color:var(--muted);font-size:11px}
-.cart-check{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;line-height:20px;text-align:center}
+.cart-check{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:50%;background:var(--accent-fill);color:#fff;font-size:12px;line-height:20px;text-align:center}
 .cart-card.off .cart-check{background:var(--chip);color:transparent;border:1px solid var(--hairline)}
 .cart-name{font-size:12px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .cart-meta{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
@@ -1005,7 +1065,7 @@ body.settings-open .top-right>*:not(#settingsBtn){display:none!important}
 .ask-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .ask-chip{border:1px solid var(--hairline);background:var(--bg);color:var(--ink);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;cursor:pointer;transition:background .12s,border-color .12s}
 .ask-chip:hover{border-color:var(--ink)}
-.ask-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.ask-chip.on{background:var(--accent-fill);border-color:var(--accent);color:#fff}
 .ask-other{width:100%;box-sizing:border-box;border:1px solid var(--hairline);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;background:var(--bg);color:var(--ink);margin-bottom:10px;resize:vertical}
 textarea.ask-other{min-height:70px}
 .ask-nav{display:flex;align-items:center;gap:12px}
@@ -1073,14 +1133,14 @@ textarea.ask-other{min-height:70px}
 .seat-link{font-size:12px;color:var(--accent);text-decoration:none;align-self:flex-start}
 .show-days{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px}
 .show-day{flex:0 0 auto;border:1px solid var(--hairline);background:transparent;color:var(--ink);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
-.show-day.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.show-day.on{background:var(--accent-fill);border-color:var(--accent);color:#fff}
 .show-list{display:flex;flex-direction:column;gap:10px;margin-bottom:8px}
 .show-name{display:flex;gap:8px;align-items:baseline;font-size:14px;font-weight:500;margin-bottom:6px}
 .show-dist{font-size:12px;color:var(--muted);font-weight:400}
 .show-times{display:flex;flex-wrap:wrap;gap:6px}
 .show-time{display:flex;flex-direction:column;align-items:center;min-width:72px;border:1px solid var(--accent);background:transparent;color:var(--accent);border-radius:8px;padding:6px 10px;font-size:14px;cursor:pointer}
 .show-time small{font-size:10px;color:var(--muted);margin-top:1px}
-.show-time:not(:disabled):hover{background:var(--accent);color:#fff}
+.show-time:not(:disabled):hover{background:var(--accent-fill);color:#fff}
 .show-time:not(:disabled):hover small{color:#fff}
 .show-time:disabled{opacity:.6;cursor:default}
 /* Finance tab (js/finance.js) */
@@ -1093,6 +1153,12 @@ textarea.ask-other{min-height:70px}
 .fin-note a:hover{text-decoration:underline}
 .fin-input{display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:8px 14px;border:1px solid var(--hairline);border-radius:999px;background:var(--bg);font:inherit;font-size:13.5px;color:var(--ink)}
 .fin-setup .btn-accent{margin:6px 0 0}
+/* the first screen: what Finance is, and the ways to start, each a button with a line under its name */
+.fin-intro-opts{display:flex;flex-direction:column;gap:10px;margin:14px 0 4px}
+.fin-intro-opt{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);background:transparent;border:1px solid var(--hairline);border-radius:12px;padding:12px 14px;cursor:pointer;transition:border-color .15s}
+.fin-intro-opt:hover{border-color:var(--accent)}
+.fin-intro-opt b{display:block;font-size:14px;margin-bottom:2px}
+.fin-intro-opt span{display:block;font-size:12.5px;line-height:1.4;color:var(--muted)}
 .fin-row{display:flex;gap:8px;align-items:center}
 .fin-row .fin-input{flex:1;min-width:0}
 .fin-row .btn-accent{margin-left:0}
@@ -1344,7 +1410,7 @@ summary.fp-group .fp-group-name::before{content:'';display:inline-block;width:5p
 .fp-day.today{border-color:var(--accent)}
 .fp-day.today .fp-day-n{color:var(--accent);font-weight:600}
 .fp-day-n{font-size:11px;font-variant-numeric:tabular-nums}
-.fp-chip{font-size:10px;line-height:1.3;padding:1px 4px;border-radius:4px;background:var(--accent);color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fp-chip{font-size:10px;line-height:1.3;padding:1px 4px;border-radius:4px;background:var(--accent-fill);color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fp-chip.paid{background:var(--chip);color:var(--muted);text-decoration:line-through}
 @media(max-width:820px){.fp-grid{grid-template-columns:1fr}}
 @media(max-width:520px){
@@ -1370,7 +1436,7 @@ summary.fp-group .fp-group-name::before{content:'';display:inline-block;width:5p
 .th-list{display:flex;flex-direction:column;gap:6px;margin-bottom:4px}
 .th-row{display:flex;gap:10px;align-items:center;padding:8px;border:1px solid var(--hairline);border-radius:8px;cursor:pointer}
 .th-row.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.th-num{flex:0 0 24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+.th-num{flex:0 0 24px;height:24px;border-radius:50%;background:var(--accent-fill);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
 .th-row.on .th-num{background:#e8590c}
 .th-info{flex:1;min-width:0}
 .th-info .show-name{margin-bottom:2px}
@@ -2005,7 +2071,7 @@ body.yrs-open{overflow:hidden}
 .kit-tile.off .kit-tile-name{text-decoration:line-through}
 .kit-tile-pic{height:100px;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:26px;color:var(--faint);overflow:hidden}
 .kit-tile-pic img{max-width:100%;max-height:100%;object-fit:contain}
-.kit-tile-check{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;line-height:20px;text-align:center}
+.kit-tile-check{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:50%;background:var(--accent-fill);color:#fff;font-size:12px;line-height:20px;text-align:center}
 .kit-tile.off .kit-tile-check{background:var(--chip);color:transparent;border:1px solid var(--hairline)}
 .kit-tile-name{font-size:12px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .kit-tile-amt{display:flex;align-items:center;gap:3px;margin-top:auto}
@@ -2057,7 +2123,7 @@ body.home-mode #syncNudge{display:none} /* Home's first message offers sync itse
 .home-box{display:flex;align-items:center;gap:10px;background:var(--surface);border:1.5px solid var(--accent-ring,color-mix(in srgb,var(--accent) 40%,var(--hairline)));border-radius:24px;padding:6px 6px 6px 18px;transition:box-shadow .15s}
 .home-box:focus-within{box-shadow:0 0 0 4px var(--accent-glow,color-mix(in srgb,var(--accent) 12%,transparent))}
 #homeInput{flex:1;min-width:0;border:0;outline:0;background:transparent;font-family:var(--display);font-size:15.5px;font-weight:500;color:var(--ink);padding:7px 0}
-.home-send{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:var(--accent);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.home-send{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:var(--accent-fill);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .home-send:hover{background:var(--accent-dim)}
 .home-mic{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .home-mic:hover{color:var(--ink);background:var(--chip)}

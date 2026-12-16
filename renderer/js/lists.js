@@ -169,6 +169,7 @@ function buildRow(t,canDrag){
   row.appendChild(check); row.appendChild(title); row.appendChild(meta);
   row.addEventListener('click',function(){ state.selectedId=t.id; toggleExpand(t); });
   li.appendChild(row);
+  if(isExp)li.classList.add('expanded'); // a phone shows the row's buttons only on the open task (styles.css)
   if(isExp) li.appendChild(buildPanel(t));
   else if(isAgentTask&&!t.done){
     // folded up but still going: the same live line as the open card, so you can see what it's doing without opening it
@@ -894,6 +895,7 @@ function fmenuDraw(box,tags,wsOn){
 function render(){
   if(typeof updatePlanBtn==='function')updatePlanBtn(); // swipe.js: how many cards wait in Plan your day
   if(state.activeTab==='home'&&typeof renderHome==='function')renderHome(); // home.js: its thread and lists are drawn from the same tasks
+  if(typeof drawWelcomeCard==='function')drawWelcomeCard(); // welcome.js: the first-launch card, on To do only
   if(typeof drawSyncNudge==='function')drawSyncNudge(); // welcome.js: nothing syncing yet → recommend it
   if(typeof demoDraw==='function')demoDraw(); // demo.js: the example to-dos are on the list → say so
   // a background sync or Claude's answer re-renders the list; if you were typing an
