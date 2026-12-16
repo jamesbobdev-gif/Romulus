@@ -1,6 +1,15 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.175",
+  "notes": [
+   "Tabs down the side on a wide window"
+  ],
+  "details": [
+   "Tabs down the side on a wide window, More on a narrow one. First-run lines on To do. The welcome card, the sync line and the examples line show on To do only, one line at a time; the sync line closes with an x. Finance opens on a short intro with the ways to start, not a form. Readability: white text sits on a darker accent in the dark theme, tag chips are readable there, and a phone shows a row's buttons only on the open task."
+  ]
+ },
+ {
   "version": "1.3.174",
   "notes": [
    "Connector: a list that started encrypted is found",
@@ -183,15 +192,6 @@ window.ROMULUS_NOTES=[
   ],
   "details": [
    "Updates: What's new shows the patch notes once after an update."
-  ]
- },
- {
-  "version": "1.3.154",
-  "notes": [
-   "Home: a calendar link sent as a message"
-  ],
-  "details": [
-   "Home: a calendar link sent as a message is added in Settings, not made a task."
   ]
  }
 ];
