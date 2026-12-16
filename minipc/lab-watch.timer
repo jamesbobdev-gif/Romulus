@@ -1,0 +1,11 @@
+# Runs lab-watch.service every 5 minutes, starting 2 minutes after boot. See lab-watch.service to install.
+[Unit]
+Description=Lab watch every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
