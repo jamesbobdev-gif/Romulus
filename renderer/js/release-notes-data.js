@@ -1,6 +1,12 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.176",
+  "notes": [
+   "Mini PC: the lab scripts are executable"
+  ]
+ },
+ {
   "version": "1.3.175",
   "notes": [
    "Tabs down the side on a wide window"
@@ -183,15 +189,6 @@ window.ROMULUS_NOTES=[
   ],
   "details": [
    "Demo: food photos on the cart, 30 fps video, the yes said on Home. The site plays the mp4. The demo says yes on Home, then the Agent tab places the order. Home: an order waiting on a yes has Place the order and See the order on its card."
-  ]
- },
- {
-  "version": "1.3.155",
-  "notes": [
-   "Updates: What's new shows the patch notes once"
-  ],
-  "details": [
-   "Updates: What's new shows the patch notes once after an update."
   ]
  }
 ];
