@@ -925,7 +925,8 @@ $('clearDone').addEventListener('click',function(){
     clearTimeout(clearTimer); state.confirmClear=false;
     const now=Date.now();
     const curTab=state.activeTab==='agent'?'agent':state.activeTab==='school'?'school':state.activeTab==='work'?'work':state.activeTab==='family'?'family':'list'; // only clear the tab you're looking at
-    const gone=function(t){ return t.done&&inTab(t,curTab); };
+    const keep=curTab==='agent'&&typeof groceryKeepOnClear==='function'?groceryKeepOnClear(state.tasks):{}; // his grocery list and the 2-week order's start stay (grocery-list.js)
+    const gone=function(t){ return t.done&&inTab(t,curTab)&&!keep[t.id]; };
     reviewLogCleared(state.tasks.filter(gone)); // still counted in the year in review
     state.tasks.forEach(function(t){ if(gone(t))state.tombstones.push({id:t.id,deletedAt:now}); });
     state.tasks=state.tasks.filter(function(t){ return !gone(t); });

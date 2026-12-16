@@ -67,10 +67,21 @@ function outOfNames(text){
 }
 // where his list lives: the newest grocery task that has one (a new one each order, so done ones count),
 // else the newest open grocery task
-const groceryTask=function(){
-  const g=state.tasks.filter(isGroceryTask).sort(function(a,b){ return (b.created||0)-(a.created||0); });
+function groceryHolder(tasks){
+  const g=(tasks||[]).filter(isGroceryTask).sort(function(a,b){ return (b.created||0)-(a.created||0); });
   return g.find(function(x){ return normList(x.list).length; })||g.find(function(x){ return !x.done; })||null;
-};
+}
+const groceryTask=function(){ return groceryHolder(state.tasks); };
+/* Clear on the Agent tab leaves two finished grocery tasks in place: the one holding his list, and the newest one,
+   which the 2-week order counts from (lastGroceryAsk). Clearing them took his list with them, and with no grocery
+   task left the 2-week order never opened again. Often they are the same task. → {id: true} */
+function groceryKeepOnClear(tasks){
+  const keep={}, holder=groceryHolder(tasks);
+  if(holder)keep[holder.id]=true;
+  const newest=(tasks||[]).filter(isGroceryTask).sort(function(a,b){ return (b.created||0)-(a.created||0); })[0];
+  if(newest)keep[newest.id]=true;
+  return keep;
+}
 // flag them on his grocery task (added if they're new), for the next order. → {task, names}, or null
 function addToGroceries(text){
   const names=outOfNames(text), t=groceryTask();
