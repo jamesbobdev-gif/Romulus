@@ -136,9 +136,11 @@ def check_memory(min_pct):
 
 
 def check_devices(names):
+    if not names:  # none to watch: a box without Tailscale has nothing to ask
+        return {}
     try:
         peers = json.loads(run(['tailscale', 'status', '--json']) or '{}').get('Peer') or {}
-    except ValueError:
+    except (OSError, subprocess.SubprocessError, ValueError):
         return {n: (False, n + ': Tailscale status unreadable') for n in names}
     seen = {(p.get('HostName') or '').lower(): bool(p.get('Online')) for p in peers.values()}
     out = {}
