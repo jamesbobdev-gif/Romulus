@@ -55,6 +55,8 @@ function homeGroceryOrder(text){
   if(/^(?:add|put|stick|throw|take|remove|delete|show|read|see|open|list|tell)\b/i.test(s))return false;
   if(/\b(?:out of|ran out|run out|running out|on (?:my|the) (?:grocery )?list|in my (?:cart|pantry))\b/i.test(s))return false;
   if(HOME_ASKS.test(s)||/^(?:is|are|was|were|does|did|has|have|had)\b/i.test(s))return false;
+  // telling him not to, or to undo one ("don't order groceries this week", "cancel my grocery order"), is no order
+  if(/\b(?:not|don['’]?t|never|cancel|stop|skip|return|refund)\b/i.test(s))return false;
   return true;
 }
 function homeWho(text){

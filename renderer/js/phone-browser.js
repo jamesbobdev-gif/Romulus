@@ -31,11 +31,11 @@ const PB_SENDS_ON_ENTER=/\b(message|comment|reply|chat|post|review|feedback|twee
 const PB_MAIL=['mail.google.com', 'outlook.office.com', 'outlook.office365.com', 'outlook.live.com', 'outlook.cloud.microsoft', 'mail.yahoo.com', 'mail.proton.me', 'www.icloud.com'];
 const PB_PRIVATE=PB_MAIL.concat(['calendar.google.com', 'contacts.google.com', 'drive.google.com', 'docs.google.com', 'sheets.google.com', 'slides.google.com', 'keep.google.com', 'photos.google.com', 'pay.google.com', 'passwords.google.com', 'myaccount.google.com', 'myactivity.google.com', 'takeout.google.com', 'onedrive.live.com', 'teams.microsoft.com', 'sharepoint.com', 'office.com', 'microsoft365.com']);
 
-function pbHost(u){ try{ return new URL(String(u)).hostname.toLowerCase().replace(/^www\./,''); }catch(e){ return ''; } }
+function pbHost(u){ try{ return new URL(String(u)).hostname.toLowerCase().replace(/\.$/,'').replace(/^www\./,''); }catch(e){ return ''; } }
 function pbHostIn(url,hosts){ const h=pbHost(url); return !!h&&hosts.some(function(a){ a=a.replace(/^www\./,''); return h===a||h.slice(-a.length-1)==='.'+a; }); }
 // this phone, the Wi-Fi it is on and private ranges (the same rule as agent/browser-proxy.js privateHost)
 function pbPrivateHost(url){
-  let h; try{ h=new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g,''); }catch(e){ return true; }
+  let h; try{ h=new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g,'').replace(/\.$/,''); }catch(e){ return true; }
   if(!h||h==='localhost'||/\.(localhost|local|internal|home|lan|arpa|test|invalid)$/.test(h)||(h.indexOf('.')<0&&h.indexOf(':')<0))return true;
   if(/^\d+(\.\d+){3}$/.test(h)){ const p=h.split('.').map(Number), a=p[0], b=p[1]; return a===0||a===10||a===127||(a===169&&b===254)||(a===172&&b>=16&&b<=31)||(a===192&&b===168)||(a===100&&b>=64&&b<=127)||a>=224; }
   if(h.indexOf(':')>=0)return h==='::1'||h==='::'||/^(fc|fd|fe[89ab])/i.test(h)||/^::ffff:/i.test(h);

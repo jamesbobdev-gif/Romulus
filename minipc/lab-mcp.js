@@ -26,10 +26,11 @@ const TOOL = {
   },
 };
 
-// the request as the box will see it: one line of plain words, or null
+// the request as the box will see it: one line of plain words, or null. It starts with a letter, as every
+// request the box knows does: ssh reads a word that starts with a dash as one of its own options, even after the host
 function cleanRequest(s) {
   const r = String(s == null ? '' : s).trim().replace(/\s+/g, ' ');
-  return r.length <= 120 && /^[A-Za-z0-9@._ -]*$/.test(r) ? r : null;
+  return r.length <= 120 && /^(?:[A-Za-z][A-Za-z0-9@._ -]*)?$/.test(r) ? r : null;
 }
 
 function runLab(request) {
