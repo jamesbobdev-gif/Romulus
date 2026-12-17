@@ -31,11 +31,11 @@ export const SB_PRIVATE = ['mail.google.com', 'outlook.office.com', 'outlook.off
   'calendar.google.com', 'contacts.google.com', 'drive.google.com', 'docs.google.com', 'sheets.google.com', 'slides.google.com', 'keep.google.com', 'photos.google.com', 'pay.google.com', 'passwords.google.com', 'myaccount.google.com', 'myactivity.google.com', 'takeout.google.com', 'onedrive.live.com', 'teams.microsoft.com', 'sharepoint.com', 'office.com', 'microsoft365.com'];
 
 /* ── addresses ── */
-export function sbHost(u) { try { return new URL(String(u)).hostname.toLowerCase().replace(/^www\./, ''); } catch (e) { return ''; } }
+export function sbHost(u) { try { return new URL(String(u)).hostname.toLowerCase().replace(/\.$/, '').replace(/^www\./, ''); } catch (e) { return ''; } }
 export function sbHostIn(url, hosts) { const h = sbHost(url); return !!h && hosts.some(function (a) { a = a.replace(/^www\./, ''); return h === a || h.slice(-a.length - 1) === '.' + a; }); }
 // a computer's own address, a home or office network, and private ranges (the same rule as pbPrivateHost on the phone)
 export function sbPrivateHost(url) {
-  let h; try { h = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, ''); } catch (e) { return true; }
+  let h; try { h = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, ''); } catch (e) { return true; }
   if (!h || h === 'localhost' || /\.(localhost|local|internal|home|lan|arpa|test|invalid)$/.test(h) || (h.indexOf('.') < 0 && h.indexOf(':') < 0)) return true;
   if (/^\d+(\.\d+){3}$/.test(h)) { const p = h.split('.').map(Number), a = p[0], b = p[1]; return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224; }
   if (h.indexOf(':') >= 0) return h === '::1' || h === '::' || /^(fc|fd|fe[89ab])/i.test(h) || /^::ffff:/i.test(h);
