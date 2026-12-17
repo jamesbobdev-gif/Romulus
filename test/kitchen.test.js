@@ -437,3 +437,15 @@ test('a dish the Agent is buying for is saved as a recipe once, and never over h
   assert.strictEqual(k.saveAgentRecipe(kt, { name: 'Soup', ingredients: [] }, 6, id), null);
   assert.strictEqual(k.saveAgentRecipe(kt, null, 6, id), null);
 });
+
+test('an amount written with a thousands comma is read whole, and the ingredient is kept', () => {
+  assert.deepStrictEqual(k.parseIngredient('1,000 g flour'), { name: 'flour', qty: 1000, unit: 'g' });
+  assert.deepStrictEqual(k.parseIngredient('2 eggs, beaten'), { name: 'eggs', qty: 2, unit: '' });
+});
+
+test('a food is looked up in the pantry by its exact name before a looser match', () => {
+  const items = [{ name: 'Almond milk', qty: 1, unit: 'qt' }, { name: 'Milk', qty: 1, unit: 'gal' }];
+  assert.strictEqual(k.pantryFind(items, 'milk').name, 'Milk');
+  assert.strictEqual(k.pantryFind(items.slice(0, 1), 'milk').name, 'Almond milk');
+  assert.strictEqual(k.pantryFind(items, 'rice'), null);
+});

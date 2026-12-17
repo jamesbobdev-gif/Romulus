@@ -82,13 +82,14 @@ function kNum(s){
   if(K_FRAC[s]!=null)return K_FRAC[s];
   m=/^(\d+)\s+(\d+)\/(\d+)$/.exec(s); if(m)return +m[1]+(+m[2])/(+m[3]||1);
   m=/^(\d+)\/(\d+)$/.exec(s); if(m)return (+m[1])/(+m[2]||1);
+  if(/^\d{1,3}(?:,\d{3})+$/.test(s))s=s.replace(/,/g,''); // "1,000"
   return isFinite(+s)?+s:null;
 }
 function parseIngredient(line){
   let s=String(line||'').replace(/^\s*(?:[-*•]|\d+[.)])\s+/,'').trim();
   if(!s)return null;
   let qty=null, unit='';
-  const m=/^(\d+\s*[½¼¾⅓⅔⅛]|[½¼¾⅓⅔⅛]|\d+\s+\d+\/\d+|\d+\/\d+|\d*\.\d+|\d+)(?:\s*-\s*\d+(?:\.\d+)?)?\s*/.exec(s); // "2-3 cloves": the first number
+  const m=/^(\d+\s*[½¼¾⅓⅔⅛]|[½¼¾⅓⅔⅛]|\d+\s+\d+\/\d+|\d+\/\d+|\d{1,3}(?:,\d{3})+(?!\d)|\d*\.\d+|\d+)(?:\s*-\s*\d+(?:\.\d+)?)?\s*/.exec(s); // "2-3 cloves": the first number
   if(m){
     qty=kNum(m[1]); s=s.slice(m[0].length);
     const two=/^([a-z]+\.?\s+[a-z]+\.?)\b\s*/i.exec(s), one=/^([a-z]+\.?)(?=\s|$)\s*/i.exec(s);
@@ -246,7 +247,11 @@ function mergeKitchenDocs(localRaw,remoteRaw,now){
 }
 
 /* ── what he has ── */
-const pantryFind=function(items,name){ return items.find(function(i){ return sameFood(i.name,name); })||null; };
+// the item with exactly that name first; a looser match ("milk" → "Almond milk") only when there is none
+const pantryFind=function(items,name){
+  const key=foodKey(name);
+  return items.find(function(i){ return foodKey(i.name)===key; })||items.find(function(i){ return sameFood(i.name,name); })||null;
+};
 // one ingredient against the pantry → {have, need?, unit?}. An amount he never put in counts as enough.
 function ingredientStatus(items,ing){
   if(isStaple(ing.name))return {have:true};
@@ -556,7 +561,7 @@ function kBackIn(list,names){
 }
 
 if(typeof module!=='undefined'&&module.exports){
-  module.exports={kBackIn:kBackIn,parseIngredient:parseIngredient,kPantryLines:kPantryLines,kConvert:kConvert,sameFood:sameFood,foodKey:foodKey,normKitchen:normKitchen,
+  module.exports={kBackIn:kBackIn,parseIngredient:parseIngredient,kPantryLines:kPantryLines,kConvert:kConvert,sameFood:sameFood,foodKey:foodKey,pantryFind:pantryFind,normKitchen:normKitchen,
     mergeKitchenDocs:mergeKitchenDocs,ingredientStatus:ingredientStatus,kIdeasCanMake:kIdeasCanMake,kIdeaShown:kIdeaShown,kIdeaFollowed:kIdeaFollowed,kKeepTalked:kKeepTalked,suggestMeals:suggestMeals,cookRecipe:cookRecipe,
     shoppingList:shoppingList,planNeeds:planNeeds,addToShop:addToShop,dropFromShop:dropFromShop,shopRowGone:shopRowGone,stockPantry:stockPantry,pantryRanOut:pantryRanOut,kFmtQty:kFmtQty,usePantry:usePantry,pantryAskTodo:pantryAskTodo,pantryAnswers:pantryAnswers,askToServe:askToServe,pruneAsks:pruneAsks,
     uncookRecipe:uncookRecipe,kPlaceOf:kPlaceOf,kNudge:kNudge,kMatch:kMatch,kScale:kScale,kSized:kSized,kFixSized:kFixSized,kSteps:kSteps,saveAgentRecipe:saveAgentRecipe};
