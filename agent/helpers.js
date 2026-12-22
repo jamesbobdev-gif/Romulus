@@ -72,7 +72,7 @@ function answerTo(t) {
   return { ask, said: carried ? '' : reply };
 }
 
-/* His yes to a particular ask (saidYes in agent-browser.js, localApproved in local-lane.js): everything isYes
+/* His yes to a particular ask (saidYes in agent-browser.js, localApproved in local-lane-task.js): everything isYes
    takes and, when the ask was about cancelling (Finance's Cancel button: a subscription, membership, plan or
    account), a yes whose only addition is the cancelling itself: "yes, cancel it", "ok cancel", "sure, go ahead
    and end it". On their own those words are a hold ("yes, but cancel that"), which is right for every other ask. */
