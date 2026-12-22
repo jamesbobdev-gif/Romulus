@@ -192,7 +192,7 @@ test('the Finance tab on screen shuts out screen capture, and lets it back when 
 test('The Agent is never allowed to read Finance’s files', () => {
   const src = fs.readFileSync(path.join(__dirname, '../agent/runner.js'), 'utf8');
   assert.ok(src.includes("'Read(**/finance.vault*)'") && src.includes("'Read(**/finance.hello)'"));
-  for (const f of ['../agent/local-lane.js', '../agent/memory-tidy.js']) assert.match(fs.readFileSync(path.join(__dirname, f), 'utf8'), /--disallowedTools', '[^']*\bRead\b/);
+  for (const f of ['../agent/local-lane-helpers.js', '../agent/memory-tidy.js']) assert.match(fs.readFileSync(path.join(__dirname, f), 'utf8'), /--disallowedTools', '[^']*\bRead\b/);
 });
 
 test('The local model’s view of Finance: only while unlocked, plain text, read-only', async () => {

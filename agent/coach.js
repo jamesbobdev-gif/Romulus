@@ -150,7 +150,7 @@ const wantsLookAgain = (reply) => !String(reply || '').trim() || LOOK_AGAIN.test
 // he doesn't want emoji: what Lupa writes and the live box both go through this (agent/helpers.js)
 const { noEmoji } = require('./helpers');
 
-// how agent/local-lane.js runs it: the live line while writing, the folder in Documents/Claude Agent, the last
+// how agent/local-lane-coach.js runs it: the live line while writing, the folder in Documents/Claude Agent, the last
 // line he gets, and the nudge when it's about to finish without a must-have part
 const WRITING = 'Writing your brief from everything it found (a few minutes on a local model)…';
 const FOLDER = 'Coach', KIND = 'coach'; // KIND: which notes these are, saved with them
