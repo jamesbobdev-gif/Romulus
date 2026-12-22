@@ -184,12 +184,12 @@ function agentApplyResult(u){
       if(u.list&&u.list.recipe&&typeof kitchenAgentRecipe==='function'){ const nr=kitchenAgentRecipe(u.list.recipe); if(nr)agentSay(t,'sys','Saved to your recipes: '+nr.name); }
       // a meal plan's per-day targets: his Food plan (health.js) is set to them, and grocery orders buy for it
       if(u.macros&&typeof healthSetPlan==='function'){ const line=healthSetPlan(u.macros,t.title); if(line)agentSay(t,'sys','Food plan (Health tab): '+line); }
-      // the class sweep's finds go on his School list (wiring.js importClassItems)
+      // the class sweep's finds go on his School list (wiring-school.js importClassItems)
       if(Array.isArray(u.school)&&u.school.length&&typeof importClassItems==='function'){
         const s=importClassItems(u.school);
         agentSay(t,'sys','School list: '+s.added+' added'+(s.moved?', '+s.moved+' with a new date':'')+(s.labeled?', '+s.labeled+' given their class':'')+' (of '+u.school.length+' found)');
       }
-      // and the listed work it saw he already turned in comes off (wiring.js markClassDone)
+      // and the listed work it saw he already turned in comes off (wiring-school.js markClassDone)
       if(Array.isArray(u.schoolDone)&&u.schoolDone.length&&typeof markClassDone==='function'){
         const d=markClassDone(u.schoolDone);
         if(d.checked)agentSay(t,'sys','Checked off, already turned in: '+d.titles.join('; '));
