@@ -4,7 +4,7 @@
      Outlook / 365     Microsoft sign-in when this build has it; otherwise the steps to publish an Outlook calendar link
      iPhone / iCloud   on the computer: Apple ID + app-specific password (CalDAV), so tasks can go on it;
                        or the steps to share an iCloud calendar as a link (read only; the phone always does this)
-     School            Canvas / Blackboard / D2L calendar link; its events are due dates (wiring.js feeds on the computer)
+     School            Canvas / Blackboard / D2L calendar link; its events are due dates (wiring-school.js feeds on the computer)
      Other             on the computer: any CalDAV server (Fastmail, Nextcloud, Yahoo…), or any calendar link
    What it should do is asked before signing in (ticked by default), so nothing extra has to be found afterwards:
    the new account's main calendar is switched on for to-dos, Gmail's dates check is turned on, and (on the
