@@ -85,7 +85,7 @@ $('syncNudgeLater').addEventListener('click',function(){ try{ localStorage.setIt
 ['welcomeTasksBtn','welcomeAiBtn'].forEach(function(id){ const b=$(id); if(b)b.addEventListener('click',drawSyncNudge); });
 
 /* ── Agent tab: an AI, or not yet ── */
-// wiring.js keeps window.agentAiReady current (any cloud AI switched on and able to run); the local model counts too
+// wiring-ai.js keeps window.agentAiReady current (any cloud AI switched on and able to run); the local model counts too
 function anyAiReady(){
   return !!window.agentAiReady||!!(typeof localStat!=='undefined'&&localStat&&localStat.configured&&localStat.online);
 }
@@ -128,7 +128,7 @@ function drawAgentExamples(show){
 }
 if(isDesktopApp){
   $('agentSetupBtn').addEventListener('click',function(e){ e.preventDefault(); openSettingsAt('agentGroup','aiSection'); });
-  // one click: OpenRouter's sign-in makes a key and switches it on (wiring.js quickConnectAi); the examples show next
+  // one click: OpenRouter's sign-in makes a key and switches it on (wiring-ai.js quickConnectAi); the examples show next
   $('agentQuickBtn').addEventListener('click',async function(){
     const b=this, st=$('agentQuickStatus');
     if(typeof window.quickConnectAi!=='function'){ openSettingsAt('agentGroup','aiSection'); return; }

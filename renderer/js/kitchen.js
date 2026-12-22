@@ -791,7 +791,7 @@ function kDrawConnect(){
     desk?(aiOn?'AI settings':'Connect an AI'):'AI on this phone',
     function(){
       // Settings only lists the AIs with on/off switches, so with none connected the button signs in to
-      // OpenRouter and makes a key, like the Agent tab's "Connect free" (wiring.js quickConnectAi)
+      // OpenRouter and makes a key, like the Agent tab's "Connect free" (wiring-ai.js quickConnectAi)
       if(!desk||aiOn||typeof window.quickConnectAi!=='function'){ openSettingsAt('agentGroup',desk?'aiSection':'aiPhoneSection'); return; }
       const b=this; b.disabled=true; b.textContent='Finish in your browser…';
       window.quickConnectAi().then(function(r){

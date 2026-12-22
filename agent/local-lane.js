@@ -1098,9 +1098,9 @@ async function runLocalTask(c, t) {
     email: final.status === 'done' ? null : (mailSend.cleanEmail(final.email) || null), // sent only by his Send (agent/mail-send.js)
     notes: money ? undefined : cleanNotes(final.notes), // what he asked to have kept in his Notes tab (agent-results.js fileAgentNote)
     wanted: want.length ? want : undefined, // sites it needed and couldn't open (renderer/js/local-sites.js)
-    school: sweeping && found.length ? found : undefined, // the class sweep's finds, for his School list (renderer/js/wiring.js importClassItems)
+    school: sweeping && found.length ? found : undefined, // the class sweep's finds, for his School list (renderer/js/wiring-school.js importClassItems)
     macros: money ? undefined : macroChanges(final.macros), // a meal plan's per-day targets: the app sets his Food plan to them (renderer/js/health.js)
-    schoolDone: sweeping && doneFound.length ? doneFound : undefined, // listed work it saw turned in: checked off (wiring.js markClassDone)
+    schoolDone: sweeping && doneFound.length ? doneFound : undefined, // listed work it saw turned in: checked off (wiring-school.js markClassDone)
     pinned: pinned.item || undefined, // what a "chapter 8" task turned out to be: his task is rewritten with it (agent-results.js applyPinned)
     ...(money ? { financeSeen: true } : {}) }]); // room for an essay; thoughts = what it did, to read afterwards
 }
