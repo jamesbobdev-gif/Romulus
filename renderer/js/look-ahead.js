@@ -1,5 +1,5 @@
 /* Morning look-ahead (desktop only): main/look-ahead.js decides when it's due and asks Claude; here its
-   proposals become suggestions on the Human tab (lists.js drawSuggestions), not Agent tasks. Accept hands
+   proposals become suggestions on the Human tab (list-cards.js drawSuggestions), not Agent tasks. Accept hands
    one to the Agent to start; Deny skips it, and it isn't suggested again.
    One of the page scripts in renderer/js: they share one global scope and load in the order index.html lists them. */
 'use strict';
