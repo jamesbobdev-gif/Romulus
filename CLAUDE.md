@@ -50,7 +50,9 @@ that says what it does; read that first, then this for how the pieces fit and th
 
 - **One global scope.** Every `renderer/js` file shares it, in the order `index.html` lists them. A
   top-level name may be declared in one file only. `test/renderer-globals.test.js` fails on a clash, on a
-  file no page loads, and on a file calling another file's function at load time before it is loaded.
+  file no page loads, on a file calling another file's function at load time before it is loaded, and on a
+  `typeof x==='function'` check for a name another file declares inside a block (in a `'use strict'` file that
+  name is not a global: share it with `window.x=x`, as the bottom of `kitchen.js` does).
 - **New page file:** add its `<script>` tag to `index.html` before anything that uses it at load time,
   and give it a header comment like the others.
 - **Logic worth testing goes above the DOM code,** exported with
