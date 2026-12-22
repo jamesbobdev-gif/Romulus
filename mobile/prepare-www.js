@@ -57,7 +57,7 @@ const PHONE_CSP = '<meta http-equiv="Content-Security-Policy" content="object-sr
 html = html.replace('<head>', () => '<head>\n' + PHONE_CSP + '\n' + store + '\n' + seed + '\n' + calPhone + '\n' + financePhone + '\n' + updatePhone + '\n' + widgetsPhone);
 
 fs.mkdirSync(outDir, { recursive: true });
-// everything else in renderer/ (the stylesheet and the page's scripts) goes over as it is
+// everything else in renderer/ (the stylesheets and the page's scripts) goes over as it is
 fs.cpSync(rendererDir, outDir, { recursive: true, filter: (p) => path.resolve(p) !== path.resolve(src) });
 fs.writeFileSync(path.join(outDir, 'index.html'), html);
 if (storeName) {

@@ -123,7 +123,7 @@ if(typeof document!=='undefined'){
       sched.appendChild(b);
     });
   };
-  // mark the sections of the part showing, which styles.css then shows alone
+  // mark the sections of the part showing, which agent-profile.css then shows alone
   const mark=function(){
     const p=AP_PAGES.filter(function(x){ return x.id===page; })[0];
     groups.forEach(function(g){

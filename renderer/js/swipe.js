@@ -42,7 +42,7 @@ function flashAgentIcon(){
 function updatePlanBtn(){
   if(!swipe)return;
   const n=swipe.open?0:swipeDeck().length, b=$('planBtn');
-  b.hidden=!n; b.textContent='Plan'; b.appendChild(el('span','plan-day',' today')); b.appendChild(document.createTextNode(' · '+n)); // "Plan · 1" on a narrow phone (styles.css)
+  b.hidden=!n; b.textContent='Plan'; b.appendChild(el('span','plan-day',' today')); b.appendChild(document.createTextNode(' · '+n)); // "Plan · 1" on a narrow phone (swipe.css)
   const nb=$('navPlan'); nb.hidden=!n; nb.textContent='Plan · '+n; // a phone, where the header is hidden
 }
 function openSwipe(){
