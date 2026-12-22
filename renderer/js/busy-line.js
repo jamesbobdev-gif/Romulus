@@ -1,5 +1,5 @@
 /* The Agent's one "it's going" line, the way Claude Code shows it: a turning star, what it's doing right now
-   in a moving shimmer, and how long it's been at it. lists.js builds it into the task's status card; the one
+   in a moving shimmer, and how long it's been at it. task-panel.js builds it into the task's status card; the one
    timer here keeps every line on screen current (the clock, the words, the newest step from the live log)
    without a re-render. The clock counts from his last message, so it shows the whole wait: routing, a
    stand-in, and every AI that passed it on. The star is drawn, not a character: the emoji filter (no-emoji.js) would eat one. */

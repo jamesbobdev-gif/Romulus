@@ -122,6 +122,7 @@ function drawFinSetup(v,st){
   }
   if(fin.shared&&!fin.tokenInstead)return drawFinJoin(v,st);
   if(finApi.phone)return drawFinPair(v);
+  if(!fin.setupPick)return drawFinIntro(v);
   v.textContent='';
   const box=el('div','fin-card fin-setup');
   box.appendChild(el('h3',null,'Connect your bank accounts'));
@@ -193,6 +194,27 @@ function drawFinJoin(v,st){
   v.appendChild(box);
   pass.focus();
 }
+/* ── before either form: what Finance is, in a sentence, and the ways to start. The token, file and passphrase
+   fields come after he picks one (fin.setupPick), so the tab never opens on a form. ── */
+function drawFinIntro(v){
+  v.textContent='';
+  const box=el('div','fin-card fin-setup');
+  box.appendChild(el('h3',null,'See your money in one place'));
+  box.appendChild(el('p','fin-note','Balances, spending and bills from your bank accounts. It is locked with a passphrase you pick, and no cloud AI ever sees it.'));
+  const opts=el('div','fin-intro-opts');
+  const opt=function(name,line,csv){
+    const b=el('button','fin-intro-opt'); b.type='button';
+    b.appendChild(el('b',null,name)); b.appendChild(el('span',null,line));
+    b.addEventListener('click',function(){ fin.setupPick=true; finSwitchSource(csv); });
+    opts.appendChild(b);
+  };
+  if(finNative)opt('Connect my banks','Your accounts update on their own through SimpleFIN, a service that costs about $15 a year and can only read them.',false);
+  if(window.csvFinance)opt(finNative?'Use files from my bank':'Add a file from my bank','Free. Download your transactions from your bank’s website and add the file here.',true);
+  box.appendChild(opts);
+  if(!finNative)box.appendChild(el('p','fin-note','For accounts that update on their own, use Romulus on your computer or Android phone.'));
+  box.appendChild(finMsgEl());
+  v.appendChild(box);
+}
 function finCsvInstead(){
   const b=el('button','ghost mono','no SimpleFIN? use CSV files from your bank instead');
   b.addEventListener('click',function(){ finSwitchSource(true); });
@@ -201,6 +223,7 @@ function finCsvInstead(){
 
 /* ── CSV files (finance-csv.js): the first file and a passphrase; SimpleFIN pointed to for automatic updates ── */
 function drawFinCsvSetup(v,st){
+  if(!fin.setupPick)return drawFinIntro(v);
   v.textContent='';
   const box=el('div','fin-card fin-setup');
   box.appendChild(el('h3',null,'Add your bank accounts'));

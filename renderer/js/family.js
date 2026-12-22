@@ -492,7 +492,7 @@ function famAnswer(o,answer){
   famPut('offers',Object.assign({},o,{answer:answer,answeredAt:Date.now()}));
   if(answer==='added'&&typeof voiceToast==='function')voiceToast('Added to your To do list.');
 }
-// the send button on a task row (lists.js): the Family tab opens with it filled in
+// the send button on a task row (task-row.js): the Family tab opens with it filled in
 function famSendTask(t){
   fam.ui.title=t.title||''; fam.ui.due=t.due||''; fam.ui.note=t.notes||'';
   switchTab('family');

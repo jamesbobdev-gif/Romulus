@@ -1,0 +1,13 @@
+# One run of the lab watch (minipc/lab-watch.py): checks the box and sends a Romulus notification to your phone
+# when something goes wrong or comes back. Started every 5 minutes by lab-watch.timer. Reads only.
+# Install: copy lab-watch.py to ~/bin/ (chmod +x), this file and lab-watch.timer to ~/.config/systemd/user/, then
+#   systemctl --user daemon-reload && systemctl --user enable --now lab-watch.timer
+# Try it: ~/bin/lab-watch.py --test (a test notification), journalctl --user -u lab-watch (what it saw).
+[Unit]
+Description=Lab watch (checks the mini PC, alerts through Romulus)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/bin/lab-watch.py
+TimeoutStartSec=120

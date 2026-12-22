@@ -51,6 +51,18 @@ function pairCodeWithPass(text,prefix,pass){
 function pairCodePass(text,prefix){
   try{ const p=JSON.parse(atob(String(text).slice(prefix.length))).p; return typeof p==='string'&&/^[0-9a-f]{16}\.[A-Za-z0-9_-]{32,64}$/.test(p)?p:''; }catch(e){ return ''; }
 }
+/* The sync code for the settings this device syncs with right now (cfg: syncState.cfg), or null when it syncs
+   nothing. A pairing code hands this over, never what is typed in the Settings boxes: a key sitting there unsaved
+   (Generate key pressed, or one left from before a key change) paired the new device onto a key no other device
+   was on, so it said "paired" and then never synced. Fields as SYNC_CODE_FIELDS in settings.js. */
+function pairCodeFromCfg(cfg,prefix){
+  const p=cfg&&cfg.personal;
+  if(!p||!p.url||!p.key||!p.syncKey)return null;
+  const o={u:p.url,k:p.key,s:p.syncKey};
+  [['w','work'],['a','agent'],['c','school']].forEach(function(x){ const l=cfg[x[1]]; if(l&&l.syncKey&&!l.derived)o[x[0]]=l.syncKey; });
+  if(cfg.family&&cfg.family.syncKey)o.f=cfg.family.syncKey;
+  return prefix+btoa(JSON.stringify(o));
+}
 function pairFormat(code){ return code.match(/.{1,4}/g).join('-'); }
 // what he typed → the 12 characters, or null. Lowercase, spaces and dashes are fine; O reads as 0, I and L as 1.
 function pairNormalize(text){
@@ -138,7 +150,7 @@ if(typeof document!=='undefined'&&document.getElementById('pairAddBtn')){
       if(!confirm('A device typed your code and is asking for your lists.\n\nIt should be showing the check word '+word+'.\n\nAllow it only if the device in your hand shows that same word.')){ stop(true); setSyncStatus('not paired: the code was withdrawn'); return; }
       if(live!==mine)return;
       const p=syncState.cfg&&syncState.cfg.personal;
-      const pass=p&&p.syncKey===$('syncKey').value.trim()&&typeof syncPassMint==='function'?await syncPassMint():'';
+      const pass=p&&typeof syncPassMint==='function'?await syncPassMint():''; // the code is this device's saved settings (syncCodeNow), so the pass fits it
       if(!pass&&window.passState&&window.passState.live){ stop(true); setSyncStatus('couldn’t make a pass for the new device: check this one is online, then press Add a device again',true); return; }
       const sealed=JSON.stringify(await devicesSeal(pub,pairCodeWithPass(mine.sc,SYNC_CODE_PREFIX,pass)));
       const ok=await pairRpc(mine.server,'sync_pair6_give',{p_id:mine.id,p_watch:mine.watch,p_sealed:sealed});
@@ -257,4 +269,4 @@ if(typeof document!=='undefined'&&document.getElementById('pairAddBtn')){
   }
 }
 
-if(typeof module!=='undefined')module.exports={pair6NewCode,pair6Format,pair6Normalize,pair6Id,pairCheckWord,pairCodeWithPass,pairCodePass,pairCodeHost,pairNewCode,pairFormat,pairFromQr,PAIR_QR_PREFIX,pairNormalize,pairDerive,pairSeal,pairOpen,pairServer,PAIR_ALPHABET,PAIR_LEN};
+if(typeof module!=='undefined')module.exports={pairCodeFromCfg,pair6NewCode,pair6Format,pair6Normalize,pair6Id,pairCheckWord,pairCodeWithPass,pairCodePass,pairCodeHost,pairNewCode,pairFormat,pairFromQr,PAIR_QR_PREFIX,pairNormalize,pairDerive,pairSeal,pairOpen,pairServer,PAIR_ALPHABET,PAIR_LEN};

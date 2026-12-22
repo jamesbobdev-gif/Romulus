@@ -1,0 +1,57 @@
+#!/bin/bash
+# The only thing an AI agent's SSH key may run on the mini PC. authorized_keys pins that key to this script:
+#   restrict,command="/home/<you>/bin/lab-agent-shell" ssh-ed25519 AAAA... lab-agent
+# so whatever the agent asks for arrives here as $SSH_ORIGINAL_COMMAND and nothing else can run: no shell, no
+# terminal, no port forwarding. It answers a short list of read-only requests (below), never reads a word of the
+# request as shell, and logs every request, allowed or not, to ~/.local/state/lab-agent.log.
+# Kill switch: delete that key's line from ~/.ssh/authorized_keys.
+set -u
+LOG="$HOME/.local/state/lab-agent.log"
+mkdir -p "$(dirname "$LOG")"
+req="${SSH_ORIGINAL_COMMAND:-}"
+log() { printf '%s %-7s %q\n' "$(date -Is)" "$1" "$req" >> "$LOG"; }
+usage() {
+  cat <<'EOF'
+Allowed requests (read-only):
+  check                 the lab at a glance (uptime, disk, memory, Ollama, Romulus worker, devices)
+  status <unit>         systemd status of a service (user services first, then the system's)
+  logs <unit> [lines]   the service's recent journal (default 50, at most 500)
+  romulus-log [lines]   the Romulus worker's own log (default 50, at most 500)
+  watch                 the lab watch's last runs
+  disk | memory | top | models | tailnet | timers
+EOF
+}
+deny() { log DENIED; echo "Not allowed: $req" >&2; usage >&2; exit 126; }
+
+read -r -a w <<< "$req" # split on spaces only: no globbing, no quotes, no $()
+verb="${w[0]:-}"
+arg="${w[1]:-}"
+n="${w[2]:-}"
+unit_ok() { [[ "$1" =~ ^[A-Za-z0-9@._-]{1,64}$ ]]; }
+lines() { # $1: given or empty → a number from 1 to 500, or deny
+  local v="${1:-50}"
+  [[ "$v" =~ ^[0-9]{1,3}$ ]] && (( v >= 1 && v <= 500 )) || deny
+  echo "$v"
+}
+
+case "$verb" in
+  check)   [ ${#w[@]} -eq 1 ] || deny; log ok; exec "$HOME/bin/lab-check" ;;
+  status)  [ ${#w[@]} -eq 2 ] && unit_ok "$arg" || deny; log ok
+           systemctl --user status --no-pager -n 0 -- "$arg" 2>/dev/null || systemctl status --no-pager -n 0 -- "$arg"; exit 0 ;;
+  logs)    [ ${#w[@]} -le 3 ] && unit_ok "$arg" || deny; k=$(lines "$n") || exit 126; log ok
+           if systemctl --user cat -- "$arg" >/dev/null 2>&1; then exec journalctl --user -u "$arg" -n "$k" --no-pager
+           else exec journalctl -u "$arg" -n "$k" --no-pager; fi ;;
+  romulus-log) [ ${#w[@]} -le 2 ] || deny; k=$(lines "$arg") || exit 126; log ok
+           exec tail -n "$k" "$HOME/.config/Romulus/agent-runner.log" ;;
+  watch)   [ ${#w[@]} -eq 1 ] || deny; log ok; exec journalctl --user -u lab-watch -n 40 --no-pager -o cat ;;
+  disk)    [ ${#w[@]} -eq 1 ] || deny; log ok; exec df -h -x tmpfs -x squashfs -x overlay -x efivarfs ;;
+  memory)  [ ${#w[@]} -eq 1 ] || deny; log ok; exec free -h ;;
+  top)     [ ${#w[@]} -eq 1 ] || deny; log ok; ps -eo pid,user,%cpu,%mem,etime,comm --sort=-%cpu | head -n 16; exit 0 ;;
+  models)  [ ${#w[@]} -eq 1 ] || deny; log ok
+           echo "installed:"; curl -s -m 10 http://127.0.0.1:11434/api/tags | python3 -c 'import sys,json; [print("  %s  %.1f GB" % (m["name"], m["size"]/1e9)) for m in json.load(sys.stdin).get("models",[])]'
+           echo "loaded now:"; curl -s -m 10 http://127.0.0.1:11434/api/ps | python3 -c 'import sys,json; [print("  " + m["name"]) for m in json.load(sys.stdin).get("models",[])]'; exit 0 ;;
+  tailnet) [ ${#w[@]} -eq 1 ] || deny; log ok; exec tailscale status ;;
+  timers)  [ ${#w[@]} -eq 1 ] || deny; log ok; exec systemctl --user list-timers --no-pager ;;
+  help|"") log ok; usage; exit 0 ;;
+  *)       deny ;;
+esac

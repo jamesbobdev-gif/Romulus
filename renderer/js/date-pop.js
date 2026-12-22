@@ -5,7 +5,7 @@
      - End date: a to-do that runs over several days (t.dueEnd), or from one time to another (t.dueEndTime)
      - Include time, Remind (task-reminders.js), Repeat (recur.js), Clear
    Every change is saved as it is made; there is no Save button. Clicking outside or Esc closes it.
-   Used by the add box (due-picker.js), a task's date chip in the list, and the open task (lists.js).
+   Used by the add box (due-picker.js), a task's date chip in the list, and the open task (task-row.js, task-panel.js).
      datePopOpen(anchor, value, opts)   value: {due, dueTime, dueEnd, dueEndTime, remind, recur}
                                         opts: {key, onChange(value), range, remind, repeat, cal}
      taskDateValue(t) / taskSetDate(t, value)   a task's date as that value, and putting one back on it

@@ -69,6 +69,7 @@ if(typeof document!=='undefined')(function(){
   bar.addEventListener('pointerdown',function(e){
     const t=e.target.closest&&e.target.closest('.tab');
     if(drag||!t||!t.classList.contains('active')||!bar.classList.contains('has-bubble'))return; // only the bubble is picked up; anywhere else scrolls the bar
+    if(getComputedStyle(bar).flexDirection==='column')return; // a wide window: the tabs run down the side, and a drag along a row has nowhere to go
     if(e.pointerType==='mouse'&&e.button!==0)return;
     drag={id:e.pointerId,tab:t,over:t,x0:e.clientX,x:e.clientX,scroll0:bar.scrollLeft,left0:t.offsetLeft,moved:false,raf:0};
     bubble.classList.add('held'); // swells a little under the finger

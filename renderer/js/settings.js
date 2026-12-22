@@ -521,6 +521,10 @@ $('syncCopyBtn').addEventListener('click',async function(){
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(code).then(done,oldCopy); else oldCopy();
 });
 function syncCodeNow(){
+  // sync is on: the code is the settings this device syncs with (pairCodeFromCfg in pair.js), whatever the boxes
+  // hold. The boxes count only before anything is saved.
+  const saved=typeof pairCodeFromCfg==='function'?pairCodeFromCfg(syncState.cfg,SYNC_CODE_PREFIX):null;
+  if(saved)return saved;
   const o={}; SYNC_CODE_FIELDS.forEach(function(x){ const v=$(x[1]).value.trim(); if(v)o[x[0]]=v; });
   return o.u&&o.k&&o.s?SYNC_CODE_PREFIX+btoa(JSON.stringify(o)):null;
 }
@@ -529,7 +533,7 @@ function syncCodeNow(){
 async function syncCodeForDevice(){
   const code=syncCodeNow(); if(!code)return null;
   const p=syncState.cfg&&syncState.cfg.personal;
-  if(!p||p.syncKey!==$('syncKey').value.trim()||typeof syncPassMint!=='function')return code;
+  if(!validProfile(p)||typeof syncPassMint!=='function')return code; // nothing saved yet: the boxes' code, with no pass
   const pass=await syncPassMint();
   return pass?pairCodeWithPass(code,SYNC_CODE_PREFIX,pass):code;
 }

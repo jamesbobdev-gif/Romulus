@@ -540,8 +540,8 @@
     <!-- asked this already this week: go to that task instead of a second one (task-actions.js showSameAsk) -->
     <div id="sameAsk" class="nudge same-ask" role="status" aria-live="polite" hidden><span id="sameAskText"></span> <button id="sameAskOpen" class="btn-accent" type="button">Open it</button><button id="sameAskAdd" class="ghost mono" type="button">Add anyway</button></div>
   </section>
-  <!-- nothing syncing yet: recommend it, on every tab, until it is set up or put off (welcome.js drawSyncNudge) -->
-  <div id="syncNudge" class="nudge sync-nudge" hidden><span id="syncNudgeText"></span> <button id="syncNudgeBtn" class="btn-accent">Set up sync</button><button id="syncNudgeLater" class="ghost mono">Not now</button></div>
+  <!-- nothing syncing yet: recommend it on To do, in one line, until it is set up or put off (welcome.js drawSyncNudge) -->
+  <div id="syncNudge" class="nudge sync-nudge" hidden><span id="syncNudgeText"></span> <button id="syncNudgeBtn" class="btn-accent">Set up sync</button><button id="syncNudgeLater" class="nudge-x" type="button" aria-label="Not now" title="Not now">&times;</button></div>
   <!-- outside the add box, so a spoken command's result shows on Notes (no add box there) too -->
   <div id="voiceToast" class="voice-toast" hidden></div>
   <!-- "Hey Romulus": a speech bubble at the bottom, so you can see it heard you (task-actions.js wakeBubble) -->
@@ -564,7 +564,7 @@
     <div class="home-main">
       <!-- a local task it stopped on: the local model's browser, live, to click into and sign in (agent-live-view.js drawLupaStuck) -->
       <div id="homeStuck" class="lupa-stuck home-stuck" hidden></div>
-      <!-- the Agent's suggestions, email dates, bills and charges worth a look, Accept / Deny (lists.js drawSuggestions) -->
+      <!-- the Agent's suggestions, email dates, bills and charges worth a look, Accept / Deny (list-cards.js drawSuggestions) -->
       <div id="homeSuggest" class="yes-prompts home-suggest" hidden></div>
       <div id="homeThread" class="home-thread" aria-live="polite"></div>
       <div class="home-foot">
@@ -595,7 +595,7 @@
       </div>
     </div>
     <!-- the example to-dos are on the list (demo.js): say so, and take them away in one click -->
-    <div id="demoBar" class="nudge sync-nudge" hidden><span>These to-dos are examples to try things on. Nothing here is real.</span> <button id="demoRemoveBtn" class="btn-accent">Remove the examples</button></div>
+    <div id="demoBar" class="nudge sync-nudge" hidden><span>These to-dos are examples.</span> <button id="demoRemoveBtn" class="btn-accent">Remove them</button></div>
     <!-- bringing tasks over from Todoist, TickTick, Google Tasks, a spreadsheet… (task-import.js) -->
     <div id="importCard" class="connect-card welcome import-card" hidden>
       <b>Bring your tasks over</b>
@@ -632,7 +632,7 @@
     <!-- a local task it stopped on: the local model's browser, live (agent-live-view.js drawLupaStuck) -->
     <div id="lupaStuck" class="lupa-stuck" hidden></div>
     <details id="lupaFiles" class="lupa-files" hidden></details>
-    <!-- the Agent is waiting on a yes: answer it here, or tap the card for the task (lists.js drawYesPrompts) -->
+    <!-- the Agent is waiting on a yes: answer it here, or tap the card for the task (list-cards.js drawYesPrompts) -->
     <!-- to-dos someone in the group sent: add to the list or say no (family.js famDrawIncoming) -->
     <div id="famIncoming" class="yes-prompts" hidden></div>
     <div id="yesPrompts" class="yes-prompts" hidden></div>
@@ -667,7 +667,7 @@
       </div>
       <ul id="doneList" class="list donelist" hidden></ul>
     </section>
-    <!-- the Agent tab only: one log of what it did, across every task (wiring.js loadLog, welcome.js drawAgentSetup) -->
+    <!-- the Agent tab only: one log of what it did, across every task (wiring-log.js loadLog, welcome.js drawAgentSetup) -->
     <details class="settings-collapse agent-log" id="actionsSection" hidden>
       <summary class="settings-subhead">What the Agent did</summary>
       <p class="settings-hint">Everything it did, across every task. Tap a line to open its task.</p>
@@ -753,6 +753,7 @@
 <script src="js/live-relay.js"></script>
 <script src="js/agent-live-view.js"></script>
 <script src="js/agent-ask.js"></script>
+<script src="js/cart-pictures.js"></script>
 <script src="js/grocery-list.js"></script>
 <script src="js/cart-keep.js"></script>
 <script src="js/agent-draft.js"></script>
@@ -760,7 +761,11 @@
 <script src="js/seat-map.js"></script>
 <script src="js/markdown.js"></script>
 <script src="js/busy-line.js"></script>
+<script src="js/task-row.js"></script>
+<script src="js/task-options.js"></script>
+<script src="js/task-panel.js"></script>
 <script src="js/lists.js"></script>
+<script src="js/list-cards.js"></script>
 <script src="js/calendar-view.js"></script>
 <script src="js/cal-answer.js"></script>
 <script src="js/cal-data.js"></script>
@@ -770,6 +775,10 @@
 <script src="js/screen-time.js"></script>
 <script src="js/kitchen-aim.js"></script>
 <script src="js/kitchen-week.js"></script>
+<script src="js/kitchen-food.js"></script>
+<script src="js/kitchen-data.js"></script>
+<script src="js/kitchen-meals.js"></script>
+<script src="js/kitchen-shop.js"></script>
 <script src="js/kitchen.js"></script>
 <script src="js/meal-ideas.js"></script>
 <script src="js/pantry-pictures.js"></script>
@@ -799,8 +808,12 @@
 <script src="js/ai-accounts-ui.js"></script>
 <script src="js/usage-share.js"></script>
 <script src="js/shared-settings.js"></script>
+<script src="js/wiring-ai.js"></script>
+<script src="js/wiring-log.js"></script>
+<script src="js/wiring-school.js"></script>
 <script src="js/wiring.js"></script>
 <script src="js/tab-drag.js"></script>
+<script src="js/tab-more.js"></script>
 <script src="js/task-reminders.js"></script>
 <script src="js/date-pop.js"></script>
 <script src="js/due-picker.js"></script>

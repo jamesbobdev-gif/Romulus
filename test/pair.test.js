@@ -110,3 +110,17 @@ test('the settings a 6-digit pairing hands over open only with the asking device
   assert.strictEqual(await dev.devicesOpen(asking.priv, sealed), withPass);
   await assert.rejects(dev.devicesOpen(other.priv, sealed));
 });
+
+test('a pairing code carries the settings this device syncs with, not what is typed in the boxes', () => {
+  const P = 'tasks-sync:';
+  const read = (c) => JSON.parse(Buffer.from(c.slice(P.length), 'base64').toString());
+  const mine = { url: 'https://example.supabase.co', key: 'pub', syncKey: 'tk_' + 'a'.repeat(36), v2: true, pass: '0123456789abcdef.' + 'x'.repeat(43) };
+  // the lists made from the sync key ride along by themselves; a list with a key of its own, and the family list, are named
+  const cfg = { personal: mine, work: { url: mine.url, key: mine.key, syncKey: 'tk_work_made', derived: true },
+    agent: { url: mine.url, key: mine.key, syncKey: 'tk_agent_' + 'b'.repeat(30) }, family: { url: mine.url, key: mine.key, syncKey: 'tk_' + 'f'.repeat(36) } };
+  const code = pair.pairCodeFromCfg(cfg, P);
+  assert.deepStrictEqual(read(code), { u: mine.url, k: mine.key, s: mine.syncKey, a: cfg.agent.syncKey, f: cfg.family.syncKey });
+  assert.strictEqual(pair.pairCodeHost(code, P), 'example.supabase.co');
+  assert.strictEqual(pair.pairCodePass(code, P), '', 'this device’s own pass never goes in the code');
+  for (const none of [null, {}, { personal: { url: mine.url, key: mine.key } }, { work: cfg.work }]) assert.strictEqual(pair.pairCodeFromCfg(none, P), null);
+});

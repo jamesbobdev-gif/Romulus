@@ -81,6 +81,13 @@ test('the removed devices are named in a sentence', () => {
   assert.strictEqual(d.devicesNames(['Phone', 'Laptop']), 'Phone and Laptop');
   assert.strictEqual(d.devicesNames(['Phone', '', 'Tablet']), 'Phone, a device and Tablet');
   assert.strictEqual(d.devicesNames([]), '');
+  // removing takes the whole word typed, in any case; nothing short of it, and not an empty box
+  assert.strictEqual(d.devicesTypedRemove('REMOVE'), true);
+  assert.strictEqual(d.devicesTypedRemove(' remove '), true);
+  assert.strictEqual(d.devicesTypedRemove('remov'), false);
+  assert.strictEqual(d.devicesTypedRemove('remove it'), false);
+  assert.strictEqual(d.devicesTypedRemove(''), false);
+  assert.strictEqual(d.devicesTypedRemove(null), false);
 });
 
 test('removing two devices hands the new key to the kept ones only', async () => {
@@ -102,7 +109,7 @@ test('a key change refuses to start while another runs, and the Remove buttons w
   assert.ok(fn.indexOf('syncState.rotating=true') < fn.indexOf('syncCopyRows(moves)'), 'set before any row moves');
   assert.ok(fn.lastIndexOf('syncState.rotating=false') > fn.lastIndexOf('}catch(e){'), 'cleared after a failure too');
   const page = fs.readFileSync(path.join(__dirname, '../renderer/js/devices.js'), 'utf8');
-  assert.ok(/if\(!e\.me\)b\.disabled=busy/.test(page) && /function devicesRemove\(list\)\{[^\n]*\n\s*if\(syncState\.rotating/.test(page));
+  assert.ok(/if\(!e\.me\)b\.disabled=busy/.test(page) && /function devicesRemove\(list,sure\)\{[^\n]*\n\s*if\(syncState\.rotating/.test(page));
 });
 
 /* ── device passes (supabase/migrations/20261210_sync_device_passes.sql) ── */
@@ -137,8 +144,22 @@ test('a device says which pass is its own, and says so again when it changes', (
 
 test('with passes, Remove leaves the sync key alone', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../renderer/js/devices.js'), 'utf8');
-  const by = src.slice(src.indexOf('async function devicesRemoveByPass'), src.indexOf('async function devicesRemove(list)'));
+  const by = src.slice(src.indexOf('async function devicesRemoveByPass'), src.indexOf('async function devicesRemove(list,sure)'));
   assert.ok(/sync_pass_keep/.test(by) && !/syncRotateKey/.test(by));
-  const rm = src.slice(src.indexOf('async function devicesRemove(list)'));
+  const rm = src.slice(src.indexOf('async function devicesRemove(list,sure)'));
   assert.ok(rm.indexOf('if(passState.live)') < rm.indexOf('syncRotateKey('), 'the key changes only where the server has no passes');
+});
+
+test('nothing is removed until he has typed REMOVE', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../renderer/js/devices.js'), 'utf8');
+  const rm = src.slice(src.indexOf('async function devicesRemove(list,sure)'), src.indexOf("document.addEventListener('DOMContentLoaded',devicesDraw)"));
+  // both ways of removing stop and ask first, and no pop-up with an OK button is left
+  assert.ok(rm.indexOf('if(!sure){ devicesAsk(') > 0 && rm.indexOf('if(!sure){ devicesAsk(') < rm.indexOf('devicesRemoveByPass(ids)'));
+  assert.ok(rm.lastIndexOf('if(!sure){ devicesAsk(') < rm.indexOf('syncRotateKey(') && rm.lastIndexOf('if(!sure){ devicesAsk(') > rm.indexOf('devicesRemoveByPass(ids)'));
+  assert.ok(!/confirm\(/.test(rm));
+  // the only call that says "sure" is behind the typed word, and the buttons in the list never say it
+  const ask = src.slice(src.indexOf('function devicesAsk(list,msg)'), src.indexOf('async function devicesRemove(list,sure)'));
+  assert.ok(/if\(!devicesTypedRemove\(inp\.value\)\)return; devicesAskClose\(\); devicesRemove\(list,true\)/.test(ask));
+  assert.strictEqual(src.split('devicesRemove(list,true)').length - 1, 1);
+  assert.ok(/go\.disabled=true/.test(ask));
 });

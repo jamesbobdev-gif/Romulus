@@ -77,3 +77,9 @@ test('shown once after an update, never on a fresh install, skipped versions tog
   assert.strictEqual(whatsNewDecide(notes, '1.0.10', '1.0.9'), 'remember');
   assert.strictEqual(whatsNewDecide(notes, null, '1.0.2'), 'none');
 });
+
+test('a version commit named "Romulus v1.3.175" counts as one, so its notes stay its own', () => {
+  const out = notesFromLog(['Groceries: a fix', 'Romulus v1.0.2', 'Tabs: a change', 'v1.0.1', 'Older'], '1.0.3');
+  assert.deepStrictEqual(out.map((e) => e.version), ['1.0.3', '1.0.2', '1.0.1']);
+  assert.deepStrictEqual(out[0].notes, ['Groceries: a fix']);
+});

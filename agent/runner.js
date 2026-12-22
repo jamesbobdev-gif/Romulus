@@ -18,7 +18,7 @@ const courseSites = require('./course-sites');
 const { cloudOrder, cloudReady, runOrder, homeCloud, claudeLast, couldntDo, saidNotedButDidnt, PINNED_CLOUDS, acctCfg, nameOf } = require('./ai-connections');
 const accounts = require('./ai-accounts');
 const { BROWSER_DENIED, findNode, prepareAgentBrowser, mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, saidYes, approvedHostsFor, approvedAddressesFor, approvedAppsFor, STORE_HOSTS, stepsFile, spentFile, closeStoreTabs, SHOPS, SHOPS_DENIED, shopAgents, formFiles } = require('./agent-browser');
-const { trimRunLog, offline, falseOrderClaim, ORDER_NOT_PLACED } = require('./helpers');
+const { trimRunLog, offline, falseOrderClaim, ORDER_NOT_PLACED, looksLikeInstructions } = require('./helpers');
 const agentFiles = require('./agent-files');
 const fileSeal = require('./file-seal');
 const supabase = require('./supabase');
@@ -72,6 +72,7 @@ const triggers = require('./triggers');
 const AGENT_TIMEOUT_MS = 15 * 60 * 1000; // a stuck run is killed (browser tasks take a while)
 const GROCERY_TIMEOUT_MS = 40 * 60 * 1000; // a grocery order fills a whole cart and compares sizes: it gets longer
 let runTimeoutMs = AGENT_TIMEOUT_MS; // this run's limit
+let toldStale = false; // "waiting for the app to restart" goes in the log once, not on every try
 const AGENT_RETRY_MS = 30 * 60 * 1000;  // same queue failing again → back off
 const FROZE_MS = 60 * 1000;              // the clock jumped this far between beats: the computer slept and the run froze
 let agentTimer = null, agentProc = null, agentLastKey = '', agentLastAt = 0;
@@ -263,6 +264,16 @@ async function runQueuedTasks() {
   // claiming: a claimed task we then skip would sit as "working" on the server with nobody on it
   const queuedKey = queued.map((t) => t.id).sort().join(',');
   if (queuedKey === agentLastKey && Date.now() - agentLastAt < AGENT_RETRY_MS) { agentLog('skip: same queue failed recently'); return; }
+  // the app's files were swapped while it ran: anything read from them now may be another file's bytes, so the tasks
+  // wait for the restart that is coming (main/app-files.js). Read and checked before claiming, so nothing sits as "working"
+  if (ctx.appFilesStale && ctx.appFilesStale()) { if (!toldStale) agentLog('skip: waiting for the app to restart (its files changed while it ran)'); toldStale = true; return; }
+  let rules;
+  try { rules = fs.readFileSync(path.join(__dirname, 'instant-prompt.md'), 'utf8'); } catch (e) { agentLog('cannot read instructions: ' + e.message); return; }
+  if (!looksLikeInstructions(rules)) {
+    agentLog('skip: the instructions came out garbled (' + JSON.stringify(rules.slice(0, 40)) + ')');
+    if (ctx.appFilesDamaged) ctx.appFilesDamaged('the Agent’s instructions read back garbled');
+    return;
+  }
   agentProc = 'claiming'; // hold the lock while we talk to the server
   // where the time before the first AI is asked goes, for the log
   const t0 = Date.now(), took = []; let lapAt = t0;
@@ -275,8 +286,6 @@ async function runQueuedTasks() {
   agentLastKey = ids.join(','); agentLastAt = Date.now();
 
   const exe = claudeExe({ agentRunner: cfg });
-  let rules;
-  try { rules = fs.readFileSync(path.join(__dirname, 'instant-prompt.md'), 'utf8'); } catch (e) { agentLog('cannot read instructions: ' + e.message); return; }
   // steps he said yes to once and for all (agent/standing.js)
   const [prefs, standingText] = await Promise.all([agentRow(':prefs'), agentRow(':standing')]);
   lap('preferences');
@@ -677,7 +686,7 @@ async function runQueuedTasks() {
     // closest product in the store's search stands in, four at a time, so the cards aren't just letters
     const byName = picturesByName(u);
     for (let i = 0; i < byName.length; i += 4) await Promise.all(byName.slice(i, i + 4).map(async (p) => {
-      const img = await namePicture(p.name).catch(() => null); if (img) p.item.image = img; }));
+      const img = await namePicture(p.name, true).catch(() => null); if (img) p.item.image = img; }));
     if (byName.length) agentLog('pictures by name: ' + byName.filter((p) => p.item.image).length + ' of ' + byName.length);
   }
   agentLog('answered ' + valid.length + ', missing ' + pending.length);

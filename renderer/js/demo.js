@@ -41,7 +41,7 @@ if(typeof module!=='undefined'&&module.exports){ module.exports={demoTasks:demoT
 /* ── the page ── */
 function demoDraw(){
   const bar=typeof document!=='undefined'&&document.getElementById('demoBar'); if(!bar)return;
-  bar.hidden=!state.tasks.some(isDemoTask);
+  bar.hidden=!(state.activeTab==='list'&&state.tasks.some(isDemoTask)); // To do only: the other tabs keep their room
 }
 if(typeof document!=='undefined')(function(){
   const bar=$('demoBar'); if(!bar)return;

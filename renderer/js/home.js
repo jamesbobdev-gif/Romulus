@@ -44,12 +44,26 @@ const HOME_AGENT_START=new RegExp('^(?:'+[
   'plan (?:a|an|my|our) (?:trip|vacation|route|itinerary|menu)'
 ].join('|')+')\\b','i');
 const HOME_ASKS=/^(?:what|what's|whats|when|when's|where|where's|who|who's|which|how|why)\b/i;
+/* asking for a grocery order ("buy groceries", "can I get groceries", "place my grocery order", "do a walmart order"):
+   the Agent builds the order, whatever the verb. Not a question about it ("when is my next grocery order", "did my
+   grocery order go through"), not a change to the list ("add eggs to groceries", "we're out of milk": addTask puts
+   those on the list), and not his own to-do in so many words ("remind me to buy groceries") */
+const HOME_GROCERY=/\b(?:grocer(?:y|ies)|(?:walmart|instacart|aldi|kroger|marc'?s|shipt|ebt) order)\b/i;
+function homeGroceryOrder(text){
+  const s=String(text||'').trim().replace(HOME_LEAD,'');
+  if(!HOME_GROCERY.test(s)||homeOwn(text))return false;
+  if(/^(?:add|put|stick|throw|take|remove|delete|show|read|see|open|list|tell)\b/i.test(s))return false;
+  if(/\b(?:out of|ran out|run out|running out|on (?:my|the) (?:grocery )?list|in my (?:cart|pantry))\b/i.test(s))return false;
+  if(HOME_ASKS.test(s)||/^(?:is|are|was|were|does|did|has|have|had)\b/i.test(s))return false;
+  return true;
+}
 function homeWho(text){
   const s=String(text||'').trim().replace(HOME_LEAD,'');
   if(!s)return 'me';
   // "remind me to…", "I need to…": his own to do, whatever the verb after it
   if(/^(?:remind me|i need to|i have to|i should|i must|i gotta|don'?t forget|remember to)\b/i.test(s))return 'me';
   if(HOME_AGENT_START.test(s))return 'agent';
+  if(homeGroceryOrder(text))return 'agent';
   if(/^(?:book|reserve)\b.*\b(?:flights?|hotel|table|tickets?|rental|room|airbnb|train|bus|restaurant)\b/i.test(s))return 'agent';
   if(/^buy\b.*\b(?:online|(?:on|from|at) (?:amazon|walmart|target|best buy|ebay))\b/i.test(s))return 'agent';
   if(HOME_ASKS.test(s))return 'agent'; // a question is something to find out
@@ -274,7 +288,7 @@ function homeReplyPull(dx){
   const x=Math.max(0,Math.min(HOME_PULL_MAX,(+dx||0)*0.7));
   return {x:x,go:x>=HOME_PULL_GO};
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { homeQuick, homeLight, homeMath,homeQuickFollows, homeQuickTalk, homeQuickTasks, homeReplyable, homeReplyPull, HOME_PULL_MAX, HOME_PULL_GO, homeWho, homeMine,homePlain, homeHuman, homeOwn, homeFollows, homeAnswer, homeLastAt, homeAdopt, homeSignIn, homeSwipeTo, HOME_CHAT_MS, HOME_LEAD, HOME_AGENT_START };
+if (typeof module !== 'undefined' && module.exports) module.exports = { homeQuick, homeLight, homeGroceryOrder, homeMath,homeQuickFollows, homeQuickTalk, homeQuickTasks, homeReplyable, homeReplyPull, HOME_PULL_MAX, HOME_PULL_GO, homeWho, homeMine,homePlain, homeHuman, homeOwn, homeFollows, homeAnswer, homeLastAt, homeAdopt, homeSignIn, homeSwipeTo, HOME_CHAT_MS, HOME_LEAD, HOME_AGENT_START };
 
 /* ── the thread: what was sent from here ── */
 const HOME_THREAD_KEY='home.thread.v1';
@@ -353,9 +367,11 @@ async function homeSend(){
   // "stop the daily internship thing": turns off that task's repeat (after a yes), no task made (home-stop.js)
   const stop=!reT&&typeof homeStopFind==='function'&&window.homeStopSend&&homeStopFind(said,state.tasks);
   if(stop)return window.homeStopSend(said,thread,stop);
+  // asking for a grocery order: the Agent builds it, never a chat answer ("can I get groceries")
+  const groc=!reT&&agentAvailable()&&homeGroceryOrder(said);
   // a question about his own day: answered at once, no task
-  if(!reT&&homeQuickOn()&&homeQuick(said))return homeQuickSend(said,thread);
-  if(!reT&&homeQuickOn()&&homeQuickFollows(said,lastE,Date.now()))return homeQuickSend(said,thread,lastE.plain?'ask':'');
+  if(!reT&&!groc&&homeQuickOn()&&homeQuick(said))return homeQuickSend(said,thread);
+  if(!reT&&!groc&&homeQuickOn()&&homeQuickFollows(said,lastE,Date.now()))return homeQuickSend(said,thread,lastE.plain?'ask':'');
   // one thread: a reply goes on the task it answers (home-flow.js homeRoute), anything else starts something new
   const goOn=reT||(agentAvailable()&&typeof homeRoute==='function'?homeRoute(said,thread,state.tasks,Date.now()):null);
   if(agentAvailable()&&goOn){
@@ -370,6 +386,7 @@ async function homeSend(){
   }
   // a plain question or small talk, not about his things and nothing to do: answered in the chat, no task made.
   // One that could go either way is asked about first (home-sense.js): answer it now, or give it to the Agent
+  if(groc)return homeTaskSend(said,false,'agent');
   let light=homeQuickOn()?(typeof window.homeSensePick==='function'?window.homeSensePick(said):homeLight(said)):'';
   if(light==='unsure'&&!agentAvailable())light='answer';
   if(light==='unsure')return window.homeSenseAsk(said,thread);
@@ -783,7 +800,7 @@ function homeDrawThread(){
     }
     if(!x.t){ homeMsg(box,homeFrom(x.e.text,x.e.from==='romulus'),x,'from',x.e.text); return; }
     if(x.e.signin){ // he has to sign in again somewhere: Romulus says so, with the link to the spot in Settings; it goes once the to-do is ticked off
-      const f=homeFrom(''), words=titleWithSettingsLinks(x.t.title); words.className=''; f.appendChild(words); // lists.js
+      const f=homeFrom(''), words=titleWithSettingsLinks(x.t.title); words.className=''; f.appendChild(words); // task-row.js
       homeMsg(box,f,x,'from',x.t.title);
       const acts=el('div','home-acts'); acts.style.marginLeft='0';
       const ok=el('button','ghost home-ghost','I signed in'); ok.type='button'; ok.title='Take this off';
@@ -878,7 +895,7 @@ function homeDrawSignIns(box){
   homeThreadLoad().forEach(function(e){
     if(!e||!e.signin||seen[e.id])return; seen[e.id]=1;
     const t=state.tasks.find(function(x){ return x.id===e.id; }); if(!t||t.done||Date.now()-(t.signinLater||0)<86400000)return; // Ignore for now: off Home for a day, the to-do stays on his list
-    const words=typeof titleWithSettingsLinks==='function'?titleWithSettingsLinks(t.title):t.title; // lists.js: links to the spot in Settings
+    const words=typeof titleWithSettingsLinks==='function'?titleWithSettingsLinks(t.title):t.title; // task-row.js: links to the spot in Settings
     const row=card(words,'');
     btn(row,'btn-accent','I signed in',function(){ setDone(liveTask(t),true); touch(); }); btn(row,'btn-ghost','Ignore for now',function(){ liveTask(t).signinLater=Date.now(); touch(); });
   });
@@ -899,9 +916,9 @@ function renderHome(){
   let grown=homeAdopt(homeThreadLoad(),state.tasks,homeSince()); if(grown)homeThreadSave(grown);
   if(typeof homeNudgeRun==='function'&&homeNudgeRun())grown=true; // Romulus speaks first: the brief, a task finished or waiting (home-flow.js)
   homeDrawThread(); homeDrawRail();
-  if(typeof drawSuggestions==='function')drawSuggestions(true,$('homeSuggest')); // lists.js: suggestions sit at the top of the chat
+  if(typeof drawSuggestions==='function')drawSuggestions(true,$('homeSuggest')); // list-cards.js: suggestions sit at the top of the chat
   homeDrawSignIns($('homeSuggest')); // and with them, anywhere he has to sign in
-  if(typeof drawYesPrompts==='function')drawYesPrompts(state.tasks.filter(function(t){ return taskWs(t)==='agent'&&!t.done&&t.status==='needs-you'&&!t.parked; }),$('homeSuggest')); // lists.js: what the Agent asks him, as on the To do tab
+  if(typeof drawYesPrompts==='function')drawYesPrompts(state.tasks.filter(function(t){ return taskWs(t)==='agent'&&!t.done&&t.status==='needs-you'&&!t.parked; }),$('homeSuggest')); // list-cards.js: what the Agent asks him, as on the To do tab
   if(typeof homeSegDraw==='function')homeSegDraw(); // the Chat / Tasks switch (home-made.js)
   if(grown&&near)homeToEnd();
 }

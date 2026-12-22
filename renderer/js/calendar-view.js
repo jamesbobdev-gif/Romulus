@@ -34,6 +34,7 @@ function switchTab(tab){
   $('kitchenView').hidden=tab!=='kitchen';
   $('familyView').hidden=tab!=='family';
   $('appsPanel').hidden=tab!=='apps'; // apps.js
+  if(typeof drawSyncNudge==='function')drawSyncNudge(); // welcome.js: the sync line belongs to To do; the tabs that don't call render() drop it here
   document.querySelector('.composer').hidden=tab==='home'||tab==='calendar'||isViewTab(tab); // the calendar makes events and tasks itself
   document.body.classList.toggle('ideas-mode',tab==='ideas');
   if(tab==='calendar') renderCal(); else if(tab==='ideas') renderIdeas(); else if(tab==='hours') renderHours(); else if(tab==='finance') renderFinance(); else if(tab==='health') renderHealth(); else if(tab==='screen') renderScreen(); else if(tab==='kitchen') renderKitchen(); else if(tab==='family') renderFamily(); else if(tab==='apps'){ if(window.appsEnter)window.appsEnter(); } else render();
