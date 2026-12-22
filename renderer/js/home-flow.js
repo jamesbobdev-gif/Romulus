@@ -138,7 +138,13 @@ function homeBriefAdd(thread,tasks,now){
   if(new Date(now).getHours()<5)return null;
   const day=homeBriefDay(now);
   const was=(thread||[]).find(function(e){ return e&&e.brief===day; });
-  if(was&&was.v>=HOME_BRIEF_V)return null;
+  if(was&&was.v>=HOME_BRIEF_V){
+    // today's brief keeps up with his lists: a to-do ticked off since it was written leaves it
+    const hr=new Date(was.at||now).getHours();
+    const fresh=homeBrief(tasks,was.at||now)||((hr<12?'Morning.':hr<17?'Afternoon.':'Evening.')+' Nothing left on today’s list.');
+    if(fresh===was.text)return null;
+    return thread.map(function(e){ return e===was?Object.assign({},e,{text:fresh}):e; });
+  }
   const text=homeBrief(tasks,now); if(!text)return null;
   if(was)return thread.map(function(e){ return e===was?Object.assign({},e,{text:text,v:HOME_BRIEF_V}):e; });
   return (thread||[]).concat([{said:'',at:now,from:'romulus',brief:day,text:text,v:HOME_BRIEF_V}]);
