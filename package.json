@@ -12,6 +12,7 @@
     "dist": "electron-builder",
     "test": "node --test \"test/*.test.js\"",
     "lint": "eslint .",
+    "ratchet": "node scripts/repo-checks.js",
     "release": "node scripts/release.js",
     "posters": "node scripts/poster-qr.js",
     "shots": "node scripts/shots.js",

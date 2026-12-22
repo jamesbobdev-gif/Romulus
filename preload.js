@@ -109,7 +109,6 @@ contextBridge.exposeInMainWorld('desktop', {
   linkDisconnect: () => ipcRenderer.invoke('link:disconnect'),
   linkSave: (change) => ipcRenderer.invoke('link:save', change),
   linkOpen: (url) => ipcRenderer.invoke('link:open', url),
-  onRouteAsk: (cb) => ipcRenderer.on('agent:route-ask', (_event, ids) => cb(ids)),
   openAgentBrowser: () => ipcRenderer.invoke('agent:open-browser'),
   // live view: the agent browser's tabs (each with its localhost socket), and starting it
   livePages: (taskId, where) => ipcRenderer.invoke('live:pages', taskId, where), // where 'lupa': the local model's browser

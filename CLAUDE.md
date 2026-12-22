@@ -68,9 +68,33 @@ that says what it does; read that first, then this for how the pieces fit and th
   the same commit. The biggest now: `renderer/styles.css`.
 - A change in `agent/` or `main/` gets a test in `test/` when it has logic (no Electron needed there).
 - Small shared helpers live in `agent/util.js` (Node: `dayKey`, `monthKey`, `hostOf`, `siteOf`, `escapeRe`,
-  `escapeHtml`) and `renderer/js/util.js` (page: the same dates and escaping, base64, picture shrinking). Look
+  `escapeHtml`) and `renderer/js/util.js` (page: the same but `siteOf`, plus base64 and picture shrinking). Look
   there before writing a date formatter, URL parser or escaper of your own.
-- `npm test` runs on every push (`.github/workflows/test.yml`) and again before a release.
+- The walls between the folders are tested, not just written down: `test/architecture.test.js` (which folder may
+  require which, what a page script may touch), `test/architecture-bridge.test.js` (`preload.js`, the handlers and the
+  guard agree) and `test/architecture-secrets.test.js` (keys only through `main/store.js`, never synced). A failure
+  says what to do instead. Their lists of known exceptions only shrink: fix one, then delete its line.
+- `npm run lint` and `npm test` run on every push (`.github/workflows/ci.yml`), and the tests again before a release.
+
+## Rules a check enforces
+
+These fail `npm run lint` or `npm test` on anything new, with a message that says what to do. Old cases
+sit on a baseline (`scripts/repo-checks-baseline.json`) that only shrinks: after fixing one, or moving code
+between files, run `npm run ratchet`. It refuses while there is a new problem. Don't add to the baseline
+by hand to get a check to pass.
+
+| Rule | Check |
+| --- | --- |
+| No emoji in UI text, notes or prompts | lint rule `romulus/no-emoji` (app JavaScript); `test/repo-checks.test.js` (HTML, CSS, skills, site, cloud functions) |
+| Use `dayKey`, `monthKey`, `hostOf`, `siteOf`, `escapeRe`, `escapeHtml` from the two `util.js` files | `romulus/use-shared-helpers`, counted: the number may not rise |
+| No new `setTimeout(fn, 0)`; no new empty `catch` (a comment inside saying why is enough) | `romulus/zero-delay-timer`, `romulus/empty-catch`, counted the same way |
+| A code file stays under 600 lines; one already over may not grow (the HTML pages are not counted) | file-size check, a ceiling per file |
+| Every file in `renderer/js/`, `agent/`, `main/` starts with a comment saying what it does | header check |
+| A file keeps its line endings: never both kinds in one file, and a CRLF file stays CRLF | line-endings check |
+| Every `agent/` and `main/` module is loaded by a test, itself or through a module that requires it | tests-for-logic check, a list of the ones that are not yet |
+
+The lint rules are in `scripts/eslint-rules/` (tested by `test/eslint-rules.test.js`), the other checks in
+`scripts/repo-checks.js`. A correction that comes up twice in review belongs there as a new rule, not here as a sentence.
 
 ## Ground rules (also in CONTRIBUTING.md)
 
@@ -83,8 +107,8 @@ that says what it does; read that first, then this for how the pieces fit and th
 
 ## Practical notes
 
-- Most source files use CRLF line endings. Keep a file's existing endings; scripted rewrites
-  (sed, node) tend to write LF and turn the whole file into a diff.
+- About one file in six uses CRLF line endings, the rest LF. Keep a file's existing endings; scripted rewrites
+  (sed, node) tend to write LF and turn the whole file into a diff (the line-endings check catches both).
 - Several sessions may work in this folder at once. Check `git status` / `git log` before committing,
   and stage only your own hunks.
 - Supabase migrations are applied by hand in the SQL editor; add the file under `supabase/migrations/`
