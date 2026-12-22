@@ -63,7 +63,7 @@ that says what it does; read that first, then this for how the pieces fit and th
 
 - When a file passes about 600 lines, split it by feature the next time you're in it, the way Finance
   is (`finance-core.js`, `finance-csv.js`, `finance-bills.js`...). Move code only; don't change it in
-  the same commit. The biggest now: `renderer/js/finance.js`, `renderer/styles.css`, `agent/local-lane.js`,
+  the same commit. The biggest now: `renderer/styles.css`, `agent/local-lane.js`,
   `renderer/js/lists.js`, `renderer/js/wiring.js`.
 - A change in `agent/` or `main/` gets a test in `test/` when it has logic (no Electron needed there).
 - Small shared helpers live in `agent/util.js` (Node: `dayKey`, `monthKey`, `hostOf`, `siteOf`, `escapeRe`,
