@@ -246,4 +246,29 @@ test('scripts load in an order where top-level code only uses names already decl
   assert.deepStrictEqual(problems, []);
 });
 
+test('a name one script checks with typeof before calling is one the other script really shares', () => {
+  // A function or const declared inside a block of a 'use strict' file (kitchen.js keeps its page code in
+  // `if(typeof document!=='undefined'){ ... }`) is not a global. Another file's
+  // `if(typeof kSave==='function')kSave()` is then always false and the call is skipped with no error.
+  // Such a name has to be put on window (`window.kSave=kSave`) by the file that owns it.
+  const files = scriptTags(path.join(RENDERER, 'index.html')).filter((s) => !/^https?:/.test(s));
+  const code = new Map(files.map((src) => [src, fs.readFileSync(path.join(RENDERER, src), 'utf8')]));
+  const shared = new Set();
+  for (const text of code.values()) {
+    for (const d of topLevelNames(text)) shared.add(d.name);
+    for (const m of text.matchAll(/\bwindow\.([A-Za-z_$][\w$]*)\s*=(?!=)/g)) shared.add(m[1]);
+  }
+  const declares = (text, name) => new RegExp('\\b(?:function\\*?|const|let|var|class)\\s+' + name.replace(/\$/g, '\\$') + '\\b').test(text);
+  const hidden = [];
+  for (const [src, text] of code) {
+    const guarded = new Set([...text.matchAll(/\btypeof\s+([A-Za-z_$][\w$]*)\s*[!=]==?\s*['"](?:function|undefined)['"]/g)].map((m) => m[1]));
+    for (const name of guarded) {
+      if (shared.has(name) || declares(text, name)) continue; // a real global, or this file's own local name
+      const owner = [...code].find(([other, t]) => other !== src && declares(t, name));
+      if (owner) hidden.push(`${src} checks typeof ${name}, but ${owner[0]} declares it inside a block or function: add window.${name}=${name} there`);
+    }
+  }
+  assert.deepStrictEqual(hidden, []);
+});
+
 module.exports = { topLevelNames };
