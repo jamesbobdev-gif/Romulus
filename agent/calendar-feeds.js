@@ -62,7 +62,7 @@ function toItem(ev, now) {
   title = cleanTitle(title);
   const notes = unescape(ev.DESCRIPTION && ev.DESCRIPTION.value).replace(/<[^>]+>/g, ' ').replace(/[ \t]+/g, ' ').slice(0, 2000);
   const code = course ? courseCode(course) : null;
-  // before 2026-11-19 that text itself became the class, cut at 40 characters: the page takes it back off (wiring.js)
+  // before 2026-11-19 that text itself became the class, cut at 40 characters: the page takes it back off (wiring-school.js)
   const wrongTag = !code && course.trim() ? course.trim().slice(0, 40) : null;
   return { uid, title: title.slice(0, 200), course: code, courseName: courseName(course), wrongTag,
     due: t.due, dueTime: t.dueTime, phase, notes: notes || null, url: ev.URL ? ev.URL.value.trim() : null };
