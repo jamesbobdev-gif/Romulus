@@ -20,7 +20,7 @@ that says what it does; read that first, then this for how the pieces fit and th
 
 | Feature | Page (`renderer/js/`) | Behind it |
 | --- | --- | --- |
-| Lists, task rows, subtasks | `lists.js`, `task-actions.js`, `core.js`, `recur.js`, `quick-add.js`, `swipe.js` | `main/persistence.js`, `main/store.js` |
+| Lists, task rows, subtasks | `lists.js` (drawing a list, the filter menu), `task-row.js` (one row), `task-panel.js` (the open task: `buildPanel`), `task-options.js` (the option cards in it), `list-cards.js` (a yes the Agent waits on, suggestions), `task-actions.js`, `core.js`, `recur.js`, `quick-add.js`, `swipe.js` | `main/persistence.js`, `main/store.js` |
 | Home (message Romulus: a conversation, each message a task card; full-screen chat on a phone) | `home.js`, `home-ask.js`, `home-flow.js` (one thread: which task a message goes on, and what Romulus says first: the morning brief, a task finished or waiting), `home-made.js` (Chat / Tasks, Approve on a card), `home-pantry.js` ("what's in my pantry" as picture tiles from the Kitchen tab, no AI), `home-sense.js` (answer a message now, give it to the Agent, or ask him which, and remember his pick), `home-sources.js` (the other things a quick answer reads: notes, kitchen, groceries, health, hours, group, email, and which AI may read them) | `task-actions.js` `addTask`, the Agent's task conversations (`agent-chat.js` `agentSay`), quick answers about his day with no task made (`home-ask.js`; a computer asks through `main/home-ask.js`, a phone with its own AI keys through `phone-ai.js` and `mobile/cal-phone.js` `calEvents`; a phone with none asks a computer through the synced conversation, `homeRelayAsk` and `homeServe`, then Romulus cloud, `cloud-agent.js` `cloudAgQuick` and `supabase/functions/home-ask`) |
 | A to-do's date: one popup to type or pick the day, an end date, a time, a reminder and a repeat (on the add box, a row's date chip, the open task) | `date-pop.js`, `date-pop.css`, `due-picker.js` (the add box's Date button), `task-reminders.js` | `core.js` `dateInfo`, `task-actions.js` `parseSpokenTask` (days typed in a title), `recur.js`; fields `due`, `dueTime`, `dueEnd`, `dueEndTime`, `remind` |
 | Buttons, search, keys | `wiring.js` (the add box, tab buttons, search, keys, phone-only switches), `wiring-ai.js` (Settings: AI connections), `wiring-log.js` (Settings: how-tos, the Agent's log), `wiring-school.js` (course calendar links into the School list, the class sweep), `command-bar.js` (Ctrl+K), `tab-slide.js` (swipe or scroll sideways to the next tab), `tab-more.js` (a narrow computer window: the tabs that fit, the rest under More; a wide one shows them down the left side, `styles.css`) | |
@@ -63,8 +63,7 @@ that says what it does; read that first, then this for how the pieces fit and th
 
 - When a file passes about 600 lines, split it by feature the next time you're in it, the way Finance
   is (`finance-core.js`, `finance-csv.js`, `finance-bills.js`...). Move code only; don't change it in
-  the same commit. The biggest now: `renderer/js/finance.js`, `renderer/styles.css`, `agent/local-lane.js`,
-  `renderer/js/lists.js`.
+  the same commit. The biggest now: `renderer/js/finance.js`, `renderer/styles.css`, `agent/local-lane.js`.
 - A change in `agent/` or `main/` gets a test in `test/` when it has logic (no Electron needed there).
 - Small shared helpers live in `agent/util.js` (Node: `dayKey`, `monthKey`, `hostOf`, `siteOf`, `escapeRe`,
   `escapeHtml`) and `renderer/js/util.js` (page: the same dates and escaping, base64, picture shrinking). Look
