@@ -13,8 +13,6 @@
 'use strict';
 
 /* ══ the page ══ */
-if(typeof document!=='undefined'){
-
 // portions: {recipe id: servings he's making this time}; findItem, findRec: what he typed in the two Find boxes
 // undo: foods he marked out, last first; going: pantry ids tapped dark, waiting a moment before they leave
 // recForm: the new-recipe form is open (it stays shut behind "New recipe" until he wants it)
@@ -919,7 +917,7 @@ window.kitchenProfile=kitchenProfile;
 window.kitchenFollowFailed=function(name,why){ kFollowState(String(name||'')).why=String(why||'').slice(0,300); };
 // kitchen-photo.js kpCollect: the computer couldn't come up with the meal ideas this phone asked for
 window.kitchenIdeasFailed=function(why){ kitchenUI.ideasWhy=String(why||'').slice(0,300); };
-// called from other page scripts, which can't see into this block: kitchen-photo.js (a food photo's items are
+// also set on window by name for the other page scripts that call them: kitchen-photo.js (a food photo's items are
 // off "ran out" on the grocery list, and a photo of one food is its picture), pantry-pictures.js (save and show
 // what it found, replace pictures that won't load), shared-settings.js (the Connect card put away on another device)
 window.kitchenBackIn=kitchenBackIn;
@@ -927,4 +925,3 @@ window.kSetOwnPic=kSetOwnPic;
 window.kSave=kSave;
 window.kBrokenPics=kBrokenPics;
 window.kDrawConnect=kDrawConnect;
-}
