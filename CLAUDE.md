@@ -26,7 +26,7 @@ that says what it does; read that first, then this for how the pieces fit and th
 | Buttons, search, keys | `wiring.js`, `command-bar.js` (Ctrl+K), `tab-slide.js` (swipe or scroll sideways to the next tab), `tab-more.js` (a narrow computer window: the tabs that fit, the rest under More; a wide one shows them down the left side, `styles.css`) | |
 | Start-up | `init.js` (loads last) | `main.js` |
 | Sync, pairing, devices | `sync.js`, `sync-crypto.js`, `hosted-sync.js`, `pair.js`, `devices.js`, `usage-share.js`, `shared-settings.js`, `update-sync.js` | `supabase/`, `agent/supabase.js` |
-| Agent tab | `agent-*.js`, `busy-line.js`, `goals.js`, `triggers.js`, `standing.js`, `seat-map.js`, `link-email.js`, `same-ask.js` | `agent/routing.js`, `agent/runner.js`, `agent/local-lane.js`, `agent/providers.js`, `agent/task-context.js`, `agent/learned-sync.js` (what it learns, shared between computers), `agent/form-files-sync.js` (his files for forms, on every computer), `agent/ai-choices-sync.js` (the AI order and models, on every computer) |
+| Agent tab | `agent-*.js`, `busy-line.js`, `goals.js`, `triggers.js`, `standing.js`, `seat-map.js`, `link-email.js`, `same-ask.js` | `agent/routing.js`, `agent/runner.js`, `agent/local-lane.js` (the local model's run loop; its parts are `agent/local-lane-*.js`: `-base` shared context and state, `-model` talking to Ollama, `-helpers` helper AIs, `-prompts` rules and tools it is given, `-task` one task's prompt and tool loop, `-coach` coach briefs and study plans, `-legion` #legion research), `agent/providers.js`, `agent/task-context.js`, `agent/learned-sync.js` (what it learns, shared between computers), `agent/form-files-sync.js` (his files for forms, on every computer), `agent/ai-choices-sync.js` (the AI order and models, on every computer) |
 | Apps the Agent may use (Notion, Todoist, Zapier...), and one folder on the computer it may work in (its own tab on a computer) | `apps.js`, `app-logos.js` (their logos) | `agent/apps.js`, `agent/apps-catalog.js`, `agent/apps-auth.js`, `agent/apps-mcp.js`, `agent/folder-tools.js` (the folder), `agent/folder-code.js` (scripts it runs there after a yes), `agent/office-text.js`, `agent/shopify-tools.js` (his Shopify store, through its Admin API), `agent/spotify-tools.js` and `agent/spotify-auth.js` (his Spotify, through its Web API), `agent/runner.js` `prepareAppTools` |
 | Groceries | `grocery-list.js`, `cart-pictures.js` (pictures for an order's cards saved without one), `ebt-alerts.js`, `order-match.js` | `agent/grocery.js`, `agent/previews.js` (the pictures) |
 | Finance | `finance*.js`, `bill-reminders.js` | `main/finance*.js`, `mobile/finance-phone.js` |
@@ -63,7 +63,7 @@ that says what it does; read that first, then this for how the pieces fit and th
 
 - When a file passes about 600 lines, split it by feature the next time you're in it, the way Finance
   is (`finance-core.js`, `finance-csv.js`, `finance-bills.js`...). Move code only; don't change it in
-  the same commit. The biggest now: `renderer/js/finance.js`, `renderer/styles.css`, `agent/local-lane.js`,
+  the same commit. The biggest now: `renderer/js/finance.js`, `renderer/styles.css`,
   `renderer/js/lists.js`, `renderer/js/wiring.js`.
 - A change in `agent/` or `main/` gets a test in `test/` when it has logic (no Electron needed there).
 - Small shared helpers live in `agent/util.js` (Node: `dayKey`, `monthKey`, `hostOf`, `siteOf`, `escapeRe`,

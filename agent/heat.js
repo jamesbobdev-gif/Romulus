@@ -1,6 +1,6 @@
 /* The local model's own computer runs its processor flat out while the model answers, and a small one can
    get hot enough to switch itself off mid-answer (it did, at about 96 °C). Before each call to the model
-   (agent/local-lane.js ollamaChat) this reads the processor's temperature and, when it is too hot, waits
+   (agent/local-lane-model.js ollamaChat) this reads the processor's temperature and, when it is too hot, waits
    for it to cool: a pause of a minute instead of a computer that goes dark.
    Linux only (/sys/class/thermal), processor sensors only, and it never blocks for long: anything it can't
    read, or a sensor that never comes down, lets the call go ahead. config localModel.heatGuard: false

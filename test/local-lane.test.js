@@ -6,7 +6,7 @@ const tools = require('../agent/local-tools');
 // v1.3.43: "lockAllow = allow" ran above its own "let", so every local task with a browser failed
 // ("Cannot access 'lockAllow' before initialization") before the browser opened
 test('the browser lock list is declared before the browser starts', () => {
-  const src = require('fs').readFileSync(require.resolve('../agent/local-lane'), 'utf8');
+  const src = require('fs').readFileSync(require.resolve('../agent/local-lane-task'), 'utf8');
   const declared = src.indexOf('let lockAllow');
   assert.ok(declared > 0, 'lockAllow is declared');
   assert.strictEqual(src.indexOf('let lockAllow', declared + 1), -1, 'declared once');
@@ -77,4 +77,16 @@ test('searchMyData: best matches first, stop words ignored', () => {
   assert.ok(!out.includes('note'));
   assert.strictEqual(tools.searchMyData('the a', {}, sources), 'Search with a few specific words.');
   assert.match(tools.searchMyData('zebra', {}, sources), /^Nothing in his Tasks app matches/);
+});
+
+// the lane is split into agent/local-lane-*.js: everything the app uses still comes from agent/local-lane.js,
+// and the context main.js hands in is one copy that every part reads
+test('local-lane.js is still the one door in, and its parts share one context', () => {
+  assert.deepStrictEqual(Object.keys(lane).sort(), ['LOCAL_HOLD_MS', 'OLLAMA_DEFAULT', 'WORKER_HOLD_MS', 'checkSignins', 'claimableWhileDown', 'cleanStuck',
+    'compactHowtos', 'forModel', 'handlers', 'init', 'isBusy', 'localApproved', 'localStatus', 'localThink', 'mergeLocalModel', 'plainHttpRisk', 'runHelperOn',
+    'scheduleLocalRun', 'staleMarked', 'workerBeat']);
+  const base = require('../agent/local-lane-base');
+  assert.strictEqual(lane.init, base.init);
+  assert.strictEqual(lane.handlers, base.handlers);
+  assert.deepStrictEqual(Object.keys(lane.handlers).sort(), ['howtos:compact', 'local:get', 'local:probe', 'local:save', 'local:status', 'local:worker']);
 });

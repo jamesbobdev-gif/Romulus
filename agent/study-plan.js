@@ -111,7 +111,7 @@ const WRITE_PROMPT = (topic, due, dossier, { reply, before, gathered, today } = 
   '## Where it came from\n(the pages and files, one per line)\n' +
   'No emoji anywhere: he doesn\'t want them. Answer with the Markdown only.';
 
-// how agent/local-lane.js runs it (the same shape as agent/coach.js)
+// how agent/local-lane-coach.js runs it (the same shape as agent/coach.js)
 const WRITING = 'Writing your study plan from everything it found (a few minutes on a local model)…';
 const FOLDER = 'Study plans', KIND = 'study';
 const AFTER = 'Reply with changes ("I only have an hour a day", "chapter 3 is easy for me") and it rewrites this; reply “look again” to go back through the course.';
