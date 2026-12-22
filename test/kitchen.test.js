@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const k = require('../renderer/js/kitchen');
+// the Kitchen tab's logic, from the files it is split into
+const k = Object.assign({}, require('../renderer/js/kitchen-food'), require('../renderer/js/kitchen-data'), require('../renderer/js/kitchen-meals'), require('../renderer/js/kitchen-shop'));
 
 let n = 0;
 const id = () => 'id' + (++n);
@@ -207,7 +208,7 @@ test('a phone photo ask syncs, moves only forward, and is read by one other comp
 });
 
 test('kPantryLines: the Add box takes one food per comma, as its hint shows', () => {
-  const k = require('../renderer/js/kitchen.js');
+  const k = require('../renderer/js/kitchen-food.js');
   const got = k.kPantryLines('2.39 lb tomatoes, 12 kiwis, 2 bag avocados, 10.2 lb bananas, salmon, orange peppers, 4.29 lb chicken breast, 1 pack chicken breast, 2 ground turkey, 10.11 lb yams, spring mix, hummus, russet potatoes, raspberries, baby spinach');
   assert.strictEqual(got.length, 15);
   assert.deepStrictEqual(got[0], { name: 'tomatoes', qty: 2.39, unit: 'lb' });
@@ -219,7 +220,7 @@ test('kPantryLines: the Add box takes one food per comma, as its hint shows', ()
 });
 
 test('a phone can send a typed meal to a computer with no picture', () => {
-  const k = require('../renderer/js/kitchen');
+  const k = require('../renderer/js/kitchen-data');
   const r = k.normKitchen({ items: [], asks: [
     { id: 's1', mode: 'meal', said: '  chicken and rice ', from: 'phone', at: 1, updatedAt: 1 },
     { id: 's2', mode: 'food', said: 'eggs', from: 'phone', at: 1, updatedAt: 1 },

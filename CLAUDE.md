@@ -20,17 +20,17 @@ that says what it does; read that first, then this for how the pieces fit and th
 
 | Feature | Page (`renderer/js/`) | Behind it |
 | --- | --- | --- |
-| Lists, task rows, subtasks | `lists.js`, `task-actions.js`, `core.js`, `recur.js`, `quick-add.js`, `swipe.js` | `main/persistence.js`, `main/store.js` |
+| Lists, task rows, subtasks | `lists.js` (drawing a list, the filter menu), `task-row.js` (one row), `task-panel.js` (the open task: `buildPanel`), `task-options.js` (the option cards in it), `list-cards.js` (a yes the Agent waits on, suggestions), `task-actions.js`, `core.js`, `recur.js`, `quick-add.js`, `swipe.js` | `main/persistence.js`, `main/store.js` |
 | Home (message Romulus: a conversation, each message a task card; full-screen chat on a phone) | `home.js`, `home-ask.js`, `home-flow.js` (one thread: which task a message goes on, and what Romulus says first: the morning brief, a task finished or waiting), `home-made.js` (Chat / Tasks, Approve on a card), `home-pantry.js` ("what's in my pantry" as picture tiles from the Kitchen tab, no AI), `home-sense.js` (answer a message now, give it to the Agent, or ask him which, and remember his pick), `home-sources.js` (the other things a quick answer reads: notes, kitchen, groceries, health, hours, group, email, and which AI may read them) | `task-actions.js` `addTask`, the Agent's task conversations (`agent-chat.js` `agentSay`), quick answers about his day with no task made (`home-ask.js`; a computer asks through `main/home-ask.js`, a phone with its own AI keys through `phone-ai.js` and `mobile/cal-phone.js` `calEvents`; a phone with none asks a computer through the synced conversation, `homeRelayAsk` and `homeServe`, then Romulus cloud, `cloud-agent.js` `cloudAgQuick` and `supabase/functions/home-ask`) |
 | A to-do's date: one popup to type or pick the day, an end date, a time, a reminder and a repeat (on the add box, a row's date chip, the open task) | `date-pop.js`, `date-pop.css`, `due-picker.js` (the add box's Date button), `task-reminders.js` | `core.js` `dateInfo`, `task-actions.js` `parseSpokenTask` (days typed in a title), `recur.js`; fields `due`, `dueTime`, `dueEnd`, `dueEndTime`, `remind` |
-| Buttons, search, keys | `wiring.js`, `command-bar.js` (Ctrl+K), `tab-slide.js` (swipe or scroll sideways to the next tab), `tab-more.js` (a narrow computer window: the tabs that fit, the rest under More; a wide one shows them down the left side, `styles.css`) | |
+| Buttons, search, keys | `wiring.js` (the add box, tab buttons, search, keys, phone-only switches), `wiring-ai.js` (Settings: AI connections), `wiring-log.js` (Settings: how-tos, the Agent's log), `wiring-school.js` (course calendar links into the School list, the class sweep), `command-bar.js` (Ctrl+K), `tab-slide.js` (swipe or scroll sideways to the next tab), `tab-more.js` (a narrow computer window: the tabs that fit, the rest under More; a wide one shows them down the left side, `styles.css`) | |
 | Start-up | `init.js` (loads last) | `main.js` |
 | Sync, pairing, devices | `sync.js`, `sync-crypto.js`, `hosted-sync.js`, `pair.js`, `devices.js`, `usage-share.js`, `shared-settings.js`, `update-sync.js` | `supabase/`, `agent/supabase.js` |
 | Agent tab | `agent-*.js`, `busy-line.js`, `goals.js`, `triggers.js`, `standing.js`, `seat-map.js`, `link-email.js`, `same-ask.js` | `agent/routing.js`, `agent/runner.js`, `agent/local-lane.js`, `agent/providers.js`, `agent/task-context.js`, `agent/learned-sync.js` (what it learns, shared between computers), `agent/form-files-sync.js` (his files for forms, on every computer), `agent/ai-choices-sync.js` (the AI order and models, on every computer) |
 | Apps the Agent may use (Notion, Todoist, Zapier...), and one folder on the computer it may work in (its own tab on a computer) | `apps.js`, `app-logos.js` (their logos) | `agent/apps.js`, `agent/apps-catalog.js`, `agent/apps-auth.js`, `agent/apps-mcp.js`, `agent/folder-tools.js` (the folder), `agent/folder-code.js` (scripts it runs there after a yes), `agent/office-text.js`, `agent/shopify-tools.js` (his Shopify store, through its Admin API), `agent/spotify-tools.js` and `agent/spotify-auth.js` (his Spotify, through its Web API), `agent/runner.js` `prepareAppTools` |
 | Groceries | `grocery-list.js`, `cart-pictures.js` (pictures for an order's cards saved without one), `ebt-alerts.js`, `order-match.js` | `agent/grocery.js`, `agent/previews.js` (the pictures) |
 | Finance | `finance*.js`, `bill-reminders.js` | `main/finance*.js`, `mobile/finance-phone.js` |
-| Kitchen | `kitchen.js` | `main/kitchen-ai.js`, `agent/meal-ideas.js` |
+| Kitchen | `kitchen.js` (the page: drawing, its sync row, grocery hand-offs), `kitchen-food.js` (units, food names, ingredient lines), `kitchen-data.js` (the shape of `state.kitchen`, merging two devices), `kitchen-meals.js` (what he can make, cooking, pantry asks), `kitchen-shop.js` (the shopping list, stocking the pantry), `kitchen-aim.js`, `kitchen-week.js`, `kitchen-photo.js`, `meal-ideas.js`, `pantry-pictures.js`, `pantry-photo.js` | `main/kitchen-ai.js`, `agent/meal-ideas.js` |
 | Family / Group | `family.js` | `supabase/migrations` |
 | Calendar tab (day, week, month; every connected calendar's events beside the tasks; drag to make, move and resize) | `cal-view.js`, `cal-data.js` (reading and keeping events, layout), `calendar.css`; `calendar-view.js` is the tab switcher | `main/calendar-accounts.js` `cal:range` / `cal:add-event` / `cal:edit-event` / `cal:delete-event`, `agent/calendars.js` `range`; a phone reads through `mobile/cal-phone.js` `calEvents` |
 | Instant calendar answers on Home ("what's next", "am I free at 3 friday"), no AI asked | `cal-answer.js`, `home.js` `homeCalAnswer` | the Calendar tab's events (`cal-data.js`) |
@@ -55,7 +55,7 @@ that says what it does; read that first, then this for how the pieces fit and th
   and give it a header comment like the others.
 - **Logic worth testing goes above the DOM code,** exported with
   `if (typeof module !== 'undefined' && module.exports) module.exports = {...}`, so a test can `require`
-  it (see `kitchen.js`, `finance-*.js`). Code that touches the page sits below that, often inside
+  it (see `kitchen-*.js`, `finance-*.js`). Code that touches the page sits below that, often inside
   `if (typeof document !== 'undefined') { ... }`.
 - **Prefix names in big feature files** (`kUnit`, `kitchenUI`) so they don't collide with the rest.
 
@@ -63,8 +63,7 @@ that says what it does; read that first, then this for how the pieces fit and th
 
 - When a file passes about 600 lines, split it by feature the next time you're in it, the way Finance
   is (`finance-core.js`, `finance-csv.js`, `finance-bills.js`...). Move code only; don't change it in
-  the same commit. The biggest now: `renderer/js/finance.js`, `renderer/styles.css`, `agent/local-lane.js`,
-  `renderer/js/lists.js`, `renderer/js/wiring.js`.
+  the same commit. The biggest now: `renderer/js/finance.js`, `renderer/styles.css`, `agent/local-lane.js`.
 - A change in `agent/` or `main/` gets a test in `test/` when it has logic (no Electron needed there).
 - Small shared helpers live in `agent/util.js` (Node: `dayKey`, `monthKey`, `hostOf`, `siteOf`, `escapeRe`,
   `escapeHtml`) and `renderer/js/util.js` (page: the same dates and escaping, base64, picture shrinking). Look

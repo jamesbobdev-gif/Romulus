@@ -564,7 +564,7 @@
     <div class="home-main">
       <!-- a local task it stopped on: the local model's browser, live, to click into and sign in (agent-live-view.js drawLupaStuck) -->
       <div id="homeStuck" class="lupa-stuck home-stuck" hidden></div>
-      <!-- the Agent's suggestions, email dates, bills and charges worth a look, Accept / Deny (lists.js drawSuggestions) -->
+      <!-- the Agent's suggestions, email dates, bills and charges worth a look, Accept / Deny (list-cards.js drawSuggestions) -->
       <div id="homeSuggest" class="yes-prompts home-suggest" hidden></div>
       <div id="homeThread" class="home-thread" aria-live="polite"></div>
       <div class="home-foot">
@@ -632,7 +632,7 @@
     <!-- a local task it stopped on: the local model's browser, live (agent-live-view.js drawLupaStuck) -->
     <div id="lupaStuck" class="lupa-stuck" hidden></div>
     <details id="lupaFiles" class="lupa-files" hidden></details>
-    <!-- the Agent is waiting on a yes: answer it here, or tap the card for the task (lists.js drawYesPrompts) -->
+    <!-- the Agent is waiting on a yes: answer it here, or tap the card for the task (list-cards.js drawYesPrompts) -->
     <!-- to-dos someone in the group sent: add to the list or say no (family.js famDrawIncoming) -->
     <div id="famIncoming" class="yes-prompts" hidden></div>
     <div id="yesPrompts" class="yes-prompts" hidden></div>
@@ -667,7 +667,7 @@
       </div>
       <ul id="doneList" class="list donelist" hidden></ul>
     </section>
-    <!-- the Agent tab only: one log of what it did, across every task (wiring.js loadLog, welcome.js drawAgentSetup) -->
+    <!-- the Agent tab only: one log of what it did, across every task (wiring-log.js loadLog, welcome.js drawAgentSetup) -->
     <details class="settings-collapse agent-log" id="actionsSection" hidden>
       <summary class="settings-subhead">What the Agent did</summary>
       <p class="settings-hint">Everything it did, across every task. Tap a line to open its task.</p>
@@ -761,7 +761,11 @@
 <script src="js/seat-map.js"></script>
 <script src="js/markdown.js"></script>
 <script src="js/busy-line.js"></script>
+<script src="js/task-row.js"></script>
+<script src="js/task-options.js"></script>
+<script src="js/task-panel.js"></script>
 <script src="js/lists.js"></script>
+<script src="js/list-cards.js"></script>
 <script src="js/calendar-view.js"></script>
 <script src="js/cal-answer.js"></script>
 <script src="js/cal-data.js"></script>
@@ -771,6 +775,10 @@
 <script src="js/screen-time.js"></script>
 <script src="js/kitchen-aim.js"></script>
 <script src="js/kitchen-week.js"></script>
+<script src="js/kitchen-food.js"></script>
+<script src="js/kitchen-data.js"></script>
+<script src="js/kitchen-meals.js"></script>
+<script src="js/kitchen-shop.js"></script>
 <script src="js/kitchen.js"></script>
 <script src="js/meal-ideas.js"></script>
 <script src="js/pantry-pictures.js"></script>
@@ -800,6 +808,9 @@
 <script src="js/ai-accounts-ui.js"></script>
 <script src="js/usage-share.js"></script>
 <script src="js/shared-settings.js"></script>
+<script src="js/wiring-ai.js"></script>
+<script src="js/wiring-log.js"></script>
+<script src="js/wiring-school.js"></script>
 <script src="js/wiring.js"></script>
 <script src="js/tab-drag.js"></script>
 <script src="js/tab-more.js"></script>

@@ -449,6 +449,8 @@ async function callTool(name: string, a: any): Promise<string> {
             else if (t.status === "done") t.status = "queued";
           }
         }
+        // deleted means gone for good: a repeating Agent task would open itself again at its next time
+        if (name === "delete_task" && list === "agent") { t.repeat = null; t.nextRun = null; t.repeatDue = false; }
         t.subs = Array.isArray(t.subs) ? t.subs : [];
         for (const sid of Array.isArray(a.complete_subtasks) ? a.complete_subtasks : []) {
           const k = String(sid).toLowerCase();

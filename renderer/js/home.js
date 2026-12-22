@@ -802,7 +802,7 @@ function homeDrawThread(){
     }
     if(!x.t){ homeMsg(box,homeFrom(x.e.text,x.e.from==='romulus'),x,'from',x.e.text); return; }
     if(x.e.signin){ // he has to sign in again somewhere: Romulus says so, with the link to the spot in Settings; it goes once the to-do is ticked off
-      const f=homeFrom(''), words=titleWithSettingsLinks(x.t.title); words.className=''; f.appendChild(words); // lists.js
+      const f=homeFrom(''), words=titleWithSettingsLinks(x.t.title); words.className=''; f.appendChild(words); // task-row.js
       homeMsg(box,f,x,'from',x.t.title);
       const acts=el('div','home-acts'); acts.style.marginLeft='0';
       const ok=el('button','ghost home-ghost','I signed in'); ok.type='button'; ok.title='Take this off';
@@ -897,7 +897,7 @@ function homeDrawSignIns(box){
   homeThreadLoad().forEach(function(e){
     if(!e||!e.signin||seen[e.id])return; seen[e.id]=1;
     const t=state.tasks.find(function(x){ return x.id===e.id; }); if(!t||t.done||Date.now()-(t.signinLater||0)<86400000)return; // Ignore for now: off Home for a day, the to-do stays on his list
-    const words=typeof titleWithSettingsLinks==='function'?titleWithSettingsLinks(t.title):t.title; // lists.js: links to the spot in Settings
+    const words=typeof titleWithSettingsLinks==='function'?titleWithSettingsLinks(t.title):t.title; // task-row.js: links to the spot in Settings
     const row=card(words,'');
     btn(row,'btn-accent','I signed in',function(){ setDone(liveTask(t),true); touch(); }); btn(row,'btn-ghost','Ignore for now',function(){ liveTask(t).signinLater=Date.now(); touch(); });
   });
@@ -918,9 +918,9 @@ function renderHome(){
   let grown=homeAdopt(homeThreadLoad(),state.tasks,homeSince()); if(grown)homeThreadSave(grown);
   if(typeof homeNudgeRun==='function'&&homeNudgeRun())grown=true; // Romulus speaks first: the brief, a task finished or waiting (home-flow.js)
   homeDrawThread(); homeDrawRail();
-  if(typeof drawSuggestions==='function')drawSuggestions(true,$('homeSuggest')); // lists.js: suggestions sit at the top of the chat
+  if(typeof drawSuggestions==='function')drawSuggestions(true,$('homeSuggest')); // list-cards.js: suggestions sit at the top of the chat
   homeDrawSignIns($('homeSuggest')); // and with them, anywhere he has to sign in
-  if(typeof drawYesPrompts==='function')drawYesPrompts(state.tasks.filter(function(t){ return taskWs(t)==='agent'&&!t.done&&t.status==='needs-you'&&!t.parked; }),$('homeSuggest')); // lists.js: what the Agent asks him, as on the To do tab
+  if(typeof drawYesPrompts==='function')drawYesPrompts(state.tasks.filter(function(t){ return taskWs(t)==='agent'&&!t.done&&t.status==='needs-you'&&!t.parked; }),$('homeSuggest')); // list-cards.js: what the Agent asks him, as on the To do tab
   if(typeof homeSegDraw==='function')homeSegDraw(); // the Chat / Tasks switch (home-made.js)
   if(grown&&near)homeToEnd();
 }

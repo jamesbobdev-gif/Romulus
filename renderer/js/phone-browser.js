@@ -400,7 +400,7 @@ if(typeof document!=='undefined'){
     step:function(line){ pbUI.step=line; const n=document.querySelector('.pb-step'); if(n)n.textContent=line; }
   };
 
-  /* on a task's card (lists.js): what the browser is doing while it works, and a way in to look or sign in */
+  /* on a task's card (task-panel.js): what the browser is doing while it works, and a way in to look or sign in */
   function pbRow(t,box){
     if(!pbHas)return;
     const mine=pbUI.running===t.id;

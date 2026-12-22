@@ -1,6 +1,15 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.178",
+  "notes": [
+   "Agent: a repeating task ticked off says"
+  ],
+  "details": [
+   "Agent: a repeating task ticked off says when it comes back, with Stop repeating. Ticking off a repeating Agent task only closes that round; its next scheduled run opens it again, which read as a task that would not go away. The app now says when it comes back and offers the one tap that ends the repeat."
+  ]
+ },
+ {
   "version": "1.3.177",
   "notes": [
    "Agent: no runs on garbled files",
@@ -182,15 +191,6 @@ window.ROMULUS_NOTES=[
   "details": [
    "Home: quick answers remember past a task. A quick answer read back only until the first message that became a task, so one task in the chat wiped everything before it. It now reads past task cards, each given as its title and what came of it; failed answers and Romulus's own messages are skipped. Tasks your own model worked stay hidden from cloud AIs.",
    "Say Romulus is not the ROMULUS malware. A malware platform also named ROMULUS was reported in October 2026."
-  ]
- },
- {
-  "version": "1.3.157",
-  "notes": [
-   "Apps: Spotify"
-  ],
-  "details": [
-   "Apps: Spotify, through its own Web API. The Agent can play, pause, skip, queue, search and read playlists; making or adding to a playlist follows the changes switch, removing songs waits for your yes. You paste the Client ID of an app made at developer.spotify.com and signs in in the browser (PKCE, fixed loopback redirect)."
   ]
  }
 ];

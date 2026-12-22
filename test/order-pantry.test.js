@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { sameFood } = require('../renderer/js/kitchen.js');
+const { sameFood } = require('../renderer/js/kitchen-food.js');
 
 /* a placed store order puts its food into the Kitchen pantry (renderer/js/grocery-list.js keepLastOrder) */
 function load() {
@@ -109,7 +109,7 @@ test('a waiting cart is looked at a day after it came and again at 3 days, then 
 
 test('an Instacart order he placed himself: sizes in brackets go in once per one bought, and his list names it covers are left to it', () => {
   const { ctx, stocked } = load();
-  ctx.kSized = require('../renderer/js/kitchen.js').kSized;
+  ctx.kSized = require('../renderer/js/kitchen-shop.js').kSized;
   const t = { ws: 'agent', title: 'Groceries' };
   ctx.state.tasks.push(t);
   const out = ctx.stockOrdered(t, [{ store: 'Example Market (Instacart)', id: 'B-1', date: '2026-11-10', items: [
