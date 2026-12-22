@@ -210,7 +210,7 @@ if(typeof module!=='undefined'&&module.exports){
     const k=await deviceKeys();
     const me={name:(name||devState.info.name).slice(0,60),kind:devState.info.kind,os:devState.info.os,version:devState.info.version,pub:k.pub};
     const pid=passIdOf(syncState.cfg&&syncState.cfg.personal&&syncState.cfg.personal.pass); if(pid)me.pass=pid; // which pass is this device's (the id, never the secret)
-    if(window.usageShared)me.usage=window.usageShared; // what this computer's Usage card reads (wiring.js)
+    if(window.usageShared)me.usage=window.usageShared; // what this computer's Usage card reads (wiring-ai.js)
     return me;
   }
   window.deviceId=deviceId;

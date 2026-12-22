@@ -1,6 +1,6 @@
 /* Settings → AI connections: more than one account per AI (a second Claude plan, another ChatGPT plan, a
    spare Gemini or Groq key). Each extra account is an entry of its own in the order, so when one account
-   runs out of usage the next one carries on. wiring.js's aiDraw draws these; h = {save, say, set} from there
+   runs out of usage the next one carries on. wiring-ai.js's aiDraw draws these; h = {save, say, set} from there
    (save: a change to config.ai, set: a fresh status from the main process). Backed by agent/ai-accounts.js. */
 const AI_ACCT_KEY={claude:'anthropicKey',gemini:'geminiKey',openai:'openaiKey',openrouter:'openrouterKey'};
 const aiAcctKeyField=function(base){ return AI_ACCT_KEY[base]||base+'Key'; };

@@ -1,7 +1,7 @@
 /* Overdue assignments: a School task still open two days after its deadline comes off the list. By then the
    quiz has closed or the drop box has shut, so there's nothing left to do, and it would only sit there red.
    The deadline is the one the course calendar gave it (what the feed last said, which importCourseFeeds in
-   wiring.js remembers), so snoozing an assignment to today doesn't keep it around; one added by hand counts
+   wiring-school.js remembers), so snoozing an assignment to today doesn't keep it around; one added by hand counts
    from its own date. Done ones stay: they're the record. A repeating school to-do is a series, not one
    assignment, and stays too. The feed itself forgets an item at the same point (agent/calendar-feeds.js).
    One of the page scripts in renderer/js: they share one global scope and load in the order index.html lists them.
@@ -35,7 +35,7 @@ function schoolExpiredIds(tasks,now,seen){
 
 if(typeof module!=='undefined'&&module.exports){ module.exports={schoolDeadline:schoolDeadline,pastSaving:pastSaving,schoolExpired:schoolExpired,schoolExpiredIds:schoolExpiredIds}; }
 else {
-  // what the feed last said per item (wiring.js importCourseFeeds keeps it; empty on the phone, which imports nothing)
+  // what the feed last said per item (wiring-school.js importCourseFeeds keeps it; empty on the phone, which imports nothing)
   window.feedSeenRead=function(){ try{ return JSON.parse(localStorage.getItem(FEED_SEEN_KEY)||'{}')||{}; }catch(e){ return {}; } };
   // take the assignments past saving off the list, tombstoned so sync and the next import don't bring them back → how many
   window.sweepSchool=function(){
