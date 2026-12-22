@@ -368,13 +368,30 @@ function holoBackToSchool(){
     moveTask(t,'school',id);
   });
 }
+/* He ticked off an Agent task that repeats. Its next round opens it again, which reads as "it won't go away", so
+   say when it comes back, with the one tap that ends the repeat (the same as its repeat chip, lists.js). */
+function repeatStopOffer(t){
+  if(!t.repeat||!t.repeat.every)return;
+  pasteToast('');
+  const b=document.getElementById('pasteToast'); b.textContent='';
+  b.appendChild(el('span',null,'This one repeats. It comes back '+(t.nextRun?fmtWhen(t.nextRun):'at its next time')+'. '));
+  const stop=el('button',null,'Stop repeating');
+  stop.style.cssText='margin-left:6px;background:none;border:1px solid currentColor;border-radius:6px;color:inherit;font:inherit;padding:2px 8px;cursor:pointer';
+  stop.addEventListener('click',function(e){
+    e.stopPropagation();
+    const x=liveTask(t); x.repeat=null; x.nextRun=null; x.repeatDue=false;
+    touch(); pasteToast('Stopped. It won’t come back.');
+  });
+  b.appendChild(stop);
+  clearTimeout(pasteToast.t); pasteToast.t=setTimeout(function(){ b.hidden=true; },9000);
+}
 function setDone(t,v){
   t.done=v;
   if(v)t.doneAt=Date.now(); else delete t.doneAt; // the year in review counts it on this day
   if(taskWs(t)==='agent'){
     // re-opening an agent task hands it back to Claude; ticking one off closes it
     if(!v&&t.status==='done')t.status='queued';
-    if(v){ t.status='done'; keepLastOrder(t); delete t.cart; delete t.cartOff; delete t.cartPick; } // a finished order: its cards go
+    if(v){ t.status='done'; keepLastOrder(t); delete t.cart; delete t.cartOff; delete t.cartPick; repeatStopOffer(t); } // a finished order: its cards go
   }
   else if(v){ spawnRecur(t); if(typeof siteAskHost==='function'&&siteAskHost(t))siteAskAllowed(siteAskHost(t)); } // a repeating to-do: the next one appears; an "Allow the local model on…" to-do allows that site (local-sites.js)
   else unspawnRecur(t);
