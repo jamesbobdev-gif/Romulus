@@ -72,19 +72,23 @@ test('the reader finds handlers written both ways', () => {
 
 test('reading the source finds the same handlers the modules really export', () => {
   // the reader above against the real thing, for every module that loads without Electron: if handlers start
-  // being written a third way, this fails instead of the tests below quietly missing them
+  // being written a third way, this fails instead of the tests below quietly missing them. A module split
+  // into several files shares one handlers object between them (agent/local-lane*.js), so names are compared
+  // across all the files together, not file by file.
+  const real = new Set(), read = new Map();
   let checked = 0;
-  const bad = [];
   for (const file of [...new Set(allHandlers().filter((h) => !h.own).map((h) => h.file))]) {
     let mod;
     try { mod = require(A.abs(file)); } catch (e) { continue; } // needs Electron to load: read from the source only
     if (!mod || !mod.handlers || typeof mod.handlers !== 'object') continue;
     checked++;
-    const real = Object.keys(mod.handlers).sort(), read = handlersIn(file).map((h) => h.name).sort();
-    if (real.join() !== read.join()) bad.push(`${file}: exports handlers [${real.join(', ')}] but reading its source finds [${read.join(', ')}]. `
-      + "Write each handler as 'area:name': fn inside the handlers object, or handle('area:name', fn), so the bridge tests can see it.");
+    for (const k of Object.keys(mod.handlers)) real.add(k);
+    for (const h of handlersIn(file)) read.set(h.name, file);
   }
-  A.none(bad);
+  const everyRead = new Set(allHandlers().map((h) => h.name));
+  const bad = [...real].filter((k) => !everyRead.has(k)).map((k) => `'${k}' is a real handler, but reading the source does not find it.`);
+  for (const [k, file] of read) if (!real.has(k)) bad.push(`${file}: reading the source finds a handler '${k}' that the module does not really export.`);
+  A.none(bad, "Write each handler as 'area:name': fn inside the handlers object, or handle('area:name', fn), so the bridge tests can see it.");
   assert.ok(checked >= 10, 'fewer than ten modules with handlers could be loaded to compare: has the way modules export `handlers` changed? Update this test.');
 });
 
@@ -155,10 +159,10 @@ test('every handler is reachable from a preload script, and each call has one ha
 });
 
 test('a module that lists handlers is loaded by main.js, so they are registered', () => {
-  const loaded = new Set(A.loads(A.read('main.js')).map((l) => l.spec && A.resolve('main.js', l.spec)));
+  const loaded = new Set(A.reach(['main.js'])); // directly, or as one of the files a module is split into
   const files = [...new Set(allHandlers().filter((h) => !h.own).map((h) => h.file))].filter((n) => n !== 'main.js');
   const bad = files.filter((n) => !loaded.has(n))
-    .map((n) => `${n} lists handlers but main.js never requires it, so none of them is registered. Require it in main.js, call its init(ctx) and register its handlers like the others.`);
+    .map((n) => `${n} lists handlers but nothing main.js loads requires it, so none of them is registered. Require it in main.js, call its init(ctx) and register its handlers like the others.`);
   A.none(bad);
   assert.ok(/Object\s*\.\s*entries\s*\(/.test(A.read('main.js').code) && /\bipcMain\s*\.\s*handle\s*\(\s*channel\s*,\s*fn\s*\)/.test(A.read('main.js').code),
     'main.js no longer registers the modules\' handlers with ipcMain.handle(channel, fn). If handlers are registered another way now, update this test to read it.');

@@ -162,6 +162,21 @@ function resolve(from, spec) {
   return rel(base); // named but not there: still says which folder it points into
 }
 
+// everything these files end up loading from the repository, followed require by require
+function reach(names) {
+  const seen = new Set(names);
+  const todo = [...names];
+  while (todo.length) {
+    const from = todo.pop();
+    if (!/\.(js|mjs|ts)$/.test(from) || !fs.existsSync(abs(from))) continue;
+    for (const l of loads(read(from))) {
+      const to = l.spec == null ? null : resolve(from, l.spec);
+      if (to && !seen.has(to)) { seen.add(to); todo.push(to); }
+    }
+  }
+  return [...seen].sort();
+}
+
 // the source files in a folder, found by looking (never a fixed list: files are split and added all the time)
 function files(dir, { deep = false, ext = ['.js'], skip = [] } = {}) {
   const out = [];
@@ -206,4 +221,4 @@ function none(problems, fix) {
   assert.ok(problems.length === 0, '\n' + problems.join('\n') + (fix ? '\n\n' + fix : '') + '\n');
 }
 
-module.exports = { ROOT, rel, abs, scan, read, lineOf, closeOf, loads, resolve, files, inDir, mainSide, phonePageScripts, pageScripts, onlyKnown, none };
+module.exports = { ROOT, rel, abs, scan, read, lineOf, closeOf, loads, resolve, reach, files, inDir, mainSide, phonePageScripts, pageScripts, onlyKnown, none };

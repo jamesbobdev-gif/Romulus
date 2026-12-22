@@ -22,20 +22,7 @@ function edges(names) {
   }
   return out;
 }
-// everything these files end up loading from the repository, followed require by require
-function reach(names) {
-  const seen = new Set(names);
-  const todo = [...names];
-  while (todo.length) {
-    const from = todo.pop();
-    if (!/\.(js|mjs|ts)$/.test(from) || !fs.existsSync(A.abs(from))) continue;
-    for (const l of A.loads(A.read(from))) {
-      const to = l.spec == null ? null : A.resolve(from, l.spec);
-      if (to && !seen.has(to)) { seen.add(to); todo.push(to); }
-    }
-  }
-  return [...seen].sort();
-}
+const reach = A.reach;
 
 test('the reader the architecture tests rely on: comments and strings are not code, and every kind of load is seen', () => {
   const src = [
