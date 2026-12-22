@@ -1,7 +1,6 @@
 {
   "about": "Old cases the checks in scripts/repo-checks.js let stand. This list only shrinks: fix one, then run `npm run ratchet`. Do not add to it to make a failing check pass; fix what the check names.",
   "bigFiles": {
-    "renderer/styles.css": 2437,
     "renderer/js/home.js": 981,
     "renderer/js/kitchen.js": 930,
     "renderer/js/settings.js": 895,
@@ -22,7 +21,6 @@
     "main/finance.js",
     "renderer/js/live-relay.js",
     "renderer/js/util.js",
-    "renderer/styles.css",
     "test/held-tabs.test.js",
     "test/pair.test.js",
     "test/tab-picker.test.js",
