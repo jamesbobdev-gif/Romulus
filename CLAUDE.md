@@ -70,6 +70,10 @@ that says what it does; read that first, then this for how the pieces fit and th
 - Small shared helpers live in `agent/util.js` (Node: `dayKey`, `monthKey`, `hostOf`, `siteOf`, `escapeRe`,
   `escapeHtml`) and `renderer/js/util.js` (page: the same but `siteOf`, plus base64 and picture shrinking). Look
   there before writing a date formatter, URL parser or escaper of your own.
+- The walls between the folders are tested, not just written down: `test/architecture.test.js` (which folder may
+  require which, what a page script may touch), `test/architecture-bridge.test.js` (`preload.js`, the handlers and the
+  guard agree) and `test/architecture-secrets.test.js` (keys only through `main/store.js`, never synced). A failure
+  says what to do instead. Their lists of known exceptions only shrink: fix one, then delete its line.
 - `npm run lint` and `npm test` run on every push (`.github/workflows/ci.yml`), and the tests again before a release.
 
 ## Rules a check enforces

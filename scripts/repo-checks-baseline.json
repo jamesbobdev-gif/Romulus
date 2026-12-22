@@ -144,7 +144,6 @@
   "untestedModules": [
     "agent/browser-preview.js",
     "agent/browser-shot.js",
-    "agent/live-view.js",
     "agent/web-guard.js",
     "main/calendar-accounts.js",
     "main/chat-apps.js",
@@ -157,8 +156,7 @@
     "main/pc-input.js",
     "main/screen-time.js",
     "main/speak.js",
-    "main/triggers.js",
-    "main/window.js"
+    "main/triggers.js"
   ],
   "patterns": {
     "zero-delay-timer": {
