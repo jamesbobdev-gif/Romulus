@@ -135,7 +135,7 @@ function cloudAgTriedThisRound(t){ return t.cloudTried!=null&&t.cloudTried===(Ar
 
 /* sealing: the device makes a one-time P-256 key pair, sends the public half, keeps the private half until the
    answer comes; the server derives the same AES-GCM key from its own one-time pair (index.ts seal) */
-function cloudAgCrypto(){ return (typeof crypto!=='undefined'&&crypto.subtle)?crypto:require('crypto').webcrypto; }
+function cloudAgCrypto(){ return crypto; } // the page's own, and Node's since version 19 (the tests)
 /* → {pub (JWK, to send), priv}. With locked: true the private half is a CryptoKey that can't be exported, so a script
    running in the page could use it while the app is open but never copy it out (it is stored as is, in IndexedDB);
    otherwise a JWK (tests, and devices without IndexedDB) */
