@@ -78,9 +78,6 @@ test('use-shared-helpers: the helpers pass; each hand-written copy fails with th
       "const range = a + '-' + b;",
       "const port = new URL(u).port;",
       "const quoted = id.replace(/[\"\\\\]/g, '\\\\$&');", // escaping for a CSS selector is a different job
-      // the page has no hostOf or escapeRe, so these are not copies of anything there
-      { code: 'const h = new URL(u).hostname;', options: page },
-      { code: "const re = s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');", options: page },
     ],
     invalid: [
       { code: "const k = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());", options: node, errors: [{ messageId: 'dayKey' }] },
@@ -90,6 +87,8 @@ test('use-shared-helpers: the helpers pass; each hand-written copy fails with th
       { code: 'const today = new Date().toISOString().slice(0, 10);', options: node, errors: [{ messageId: 'utcDay' }] },
       { code: "const today = new Date().toISOString().split('T')[0];", options: page, errors: [{ messageId: 'utcDay' }] },
       { code: 'const h = new URL(u).hostname;', options: node, errors: [{ messageId: 'hostOf' }] },
+      { code: 'const h = new URL(String(link)).hostname;', options: page, errors: [{ messageId: 'hostOf' }] },
+      { code: "const re = s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');", options: page, errors: [{ messageId: 'escapeRe' }] },
       { code: "const re = new RegExp(s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&'));", options: node, errors: [{ messageId: 'escapeRe' }] },
       { code: "const safe = s.replace(/&/g, '&amp;').replace(/</g, '&lt;');", options: page, errors: [{ messageId: 'escapeHtml' }] },
       { code: "const safe = s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));", options: node, errors: [{ messageId: 'escapeHtml' }] },

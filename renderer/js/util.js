@@ -15,6 +15,10 @@ function pageNewDay(was,now){ const k=dayKey(now); return k!==was?k:''; }
 // a Date or a time in ms → "YYYY-MM"
 function monthKey(d){ const t=d instanceof Date?d:new Date(d); return t.getFullYear()+'-'+utilPad2(t.getMonth()+1); }
 function escapeHtml(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+// a link → its hostname, lowercase ("www." kept); '' when it isn't a link
+function hostOf(u){ try{ return new URL(String(u)).hostname.toLowerCase(); }catch(e){ return ''; } }
+// text → the same text safe to put inside a RegExp, so it matches itself and nothing else
+function escapeRe(s){ return String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
 // bytes (Uint8Array or ArrayBuffer) → base64, in chunks so a big picture doesn't overflow the call stack
 function bytesToB64(bytes){
   const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes); let s='';
@@ -72,4 +76,4 @@ if (typeof document !== 'undefined') document.addEventListener('click', function
   const a=e.target&&e.target.closest?e.target.closest('a[href]'):null;
   if(a&&!/^(https?:|mailto:|blob:|#)/i.test(String(a.getAttribute('href')||'').trim()))e.preventDefault();
 }, true);
-if (typeof module !== 'undefined' && module.exports) module.exports = { webUrl, webPicture, themeSafeCss, dayKey, pageNewDay, monthKey, escapeHtml, bytesToB64, b64ToBytes, pictureCanvas, pictureB64, pictureBlob };
+if (typeof module !== 'undefined' && module.exports) module.exports = { webUrl, webPicture, themeSafeCss, dayKey, pageNewDay, monthKey, escapeHtml, hostOf, escapeRe, bytesToB64, b64ToBytes, pictureCanvas, pictureB64, pictureBlob };

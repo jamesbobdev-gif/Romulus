@@ -68,7 +68,7 @@ that says what it does; read that first, then this for how the pieces fit and th
   the same commit. The biggest now: `renderer/styles.css`.
 - A change in `agent/` or `main/` gets a test in `test/` when it has logic (no Electron needed there).
 - Small shared helpers live in `agent/util.js` (Node: `dayKey`, `monthKey`, `hostOf`, `siteOf`, `escapeRe`,
-  `escapeHtml`) and `renderer/js/util.js` (page: the same dates and escaping, base64, picture shrinking). Look
+  `escapeHtml`) and `renderer/js/util.js` (page: the same but `siteOf`, plus base64 and picture shrinking). Look
   there before writing a date formatter, URL parser or escaper of your own.
 - `npm run lint` and `npm test` run on every push (`.github/workflows/ci.yml`), and the tests again before a release.
 

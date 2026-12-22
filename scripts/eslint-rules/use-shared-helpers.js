@@ -1,7 +1,7 @@
 // ESLint rule: a date key, hostname, RegExp escaper or HTML escaper written out by hand where a shared
 // helper already does it (agent/util.js for agent/ and main/, renderer/js/util.js for the page). Each
 // copy drifts a little (UTC instead of the local day, "www." kept or dropped, a character not escaped).
-// Option { where: 'node' | 'page' } picks which helpers exist: the page has no hostOf or escapeRe.
+// Option { where: 'node' | 'page' } picks where the message says the helper is: the page has no siteOf.
 // Counted across the app by scripts/repo-checks.js; the count may fall but not rise.
 const HOW = {
   node: "from agent/util.js (const { NAME } = require('./util') in agent/, require('../agent/util') in main/)",
@@ -22,7 +22,7 @@ module.exports = {
       dayKey: 'A "YYYY-MM-DD" date put together by hand. Use dayKey(d) {{how}}.' + KEEP,
       monthKey: 'A "YYYY-MM" month put together by hand. Use monthKey(d) {{how}}.' + KEEP,
       utcDay: 'toISOString() gives the day in UTC, which is yesterday or tomorrow on this device for part of every day. Use dayKey(d) {{how}} for the day on the device\'s own clock.' + KEEP,
-      hostOf: 'A hostname read with new URL() by hand. Use hostOf(u) (lowercase, "www." kept) or siteOf(u) (without "www.") {{how}}; both give \'\' for something that is not a link instead of throwing.' + KEEP,
+      hostOf: 'A hostname read with new URL() by hand. Use hostOf(u) (lowercase, "www." kept) {{how}}; it gives \'\' for something that is not a link instead of throwing.{{site}}' + KEEP,
       escapeRe: 'A RegExp escaper written by hand. Use escapeRe(s) {{how}}.' + KEEP,
       escapeHtml: 'An HTML escaper written by hand. Use escapeHtml(s) {{how}}.' + KEEP,
     },
@@ -30,7 +30,8 @@ module.exports = {
   create(context) {
     const where = (context.options[0] && context.options[0].where) || 'node';
     const src = context.sourceCode;
-    const report = (node, messageId, name) => context.report({ node, messageId, data: { how: HOW[where].replace(/NAME/g, name || messageId) } });
+    const site = where === 'node' ? ' siteOf(u), beside it, also drops "www." and takes a bare domain.' : '';
+    const report = (node, messageId, name) => context.report({ node, messageId, data: { how: HOW[where].replace(/NAME/g, name || messageId), site } });
 
     // the method names called inside an expression, and whether one of its text pieces has a "-" (not looking inside functions)
     const scan = (node, found) => {
@@ -65,7 +66,7 @@ module.exports = {
         if (onIso && name === 'split' && isLit(a, 'T') && node.parent.type === 'MemberExpression' && node.parent.computed && isLit(node.parent.property, 0)) report(node.parent, 'utcDay', 'dayKey');
         if (name !== 'replace' || !b) return;
         // s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-        if (where === 'node' && isLit(b, '\\$&') && a.type === 'Literal' && a.regex && a.regex.pattern.includes('.*+?')) report(node, 'escapeRe');
+        if (isLit(b, '\\$&') && a.type === 'Literal' && a.regex && a.regex.pattern.includes('.*+?')) report(node, 'escapeRe');
         // s.replace(/&/g, '&amp;')...
         if (isLit(b, '&amp;')) report(node, 'escapeHtml');
       },
@@ -75,7 +76,7 @@ module.exports = {
       },
       // new URL(u).hostname
       MemberExpression(node) {
-        if (where === 'node' && !node.computed && node.property.name === 'hostname' && node.object.type === 'NewExpression' && node.object.callee.type === 'Identifier' && node.object.callee.name === 'URL') report(node, 'hostOf');
+        if (!node.computed && node.property.name === 'hostname' && node.object.type === 'NewExpression' && node.object.callee.type === 'Identifier' && node.object.callee.name === 'URL') report(node, 'hostOf');
       },
     };
   },
