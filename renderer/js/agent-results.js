@@ -203,7 +203,7 @@ function agentApplyResult(u){
       const extra=Array.isArray(u.options)&&u.options.length?{options:u.options.map(function(o){ return o.label; })}:{};
       if(u.lane==='local')extra.lane='local';
       if(['gemini','openai','openrouter','xai','groq','cloudflare','nvidia'].indexOf(u.via)!==-1)extra.via=u.via; // agent-chat.js PINNED_CLOUDS
-      if(u.lane!=='local'&&typeof u.model==='string'&&u.model)extra.model=u.model.slice(0,80); // which model wrote it (lists.js shows it by the name)
+      if(u.lane!=='local'&&typeof u.model==='string'&&u.model)extra.model=u.model.slice(0,80); // which model wrote it (task-panel.js shows it by the name)
       if(t.shot)extra.images=[t.shot];
       if(Array.isArray(u.plan)&&u.plan.length>=2){ t.goalPlan=u.plan; extra.plan=u.plan; } // a goal's steps: Start button (goals.js planBox)
       if(thoughts){
@@ -223,7 +223,7 @@ function agentApplyResult(u){
         agentSay(t,'sys','You wrote while it was working: going again with that');
       }
       // what it would like to remember for later (its `pref` lines): shown in the conversation with Keep / Forget
-      // (lists.js prefsBox), never saved by itself. A page the run read could have planted the line.
+      // (task-panel.js prefsBox), never saved by itself. A page the run read could have planted the line.
       const lines=(Array.isArray(u.pref)?u.pref:[u.pref]).filter(function(l){ return typeof l==='string'&&l.trim(); }).slice(0,6);
       if(lines.length)agentSay(t,'sys','It would like to remember '+(lines.length>1?'these':'this')+' for next time. Keep?',{prefs:lines});
       // sites the local model needed and couldn't open: the to-do on his Human list allows one (local-sites.js finds this task by siteWant)

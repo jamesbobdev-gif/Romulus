@@ -1,7 +1,7 @@
 /* Standing permissions (agent/standing.js): steps the Agent may do without asking again, kept in the
    ':standing' row next to the agent list (synced like the preferences). A run proposes one (`allow`) when
    his reply says "always" / "don't ask again"; it shows in the conversation with an Allow button (allowBox,
-   from lists.js) and is saved only then. Settings → The Agent → Doesn't ask again lists them, with × and
+   from task-panel.js) and is saved only then. Settings → The Agent → Doesn't ask again lists them, with × and
    a box to add one by hand. The hard floor lives in the prompt and the browser lock: buying, sending,
    submitting and booking always wait for a yes, and such a line is refused here too.
    One of the page scripts in renderer/js: they share one global scope and load in the order index.html lists them. */

@@ -13,7 +13,7 @@
 function homeApproveActs(t,out,open){
   if(typeof wantsYes!=='function'||!wantsYes(t))return false;
   out.chip=['needs','needs your yes']; out.need=true;
-  out.sub=(typeof yesContext==='function'&&yesContext(t))||'I’m ready to go ahead.'; // lists.js: what it will do, without the "reply yes" line
+  out.sub=(typeof yesContext==='function'&&yesContext(t))||'I’m ready to go ahead.'; // list-cards.js: what it will do, without the "reply yes" line
   const cart=Array.isArray(t.cart)&&t.cart.length;
   const yes=function(){ const lt=liveTask(t); lt.reply='yes'; agentSay(lt,'you','yes'); lt.status='queued'; buzz('send'); touch(); };
   if(cart){ // the order itself on the card (home.js homeCard: grocery-list.js cartStrip), its own button the yes
