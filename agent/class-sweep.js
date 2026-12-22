@@ -3,8 +3,8 @@
    or undated modules never reached the School list at all. Once a week Lupa (the
    only computer signed in to his Blackboard / D2L) opens his course list, goes through each current class,
    and notes the work still to do with add_class_item; the window adds those to the School list
-   (renderer/js/wiring.js importClassItems), skipping what the calendar or he already put there. It also
-   says which listed items he already turned in (mark_class_done → wiring.js markClassDone checks them off).
+   (renderer/js/wiring-school.js importClassItems), skipping what the calendar or he already put there. It also
+   says which listed items he already turned in (mark_class_done → wiring-school.js markClassDone checks them off).
    Read only, like coach mode. One task, id CLASS_SWEEP_ID, made by the window when he has a course
    calendar and a local model. No Electron here, so it can be tested on its own. */
 
