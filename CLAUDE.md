@@ -114,3 +114,18 @@ The lint rules are in `scripts/eslint-rules/` (tested by `test/eslint-rules.test
 - Supabase migrations are applied by hand in the SQL editor; add the file under `supabase/migrations/`
   and keep `setup.sql` in step.
 - `npm start` runs the app from source; `npm run dist` builds the installer.
+
+### Seeing a change to the page: `npm run shots`
+
+- `npm run shots` starts the real app (Electron, `main.js`, `preload.js`, `renderer/index.html` as they are) with
+  a throwaway data folder, the network off and made-up example data, opens every tab and screen in
+  `scripts/shots/feature-map.json`, and saves a picture of each in `shots/` (git-ignored). About 20 seconds; it
+  runs in a cloud session with no screen (under `xvfb`). Options and steps: `scripts/shots/README.md`.
+- What it proves: every tab draws, the page reports no error there, and the one thing the map says must be
+  showing is. It exits 1 otherwise, so run it after any change under `renderer/`, also one that only moves code.
+- A change to what the page looks like or does attaches its pictures to the pull request. Show the exact state:
+  `npm run shots -- --tab kitchen --size phone --do "click ..." --do "type ..."`. Say "I did not open the app"
+  only when this command cannot run.
+- A new tab gets one line in `scripts/shots/feature-map.json` (`test/shots.test.js` fails until it has one).
+- It cannot show the phone's native plugins, anything that needs an account or the network, or Finance past
+  its set-up screen.
