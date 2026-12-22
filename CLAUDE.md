@@ -10,7 +10,7 @@ that says what it does; read that first, then this for how the pieces fit and th
 | `main.js`, `main/` | Electron main process: window, tray, store, updater, Finance, calendars, Gmail dates, screen helper | `require` |
 | `preload.js` | The only bridge from the page to `main/` (IPC). New page-to-main calls go here and in `main/window.js`'s guard | Electron preload |
 | `agent/` | The Agent: routing, the Claude runner, other cloud AIs, the local-model lane, the agent browser, skills (`agent/skills/*.md`) | `require`, no Electron, so tests can load it |
-| `renderer/` | The page: `index.html`, `styles.css`, `js/*.js`. Also the screen helper page (`overlay.html`, `overlay.js`) | plain `<script>` tags, no bundler |
+| `renderer/` | The page: `index.html`, `styles.css` (the base, the add box and the list, the tab bar) with a stylesheet for each feature beside it (`finance.css`, `home.css`, `agent.css`...), `js/*.js`. Also the screen helper page (`overlay.html`, `overlay.js`) | plain `<script>` tags, no bundler |
 | `mobile/` | Capacitor wrapper (Android, iOS). `prepare-www.js` copies `renderer/` in; `*-phone.js` back the page with native plugins | |
 | `supabase/` | Sync project: `setup.sql`, `migrations/`, edge `functions/` | |
 | `minipc/` | Setup for the local model's own computer (Linux) | |
@@ -59,13 +59,17 @@ that says what it does; read that first, then this for how the pieces fit and th
   `if (typeof module !== 'undefined' && module.exports) module.exports = {...}`, so a test can `require`
   it (see `kitchen-*.js`, `finance-*.js`). Code that touches the page sits below that, often inside
   `if (typeof document !== 'undefined') { ... }`.
+- **Stylesheets:** a feature's rules go in its own file in `renderer/` (`finance.css`, `home.css`...), named in
+  a header comment and linked in `index.html` after `styles.css`. The order of those links is the cascade: when
+  two rules weigh the same, the file linked later wins, so a new file goes at the end of the list and a rule
+  that must beat another stays after it.
 - **Prefix names in big feature files** (`kUnit`, `kitchenUI`) so they don't collide with the rest.
 
 ## Keeping files workable
 
 - When a file passes about 600 lines, split it by feature the next time you're in it, the way Finance
   is (`finance-core.js`, `finance-csv.js`, `finance-bills.js`...). Move code only; don't change it in
-  the same commit. The biggest now: `renderer/styles.css`.
+  the same commit. The biggest now: `renderer/js/home.js`, `renderer/js/kitchen.js`, `renderer/js/settings.js`, `renderer/js/family.js`.
 - A change in `agent/` or `main/` gets a test in `test/` when it has logic (no Electron needed there).
 - Small shared helpers live in `agent/util.js` (Node: `dayKey`, `monthKey`, `hostOf`, `siteOf`, `escapeRe`,
   `escapeHtml`) and `renderer/js/util.js` (page: the same dates and escaping, base64, picture shrinking). Look
