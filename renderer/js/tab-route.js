@@ -20,7 +20,7 @@
 'use strict';
 
 const TR_H=typeof module!=='undefined'&&module.exports&&typeof healthGoalWords==='undefined'?require('./health'):null;
-const TR_K=typeof module!=='undefined'&&module.exports&&typeof parseIngredient==='undefined'?require('./kitchen'):null;
+const TR_K=typeof module!=='undefined'&&module.exports&&typeof parseIngredient==='undefined'?require('./kitchen-food'):null;
 const trGoalWords=function(s){ return (TR_H?TR_H.healthGoalWords:healthGoalWords)(s); };
 const trParse=function(s){ return (TR_K?TR_K.parseIngredient:parseIngredient)(s); };
 const trSame=function(a,b){ return (TR_K?TR_K.sameFood:sameFood)(a,b); };

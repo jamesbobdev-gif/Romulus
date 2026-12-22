@@ -30,7 +30,7 @@ that says what it does; read that first, then this for how the pieces fit and th
 | Apps the Agent may use (Notion, Todoist, Zapier...), and one folder on the computer it may work in (its own tab on a computer) | `apps.js`, `app-logos.js` (their logos) | `agent/apps.js`, `agent/apps-catalog.js`, `agent/apps-auth.js`, `agent/apps-mcp.js`, `agent/folder-tools.js` (the folder), `agent/folder-code.js` (scripts it runs there after a yes), `agent/office-text.js`, `agent/shopify-tools.js` (his Shopify store, through its Admin API), `agent/spotify-tools.js` and `agent/spotify-auth.js` (his Spotify, through its Web API), `agent/runner.js` `prepareAppTools` |
 | Groceries | `grocery-list.js`, `cart-pictures.js` (pictures for an order's cards saved without one), `ebt-alerts.js`, `order-match.js` | `agent/grocery.js`, `agent/previews.js` (the pictures) |
 | Finance | `finance*.js`, `bill-reminders.js` | `main/finance*.js`, `mobile/finance-phone.js` |
-| Kitchen | `kitchen.js` | `main/kitchen-ai.js`, `agent/meal-ideas.js` |
+| Kitchen | `kitchen.js` (the page: drawing, its sync row, grocery hand-offs), `kitchen-food.js` (units, food names, ingredient lines), `kitchen-data.js` (the shape of `state.kitchen`, merging two devices), `kitchen-meals.js` (what he can make, cooking, pantry asks), `kitchen-shop.js` (the shopping list, stocking the pantry), `kitchen-aim.js`, `kitchen-week.js`, `kitchen-photo.js`, `meal-ideas.js`, `pantry-pictures.js`, `pantry-photo.js` | `main/kitchen-ai.js`, `agent/meal-ideas.js` |
 | Family / Group | `family.js` | `supabase/migrations` |
 | Calendar tab (day, week, month; every connected calendar's events beside the tasks; drag to make, move and resize) | `cal-view.js`, `cal-data.js` (reading and keeping events, layout), `calendar.css`; `calendar-view.js` is the tab switcher | `main/calendar-accounts.js` `cal:range` / `cal:add-event` / `cal:edit-event` / `cal:delete-event`, `agent/calendars.js` `range`; a phone reads through `mobile/cal-phone.js` `calEvents` |
 | Instant calendar answers on Home ("what's next", "am I free at 3 friday"), no AI asked | `cal-answer.js`, `home.js` `homeCalAnswer` | the Calendar tab's events (`cal-data.js`) |
@@ -55,7 +55,7 @@ that says what it does; read that first, then this for how the pieces fit and th
   and give it a header comment like the others.
 - **Logic worth testing goes above the DOM code,** exported with
   `if (typeof module !== 'undefined' && module.exports) module.exports = {...}`, so a test can `require`
-  it (see `kitchen.js`, `finance-*.js`). Code that touches the page sits below that, often inside
+  it (see `kitchen-*.js`, `finance-*.js`). Code that touches the page sits below that, often inside
   `if (typeof document !== 'undefined') { ... }`.
 - **Prefix names in big feature files** (`kUnit`, `kitchenUI`) so they don't collide with the rest.
 

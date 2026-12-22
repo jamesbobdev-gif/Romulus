@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { ppSources, ppRecheck } = require('../renderer/js/pantry-pictures');
-const { sameFood } = require('../renderer/js/kitchen');
+const { sameFood } = require('../renderer/js/kitchen-food');
 
 test('ppSources: pantry items without a picture get one from the order they came on', () => {
   const items = [
@@ -35,7 +35,7 @@ test('ppSources: what no order pictures is looked up by name, whatever store the
 
 test('ppAmounts: an item with no amount gets the size on its newest order, times how many he got', () => {
   const { ppAmounts } = require('../renderer/js/pantry-pictures');
-  const { kSized } = require('../renderer/js/kitchen');
+  const { kSized } = require('../renderer/js/kitchen-shop');
   const items = [{ id: 'a', name: 'Pier33 Atlantic Salmon', qty: null }, { id: 'b', name: 'Lean Ground Turkey', qty: null }, { id: 'c', name: 'Eggs', qty: 6 }, { id: 'd', name: 'Onions', qty: null }];
   const tasks = [{ orders: [
     { at: 1, items: [{ name: 'Lean Ground Turkey (16 oz)' }] },
