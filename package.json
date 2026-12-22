@@ -14,6 +14,7 @@
     "lint": "eslint .",
     "release": "node scripts/release.js",
     "posters": "node scripts/poster-qr.js",
+    "shots": "node scripts/shots.js",
     "demo": "node scripts/demo/build.js && electron scripts/demo/record.js",
     "demo:phone": "node scripts/demo/build.js && electron scripts/demo/record.js --phone",
     "demo:shots": "node scripts/demo/build.js && electron scripts/demo/shots.js"
