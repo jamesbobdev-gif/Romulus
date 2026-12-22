@@ -322,7 +322,7 @@ function retryButton(t){
 }
 function setLane(t,to,ok){
   const from=laneNow(t);
-  // picking who already has it keeps it: the choice is settled and the pill goes (lists.js)
+  // picking who already has it keeps it: the choice is settled and the pill goes (task-panel.js)
   if(from===to){ delete laneAsks[t.id]; if(!t.laneOk){ t.laneOk=true; touch(); } else render(); return; }
   // switching (not a first pick) asks first — in the panel, not window.confirm: on Windows a native
   // dialog leaves Electron's page deaf to the keyboard afterwards, so the reply box wouldn't type
@@ -369,7 +369,7 @@ function holoBackToSchool(){
   });
 }
 /* He ticked off an Agent task that repeats. Its next round opens it again, which reads as "it won't go away", so
-   say when it comes back, with the one tap that ends the repeat (the same as its repeat chip, lists.js). */
+   say when it comes back, with the one tap that ends the repeat (the same as its repeat chip, task-row.js). */
 function repeatStopOffer(t){
   if(!t.repeat||!t.repeat.every)return;
   pasteToast('');

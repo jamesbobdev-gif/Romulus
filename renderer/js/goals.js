@@ -1,5 +1,5 @@
 /* Goals (agent/goals.js): "Goal: …" Agent tasks are planned first, then run as a chain of step tasks.
-   The plan comes back on the goal's conversation (planBox, from lists.js) with a Start button; Start makes
+   The plan comes back on the goal's conversation (planBox, from task-panel.js) with a Start button; Start makes
    the step tasks (goalId, goalStep), the first queued and the rest waiting their turn (goalWait). The
    desktop app moves the chain along: when a step is finished (its answer said nothing is left, or he checked
    it off), the next one is queued; a step that needs him waits. The goal task itself shows "3 of 5".

@@ -484,7 +484,7 @@ if(typeof document!=='undefined'){
   }
   document.addEventListener('visibilitychange',function(){ if(!document.hidden)cloudAgTick(); });
 
-  /* the offer, inside a waiting task's status box (lists.js) */
+  /* the offer, inside a waiting task's status box (task-panel.js) */
   function cloudAgOffer(t,box){
     const p=cloudAgProfile(); if(!p)return;
     const pref=cloudAgPref(), pb=window.phoneBrowser;
@@ -688,7 +688,7 @@ if(typeof document!=='undefined'){
   }
   document.addEventListener('visibilitychange',function(){ if(!document.hidden)cloudSchedTick(); });
 
-  /* the switch under a task's Repeat row (lists.js) */
+  /* the switch under a task's Repeat row (task-panel.js) */
   function cloudSchedRow(t,opts){
     const p=cloudSchedProfile(); if(!p||!t.repeat)return;
     if(!cloudSchedUI.pubAt){ cloudSchedPub(p).then(function(pub){ if(pub&&state.activeTab==='agent')render(); }); return; }
