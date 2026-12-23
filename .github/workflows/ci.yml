@@ -1,5 +1,5 @@
-# Runs the unit tests and the linter on every push and pull request, so a change is checked when it is
-# made rather than at release time (release.yml runs the tests again before building the installers).
+# Runs the unit tests, the linter and `npm run shots` (the real app opened, a picture of every tab) on every
+# push and pull request, so a change is checked when it is made rather than at release time (release.yml runs the tests again before building the installers).
 #
 # Supply chain: every action is pinned to a commit SHA (version in the trailing comment; Dependabot keeps
 # them current), and the job's token can only read this repository.
@@ -29,3 +29,28 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+
+  # Opens the real app with made-up data and the network off, and takes a picture of every tab
+  # (scripts/shots.js): fails when a tab does not draw or the page reports an error there. The pictures are
+  # kept with the run for two weeks, also when it fails, so what the page looked like can be seen.
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # the runner has no screen: the script runs the app under xvfb
+      - run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
+      - run: npm run shots
+      - run: npm run shots -- --size phone
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: shots
+          path: shots/
+          retention-days: 14
+          if-no-files-found: ignore
