@@ -1,6 +1,17 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.179",
+  "notes": [
+   "Devices: a warning when one stops syncing",
+   "Phone browser: asks before Subscribe or bids"
+  ],
+  "details": [
+   "Devices: a warning when one stops syncing. A bar at the top, and a line under Devices in Settings, shows when a device has not synced for 4 days while another has, or when this device seems to be syncing alone. A device that was just switched off can show up too: \"It's fine\" puts the warning away.",
+   "Phone browser: asks before Subscribe or bids. It now waits for your yes on buttons such as Subscribe, Start free trial and Place bid, and on ones that only say Confirm, Accept or Join, as the computer already did."
+  ]
+ },
+ {
   "version": "1.3.178",
   "notes": [
    "Agent: a repeating task ticked off says"
@@ -180,17 +191,6 @@ window.ROMULUS_NOTES=[
   "details": [
    "Home: Made view removed. A wide window hides the Chat / Tasks switch.",
    "Home: a question starting with hmm, um, ok so... is answered at once, not made a to-do."
-  ]
- },
- {
-  "version": "1.3.158",
-  "notes": [
-   "Home: quick answers remember past a task",
-   "Say Romulus is not the ROMULUS malware"
-  ],
-  "details": [
-   "Home: quick answers remember past a task. A quick answer read back only until the first message that became a task, so one task in the chat wiped everything before it. It now reads past task cards, each given as its title and what came of it; failed answers and Romulus's own messages are skipped. Tasks your own model worked stay hidden from cloud AIs.",
-   "Say Romulus is not the ROMULUS malware. A malware platform also named ROMULUS was reported in October 2026."
   ]
  }
 ];
