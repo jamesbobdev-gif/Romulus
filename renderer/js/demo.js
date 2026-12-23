@@ -13,7 +13,7 @@ const DEMO_ID='demo-';
 function isDemoTask(t){ return !!(t&&typeof t.id==='string'&&(t.id.indexOf(DEMO_ID)===0||t.id.indexOf('r-'+DEMO_ID)===0)); }
 function demoYmd(now,plusDays){
   const d=new Date(now); d.setHours(0,0,0,0); d.setDate(d.getDate()+(plusDays||0));
-  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  return (typeof dayKey==='function'?dayKey:require('./util').dayKey)(d);
 }
 // the example to-dos, dated from today
 function demoTasks(now){

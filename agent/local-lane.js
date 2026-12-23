@@ -27,6 +27,7 @@ const { readActions } = require('./agent-browser');
 const runLog = require('./run-log');
 const worker = require('./worker');
 const base = require('./local-lane-base');
+const { dayKey } = require('./util');
 const { init, handlers, handle, readConfig, readTasks, agentLog, sendToRenderer, localCfg, isMoneyTask, runLogFile, syncFiles, doing } = base;
 const { OLLAMA_DEFAULT, plainHttpRisk, mergeLocalModel, localStatus, LOCAL_DOWN_MS, UNREACHABLE, localAsk, localThink } = require('./local-lane-model');
 const { runHelperOn } = require('./local-lane-helpers');
@@ -96,7 +97,7 @@ async function compactHowtos(asked) {
   howtoCompacting = true;
   try {
     const before = howtos.load(howtoFile());
-    const r = await howtos.compact(before, { ask: (m, s) => localAsk(c, m, s), today: new Date().toISOString().slice(0, 10) });
+    const r = await howtos.compact(before, { ask: (m, s) => localAsk(c, m, s), today: dayKey(new Date()) });
     if (r.merged) {
       // a how-to learned or deleted while the model was writing isn't lost or brought back
       const had = new Set(before.map((h) => h.id)), now = howtos.load(howtoFile()), still = new Set(now.map((h) => h.id));

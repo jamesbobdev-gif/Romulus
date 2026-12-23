@@ -14,6 +14,7 @@ const { cloudOrder, cloudRoomNow } = require('./ai-connections');
 const { agentRow } = require('./task-context');
 const { enrichOption } = require('./previews');
 const base = require('./local-lane-base');
+const { dayKey } = require('./util');
 const { readConfig, agentLog, sendToRenderer, isMoneyTask, doing } = base;
 const { UNREACHABLE, lupaThink } = require('./local-lane-model');
 const { runHelperOn } = require('./local-lane-helpers');
@@ -95,7 +96,7 @@ async function runLegionTask(c, t) {
     } else {
       const full = r.report + '\n\n' + legion.credits(r, names, leadName, { cloud: !c });
       const dir = path.join(base.ctx.documents(), 'Claude Agent', 'Research');
-      const name = ((lookup || topic).replace(/[\/:*?"<>|\u0000-\u001F#]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 70) || 'Research') + ' ' + new Date().toISOString().slice(0, 10);
+      const name = ((lookup || topic).replace(/[\/:*?"<>|\u0000-\u001F#]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 70) || 'Research') + ' ' + dayKey(new Date());
       let saved = '';
       try {
         fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(path.dirname(legionFile(id)), { recursive: true });

@@ -18,6 +18,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
+const { dayKey } = require('./util');
 
 const CODE_MAX = 20000;                    // one script's text
 const OUT_MAX = 20000;                     // what comes back of what it printed
@@ -69,7 +70,7 @@ function parse(a, o) {
    copy he can open in the folder → what the AI is told. Nothing runs. */
 function propose(a, o) {
   const p = parse(a, o), now = o.now || Date.now(), d = new Date(now), two = (n) => String(n).padStart(2, '0');
-  const name = d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' + two(d.getHours()) + two(d.getMinutes()) + two(d.getSeconds()) + ' ' + p.language + ' ' + hashOf(p.language, p.code).slice(0, 6) +
+  const name = dayKey(d) + ' ' + two(d.getHours()) + two(d.getMinutes()) + two(d.getSeconds()) + ' ' + p.language + ' ' + hashOf(p.language, p.code).slice(0, 6) +
     '.' + EXT[p.language] + '.txt'; // its own name: two scripts saved in the same second never share a copy
   let file = '';
   try { fs.mkdirSync(path.join(o.root, DIR), { recursive: true }); fs.writeFileSync(path.join(o.root, DIR, name), p.code + '\n'); file = DIR + '/' + name; } catch (e) {}

@@ -18,7 +18,7 @@ const DP_DOW_SHORT={sun:'sunday',mon:'monday',tue:'tuesday',tues:'tuesday',wed:'
 const DP_NUM={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
 const DP_TIME_RE='\\d{1,2}(?::\\d{2})?\\s*[ap]\\.?m?\\.?|\\d{1,2}:\\d{2}|noon|midday|midnight';
 
-function dpKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function dpKey(d){ return (typeof dayKey==='function'?dayKey:require('./util').dayKey)(d); }
 function dpDay(key){ const p=String(key).split('-').map(Number); return new Date(p[0],p[1]-1,p[2]); }
 function dpAdd(key,n){ const d=dpDay(key); d.setDate(d.getDate()+n); return dpKey(d); }
 function dpHm(h,m){ return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'); }

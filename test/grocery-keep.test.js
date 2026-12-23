@@ -10,6 +10,7 @@ function load() {
   const ctx = {
     window: {}, document: { readyState: 'loading', addEventListener() {} }, state: { tasks: [] },
     taskWs: (t) => t.ws || 'personal', setTimeout() {}, setInterval() {}, console,
+    dayKey: require('../renderer/js/util').dayKey, // util.js loads first on the page
   };
   vm.createContext(ctx);
   const src = fs.readFileSync(path.join(__dirname, '../renderer/js/grocery-list.js'), 'utf8');

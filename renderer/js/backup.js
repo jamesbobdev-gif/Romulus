@@ -25,8 +25,7 @@ function backupMake(doc,now,appVersion){
     ideas:doc.ideas||null,hours:doc.hours||null,health:doc.health||null,kitchen:backupKitchen(doc.kitchen)}};
 }
 function backupFileName(now){
-  const d=new Date(now||Date.now());
-  return 'Romulus backup '+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.json';
+  return 'Romulus backup '+(typeof dayKey==='function'?dayKey:require('./util').dayKey)(now||Date.now())+'.json';
 }
 // the text of a chosen file → {ok:true, at, doc} or {ok:false, error}
 function backupRead(text){

@@ -45,7 +45,7 @@ function homeSrcLocal(topics, mode, priv) {
 const HOME_SRC_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const HOME_SRC_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const homeSrcPad = (n) => String(n).padStart(2, '0');
-const homeSrcYmd = (d) => d.getFullYear() + '-' + homeSrcPad(d.getMonth() + 1) + '-' + homeSrcPad(d.getDate());
+const homeSrcYmd = (d) => (typeof dayKey === 'function' ? dayKey : require('./util').dayKey)(d);
 const homeSrcLine = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
 const homeSrcNum = (n) => (Math.round(n * 10) / 10).toLocaleString('en-US');
 // 'YYYY-MM-DD' or a time in ms → "Monday, Nov 30 (today)"

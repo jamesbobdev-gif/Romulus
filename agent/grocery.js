@@ -1,6 +1,7 @@
 /* His grocery list on an Agent task (renderer/js/grocery-list.js keeps it): what the run is shown, and
    what it may send back. Items: {name, every (weeks), last ('YYYY-MM-DD' bought), out (ran out)}.
    No Electron here, so it can be tested on its own. */
+const { dayKey } = require('./util');
 const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 120);
 
 // due = on the next order: ran out, never bought, or its weeks are up (2 days' slack for the weekly run)
@@ -77,7 +78,7 @@ function lastOrderFor(tasks) {
   const items = (list) => list.slice(0, 40).map((it) => ({ name: it.name, qty: it.qty, price: it.price, image: it.image, url: it.url }));
   const bought = ag.filter((x) => x.lastOrder && Array.isArray(x.lastOrder.items) && x.lastOrder.items.length)
     .sort((a, b) => (b.lastOrder.at || 0) - (a.lastOrder.at || 0))[0];
-  if (bought) return { on: new Date(bought.lastOrder.at || Date.now()).toISOString().slice(0, 10), items: items(bought.lastOrder.items) };
+  if (bought) return { on: dayKey(bought.lastOrder.at || Date.now()), items: items(bought.lastOrder.items) };
   const open = ag.filter((x) => !x.done && Array.isArray(x.cart) && x.cart.length).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
   if (!open) return undefined;
   const off = Array.isArray(open.cartOff) ? open.cartOff : [];
@@ -107,7 +108,7 @@ function knownOrders(tasks) {
     (Array.isArray(x.orders) ? x.orders : []).forEach((o) => {
       if (!o || !o.store) return;
       const at = Number(o.at) || 0;
-      out.push({ store: String(o.store).slice(0, 40), id: o.id ? String(o.id).slice(0, 60) : undefined, date: /^\d{4}-\d{2}-\d{2}$/.test(String(o.date || '')) ? o.date : new Date(at).toISOString().slice(0, 10), at });
+      out.push({ store: String(o.store).slice(0, 40), id: o.id ? String(o.id).slice(0, 60) : undefined, date: /^\d{4}-\d{2}-\d{2}$/.test(String(o.date || '')) ? o.date : dayKey(at), at });
     });
   });
   return out.sort((a, b) => b.at - a.at).slice(0, 20).map((o) => ({ store: o.store, id: o.id, date: o.date }));
@@ -144,7 +145,6 @@ function macroBrief(text, now = Date.now()) {
   MACRO_KEYS.forEach((k) => { const n = Math.round(Number(p[k])); if (n > 0 && n < 20000) perDay[k] = n; });
   if (!Object.keys(perDay).length) return undefined;
   const today = new Date(now); today.setHours(12, 0, 0, 0);
-  const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const out = { perDay, forWhom: 'him alone (the rest of the household eats as usual)' };
   if (/^\d{4}-\d{2}-\d{2}$/.test(p.until)) {
     const end = new Date(p.until + 'T12:00:00');
@@ -153,7 +153,7 @@ function macroBrief(text, now = Date.now()) {
     out.until = p.until; out.daysLeft = daysLeft;
   }
   if (p.note && String(p.note).trim()) out.note = String(p.note).replace(/\s+/g, ' ').trim().slice(0, 200);
-  out.today = ymd(today);
+  out.today = dayKey(today);
   return out;
 }
 
@@ -167,8 +167,7 @@ function weightBrief(text, now = Date.now()) {
   const out = { lb, kg: Math.round(lb / 2.20462 * 10) / 10 };
   const at = Number(w.at);
   if (at > 0) {
-    const d = new Date(at);
-    out.asOf = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    out.asOf = dayKey(at);
     out.daysAgo = Math.max(0, Math.floor((now - at) / 864e5));
   }
   if (w.from && String(w.from).trim()) out.from = String(w.from).replace(/\s+/g, ' ').trim().slice(0, 40);

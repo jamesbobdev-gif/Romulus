@@ -13,7 +13,7 @@ const CAL_A_DAY_RE = '(sun|mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat)(?:day|n
 const CAL_A_MON_RE = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?';
 
 const calAPad = (n) => String(n).padStart(2, '0');
-const calAKey = (d) => d.getFullYear() + '-' + calAPad(d.getMonth() + 1) + '-' + calAPad(d.getDate());
+const calAKey = (d) => (typeof dayKey === 'function' ? dayKey : require('./util').dayKey)(d);
 const calAAt = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const calAMidnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 function calAClock(d) { const h = d.getHours(), m = d.getMinutes(); return (h % 12 || 12) + (m ? ':' + calAPad(m) : '') + ' ' + (h < 12 ? 'AM' : 'PM'); }
