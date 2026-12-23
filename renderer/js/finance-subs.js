@@ -12,7 +12,7 @@ function finSubsCard(s,cur,deals){
   (deals||[]).forEach(function(x){
     const p=el('p','fin-deal',finDealText(x,cur)+' ');
     const a=el('a','fin-cancel-link','Sign up ↗'); a.href=x.url; a.target='_blank'; a.rel='noopener';
-    a.title='Opens '+new URL(x.url).hostname.replace(/^www\./,'')+'. You’ll be asked to prove it there';
+    a.title='Opens '+hostOf(x.url).replace(/^www\./,'')+'. You’ll be asked to prove it there';
     p.appendChild(a); box.appendChild(p);
   });
   const since=function(ms){ return new Date(ms).toLocaleDateString(undefined,{month:'short',year:'numeric'}); };
@@ -89,7 +89,7 @@ function finTellDeals(deals,cur){
 function finCancelLink(name,short){
   const p=cancelPage(name), a=el('a','fin-cancel-link',short?'site ↗':p.known?'Cancel page ↗':'How to cancel ↗');
   a.href=p.url; a.target='_blank'; a.rel='noopener';
-  a.title=p.known?'Open '+new URL(p.url).hostname.replace(/^www\./,'')+' to cancel or change '+cancelName(name):'Search the web for how to cancel '+cancelName(name);
+  a.title=p.known?'Open '+hostOf(p.url).replace(/^www\./,'')+' to cancel or change '+cancelName(name):'Search the web for how to cancel '+cancelName(name);
   return a;
 }
 /* cancel, on a subscription or a monthly bill: an Agent task of its own (agent/skills/life-admin.md finds the cancel

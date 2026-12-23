@@ -34,6 +34,7 @@ async function load(tasks) {
     repeatText: () => 'Every day at 8:00am', nextRepeatAt: () => Date.now() + 86400000,
     liveText: {}, livePlan: {}, liveHeard: {}, fillPlan() {}, keepLastOrder() {}, appendPrefs() {},
     touched: 0, touch() { ctx.touched++; }, render() {}, voiceToast() {}, $: () => null,
+    hostOf: require('../renderer/js/util').hostOf, escapeRe: require('../renderer/js/util').escapeRe, // util.js loads first on the page
   };
   ctx.window = ctx; ctx.window.addEventListener = () => {};
   vm.createContext(ctx);

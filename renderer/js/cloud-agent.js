@@ -33,7 +33,7 @@ const CLOUD_AG_PRIVATE='password, passcode, pin number, bank, bank account, cred
 const CLOUD_AG_MONEY=/\b(my|our)\s+(spending|bank|accounts?|balances?|budget|bills|income|finances?|money|net worth|transactions?|statements?|subscriptions?|savings|portfolio|stocks|investments|expenses|purchases|paychecks?|credit cards?|debts?|cash flow|charges)\b|\bhow much (did|have|has|do) (i|we) (spend|spent|pay|paid|earn|earned|make|made|save|saved|owe)\b/i;
 const CLOUD_AG_MAIL=/\b(inbox|gmail|outlook|my e-?mails?|my mail)\b/i;
 
-function cloudAgEsc(s){ return String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
+function cloudAgEsc(s){ return (typeof escapeRe==='function'?escapeRe:require('./util').escapeRe)(s); }
 // their own words on the task (not what an AI wrote)
 function cloudAgTheirText(t){
   return [t.title,t.notes,t.reply].concat((Array.isArray(t.history)?t.history:[]).filter(function(h){ return h&&h.who==='you'; }).map(function(h){ return h.text; }))

@@ -183,7 +183,7 @@
       }
     },
     "empty-catch": {
-      "total": 501,
+      "total": 499,
       "files": {
         "agent/agent-files.js": 1,
         "agent/ai-choices-sync.js": 1,
@@ -261,7 +261,6 @@
         "renderer/js/agent-chat.js": 1,
         "renderer/js/agent-email.js": 1,
         "renderer/js/agent-live-view.js": 6,
-        "renderer/js/agent-results.js": 1,
         "renderer/js/backup.js": 1,
         "renderer/js/bill-reminders.js": 2,
         "renderer/js/cal-data.js": 3,
@@ -326,13 +325,13 @@
         "renderer/js/update-sync.js": 1,
         "renderer/js/welcome.js": 5,
         "renderer/js/whats-new.js": 2,
-        "renderer/js/wiring-school.js": 6,
+        "renderer/js/wiring-school.js": 5,
         "renderer/js/wiring.js": 2,
         "renderer/js/year-review-view.js": 7
       }
     },
     "use-shared-helpers": {
-      "total": 63,
+      "total": 48,
       "files": {
         "agent/agent-browser.js": 1,
         "agent/apps-auth.js": 1,
@@ -359,26 +358,18 @@
         "main/finance.js": 1,
         "main/gcal-sync.js": 1,
         "mobile/cal-phone.js": 1,
-        "renderer/js/agent-results.js": 1,
         "renderer/js/backup.js": 1,
         "renderer/js/cal-answer.js": 1,
         "renderer/js/cal-data.js": 1,
-        "renderer/js/card-step.js": 1,
-        "renderer/js/cloud-agent.js": 1,
         "renderer/js/date-pop.js": 1,
         "renderer/js/demo.js": 1,
         "renderer/js/due-picker.js": 1,
-        "renderer/js/finance-subs.js": 2,
         "renderer/js/grocery-list.js": 1,
         "renderer/js/health.js": 1,
         "renderer/js/home-flow.js": 1,
         "renderer/js/home-sources.js": 1,
-        "renderer/js/order-match.js": 1,
-        "renderer/js/phone-browser.js": 2,
         "renderer/js/screen-time.js": 1,
-        "renderer/js/tab-route.js": 1,
-        "renderer/js/task-actions.js": 6,
-        "renderer/js/wiring-school.js": 1
+        "renderer/js/tab-route.js": 1
       }
     }
   }
