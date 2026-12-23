@@ -274,7 +274,7 @@ async function hostedDeleteBody(cfg,rowKeyOf,sealedKeyOf){
    can't happen by a slip. A fresh 16-digit number each time; typed with or without spaces. */
 function hostedDeleteCode(rand){
   const b=new Uint32Array(16);
-  if(rand)rand(b); else (globalThis.crypto||require('crypto').webcrypto).getRandomValues(b);
+  if(rand)rand(b); else crypto.getRandomValues(b);
   let s=''; for(let i=0;i<16;i++)s+=String(b[i]%10);
   if(s[0]==='0')s='7'+s.slice(1); // reads as a number, not a code with a leading zero someone drops
   return s;

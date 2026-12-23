@@ -168,6 +168,7 @@ function impTickTick(rows,opts){
     // a checklist's items sit in its content, one per line: \u25ab to do, \u25aa done
     if(/checklist/i.test(impTxt(r[c.kind]))||/^[\u25ab\u25aa]/m.test(notes)){
       const keep=[];
+      // eslint-disable-next-line romulus/no-emoji -- the square an imported checklist line starts with, read here and never shown
       notes.split(/\r?\n/).forEach(function(l){ const m=/^\s*([\u25ab\u25aa])\s*(.*)$/.exec(l); if(m&&m[2].trim())subs.push({title:m[2].trim(),done:m[1]==='\u25aa'}); else keep.push(l); });
       notes=keep.join('\n').trim();
     }
