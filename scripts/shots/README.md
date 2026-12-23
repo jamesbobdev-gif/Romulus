@@ -73,6 +73,11 @@ command bar, Plan your day): how to get there and one selector that must be show
 read from the tab bar in `renderer/index.html`, and `test/shots.test.js` fails when the page has a tab the map
 does not list, so a new tab needs one line there.
 
+## In CI
+
+The `shots` job in `.github/workflows/ci.yml` runs it on every push and pull request, at computer and phone
+size, and keeps the pictures with the run as the `shots` artifact for two weeks.
+
 ## What it cannot show
 
 - The phone app. `--size phone` is the computer build in a phone-sized window: the layout is the phone's, but

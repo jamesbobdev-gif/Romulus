@@ -130,6 +130,8 @@ The lint rules are in `scripts/eslint-rules/` (tested by `test/eslint-rules.test
 - A change to what the page looks like or does attaches its pictures to the pull request. Show the exact state:
   `npm run shots -- --tab kitchen --size phone --do "click ..." --do "type ..."`. Say "I did not open the app"
   only when this command cannot run.
+- It also runs on every push and pull request (the `shots` job in `.github/workflows/ci.yml`), at both sizes; the
+  pictures are kept with the run as the `shots` artifact.
 - A new tab gets one line in `scripts/shots/feature-map.json` (`test/shots.test.js` fails until it has one).
 - It cannot show the phone's native plugins, anything that needs an account or the network, or Finance past
   its set-up screen.
