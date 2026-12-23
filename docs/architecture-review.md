@@ -475,6 +475,11 @@ the owner saying so.
 
 ### 1. Make the connected-apps guard fail closed
 
+**Done since this review was written.** `classify` now refuses to call a name a read when it
+says it acts (`get_or_create`, `check_out`, `show_and_delete`), no longer takes an app's "read only" hint
+against the tool's own name, and asks for a yes on post, message, comment, buy and checkout. `call` checks
+`allowed` once for every kind of app. What follows is the finding as it stood.
+
 - **Problem.** `classify` in `agent/apps-mcp.js` lets the first word of a tool's name decide that it
   only reads, and its list of always-ask words has no post, message, comment, buy or checkout. Tools
   such as `check_out_order` run with no yes.
@@ -703,7 +708,7 @@ to pick up.
 
 ## The five things to do first, in order
 
-1. **Make the connected-apps guard fail closed** (proposal 1, first step). `classify` in
+1. **Make the connected-apps guard fail closed** (proposal 1; done since this review was written). `classify` in
    `agent/apps-mcp.js`: an always-ask word anywhere in a tool's name wins; add post, message, comment,
    buy and checkout. Hours. It closes a live way to act without a yes.
 2. **Bring the phone and server browser guards up to the computer's rules, and test the whole set**
