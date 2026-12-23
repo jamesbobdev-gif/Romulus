@@ -496,6 +496,11 @@ against the tool's own name, and asks for a yes on post, message, comment, buy a
 
 ### 2. One source for the guard words, the yes reader and the private-address rule
 
+**First step done since this review was written.** The phone and server guards now have `COMMIT`,
+`COMMIT_WHOLE` and the search-box-only Enter rule, and `test/browser-guards-same.test.js` compares every
+pattern the three files declare and runs the same buttons and fields through all three. Moving them to one
+shared source is still to do. What follows is the finding as it stood.
+
 - **Problem.** Three copies of the guard word lists, six of the private-address rule, three yes
   readers. The phone and server copies lack `COMMIT`, `COMMIT_WHOLE` and the search-box-only Enter
   rule, and the tests cannot see it.
@@ -712,7 +717,7 @@ to pick up.
    `agent/apps-mcp.js`: an always-ask word anywhere in a tool's name wins; add post, message, comment,
    buy and checkout. Hours. It closes a live way to act without a yes.
 2. **Bring the phone and server browser guards up to the computer's rules, and test the whole set**
-   (proposal 2, first step). Add `COMMIT`, `COMMIT_WHOLE` and the search-box-only Enter rule to
+   (proposal 2, first step; done since this review was written). Add `COMMIT`, `COMMIT_WHOLE` and the search-box-only Enter rule to
    `phone-browser.js` and `server-browser.mjs`; change the equality tests to compare every guard
    pattern each file declares. Hours. It closes the second live gap and stops the next one.
 3. **Close the cloud gate by default** (proposal 3, first step). Turn `HOME_SRC_HOME` into a list of
