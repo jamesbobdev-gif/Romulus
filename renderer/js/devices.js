@@ -319,6 +319,7 @@ if(typeof module!=='undefined'&&module.exports){
 
   /* ── the list in Settings ── */
   function devicesDraw(){
+    if(typeof window.aloneDraw==='function')window.aloneDraw(); // a device syncing alone (device-alone.js)
     const box=document.getElementById('devicesBox'); if(!box)return;
     const on=!!devicesProfile();
     box.hidden=!on; if(!on)return;

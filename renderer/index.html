@@ -170,6 +170,7 @@
       <!-- every device on these lists, and taking one off (devices.js) -->
       <div id="devicesBox" hidden style="margin-top:14px">
         <div class="settings-label" style="margin-bottom:4px">Devices</div>
+        <p id="devicesAlone" class="settings-hint" role="status" hidden style="margin:0 0 8px;color:var(--ink)"></p>
         <div id="devicesList"></div>
         <p id="devicesNote" class="settings-hint" style="margin:8px 0 0"></p>
       </div>
@@ -542,6 +543,8 @@
   </section>
   <!-- nothing syncing yet: recommend it on To do, in one line, until it is set up or put off (welcome.js drawSyncNudge) -->
   <div id="syncNudge" class="nudge sync-nudge" hidden><span id="syncNudgeText"></span> <button id="syncNudgeBtn" class="btn-accent">Set up sync</button><button id="syncNudgeLater" class="nudge-x" type="button" aria-label="Not now" title="Not now">&times;</button></div>
+  <!-- a device that may be syncing alone, on this side or the other (device-alone.js) -->
+  <div id="aloneBar" class="nudge alone-nudge" role="status" hidden><span id="aloneText"></span> <button id="aloneBtn" class="btn-accent" type="button"></button><button id="aloneOk" class="ghost" type="button">It's fine</button></div>
   <!-- outside the add box, so a spoken command's result shows on Notes (no add box there) too -->
   <div id="voiceToast" class="voice-toast" hidden></div>
   <!-- "Hey Romulus": a speech bubble at the bottom, so you can see it heard you (task-actions.js wakeBubble) -->
@@ -831,6 +834,7 @@
 <script src="js/link-email.js"></script>
 <script src="js/family.js"></script>
 <script src="js/devices.js"></script>
+<script src="js/device-alone.js"></script>
 <script src="js/local-model.js"></script>
 <script src="js/contact.js"></script>
 <script src="js/welcome.js"></script>

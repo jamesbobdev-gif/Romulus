@@ -82,6 +82,9 @@ h1{font-size:26px;font-weight:650;letter-spacing:-.02em;margin:0}
 /* one slim line under the add box, so the list starts near the top */
 .nudge.sync-nudge{border-color:var(--hairline);margin:8px 0 2px;padding:4px 6px 4px 12px;gap:8px;font-size:12.5px;color:var(--muted);min-height:42px}
 .nudge.sync-nudge button{flex:none;padding:6px 12px;font-size:12.5px}
+.nudge.alone-nudge{flex-wrap:wrap;margin:8px 12px 2px}
+.nudge.alone-nudge span{min-width:200px}
+.nudge.alone-nudge button{flex:none;padding:6px 12px;font-size:13px}
 .nudge-x{width:32px;height:32px;padding:0!important;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:18px!important;line-height:1;cursor:pointer}
 .nudge-x:hover{color:var(--ink);background:var(--chip)}
 /* asked this already this week: inside the add box, under the line (task-actions.js showSameAsk) */
