@@ -2,7 +2,7 @@
    (year-review-view.js), the way Spotify Wrapped does it: one big moment per screen in its own color, numbers
    that count up, bars that grow, a name for the kind of year it was (yearPersona in year-review.js), and one
    last screen with the whole year at a glance, fireworks going off behind it. Each screen is a tall card (the whole screen on a phone) in a
-   flat, loud pair of colors with big shapes that pop in; the card's look is all in styles.css (.yrs). It moves on by itself; tap the right side to go on, the left to
+   flat, loud pair of colors with big shapes that pop in; the card's look is all in year-review.css (.yrs). It moves on by itself; tap the right side to go on, the left to
    go back, hold to pause, and Skip (or Esc) drops to the numbers. With "reduce motion" on, nothing moves and
    it waits for a tap. Money screens show only with made-up data or with Finance already unlocked, hidden from
    screenshots like the page's own money cards, and the story closes if Finance locks.
