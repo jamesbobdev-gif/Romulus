@@ -285,7 +285,7 @@ function applyPinned(t,p){
   if(!t.due&&due){ t.due=due; t.dueTime=time; }
   const add=[details,url].filter(function(x){ return x&&String(t.notes||'').indexOf(x)===-1; });
   if(add.length)t.notes=add.concat(t.notes?[t.notes]:[]).join('\n\n');
-  if(url){ try{ t.site=new URL(url).hostname.toLowerCase(); }catch(e){} }
+  if(url){ const h=hostOf(url); if(h)t.site=h; }
   agentSay(t,'sys','Found it: “'+String(was||'').trim()+'” is '+course+', '+title+(due?' (due '+due+(time?' '+time:'')+')':'')+'. Your task says so now.');
 }
 function fmtWhen(ms){

@@ -425,18 +425,18 @@ async function voiceAdd(smart){
 function optionKind(url){
   if(!url)return 'pick';
   if(isModelSite(url))return 'print';
-  let h=''; try{ h=new URL(String(url)).hostname.toLowerCase(); }catch(e){ return 'link'; }
+  const h=hostOf(url); if(!h)return 'link';
   return /(^|\.)(amazon\.[a-z.]+|amzn\.(to|com)|bestbuy\.com|walmart\.com|target\.com|newegg\.com|ebay\.com|etsy\.com|homedepot\.com|lowes\.com|costco\.com|bhphotovideo\.com|microcenter\.com|bambulab\.com|aliexpress\.com|temu\.com|adorama\.com|rei\.com|ikea\.com)$/.test(h)?'buy':'link';
 }
 // an Amazon product page: The Agent orders it (after a yes)
 function isAmazon(url){
-  let h=''; try{ h=new URL(String(url)).hostname.toLowerCase(); }catch(e){ return false; }
+  const h=hostOf(url); if(!h)return false;
   return /(^|\.)(amazon\.com|amzn\.(to|com))$/.test(h);
 }
 // a store the Agent orders from itself (after a yes): the big stores where his
 // card is saved in his account, and Shopify stores (Shop Pay). → the store's name, or '' (shopping skill)
 function buyStoreOf(o){
-  const url=o&&o.url; let h=''; try{ h=new URL(String(url)).hostname.toLowerCase(); }catch(e){ return ''; }
+  const url=o&&o.url; const h=hostOf(url); if(!h)return '';
   if(isAmazon(url))return 'Amazon';
   if(/(^|\.)walmart\.com$/.test(h))return 'Walmart';
   if(/(^|\.)target\.com$/.test(h))return 'Target';
@@ -447,15 +447,15 @@ function buyStoreOf(o){
 }
 // a flight or event-ticket site: The Agent books it after a yes, like Amazon (tickets skill)
 function isTicketSite(url){
-  let h=''; try{ h=new URL(String(url)).hostname.toLowerCase(); }catch(e){ return false; }
+  const h=hostOf(url); if(!h)return false;
   return /(^|\.)(ticketmaster\.com|livenation\.com|axs\.com|seatgeek\.com|stubhub\.com|vividseats\.com|delta\.com|united\.com|aa\.com|southwest\.com|jetblue\.com|spirit\.com|flyfrontier\.com|alaskaair\.com|amtrak\.com|greyhound\.com|flixbus\.com|megabus\.com)$/.test(h);
 }
 function isModelSite(url){
-  let h=''; try{ h=new URL(String(url)).hostname.toLowerCase(); }catch(e){ return false; }
+  const h=hostOf(url); if(!h)return false;
   return /(^|\.)(makerworld|printables|thingiverse|thangs|cults3d|myminifactory|prusaprinters)\.com$/.test(h);
 }
 function siteName(url){
-  let h=''; try{ h=new URL(String(url)).hostname.toLowerCase(); }catch(e){ return 'Open'; }
+  const h=hostOf(url); if(!h)return 'Open';
   if(/(^|\.)amazon\.|(^|\.)amzn\.(to|com)$/.test(h))return 'Amazon';
   const parts=h.replace(/^www\d?\./,'').split('.');
   // last label before the TLD (handles co.uk-style endings too)

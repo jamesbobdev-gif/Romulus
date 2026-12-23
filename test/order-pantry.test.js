@@ -12,6 +12,7 @@ function load() {
     window: {}, document: { readyState: 'complete', addEventListener() {} }, setTimeout() {}, setInterval() {},
     localStorage: { getItem: () => null, setItem() {} }, state: { tasks: [] }, taskWs: (t) => t.ws, sameFood,
     kitchenBought(names) { stocked.push(...(names || [])); },
+    hostOf: require('../renderer/js/util').hostOf, // util.js loads first on the page
   };
   vm.createContext(ctx);
   for (const f of ['order-match.js', 'grocery-list.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../renderer/js', f), 'utf8'), ctx);

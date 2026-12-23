@@ -234,7 +234,7 @@ if(window.desktop&&window.desktop.feedsFetch){
     const box=$('feedsList'); box.innerHTML='';
     $('feedsSection').hidden=!urls.length;
     urls.forEach(function(u){
-      let host=u; try{ host=new URL(u).hostname; }catch(e){}
+      const host=hostOf(u)||u;
       const el=document.createElement('div'); el.className='cal-acct';
       el.innerHTML='<div class="cal-acct-head"><b>'+escapeHtml(host)+'</b><span class="mono">School due dates</span><button class="ghost mono danger" data-remove>Remove</button></div>';
       el.querySelector('[data-remove]').addEventListener('click',async function(){
