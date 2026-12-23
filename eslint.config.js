@@ -29,7 +29,8 @@ module.exports = [
   {
     files: ['main.js', 'preload.js', 'main/**/*.js', 'agent/**/*.js', 'test/**/*.js', 'scripts/**/*.js', 'mobile/*.js', 'eslint.config.js'], ignores: PHONE_PAGE_SCRIPTS,
     languageOptions: { ecmaVersion: 2023, sourceType: 'commonjs', globals: { ...globals.node, ...globals.browser } },
-    rules: bugsOnly,
+    // a name used above its own const in the same block throws when it runs (a local `base` hid the module `base` this way)
+    rules: { ...bugsOnly, 'no-use-before-define': ['error', { functions: false, classes: false, variables: false }] },
   },
   // the renderer: plain scripts sharing one global scope, loaded in the order index.html lists them, so a name
   // declared in one file is used in the others and no-undef cannot know about it
