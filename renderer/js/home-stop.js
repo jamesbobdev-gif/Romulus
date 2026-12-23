@@ -60,7 +60,7 @@ function homeStopFind(text, tasks){
   });
   return best && !tie ? { task: best.task, every: best.every } : null;
 }
-// turn the repeat off, the way the repeat chip does (lists.js)
+// turn the repeat off, the way the repeat chip does (task-row.js)
 function homeStopApply(t){
   if (!t) return;
   if (t.ws === 'agent') { t.repeat = null; t.nextRun = null; t.repeatDue = false; }

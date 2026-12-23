@@ -135,7 +135,7 @@ function cloudAgTriedThisRound(t){ return t.cloudTried!=null&&t.cloudTried===(Ar
 
 /* sealing: the device makes a one-time P-256 key pair, sends the public half, keeps the private half until the
    answer comes; the server derives the same AES-GCM key from its own one-time pair (index.ts seal) */
-function cloudAgCrypto(){ return (typeof crypto!=='undefined'&&crypto.subtle)?crypto:require('crypto').webcrypto; }
+function cloudAgCrypto(){ return crypto; } // the page's own, and Node's since version 19 (the tests)
 /* → {pub (JWK, to send), priv}. With locked: true the private half is a CryptoKey that can't be exported, so a script
    running in the page could use it while the app is open but never copy it out (it is stored as is, in IndexedDB);
    otherwise a JWK (tests, and devices without IndexedDB) */
@@ -484,7 +484,7 @@ if(typeof document!=='undefined'){
   }
   document.addEventListener('visibilitychange',function(){ if(!document.hidden)cloudAgTick(); });
 
-  /* the offer, inside a waiting task's status box (lists.js) */
+  /* the offer, inside a waiting task's status box (task-panel.js) */
   function cloudAgOffer(t,box){
     const p=cloudAgProfile(); if(!p)return;
     const pref=cloudAgPref(), pb=window.phoneBrowser;
@@ -688,7 +688,7 @@ if(typeof document!=='undefined'){
   }
   document.addEventListener('visibilitychange',function(){ if(!document.hidden)cloudSchedTick(); });
 
-  /* the switch under a task's Repeat row (lists.js) */
+  /* the switch under a task's Repeat row (task-panel.js) */
   function cloudSchedRow(t,opts){
     const p=cloudSchedProfile(); if(!p||!t.repeat)return;
     if(!cloudSchedUI.pubAt){ cloudSchedPub(p).then(function(pub){ if(pub&&state.activeTab==='agent')render(); }); return; }

@@ -12,6 +12,26 @@
 <title>Romulus</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="agent.css">
+<link rel="stylesheet" href="ideas.css">
+<link rel="stylesheet" href="settings.css">
+<link rel="stylesheet" href="swipe.css">
+<link rel="stylesheet" href="agent-cards.css">
+<link rel="stylesheet" href="finance.css">
+<link rel="stylesheet" href="connect-accounts.css">
+<link rel="stylesheet" href="hours.css">
+<link rel="stylesheet" href="year-review.css">
+<link rel="stylesheet" href="health.css">
+<link rel="stylesheet" href="setup-list.css">
+<link rel="stylesheet" href="family.css">
+<link rel="stylesheet" href="ai-report.css">
+<link rel="stylesheet" href="kitchen.css">
+<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="apps.css">
+<link rel="stylesheet" href="command-bar.css">
+<link rel="stylesheet" href="whats-new.css">
+<link rel="stylesheet" href="home-calm.css">
+<link rel="stylesheet" href="agent-profile.css">
 <link rel="stylesheet" href="calendar.css">
 <link rel="stylesheet" href="date-pop.css">
 <link rel="stylesheet" href="screen-time.css">
@@ -567,7 +587,7 @@
     <div class="home-main">
       <!-- a local task it stopped on: the local model's browser, live, to click into and sign in (agent-live-view.js drawLupaStuck) -->
       <div id="homeStuck" class="lupa-stuck home-stuck" hidden></div>
-      <!-- the Agent's suggestions, email dates, bills and charges worth a look, Accept / Deny (lists.js drawSuggestions) -->
+      <!-- the Agent's suggestions, email dates, bills and charges worth a look, Accept / Deny (list-cards.js drawSuggestions) -->
       <div id="homeSuggest" class="yes-prompts home-suggest" hidden></div>
       <div id="homeThread" class="home-thread" aria-live="polite"></div>
       <div class="home-foot">
@@ -635,7 +655,7 @@
     <!-- a local task it stopped on: the local model's browser, live (agent-live-view.js drawLupaStuck) -->
     <div id="lupaStuck" class="lupa-stuck" hidden></div>
     <details id="lupaFiles" class="lupa-files" hidden></details>
-    <!-- the Agent is waiting on a yes: answer it here, or tap the card for the task (lists.js drawYesPrompts) -->
+    <!-- the Agent is waiting on a yes: answer it here, or tap the card for the task (list-cards.js drawYesPrompts) -->
     <!-- to-dos someone in the group sent: add to the list or say no (family.js famDrawIncoming) -->
     <div id="famIncoming" class="yes-prompts" hidden></div>
     <div id="yesPrompts" class="yes-prompts" hidden></div>
@@ -764,7 +784,11 @@
 <script src="js/seat-map.js"></script>
 <script src="js/markdown.js"></script>
 <script src="js/busy-line.js"></script>
+<script src="js/task-row.js"></script>
+<script src="js/task-options.js"></script>
+<script src="js/task-panel.js"></script>
 <script src="js/lists.js"></script>
+<script src="js/list-cards.js"></script>
 <script src="js/calendar-view.js"></script>
 <script src="js/cal-answer.js"></script>
 <script src="js/cal-data.js"></script>
@@ -774,6 +798,10 @@
 <script src="js/screen-time.js"></script>
 <script src="js/kitchen-aim.js"></script>
 <script src="js/kitchen-week.js"></script>
+<script src="js/kitchen-food.js"></script>
+<script src="js/kitchen-data.js"></script>
+<script src="js/kitchen-meals.js"></script>
+<script src="js/kitchen-shop.js"></script>
 <script src="js/kitchen.js"></script>
 <script src="js/meal-ideas.js"></script>
 <script src="js/pantry-pictures.js"></script>
@@ -796,6 +824,13 @@
 <script src="js/finance-spend.js"></script>
 <script src="js/finance-pages.js"></script>
 <script src="js/ebt-alerts.js"></script>
+<script src="js/finance-setup.js"></script>
+<script src="js/finance-charts.js"></script>
+<script src="js/finance-stocks-card.js"></script>
+<script src="js/finance-statement-tables.js"></script>
+<script src="js/finance-ebt-card.js"></script>
+<script src="js/finance-subs.js"></script>
+<script src="js/finance-pair.js"></script>
 <script src="js/finance.js"></script>
 <script src="js/year-review-view.js"></script>
 <script src="js/year-review-story.js"></script>

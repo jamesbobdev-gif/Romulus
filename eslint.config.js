@@ -2,6 +2,9 @@
 // Style is left alone on purpose: the rules here are the ones that find real bugs.
 const js = require('@eslint/js');
 const globals = require('globals');
+// the repository's own rules (scripts/eslint-rules/): no-emoji runs here; the others have old cases, so
+// scripts/repo-checks.js counts them and npm test fails when a count rises
+const romulus = require('./scripts/eslint-rules');
 
 const bugsOnly = {
   ...js.configs.recommended.rules,
@@ -34,5 +37,12 @@ module.exports = [
     files: ['renderer/**/*.js', ...PHONE_PAGE_SCRIPTS],
     languageOptions: { ecmaVersion: 2023, sourceType: 'script', globals: { ...globals.browser } },
     rules: { ...bugsOnly, 'no-undef': 'off' },
+  },
+  // known everywhere, so a "// eslint-disable-next-line romulus/..." comment in any file names a rule ESLint has heard of
+  { plugins: { romulus } },
+  // the app itself (not the tests, which need emoji to test the stripping, or the build scripts)
+  {
+    files: ['main.js', 'preload.js', 'main/**/*.js', 'agent/**/*.js', 'renderer/**/*.js', 'mobile/*.js'],
+    rules: { 'romulus/no-emoji': 'error' },
   },
 ];

@@ -35,6 +35,11 @@ test('escapeRe makes a string match itself literally', () => {
   assert.ok(!new RegExp(node.escapeRe('a.b')).test('axb'));
 });
 
+test('the page has the same hostOf and escapeRe', () => {
+  for (const u of ['https://WWW.Walmart.com/cart', 'http://example.com:8080/a?b#c', 'not a link', '', null]) assert.strictEqual(page.hostOf(u), node.hostOf(u));
+  for (const s of ['a.b*c (d)?', '[x]{1}^$|\\', 'plain']) assert.strictEqual(page.escapeRe(s), node.escapeRe(s));
+});
+
 test('base64 round trip, including base64url without padding and a big buffer', () => {
   const bytes = new Uint8Array(200000).map((_, i) => i % 256);
   const s = page.bytesToB64(bytes);

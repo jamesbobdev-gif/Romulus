@@ -1,0 +1,12 @@
+/* ── the command bar (command-bar.js): Ctrl+K ── */
+.cmd-backdrop{position:fixed;inset:0;z-index:300;background:rgba(20,20,20,.28);display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px}
+.cmd-backdrop[hidden]{display:none}
+.cmd-box{width:min(600px,100%);max-height:70vh;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--hairline);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.28);overflow:hidden}
+.cmd-input{border:0;border-bottom:1px solid var(--hairline);background:transparent;color:var(--ink);font:inherit;font-size:16px;padding:15px 18px;outline:none;width:100%}
+.cmd-input::placeholder{color:var(--faint)}
+.cmd-list{overflow:auto;padding:6px}
+.cmd-row{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:9px;font-size:14px;cursor:pointer}
+.cmd-row.on{background:var(--accent-soft,color-mix(in srgb,var(--accent) 10%,var(--surface)))}
+.cmd-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmd-hint{font-size:11px;color:var(--muted);white-space:nowrap}
+.cmd-foot{border-top:1px solid var(--hairline);padding:8px 18px;font-size:11px;color:var(--faint)}

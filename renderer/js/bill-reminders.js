@@ -1,6 +1,6 @@
 /* Bill reminders on the Human tab (main/finance.js billsNow, worked out by renderer/js/finance-bills.js):
    - on this computer, every hour and whenever Finance works its bills out again: a "Pay …" suggestion card
-     (lists.js drawSuggestions) for each bill due within 3 days (or overdue), dated its due day, "— accrues
+     (list-cards.js drawSuggestions) for each bill due within 3 days (or overdue), dated its due day, "— accrues
      interest" when it does. Accept puts it on his list as a to-do; Deny drops it, and the same bill for the same
      due day isn't suggested again (its id is steady, so the tombstone matches). The to-dos and cards of bills the
      bank shows paid get checked off or dropped. Works while Finance is locked; paid is learned when it unlocks.
@@ -33,7 +33,7 @@ async function billCheck(){
     if(state.tasks.some(function(t){ return t.id===id||(t.tag===tag&&(taskWs(t)==='personal'||t.status==='suggested')&&(tag===CHARGE_TAG?t.title===b.title:t.due===b.due&&isBillTask(b.prefix,t))); }))return;
     state.tasks.push({id:id,title:b.title,done:false,due:b.due,dueTime:null,tag:tag,ws:'agent',subs:[],googleEventId:null,created:Date.now(),
       status:'suggested',suggest:tag===CHARGE_TAG?'charge':'bill',note:null,reply:null,options:null,history:[],
-      // a new subscription's cancel page (finance-insights.js cancelPage): lists.js shows it as a link on the card
+      // a new subscription's cancel page (finance-insights.js cancelPage): list-cards.js shows it as a link on the card
       notes:b.link&&/^https:\/\//.test(b.link)?'Not yours, or don’t want it? Cancel it on the company’s site: '+b.link:undefined});
     changed=true;
   });

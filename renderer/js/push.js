@@ -37,7 +37,7 @@ function pushReplyTarget(tasks,r){
   const t=(tasks||[]).find(function(x){ return x.id===r.id; });
   return t&&t.ws==='agent'&&!t.done?t:null;
 }
-// the reply goes on the task the way one typed under it does (lists.js): mid-run it stacks onto what he already sent
+// the reply goes on the task the way one typed under it does (task-panel.js): mid-run it stacks onto what he already sent
 function pushReplyOnto(t,text,say){
   const busy=t.status==='working'||t.status==='queued';
   t.reply=(busy&&t.reply)?t.reply+'\n'+text:text;

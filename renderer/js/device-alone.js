@@ -14,7 +14,7 @@ const ALONE_DAYS=3;                       // days this device synced without hea
 const ALONE_QUIET_MS=4*24*60*60*1000;     // one device quiet this long while another is fresh
 const ALONE_FRESH_MS=24*60*60*1000;
 
-function aloneDay(now){ const t=new Date(now); return t.getFullYear()+'-'+(t.getMonth()+1)+'-'+t.getDate(); }
+function aloneDay(now){ return (typeof dayKey==='function'?dayKey:require('./util').dayKey)(now); }
 function aloneOthers(doc,myId){
   const d=(doc&&doc.devices)||{};
   return Object.keys(d).filter(function(id){ return id!==myId; }).map(function(id){ return {id:id,name:d[id].name||'a device',seen:d[id].seen||0}; });
@@ -68,7 +68,7 @@ if(typeof module!=='undefined'&&module.exports){
 } else {
   const ALONE_MEM_KEY='tasks.deviceAlone', ALONE_OK_KEY='tasks.deviceAlone.ok';
   const aloneGet=function(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } };
-  const aloneSet=function(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
+  const aloneSet=function(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){ /* no storage here: the count starts over next time */ } };
   let aloneSeenDoc=null;
   /* Called by devicesDraw (devices.js) after every sync's look at the ':devices' row. */
   window.aloneDraw=function(){
