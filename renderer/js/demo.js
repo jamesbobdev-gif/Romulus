@@ -1,4 +1,4 @@
-/* Examples to try things on: the welcome card's "Show me with examples" puts a few made-up to-dos on the To do
+/* Examples to try things on: "Show me with examples" under a new install's empty To do list puts a few made-up to-dos on the To do
    list, each one showing a thing the list does (tick off, steps, a repeat with its run, a time, a tag, a goal
    that ticks itself). Nothing needs an account, an AI or sync. A bar above the list says they are examples and
    takes them all away again in one click; their ids start with 'demo-', which is how they are found (and

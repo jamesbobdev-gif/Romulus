@@ -588,6 +588,7 @@ async function homeTaskSend(said,keepBox,whoIs){
   list.push(entry); homeThreadSave(list);
   if(!keepBox)inp.value='';
   homeWelcomed(); renderHome();
+  if(typeof window.cloudAgSoon==='function')window.cloudAgSoon(); // nothing here can run it: Romulus cloud looks now (cloud-agent.js)
   inp.focus(); homeToEnd();
   return entry;
 }
@@ -699,8 +700,7 @@ function homeStatus(t){
   else if(t.status==='needs-you'){ out.chip=['','set aside']; out.sub=note; out.acts.push(['See it',open]); }
   else if(t.status==='working'){ out.chip=['working','working']; out.sub='On it.'; out.acts.push(['Watch',open]); }
   else if(t.status==='done'){ out.chip=['ready','finished']; out.sub=note||'All done.'; out.acts.push(['See it',open]); }
-  else if(homeAiMissing()){ out.chip=['','waiting']; out.sub='I need an AI connected first.'; out.acts.push(['Connect an AI',function(){ openSettingsAt('agentGroup','aiSection'); },true]); }
-  else{ out.chip=['','waiting']; out.sub='I’ll take this one. I’ll ask before anything final.'; }
+  else homeWaiting(t,out); // Romulus cloud, a free AI, or his own AI's turn (home-first.js)
   return out;
 }
 // Romulus's side of the thread: a plain line, or an answer drawn as the text it is (lists, links, bold)
@@ -736,16 +736,6 @@ function homeCard(t,entry,answered){
   if(acts.childNodes.length)card.appendChild(acts);
   return card;
 }
-function homeSetupLinks(){
-  const row=el('div','home-setup');
-  const add=function(label,fn){ const b=el('button','home-link',label); b.type='button'; b.addEventListener('click',function(){ homeWelcomed(); fn(); }); row.appendChild(b); };
-  const desktop=!!(window.desktop&&window.desktop.aiStatus);
-  if(homeAiMissing())add('Connect an AI',function(){ switchTab('agent'); window.scrollTo(0,0); });
-  if(!syncEnabled())add(desktop?'Sync with my phone':'Sync with my computer',function(){ openSettingsAt(null,'syncSection'); });
-  if((window.desktop&&window.desktop.calOverview)||window.phoneCal)add('Connect my calendar and email',function(){ if(window.openConnect)window.openConnect(); else openSettingsAt('calGroup','gcalSection'); });
-  if(!state.tasks.length&&$('welcomeImportBtn'))add('Bring tasks from another app',function(){ switchTab('list'); $('welcomeImportBtn').click(); });
-  return row.childNodes.length?row:null;
-}
 // Romulus working on an answer: the turning star and a shimmer (busy-line.js), and three dots that rise in turn
 function homeThinking(words){
   const d=el('div','home-thinking home-think'); d.setAttribute('role','status'); d.setAttribute('aria-label',(words||'Romulus is thinking')+'…');
@@ -768,7 +758,7 @@ function homeDrawThread(){
       ?'Hey. What do you need? I’ll put it on your list or do it myself. I ask before anything final.'
       :'Hey. What do you need? I’ll put it on your list and sort out the date.'));
     box.appendChild(intro);
-    const links=homeSetupLinks(); if(links)box.appendChild(links);
+    const link=homeFirstLink(); if(link)box.appendChild(link); // home-first.js
   }
   if(shown.length<all.length){
     const more=el('button','home-link home-earlier','Earlier ('+(all.length-shown.length)+')'); more.type='button';
@@ -815,7 +805,7 @@ function homeDrawThread(){
     const ans=homeAnswer(x.t,x.e), mine=ans&&!shown.some(function(y,j){ return j>i&&y.t===x.t&&y.e.at<=ans.at; });
     if(!x.e.reply)box.appendChild(mark(homeCard(x.t,x.e,!!mine),x.t,x.t.title));
     if(mine){ const says=typeof homeYesWords==='function'?homeYesWords(x.t,homeHuman(ans.text)):homeHuman(ans.text); homeMsg(box,mark(homeFrom(says,true),x.t,says,true),x,'from',says,ans.at); if(homeTalk.waitFor===x.e.at)spoken=says; }
-    else if(x.e.reply&&!ans&&!x.t.done&&(x.t.status==='queued'||x.t.status==='working'))box.appendChild(homeAiMissing()?el('div','home-thinking','I need an AI connected first.'):homeThinking());
+    else if(x.e.reply&&!ans&&!x.t.done&&(x.t.status==='queued'||x.t.status==='working'))box.appendChild(homeAiMissing()&&x.t.status!=='working'&&!homeGoesToCloud(x.t)?el('div','home-thinking','I need an AI connected first.'):homeThinking());
   });
   box.scrollTop=atEnd?box.scrollHeight:wasTop;
   homeReplyDraw();

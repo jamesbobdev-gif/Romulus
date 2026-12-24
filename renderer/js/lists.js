@@ -65,7 +65,7 @@ function fmenuDraw(box,tags,wsOn){
 function render(){
   if(typeof updatePlanBtn==='function')updatePlanBtn(); // swipe.js: how many cards wait in Plan your day
   if(state.activeTab==='home'&&typeof renderHome==='function')renderHome(); // home.js: its thread and lists are drawn from the same tasks
-  if(typeof drawWelcomeCard==='function')drawWelcomeCard(); // welcome.js: the first-launch card, on To do only
+  if(typeof drawFirstLinks==='function')drawFirstLinks(); // welcome.js: a new install's empty To do list
   if(typeof drawSyncNudge==='function')drawSyncNudge(); // welcome.js: nothing syncing yet → recommend it
   if(typeof demoDraw==='function')demoDraw(); // demo.js: the example to-dos are on the list → say so
   // a background sync or Claude's answer re-renders the list; if you were typing an

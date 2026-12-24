@@ -1,7 +1,8 @@
 /* Romulus cloud: an Agent task answered on the Romulus server when none of the person's own computers is on to
-   take it, so the Agent works with nothing set up. Only on a device with no Agent runner of its own (a phone, or
-   the app in a browser) whose lists sync on the Romulus server (hosted-sync.js), and only after they say yes:
-   the first time, the waiting task asks "Always / Just this once / No thanks" (Settings → Agent changes it).
+   take it, so the Agent works with nothing set up. Only on a device that can't run the task itself (a phone, the app
+   in a browser, or a computer with no AI connected yet: home-first.js) whose lists sync on the Romulus server
+   (hosted-sync.js), and only after they say yes: the first time, the waiting task asks "Always / Just this once /
+   No thanks" on the Agent tab, or "Use Romulus cloud" on its Home card (Settings → Agent changes it).
    - What goes: this one task (title, notes, their conversation on it) and their "What Claude knows about you"
      notes, minus any line with a private word or a card or ID number. The app doesn't send Finance, the Locked
      profile, photos, or a task with private words, a card or ID number in it. The account goes as a hash
@@ -124,9 +125,11 @@ async function cloudAgAccount(rowKey){
   return 'tk_acct_'+Array.from(new Uint8Array(d),function(b){ return b.toString(16).padStart(2,'0'); }).join('');
 }
 // is this task waiting with nobody on it, long enough to offer the cloud? (queued since queuedAt)
-function cloudAgDue(t,now,workerUp){
+// alone: this computer has no AI and no other computer shares these lists, so there is nobody to wait for
+function cloudAgDue(t,now,workerUp,alone){
   if(!t||t.done||t.status!=='queued')return false;
   if(t.waitUntil&&t.waitUntil>now)return false; // out of usage on a computer that has it: it runs then
+  if(alone)return true;
   const since=Number(t.updatedAt||t.created||0);
   return now-since>=(workerUp?CLOUD_AG_WORKER_WAIT_MS:CLOUD_AG_WAIT_MS);
 }
@@ -190,18 +193,6 @@ function cloudAgNotOrdered(t,res,note){
   if(!CLOUD_AG_ORDER_CLAIM.test(res.note)||CLOUD_AG_ORDER_NOT_DONE.test(res.note))return res;
   return Object.assign({},res,{status:'needs-you',note:note||CLOUD_AG_NOT_ORDERED,options:[]});
 }
-// why the server said no → what the task says
-function cloudAgWhyText(why,r){
-  if(why==='limit')return 'You’ve used this month’s '+((r&&r.limit)||'')+' Romulus cloud tasks. It waits for your computer, or a paid plan (Settings, Device sync) gives you more.';
-  if(why==='spend')return 'Romulus cloud has done as much as your plan covers this month. It waits for your computer.';
-  if(why==='server'||why==='ip')return 'Romulus cloud is full right now. It waits for your computer; try again tomorrow.';
-  if(why==='off')return 'Romulus cloud isn’t switched on yet. It waits for your computer.';
-  if(why==='no_account')return 'Romulus cloud works with lists that sync on the Romulus server. It waits for your computer.';
-  if(why==='new_account')return 'New accounts get a few Romulus cloud tasks on their first day, and the full allowance from the next. It waits for your computer until then.';
-  if(why==='busy')return 'Romulus cloud is still on your other tasks. This one starts when one of them finishes.';
-  return 'Romulus cloud couldn’t take it. It waits for your computer.';
-}
-
 /* ── scheduled runs: a repeating task on the server while every device is off ── */
 const CLOUD_SCHED_REFRESH_MS=5*24*3600*1000; // sent again this often even unchanged: the server drops one no device has refreshed in 14 days
 /* → why this task can't be scheduled on the server (plain words), or '' */
@@ -242,19 +233,7 @@ function cloudSchedPlan(tasks,privateWords,now,tz){
   });
   return {put:put,drop:drop,clear:clear};
 }
-// why the server didn't run a round, or wouldn't keep the task → what the task says
-function cloudSchedWhyText(why,r){
-  if(why==='plan')return 'Running a repeating task while all your devices are off comes with a paid plan (Settings, Device sync). It runs when one of your devices is on, as before.';
-  if(why==='limit'&&r&&r.limit)return 'Your plan keeps up to '+r.limit+' repeating tasks on Romulus cloud. Switch one off to add this one.';
-  if(why==='limit'||why==='spend'||why==='new_account')return 'This month’s Romulus cloud allowance is used up, so this round didn’t run while your devices were off. It starts again by itself in the new month, and runs on your own devices meanwhile.';
-  if(why==='off'||why==='no_account')return 'Romulus cloud can’t keep repeating tasks for this account yet. It runs when one of your devices is on, as before.';
-  return 'Romulus cloud couldn’t run this round while your devices were off: '+String(why||'no reason given').slice(0,300);
-}
-
-// said under every Romulus cloud answer that has links: a web page could have planted one
-const CLOUD_AG_LINK_NOTE='Answered by Romulus cloud with web search. Its links come from the web and aren’t checked: look at the address before you sign in or pay anywhere.';
-
-if(typeof module!=='undefined'&&module.exports)module.exports={CLOUD_AG_NOT_PRESSED,cloudAgNotOrdered,cloudAgLearned,cloudAgKeyWords,cloudSchedWhyNot,cloudSchedId,cloudSchedTask,cloudSchedRule,cloudSchedPrint,cloudSchedPlan,cloudSchedWhyText,CLOUD_SCHED_REFRESH_MS,cloudAgPrivateIn,cloudAgPrefs,cloudAgAccount,CLOUD_AG_LINK_NOTE,cloudAgWhyNot,cloudAgTask,cloudAgDue,cloudAgTriedThisRound,cloudAgKeyPair,cloudAgSeal,cloudAgOpen,cloudAgResult,cloudAgWhyText,CLOUD_AG_WAIT_MS,CLOUD_AG_WORKER_WAIT_MS};
+if(typeof module!=='undefined'&&module.exports)module.exports={CLOUD_AG_NOT_PRESSED,cloudAgNotOrdered,cloudAgLearned,cloudAgKeyWords,cloudSchedWhyNot,cloudSchedId,cloudSchedTask,cloudSchedRule,cloudSchedPrint,cloudSchedPlan,CLOUD_SCHED_REFRESH_MS,cloudAgPrivateIn,cloudAgPrefs,cloudAgAccount,cloudAgWhyNot,cloudAgTask,cloudAgDue,cloudAgTriedThisRound,cloudAgKeyPair,cloudAgSeal,cloudAgOpen,cloudAgResult,CLOUD_AG_WAIT_MS,CLOUD_AG_WORKER_WAIT_MS};
 
 if(typeof document!=='undefined'){
   // the ':learned' row, read at most every ten minutes; '' when there is none or it can't be read
@@ -270,11 +249,13 @@ if(typeof document!=='undefined'){
       return cloudAgLearned(cloudAgLearnedSeen.doc,t,cloudAgUI.privateWords);
     }catch(e){ return ''; }
   }
-  const cloudAgUI={privateWords:null,privateAt:0,workerUp:false,workerAt:0,status:null,statusAt:0,busy:{},timer:null,browse:false,browseAt:0};
+  const cloudAgUI={privateWords:null,privateAt:0,workerUp:false,workerAt:0,status:null,statusAt:0,busy:{},timer:null,homeShown:{},browse:false,browseAt:0};
 
-  /* where it goes: this device has no runner of its own, and its Agent list syncs on the Romulus server */
+  // where it goes: this device can't run the task itself (home-first.js), and its Agent list syncs on the Romulus server
   function cloudAgProfile(){
-    if(window.desktop&&window.desktop.agentRetry)return null; // a computer with Romulus runs its own tasks
+    return window.desktop&&window.desktop.agentRetry&&!computerNoAi()?null:cloudAgHosted(); // a computer with an AI runs its own tasks
+  }
+  function cloudAgHosted(){
     const a=syncState&&syncState.cfg&&syncState.cfg.agent;
     if(!validProfile(a)||typeof hostedIs!=='function'||!hostedIs(a.url))return null;
     return a;
@@ -423,7 +404,7 @@ if(typeof document!=='undefined'){
       if(!cur||cur.done||cur.status!=='queued')return; // a computer took it meanwhile: the answer, if any, is dropped
       if(r&&r.why==='busy')return; // two of theirs are being answered: this one goes on a later tick, no note
       if(!r||!r.ok){
-        cur.cloudTried=(cur.history||[]).length; agentSay(cur,'sys',cloudAgWhyText(r&&r.why,r)); touch(); return;
+        cur.cloudTried=(cur.history||[]).length; agentSay(cur,'sys',cloudAgWhyText(r&&r.why,r,computerNoAi())); touch(); return;
       }
       // the private half stays in IndexedDB as an unexportable key; only without IndexedDB does a JWK go in the list
       const kept=keys.priv&&keys.priv.type==='private'&&await cloudAgKeyDo('put',r.job,keys.priv);
@@ -455,7 +436,7 @@ if(typeof document!=='undefined'){
       }
       if(waiting){ // failed, lost, or couldn't be opened: back in the queue for a computer
         t.status='queued'; delete t.claimedBy; delete t.claimedAt; delete t.runFrom; t.cloudTried=(t.history||[]).length;
-        agentSay(t,'sys',CLOUD_AG_NAME+' couldn’t answer: '+String(r.why||'it couldn’t be opened on this device')+' It waits for your computer.');
+        agentSay(t,'sys',CLOUD_AG_NAME+' couldn’t answer: '+String(r.why||'it couldn’t be opened on this device')+' '+cloudAgWaits(computerNoAi()));
         changed=true;
       }
     }
@@ -466,11 +447,12 @@ if(typeof document!=='undefined'){
   async function cloudAgTick(){
     clearTimeout(cloudAgUI.timer);
     const p=cloudAgProfile();
-    if(p&&!document.hidden){
-      try{ await cloudAgRefresh(p); await cloudAgCollect(p); }catch(e){}
+    const got=p||(cloudAgJobs().length?cloudAgHosted():null); // an AI was connected here while an answer was on its way: it is still collected
+    if(got&&!document.hidden){
+      try{ await cloudAgRefresh(got); await cloudAgCollect(got); }catch(e){}
       const now=Date.now(), pref=cloudAgPref();
-      if(pref!=='never'){
-        const due=state.tasks.filter(function(t){ return taskWs(t)==='agent'&&cloudAgDue(t,now,cloudAgUI.workerUp)&&cloudAgEligible(t); });
+      if(p&&pref!=='never'){
+        const due=state.tasks.filter(function(t){ return taskWs(t)==='agent'&&cloudAgDue(t,now,cloudAgUI.workerUp,computerAlone())&&cloudAgEligible(t); });
         // a first task that needs the browser asks about the browser, even when they chose "always" for the rest
         const ask=function(t){ return cloudAgCanBrowse(t)&&window.phoneBrowser.pref()===''; };
         if(pref==='always'){
@@ -478,6 +460,7 @@ if(typeof document!=='undefined'){
           if(due.some(function(t){ return ask(t)&&(!cloudAgUI.shown||!cloudAgUI.shown[t.id]); })&&state.activeTab==='agent')render();
         }
         else if(due.some(function(t){ return !cloudAgUI.shown||!cloudAgUI.shown[t.id]; })&&state.activeTab==='agent')render(); // the offer appears
+        else if(state.activeTab==='home'&&due.some(function(t){ return !cloudAgUI.homeShown[t.id]; })&&typeof renderHome==='function')renderHome(); // and on its Home card
       }
     }
     cloudAgUI.timer=setTimeout(cloudAgTick,cloudAgJobs().length?8000:15000);
@@ -490,7 +473,7 @@ if(typeof document!=='undefined'){
     const pref=cloudAgPref(), pb=window.phoneBrowser;
     const askB=cloudAgCanBrowse(t)&&pb.pref()===''; // this one would use the browser inside the app, and they haven't been asked
     if(pref==='never'||(pref==='always'&&!askB))return;
-    if(!cloudAgDue(t,Date.now(),cloudAgUI.workerUp)||!cloudAgEligible(t))return;
+    if(!cloudAgDue(t,Date.now(),cloudAgUI.workerUp,computerAlone())||!cloudAgEligible(t))return;
     cloudAgUI.shown=cloudAgUI.shown||{}; cloudAgUI.shown[t.id]=true;
     const o=el('div','cloud-offer');
     if(askB){
@@ -526,6 +509,18 @@ if(typeof document!=='undefined'){
     box.appendChild(o);
   }
   window.cloudAgOffer=cloudAgOffer;
+  /* the same choice on the task's Home card (home-first.js homeWaiting): 'offer' = ask there, 'auto' = it goes by
+     itself (they said yes before), '' = not one for Romulus cloud, or one the Agent tab asks about (the browser) */
+  window.cloudAgCan=function(t){
+    const pref=cloudAgPref();
+    if(!t||pref==='never'||!cloudAgProfile()||!cloudAgEligible(t)||!cloudAgDue(t,Date.now(),cloudAgUI.workerUp,computerAlone()))return '';
+    if(cloudAgCanBrowse(t)&&window.phoneBrowser.pref()==='')return '';
+    if(pref==='always')return 'auto';
+    cloudAgUI.homeShown[t.id]=true;
+    return 'offer';
+  };
+  window.cloudAgYes=function(t){ cloudAgSetPref('always'); cloudAgDraw(); return cloudAgSend(t); }; // "Use Romulus cloud": this task and the ones after it
+  window.cloudAgSoon=function(){ clearTimeout(cloudAgUI.timer); cloudAgUI.timer=setTimeout(cloudAgTick,400); }; // a task was just added: look now, not at the next tick
   /* Home's quick answers on a device with no AI of its own, when none of his computers answered (home.js
      homeCloudAsk). It goes to the server's quick door (supabase/functions/home-ask): no web search, and the answer
      comes back sealed in the same call. A server without that function gets it the way a task goes (start, then
@@ -580,7 +575,7 @@ if(typeof document!=='undefined'){
     sec.appendChild(el('h3','settings-subhead',CLOUD_AG_NAME));
     const withBrowser=!!(window.phoneBrowser&&window.phoneBrowser.has&&cloudAgUI.browse);
     sec.appendChild(el('p','settings-hint',withBrowser?'Does Agent tasks when your computers are off: with web search, and with a browser inside this app when you allow it below. Finance, photos and private tasks never go.'
-      :'Answers Agent tasks when your computers are off. It can’t shop, send or sign in. Finance, photos and private tasks never go.'));
+      :(computerNoAi()?'Answers Agent tasks until you connect an AI of your own.':'Answers Agent tasks when your computers are off.')+' It can’t shop, send or sign in. Finance, photos and private tasks never go.'));
     const sel=document.createElement('select');
     [['','Ask each time'],['always','Always, when no computer is on'],['never','Never: wait for my computer']].forEach(function(o){ const x=document.createElement('option'); x.value=o[0]; x.textContent=o[1]; sel.appendChild(x); });
     sel.value=cloudAgPref();

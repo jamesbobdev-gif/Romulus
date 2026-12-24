@@ -159,8 +159,9 @@ With a paid plan it also keeps:
 
 ### Romulus cloud
 
-If none of your computers is on to take an Agent task, your phone can offer to send it to Romulus cloud. Nothing
-goes until you say yes, on that device ("Always", "Just this once" or "No thanks"; Settings, Agent changes it).
+If none of your computers is on to take an Agent task, your phone can offer to send it to Romulus cloud. So can
+a computer with no AI connected yet. Nothing goes until you say yes, on that device ("Always", "Just this once" or
+"No thanks" on the Agent tab, or "Use Romulus cloud" on Home, which means always; Settings, Agent changes it).
 
 - **A question about your day on Home** ("what is on my agenda today") can go there too, on a phone with no AI of
   its own, when none of your computers answers it in a few seconds and you have chosen "Always". What is sent then

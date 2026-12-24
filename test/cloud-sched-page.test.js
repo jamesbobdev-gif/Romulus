@@ -26,6 +26,7 @@ async function load(tasks) {
     setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout() {}, setInterval() {},
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     document: { hidden: false, readyState: 'complete', addEventListener() {}, querySelector: () => null },
+    ...require('../renderer/js/cloud-agent-words.js'), // loaded before it on the page
     state: { tasks, activeTab: 'agent' }, taskWs: (t) => t.ws,
     syncState: { cfg: { agent: { url: 'https://romulus.test', key: 'k', syncKey: 'tk_abcdefghijklmnopqrstuvwxyz' } } },
     validProfile: (p) => !!(p && p.url && p.key && p.syncKey), hostedIs: () => true,

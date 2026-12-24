@@ -1,15 +1,15 @@
 {
   "about": "Old cases the checks in scripts/repo-checks.js let stand. This list only shrinks: fix one, then run `npm run ratchet`. Do not add to it to make a failing check pass; fix what the check names.",
   "bigFiles": {
-    "renderer/js/home.js": 981,
+    "renderer/js/home.js": 971,
     "renderer/js/settings.js": 895,
     "renderer/js/family.js": 888,
-    "renderer/js/sync.js": 838,
+    "renderer/js/sync.js": 837,
     "agent/runner.js": 797,
     "main/finance.js": 791,
     "agent/providers.js": 775,
     "agent/browser-proxy.js": 736,
-    "renderer/js/cloud-agent.js": 717,
+    "renderer/js/cloud-agent.js": 712,
     "renderer/js/ideas.js": 709,
     "agent/calendars.js": 689,
     "supabase/functions/tasks-mcp/index.ts": 684,
@@ -181,7 +181,7 @@
       }
     },
     "empty-catch": {
-      "total": 498,
+      "total": 495,
       "files": {
         "agent/agent-files.js": 1,
         "agent/ai-choices-sync.js": 1,
@@ -322,7 +322,7 @@
         "renderer/js/task-reminders.js": 3,
         "renderer/js/triggers.js": 1,
         "renderer/js/update-sync.js": 1,
-        "renderer/js/welcome.js": 5,
+        "renderer/js/welcome.js": 2,
         "renderer/js/whats-new.js": 2,
         "renderer/js/wiring-school.js": 5,
         "renderer/js/wiring.js": 2,

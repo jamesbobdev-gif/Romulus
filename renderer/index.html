@@ -607,18 +607,6 @@
 
   <!-- List view -->
   <div id="listView">
-    <!-- first launch only (welcome.js): what to set up -->
-    <div id="welcomeCard" class="connect-card welcome" hidden>
-      <b>Welcome to Romulus</b>
-      <div class="welcome-choices">
-        <button id="welcomeTasksBtn" class="btn-accent">Just tasks</button>
-        <button id="welcomeDemoBtn" class="ghost">Show me with examples</button>
-        <button id="welcomeAiBtn" class="ghost">Add an AI assistant</button>
-        <button id="welcomeSyncBtn" class="ghost">Sync with my phone</button>
-        <button id="welcomeCalBtn" class="ghost">Connect my calendar and email</button>
-        <button id="welcomeImportBtn" class="ghost">Bring tasks from another app</button>
-      </div>
-    </div>
     <!-- the example to-dos are on the list (demo.js): say so, and take them away in one click -->
     <div id="demoBar" class="nudge sync-nudge" hidden><span>These to-dos are examples.</span> <button id="demoRemoveBtn" class="btn-accent">Remove them</button></div>
     <!-- bringing tasks over from Todoist, TickTick, Google Tasks, a spreadsheet… (task-import.js) -->
@@ -664,6 +652,11 @@
     <div id="suggestPrompts" class="yes-prompts" hidden></div>
     <ul id="openList" class="list"></ul>
     <div id="emptyState" class="empty" hidden></div>
+    <!-- a new install's empty To do list (welcome.js drawFirstLinks): two ways to fill it, gone after the first task -->
+    <div id="welcomeCard" class="first-links" hidden>
+      <button id="welcomeDemoBtn" class="home-link" type="button">Show me with examples</button>
+      <button id="welcomeImportBtn" class="home-link" type="button">Bring tasks from another app</button>
+    </div>
     <!-- Agent tab, an AI connected but no tasks yet: things to try, one tap each (welcome.js) -->
     <div id="agentExamples" class="agent-examples" hidden>
       <span class="agent-examples-head">Try one:</span>
@@ -815,6 +808,7 @@
 <script src="js/kitchen-photo.js"></script>
 <script src="js/phone-ai.js"></script>
 <script src="js/phone-browser.js"></script>
+<script src="js/cloud-agent-words.js"></script>
 <script src="js/cloud-agent.js"></script>
 <script src="js/finance-core.js"></script>
 <script src="js/finance-share.js"></script>
@@ -860,6 +854,7 @@
 <script src="js/home-ask.js"></script>
 <script src="js/home-sources.js"></script>
 <script src="js/home-stop.js"></script>
+<script src="js/home-first.js"></script>
 <script src="js/home.js"></script>
 <script src="js/home-flow.js"></script>
 <script src="js/home-pantry.js"></script>
