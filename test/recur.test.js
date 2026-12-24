@@ -52,3 +52,12 @@ test('a streak counts the ones ticked off on time and starts over after a late o
   assert.strictEqual(recurStreakText({ streak: 2 }), '2 in a row');
   assert.strictEqual(recurStreakText(null), '');
 });
+
+test('a late tick where the clocks go forward at midnight: the next date is after today', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'Africa/Cairo'; // 24 April 2026 has no 00:00 there
+    assert.strictEqual(nextRecurDue({ every: 'day' }, '2026-04-23', '2026-04-27'), '2026-04-28');
+    assert.strictEqual(nextRecurDue({ every: 'week' }, '2026-04-24', '2026-05-01'), '2026-05-08');
+  } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
+});
