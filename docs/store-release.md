@@ -42,18 +42,33 @@ library is Vosk 0.3.75, the first built for the 16 KB memory pages Play requires
   gambling or user-to-user chat. Expect Everyone / PEGI 3.
 - **Target audience**: 18 and over (the Agent can shop and fill forms for you), so no Families policy.
 - **Data safety**:
-  - Data collected *by the developer*: sync goes through the Romulus server by default
-    (renderer/js/hosted-sync.js), but lists are end-to-end encrypted on the device, and Play doesn't count
-    end-to-end encrypted data as collected. What the server does see: photos on Agent tasks and the files the
-    Agent downloads (not end-to-end encrypted; declare **Photos** and **Files and docs** as collected, for app
-    functionality, deletable), plus a hashed key id, usage counts and a day-old IP hash (abuse limits, which
-    Play counts as **Device or other IDs** for fraud prevention/security). Data shared with third parties:
-    none by us; the app sends data to services the user connects themselves, which Play counts as
-    user-initiated transfer, not sharing.
-  - Still declare what the app processes and sends on the user's behalf, marked "processed ephemerally" /
-    "not collected" as appropriate: personal info (name, email, address in the Locked profile), financial
-    info (Finance), messages (Gmail), calendar events, audio (voice input), app activity (tasks), health and
-    fitness (Health Connect daily totals: on the phone, or end-to-end encrypted between his own devices).
+  - These follow PRIVACY.md as of 24 December 2026. Change both together. They lean towards declaring: where a type
+    is a close call, it is declared.
+  - **Does the app collect or share user data?** Yes. Play counts data as collected when it leaves the phone, also when
+    it goes to an AI service the person connected. Lists, photos and files on tasks, Finance, Screen time and synced
+    health totals are end-to-end encrypted, which Play doesn't count.
+  - Declare these as **collected**. The purpose is **App functionality** for all of them, plus **Fraud prevention,
+    security and compliance** where marked (F). None is for ads, analytics or marketing.
+
+    | Play data type | What it is here | Optional? | Ephemeral only? | Shared? |
+    |---|---|---|---|---|
+    | Personal info → Email address | the address for "Email me links" | optional | no | no |
+    | Personal info → User IDs | the hashed sync account id (F) | required (sync is on from the start) | no | no |
+    | Health and fitness → Health info | weight, resting heart rate, sleep and food, when an AI answers about them | optional | no | **yes** |
+    | Health and fitness → Fitness info | steps, workouts, distance and calories, the same way | optional | no | **yes** |
+    | Photos and videos → Photos | a photo sent straight to the person's AI (Kitchen) | optional | no | no |
+    | Calendar → Calendar events | events a Home question is about, sent to an AI | optional | no | no |
+    | App activity → App interactions | how often the account syncs, space used, cloud tasks used (F) | required | no | no |
+    | App activity → Other user-generated content | task text and conversations sent to an AI; a task set to run in Romulus cloud while devices are off; AI replies the person reports | optional | no | no |
+    | Web browsing → Web browsing history | pages the Agent's browser on the phone opens for a task | optional | no | no |
+    | Device or other IDs | the notification address, and the hash of the IP address (F) | required | no | no |
+
+  - "Shared: no" rests on Play's exemption for a transfer the person starts or agrees to: they connect the AI and send
+    it the task. Health is marked **shared: yes** because the app has no consent screen of its own before a weight or
+    another health number goes to a cloud AI. See "Health data and AI" below.
+  - Not declared, with the reason: Finance, Files and docs, Screen time (end-to-end encrypted, or never leaves);
+    voice (the phone's own speech service hears it, not Romulus); Gmail and Outlook messages (read on a computer only);
+    payment info (plans are bought on Stripe's page, never in the Play build).
   - Encrypted in transit: yes. Users can request deletion: yes, in the app (Settings → Device sync →
     Delete my account, which needs the `sync-delete` function deployed; see below). Play's
     account-deletion rule covers apps that create accounts; Romulus makes an anonymous sync account, so give
@@ -70,11 +85,23 @@ library is Vosk 0.3.75, the first built for the 16 KB memory pages Play requires
   time the user set are a core feature of a task and calendar app.
 - **Financial features**: Finance is a personal budget view, not a financial service: answer no to
   loans, banking and crypto.
-- **Health**: the app reads Health Connect (steps, exercise, sleep; read only) so tasks with a goal like
-  "Walk #steps 8000" tick themselves off. Health apps: Yes, Fitness. Health Connect declaration: read Steps,
-  Exercise, Sleep, used only to tick off those tasks, not shared, not for ads, not sent to AI; privacy policy
-  link `.../PRIVACY.md#health`. Data safety: Fitness info, not collected by the developer (on the phone, or
-  synced end-to-end encrypted). Google can take a week or more to review the declaration.
+- **Health**: Health apps declaration: Yes, Fitness and wellness, and Nutrition. Health Connect declaration, read only,
+  one reason for each permission:
+  - Steps, Exercise, Sleep: shown on the Health tab, and tick off the person's own goals ("Walk 8,000 steps").
+  - Distance, Active calories: shown on the Health tab with each day and workout.
+  - Resting heart rate: shown on the Health tab as a trend.
+  - Weight: shown on the Health tab, and used to size the Food plan and the grocery orders built from it.
+  - Nutrition: shows what was eaten against the Food plan.
+  - Where it goes: kept 60 days on the person's devices; synced only end-to-end encrypted; weight and the Food plan go to
+    the AI the person chose, on grocery and meal tasks; the last eight days go to a cloud AI only if they choose
+    "Everything: the quickest AI" for Home answers. Never sold, never for ads. Policy link `.../PRIVACY.md#health`.
+    Google can take a week or more to review the declaration.
+- **Health data and AI** (open, settle before submitting): Google allows health data to go to a third party only with
+  the person's explicit consent, and Apple (guideline 5.1.2) asks for clear disclosure and explicit permission before
+  personal data goes to a third-party AI. Today the app says so in Settings and in this policy, but doesn't ask before a
+  weight goes to a cloud AI. Add that question to the app, or keep weight with the local model only.
+- **Usage access** (Screen time): off by default. If Play asks, it reads app usage only to show the person their own
+  Screen time tab, and syncs it only end-to-end encrypted.
 - **AI-generated content**: Romulus shows replies from AI services the user connects. Every AI reply has a
   **Report** link (renderer/js/ai-report.js) that sends that one reply, which AI wrote it and a reason to the
   Romulus server's `ai_reports` table, after the user confirms. Read reports in the Supabase dashboard
@@ -98,7 +125,7 @@ library is Vosk 0.3.75, the first built for the 16 KB memory pages Play requires
   > • Private words: tasks that mention your bank, health or passwords stay with your own model
   > • Finance, locked by your fingerprint and never shown to a cloud AI
   > • "Hey Romulus": an offline wake word, listening only while your screen is on
-  > • Sync between your phone and computers through your own free Supabase project
+  > • Sync between your phone and computers, with your lists encrypted before they leave your device
   >
   > Romulus has no accounts, no ads and no tracking. It's open source.
 
@@ -167,9 +194,8 @@ prepare-www.js --store appstore && npx cap sync ios && npx cap open ios`).
    the Google Play text above (promotional text is optional; the Play "full description" fits the
    description field), add screenshots for the 6.7" and 6.5" iPhone sizes, the privacy policy URL, and
    submit for review. Set **Age rating** from the questionnaire (expect 4+ or 12+ depending on how you answer
-   "unrestricted web access", which the Agent's browser is not on iPhone) and the same answers as Play's Data
-   safety for **App Privacy** ("data not collected" by us; data the user sends to services they connect
-   themselves is not collection).
+   "unrestricted web access", which the Agent's browser is not on iPhone) and the **App Privacy**
+   answers from the table below.
 7. **Reviewer note** (App Review Information): the same as Play's: no accounts of ours, tasks work offline,
    AI features need the reviewer's own key, entered in Settings → AI. Apple's reviewers do ask for a demo
    path; say which free key to use (a Gemini key from aistudio.google.com).
@@ -180,8 +206,10 @@ prepare-www.js --store appstore && npx cap sync ios && npx cap open ios`).
    Health section of `PRIVACY.md`), the purpose string in `Info.plist`
    (`NSHealthShareUsageDescription`), and that health data is used for the feature alone. Add to the
    reviewer note: "The Health tab reads steps, sleep and workouts from Apple Health, read-only, to tick off
-   the user's own goal to-dos such as 'Walk 8,000 steps'. Nothing is stored, synced or shared." App Privacy:
-   Health & Fitness, not collected (it never leaves the phone).
+   the user's own goal to-dos such as 'Walk 8,000 steps', and shows weight, resting heart rate, calories and logged
+   food beside a food plan. Daily totals are kept 60 days on the user's devices and sync only end-to-end encrypted. The
+   user's weight and food plan are given to the AI they connected when it works on their grocery or meal-plan task."
+   Apple does not allow health data in iCloud: Romulus syncs through its own server, not iCloud.
 
 **Before paying Apple**: Actions → *iPhone build check* → Run workflow compiles the project unsigned on a GitHub
 Mac (`.github/workflows/ios-check.yml`), so a broken project shows up before the $99 and before any secret
@@ -226,9 +254,22 @@ Finance wording still says "fingerprint" in places. There is no update banner (`
 - **Reviewer note** additions: "Hey Romulus is off by default (Settings > Hey Romulus) and listens only while
   the app is open, on the phone itself. Face ID opens the Finance tab. Every order, booking, form and email
   the Agent prepares waits for the user's yes."
-- **App Privacy** additions: Photos or Videos and Other User Content (photos on Agent tasks and files the
-  Agent downloads, kept on the Romulus server for sync), and Identifiers → Device ID (the hashed key id, for
-  abuse limits), all for App Functionality, not tracking. `App/PrivacyInfo.xcprivacy` declares no tracking.
+- **App Privacy** (App Store Connect → App Privacy). Data collected: Yes. Tracking: No for every type. Purpose: **App
+  Functionality** for every type. `App/PrivacyInfo.xcprivacy` lists the same types; change both together.
+
+  | Apple data type | What it is here | Linked to the user? |
+  |---|---|---|
+  | Contact Info → Email Address | the address for "Email me links" | yes |
+  | Health & Fitness → Health | weight, resting heart rate, sleep and food, when an AI answers about them | yes |
+  | Health & Fitness → Fitness | steps, workouts, distance and calories, the same way | yes |
+  | User Content → Photos or Videos | a photo sent straight to the person's AI (Kitchen) | yes |
+  | User Content → Other User Content | task text and conversations sent to an AI, tasks set to run in Romulus cloud, reported AI replies | yes |
+  | Identifiers → User ID | the hashed sync account id | yes |
+  | Identifiers → Device ID | the notification address, and the hash of the IP address | yes |
+  | Usage Data → Product Interaction | how often the account syncs, space used, cloud tasks used | yes |
+
+  Not declared: lists, files, Finance and synced health totals, which leave the phone only end-to-end encrypted, so nobody
+  but the person can read them; and voice, which Apple's own speech recognition handles.
 - **Check on a real iPhone** before submitting (none of it could be tried from Windows): voice and Hey
   Romulus (the chime, then Voice listening), Face ID and the Finance pairing scan, Google / Microsoft sign-in
   coming back to the app, the widgets filling in after the app is opened once, and a widget check-off being
