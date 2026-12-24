@@ -37,27 +37,23 @@ function youVoice(s) {
     .replace(/\bhis\b/gi, (m) => cap('your', m));
 }
 
-// short notes: at most MAX_NOTES a version, at most MAX_WORDS a note. A note that had to be cut mid-sentence
-// ("warns when health") is used only when the version has nothing whole to say.
+// short notes: at most MAX_NOTES a version, each the subject's first thought in whole words, never cut in the middle.
+// One over LONG_WORDS is used only when the version has nothing shorter to say.
 const MAX_NOTES = 2;
-const MAX_WORDS = 8;
-const DANGLING = /^(a|an|the|and|or|but|so|to|of|in|on|at|for|with|by|from|as|its|your|their|not|no|is|are|that|which|when|then|than|it)$/i;
-// keep the first clause ("Home: X, Y; Z" -> "Home: X"), then the first eight words, without a dangling "and" or "the"
+const LONG_WORDS = 18;
+// a subject that opens with one of these says nothing until after its comma ("when a store refuses, the cards ...")
+const OPENING_RE = /^(when|if|after|before|once|while|asked|with|without|for|on|in|at)\b/i;
+// "Home: X; Y" -> "Home: X". A comma ends the thought too ("Health tab: ask about your health, the week in words"),
+// unless it is inside a list ("Buy, Reserve, Remove and Apply wait") or closes an opening ("When X, Y").
 function shortNote(s) {
-  let t = String(s).replace(/\s*\(.*$/, '').split(/;\s|,\s|\s[-–—]\s/)[0].trim();
-  let words = t.split(/\s+/).filter(Boolean).slice(0, MAX_WORDS);
-  while (words.length > 2 && DANGLING.test(words[words.length - 1].replace(/[^A-Za-z]/g, ''))) words.pop();
-  return words.join(' ').replace(/[,.;:]+$/, '');
-}
-// a note is whole when it is the subject's first clause uncut. A comma ends a clause ("Health tab: ask about your
-// health, the week in words") unless it is a list that goes on ("warns when health, email and notes can go")
-function wholeNote(full, line) {
-  const t = String(full).replace(/\s*\(.*$/, '').trim();
-  const m = t.match(/;\s|,\s|\s[-–—]\s/);
-  const first = (m ? t.slice(0, m.index) : t).trim().replace(/[,.;:]+$/, '');
-  if (line !== first) return false;
-  if (m && m[0][0] === ',') return !/\b(and|or)\b/i.test(t.slice(m.index + 2).split(/;\s|\s[-–—]\s/)[0]);
-  return true;
+  const t = String(s).replace(/\s*\([^)]*\)/g, '').split(/;\s|\s[-–—]\s/)[0].trim().replace(/[,.;:]+$/, '');
+  const comma = t.search(/,\s/);
+  if (comma < 0) return t;
+  const rest = t.slice(comma + 1).trim();
+  const joins = /^(and|but|so)\s/i.test(rest); // "X, and Y does Z": X stands on its own
+  const list = !joins && /\b(and|or)\b/i.test(rest);
+  const opening = OPENING_RE.test(t.replace(/^[^:,]{1,40}:\s+/, ''));
+  return list || opening ? t : t.slice(0, comma).trim();
 }
 
 // the details under a note: the whole subject, then the body's sentences that don't name code; '' when that says no more than the note
@@ -84,11 +80,11 @@ function newer(a, b) {
   return false;
 }
 
-// whole notes first, newest first; a cut one only when there is no whole one
+// newest first; a long one only when there is no shorter one
 // details only when one of the notes has more to say, one for each note ('' for none)
 function pickNotes(e) {
-  const whole = e.all.filter((c) => c.whole);
-  const picked = (whole.length ? whole : e.all).slice(0, whole.length ? MAX_NOTES : 1);
+  const short = e.all.filter((c) => c.line.split(/\s+/).length <= LONG_WORDS);
+  const picked = short.length ? short.slice(0, MAX_NOTES) : e.all.slice(0, 1);
   const out = { version: e.version, notes: picked.map((c) => c.line) };
   if (picked.some((c) => c.detail)) out.details = picked.map((c) => c.detail || '');
   return out;
@@ -110,7 +106,7 @@ function notesFromLog(subjects, version) {
     if (!cur || !s || SKIP_RE.test(s) || INTERNAL_RE.test(s) || namesCode(s)) continue;
     const full = youVoice(s);
     const line = shortNote(full);
-    if (line && !cur.all.some((c) => c.line === line)) cur.all.push({ line, detail: detailText(s, body, line), whole: wholeNote(full, line) });
+    if (line && !cur.all.some((c) => c.line === line)) cur.all.push({ line, detail: detailText(s, body, line) });
   }
   if (cur) out.push(cur);
   return out.map(pickNotes).filter((e) => e.notes.length).slice(0, KEEP_VERSIONS);
