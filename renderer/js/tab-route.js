@@ -182,7 +182,7 @@ if(typeof document!=='undefined'&&typeof window!=='undefined'){
 // a tab he can see (not switched off in Settings > Tabs, not hidden by the app)
 const trTabShown=function(tab){ const b=$(tab==='health'?'tabHealth':'tabKitchen'); return !!b&&!b.hidden&&!b.classList.contains('tab-off'); };
 const trWord=function(tab){ return tab==='health'?'Health':'Kitchen'; };
-const trToday=function(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const trToday=function(){ return dayKey(new Date()); };
 
 function trCtx(){
   const k=state.kitchen||{items:[],recipes:[]};

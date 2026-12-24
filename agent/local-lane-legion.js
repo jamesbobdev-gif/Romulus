@@ -14,6 +14,7 @@ const { cloudOrder, cloudRoomNow } = require('./ai-connections');
 const { agentRow } = require('./task-context');
 const { enrichOption } = require('./previews');
 const base = require('./local-lane-base');
+const { dayKey } = require('./util');
 const { readConfig, agentLog, sendToRenderer, isMoneyTask, doing } = base;
 const { UNREACHABLE, lupaThink } = require('./local-lane-model');
 const { runHelperOn } = require('./local-lane-helpers');
@@ -95,15 +96,15 @@ async function runLegionTask(c, t) {
     } else {
       const full = r.report + '\n\n' + legion.credits(r, names, leadName, { cloud: !c });
       const dir = path.join(base.ctx.documents(), 'Claude Agent', 'Research');
-      const base = ((lookup || topic).replace(/[\/:*?"<>|\u0000-\u001F#]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 70) || 'Research') + ' ' + new Date().toISOString().slice(0, 10);
+      const name = ((lookup || topic).replace(/[\/:*?"<>|\u0000-\u001F#]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 70) || 'Research') + ' ' + dayKey(new Date());
       let saved = '';
       try {
         fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(path.dirname(legionFile(id)), { recursive: true });
-        fs.writeFileSync(path.join(dir, base + '.md'), full);
-        fs.writeFileSync(path.join(dir, base + '.docx'), makeDocx(topic.slice(0, 200), full));
+        fs.writeFileSync(path.join(dir, name + '.md'), full);
+        fs.writeFileSync(path.join(dir, name + '.docx'), makeDocx(topic.slice(0, 200), full));
         // a follow-up's report goes after the earlier one, so later replies are answered from both
         fs.writeFileSync(legionFile(id), lookup && before ? (before + '\n\n---\n\n' + full).slice(0, 30000) : full);
-        saved = '\n\nSaved: ' + path.join(dir, base + '.docx');
+        saved = '\n\nSaved: ' + path.join(dir, name + '.docx');
       } catch (e) { agentLog('legion: saving the report failed: ' + e.message); }
       note = full.slice(0, 11000) + saved +
         (c && !lookup && !reply && legion.isTask(topic) ? '\n\nReply “go ahead” (or pick an option) and ' + leadName + ' does it with its own browser, on your machine.' : '');

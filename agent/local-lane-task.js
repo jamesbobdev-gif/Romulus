@@ -32,6 +32,7 @@ const runLog = require('./run-log');
 const { enrichOption } = require('./previews');
 const worker = require('./worker');
 const base = require('./local-lane-base');
+const { dayKey } = require('./util');
 const { readConfig, readTasks, agentLog, sendToRenderer, isMoneyTask, runLogFile, classLogFile, syncFiles, doing } = base;
 const { ollamaChat, localAsk } = require('./local-lane-model');
 const { ASK_HELPERS_TOOL, LOCAL_HELPERS_RULES, helpersFor, runHelperOn } = require('./local-lane-helpers');
@@ -470,7 +471,7 @@ async function runLocalTask(c, t) {
   // tips it left about sites it actually worked on in the browser, for next time
   for (const tip of (Array.isArray(final.site_tips) ? final.site_tips : []).slice(0, 3)) {
     const host = [...visited].find((h) => tip && siteNotes.covers(String(tip.site || '').toLowerCase().replace(/^https?:\/\/|^www\.|\/.*$/g, ''), h));
-    try { if (host && siteNotes.learn(siteNoteDirs()[1], host, tip.tip, new Date().toISOString().slice(0, 10))) agentLog('local: learned a tip about ' + host); } catch (e) {}
+    try { if (host && siteNotes.learn(siteNoteDirs()[1], host, tip.tip, dayKey(new Date()))) agentLog('local: learned a tip about ' + host); } catch (e) {}
   }
   // options only with links it was actually shown: a made-up link is worse than none. Options it wrote
   // into the note instead of `options` (a plain-text answer kept by keepDraft) are picked up from there

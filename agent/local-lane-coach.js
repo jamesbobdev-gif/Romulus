@@ -7,6 +7,7 @@ const coach = require('./coach');
 const studyPlan = require('./study-plan');
 const { makeDocx } = require('./docx-writer');
 const base = require('./local-lane-base');
+const { dayKey } = require('./util');
 const { agentLog, sendToRenderer } = base;
 const { lupaThink } = require('./local-lane-model');
 
@@ -31,11 +32,11 @@ async function writeCoachBrief(c, t, saved, { reply, show } = {}) {
     fs.mkdirSync(path.dirname(coachFile(t.id)), { recursive: true });
     fs.writeFileSync(coachFile(t.id), JSON.stringify(Object.assign({}, saved, { kind: guide.KIND, brief, at: Date.now() })));
     const dir = path.join(base.ctx.documents(), 'Claude Agent', guide.FOLDER);
-    const base = (topic.replace(/[\/:*?"<>|\u0000-\u001F#]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 70) || 'Brief') + ' ' + new Date().toISOString().slice(0, 10);
+    const name = (topic.replace(/[\/:*?"<>|\u0000-\u001F#]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 70) || 'Brief') + ' ' + dayKey(new Date());
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, base + '.md'), brief);
-    fs.writeFileSync(path.join(dir, base + '.docx'), makeDocx(topic.slice(0, 200), brief));
-    where = '\n\nSaved: ' + path.join(dir, base + '.docx');
+    fs.writeFileSync(path.join(dir, name + '.md'), brief);
+    fs.writeFileSync(path.join(dir, name + '.docx'), makeDocx(topic.slice(0, 200), brief));
+    where = '\n\nSaved: ' + path.join(dir, name + '.docx');
   } catch (e) { agentLog('coach: saving the brief failed: ' + e.message); }
   return brief.slice(0, 11000) + where + '\n\n' + guide.AFTER;
 }

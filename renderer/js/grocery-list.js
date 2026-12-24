@@ -41,7 +41,7 @@ const isGroceryTask=function(t){ return taskWs(t)==='agent'&&(GROCERY_WORDS.test
 function applyListUpdate(t,ch,covered){
   if(!ch||typeof ch!=='object')return;
   if(!normList(t.list).length){ const k=groceryTask(); if(k&&k!==t)t.list=normList(k.list); } // a new grocery task starts from his list
-  const list=normList(t.list), today=new Date().toISOString().slice(0,10);
+  const list=normList(t.list), today=dayKey(new Date());
   (Array.isArray(ch.remove)?ch.remove:[]).forEach(function(n){ for(let i=list.length-1;i>=0;i--)if(sameItem(list[i].name,n))list.splice(i,1); });
   (Array.isArray(ch.add)?ch.add:[]).forEach(function(a){
     const it=listItem(a); if(!it||list.some(function(x){ return sameItem(x.name,it.name); }))return;

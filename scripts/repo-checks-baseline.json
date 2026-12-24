@@ -331,7 +331,7 @@
       }
     },
     "use-shared-helpers": {
-      "total": 48,
+      "total": 20,
       "files": {
         "agent/agent-browser.js": 1,
         "agent/apps-auth.js": 1,
@@ -342,34 +342,9 @@
         "agent/calendars.js": 1,
         "agent/chat-apps.js": 1,
         "agent/class-sweep.js": 1,
-        "agent/folder-code.js": 1,
-        "agent/folder-tools.js": 1,
-        "agent/grocery.js": 4,
-        "agent/local-lane-coach.js": 1,
-        "agent/local-lane-legion.js": 1,
-        "agent/local-lane-task.js": 1,
-        "agent/local-lane.js": 1,
         "agent/previews.js": 1,
         "agent/price-watch.js": 1,
-        "agent/runner.js": 2,
-        "agent/task-context.js": 1,
-        "main/calendar-accounts.js": 1,
-        "main/finance-mail.js": 1,
-        "main/finance.js": 1,
-        "main/gcal-sync.js": 1,
-        "mobile/cal-phone.js": 1,
-        "renderer/js/backup.js": 1,
-        "renderer/js/cal-answer.js": 1,
-        "renderer/js/cal-data.js": 1,
-        "renderer/js/date-pop.js": 1,
-        "renderer/js/demo.js": 1,
-        "renderer/js/due-picker.js": 1,
-        "renderer/js/grocery-list.js": 1,
-        "renderer/js/health.js": 1,
-        "renderer/js/home-flow.js": 1,
-        "renderer/js/home-sources.js": 1,
-        "renderer/js/screen-time.js": 1,
-        "renderer/js/tab-route.js": 1
+        "agent/runner.js": 2
       }
     }
   }

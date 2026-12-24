@@ -14,6 +14,7 @@
    No Electron here, so it can be tested on its own. */
 const fs = require('fs');
 const path = require('path');
+const { dayKey } = require('./util');
 
 const READ_MAX = 40000;          // characters of one file per read; `from` reads further in
 const WRITE_MAX = 1024 * 1024;   // one file's text
@@ -69,8 +70,7 @@ function need(root, rel, what) {
   if (what === 'folder' && !st.isDirectory()) throw new Error('"' + r.rel + '" is a file, not a folder.');
   return Object.assign(r, { st });
 }
-const day = (d) => { const p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
-const row = (rel, st) => st.isDirectory() ? { path: rel + '/', folder: true } : { path: rel, size: st.size, changed: day(st.mtime) };
+const row = (rel, st) => st.isDirectory() ? { path: rel + '/', folder: true } : { path: rel, size: st.size, changed: dayKey(st.mtime) };
 
 /* every file and folder under dir, closed names and links skipped → [{rel, full, st}], at most max */
 function walk(root, startRel, max, deep) {
@@ -112,7 +112,7 @@ function textToWrite(a, rel) {
 }
 // out of the way, never deleted: <folder>/Removed by Romulus/<day>/<name>, numbered when that name is taken
 function setAside(root, full, now) {
-  const dir = path.join(root, BIN, day(now || new Date()));
+  const dir = path.join(root, BIN, dayKey(now || new Date()));
   fs.mkdirSync(dir, { recursive: true });
   const base = path.basename(full), ext = path.extname(base), stem = base.slice(0, base.length - ext.length);
   let to = path.join(dir, base);

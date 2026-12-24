@@ -94,7 +94,7 @@ function homeNudges(thread,tasks,since,now){
 }
 
 /* ── the morning brief: from his own lists, no AI ── */
-function homeBriefDay(now){ const d=new Date(now); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function homeBriefDay(now){ return (typeof dayKey==='function'?dayKey:require('./util').dayKey)(now); }
 // a heading, then one task per line, each a link that opens it (markdown.js reads task:<id>)
 function homeBriefGroup(label,list,n){
   const rows=list.slice(0,n).map(function(t){

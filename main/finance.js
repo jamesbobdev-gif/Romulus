@@ -478,7 +478,7 @@ async function billsNowInTurn() {
 
 /* ── the local model (agent/local-lane-task.js my_finances): his own model reading it, as plain text ── */
 const money = (n) => (n < 0 ? '-$' : '$') + Math.abs(Number(n) || 0).toFixed(2);
-const day = (sec) => (sec ? new Date(sec * 1000).toISOString().slice(0, 10) : 'pending');
+const day = (sec) => (sec ? require('../agent/util').dayKey(sec * 1000) : 'pending');
 const isUnlocked = () => !!key;
 /* args: {what: 'overview' | 'transactions' | 'statement', query?, from?, to? (YYYY-MM-DD)} → text for the model.
    Read-only; nothing in it is saved anywhere else. */

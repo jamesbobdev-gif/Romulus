@@ -121,7 +121,7 @@ function sctParseGuess(text){
 function sctAskKey(w){ return (sctClip(w.app,40)+'|'+sctClip(w.title,200).replace(SCT_BROWSER_TAIL,'').replace(/\(\d+\)|\d+/g,'#')).toLowerCase().slice(0,160); }
 
 /* ── the record ── */
-function sctDayKeyOf(ms){ const d=new Date(ms); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function sctDayKeyOf(ms){ return (typeof dayKey==='function'?dayKey:require('./util').dayKey)(ms); }
 function sctDayStart(key){ const p=key.split('-').map(Number); return new Date(p[0],p[1]-1,p[2]).getTime(); }
 function sctAddDays(key,n){ const p=key.split('-').map(Number); return sctDayKeyOf(new Date(p[0],p[1]-1,p[2]+n,12).getTime()); }
 function sctSlotOf(ms){ const d=new Date(ms); return Math.floor((d.getHours()*60+d.getMinutes())/15); }

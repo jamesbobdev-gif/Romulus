@@ -16,7 +16,7 @@
   var savePrefs = function (p) { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ pull: p.pull })); } catch (e) {} };
   var splitRef = function (ref) { var i = String(ref || '').indexOf('|'); return i < 0 ? null : { acct: ref.slice(0, i), cal: ref.slice(i + 1) }; };
   var pad = function (n) { return String(n).padStart(2, '0'); };
-  var localDate = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  var localDate = function (d) { return dayKey(d); }; // renderer/js/util.js, loaded by the time a calendar is read
   var localTime = function (d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 
   async function api(acct, path) {
