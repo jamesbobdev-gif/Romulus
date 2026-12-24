@@ -75,13 +75,16 @@ async function performSyncOnce() {
     const want = target && onCalendar && !t.done && t.due ? target : null;
     try {
       if (t.googleEventId && refOf(t) !== want) {
-        try { await calendars.deleteEvent(refOf(t), t.googleEventId); } catch (e) {}
-        t.googleEventId = null; t.calRef = null;
-        changed.push(t);
+        // a delete that didn't get through (offline, sign-in expired) keeps the id, so the next sync tries again;
+        // an event that is already gone counts as deleted (the providers' remove in agent/calendars.js).
+        // One moving to another calendar goes there all the same: the old one may be signed out for good
+        let gone = true;
+        try { await calendars.deleteEvent(refOf(t), t.googleEventId); } catch (e) { if (!want) throw e; gone = false; }
+        if (gone) { t.googleEventId = null; t.calRef = null; changed.push(t); }
       }
       if (!want) continue;
       const ev = eventFor(t, tz);
-      const id = await calendars.putEvent(want, t.googleEventId, ev);
+      const id = await calendars.putEvent(want, refOf(t) === want ? t.googleEventId : null, ev);
       if (id !== t.googleEventId || t.calRef !== want) { t.googleEventId = id; t.calRef = want; if (!changed.includes(t)) changed.push(t); }
     } catch (e) {
       console.error('calendar sync error for task', t.id, e.message);

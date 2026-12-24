@@ -27,7 +27,7 @@ const runLive = require('./run-live');
 const taskTabs = require('./task-tabs');
 const { reconnectTitle, CLAUDE_AUTH_RE } = require('./reconnect');
 const { wantsCalendar, calendarForAgent, loadSkills, wantsNearby, taskLinks, howtos, howtosFor, learnHowto, siteNotesFor, skillText, cartBrief,
-  wantsInbox, agentRow, prefLine, cleanAsk, cleanCart, cleanOrdered, cleanDraft, cleanNotes, claimAgentTasks, missingPictures, picturesByName, dropSharedPictures } = require('./task-context');
+  wantsInbox, agentRow, prefLine, cleanAsk, cleanCart, cleanOrdered, cleanDraft, cleanNotes, claimAgentTasks, missingPictures, picturesByName, dropSharedPictures, briefNote } = require('./task-context');
 const { cleanSeats, cleanShowtimes, cleanTheaters, placeTheaters } = require('./seats');
 const where = require('./where');
 const siteNotes = require('./site-notes');
@@ -354,7 +354,7 @@ async function runQueuedTasks() {
   lap('calendar, groceries, location');
   const brief = tasks.map((t, i) => ({ id: t.id, n: tasks.length > 1 ? i + 1 : undefined, title: t.title, due: t.due, dueTime: t.dueTime, tag: t.tag,
     photos: photos[t.id] || undefined, // files to open with the Read tool (paths relative to your working folder)
-    note: t.note || null, reply: t.reply || null,
+    note: briefNote(t), reply: t.reply || null,
     instructions: t.notes || null, // e.g. a school assignment's rules, carried over when it was handed to Claude
     options: Array.isArray(t.options) ? t.options.map((o) => ({ label: o.label, url: o.url })) : null,
     groceryList: groceryBrief(groceryListFor(t, allTasks)), // his usual groceries; `due` = goes on the next order
