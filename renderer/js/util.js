@@ -16,7 +16,7 @@ function pageNewDay(was,now){ const k=dayKey(now); return k!==was?k:''; }
 function monthKey(d){ const t=d instanceof Date?d:new Date(d); return t.getFullYear()+'-'+utilPad2(t.getMonth()+1); }
 function escapeHtml(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 // a link → its hostname, lowercase ("www." kept); '' when it isn't a link
-function hostOf(u){ try{ return new URL(String(u)).hostname.toLowerCase(); }catch(e){ return ''; } }
+function hostOf(u){ try{ return new URL(String(u)).hostname.toLowerCase().replace(/\.$/,''); }catch(e){ return ''; } }
 // text → the same text safe to put inside a RegExp, so it matches itself and nothing else
 function escapeRe(s){ return String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
 // bytes (Uint8Array or ArrayBuffer) → base64, in chunks so a big picture doesn't overflow the call stack

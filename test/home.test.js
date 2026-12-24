@@ -36,6 +36,19 @@ test('a question about groceries, a change to the list, or his own to-do is not 
   assert.strictEqual(homeWho('remind me to buy groceries'), 'me');
 });
 
+test('saying not to order groceries, or to cancel or return an order, starts no order', () => {
+  ['do not order groceries this week', 'don’t place the grocery order yet', 'dont order groceries', 'cancel my grocery order',
+    'skip the grocery order this week', 'return the walmart order', 'stop the instacart order',
+    'please don’t get any groceries', 'about the grocery order, cancel it'].forEach((s) => {
+    assert.strictEqual(homeGroceryOrder(s), false, s);
+  });
+  // a "don't" or "skip" about one thing in the order leaves it an order
+  ['order my groceries, don’t forget eggs', 'order groceries but not the expensive milk', 'order groceries and skip the soda',
+    'place my grocery order, no need to stop at aldi'].forEach((s) => {
+    assert.strictEqual(homeGroceryOrder(s), true, s);
+  });
+});
+
 test('polite lead-ins are ignored, and "remind me" is always his', () => {
   assert.strictEqual(homeWho('can you find a vegetarian lasagna recipe'), 'agent');
   assert.strictEqual(homeWho('Romulus, please order paper towels'), 'agent');

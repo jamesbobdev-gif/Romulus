@@ -48,14 +48,14 @@ const HOME_ASKS=/^(?:what|what's|whats|when|when's|where|where's|who|who's|which
    the Agent builds the order, whatever the verb. Not a question about it ("when is my next grocery order", "did my
    grocery order go through"), not a change to the list ("add eggs to groceries", "we're out of milk": addTask puts
    those on the list), and not his own to-do in so many words ("remind me to buy groceries") */
-const HOME_GROCERY=/\b(?:grocer(?:y|ies)|(?:walmart|instacart|aldi|kroger|marc'?s|shipt|ebt) order)\b/i;
+const HOME_GROCERY=/\b(?:grocer(?:y|ies)|(?:walmart|instacart|aldi|kroger|marc'?s|shipt|ebt) order)\b/i; const HOME_GROCERY_NO=/\b(?:not|don['’]?t|never|cancel|stop|skip|return|refund)\b[^,;.!?]*\b(?:grocer(?:y|ies)|(?:walmart|instacart|aldi|kroger|marc'?s|shipt|ebt) order)\b|\b(?:cancel|stop|skip|return|refund) (?:it|that|them)\b/i;
 function homeGroceryOrder(text){
   const s=String(text||'').trim().replace(HOME_LEAD,'');
   if(!HOME_GROCERY.test(s)||homeOwn(text))return false;
   if(/^(?:add|put|stick|throw|take|remove|delete|show|read|see|open|list|tell)\b/i.test(s))return false;
   if(/\b(?:out of|ran out|run out|running out|on (?:my|the) (?:grocery )?list|in my (?:cart|pantry))\b/i.test(s))return false;
   if(HOME_ASKS.test(s)||/^(?:is|are|was|were|does|did|has|have|had)\b/i.test(s))return false;
-  return true;
+  return !HOME_GROCERY_NO.test(s); // "cancel my grocery order", but "order groceries, don't forget eggs" is still one
 }
 function homeWho(text){
   const s=String(text||'').trim().replace(HOME_LEAD,'');

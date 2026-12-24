@@ -10,7 +10,11 @@
 if(typeof module!=='undefined'&&module.exports)Object.assign(globalThis,require('./kitchen-food.js'),require('./kitchen-data.js'));
 
 /* ── what he has ── */
-const pantryFind=function(items,name){ return items.find(function(i){ return sameFood(i.name,name); })||null; };
+// the item with exactly that name first; a looser match ("milk" → "Almond milk") only when there is none
+const pantryFind=function(items,name){
+  const key=foodKey(name);
+  return items.find(function(i){ return foodKey(i.name)===key; })||items.find(function(i){ return sameFood(i.name,name); })||null;
+};
 // one ingredient against the pantry → {have, need?, unit?}. An amount he never put in counts as enough.
 function ingredientStatus(items,ing){
   if(isStaple(ing.name))return {have:true};

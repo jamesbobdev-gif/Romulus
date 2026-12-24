@@ -70,13 +70,14 @@ function kNum(s){
   if(K_FRAC[s]!=null)return K_FRAC[s];
   m=/^(\d+)\s+(\d+)\/(\d+)$/.exec(s); if(m)return +m[1]+(+m[2])/(+m[3]||1);
   m=/^(\d+)\/(\d+)$/.exec(s); if(m)return (+m[1])/(+m[2]||1);
+  if(/^\d{1,3}(?:,\d{3})+$/.test(s))s=s.replace(/,/g,''); // "1,000"
   return isFinite(+s)?+s:null;
 }
 function parseIngredient(line){
   let s=String(line||'').replace(/^\s*(?:[-*•]|\d+[.)])\s+/,'').trim();
   if(!s)return null;
   let qty=null, unit='';
-  const m=/^(\d+\s*[½¼¾⅓⅔⅛]|[½¼¾⅓⅔⅛]|\d+\s+\d+\/\d+|\d+\/\d+|\d*\.\d+|\d+)(?:\s*-\s*\d+(?:\.\d+)?)?\s*/.exec(s); // "2-3 cloves": the first number
+  const m=/^(\d+\s*[½¼¾⅓⅔⅛]|[½¼¾⅓⅔⅛]|\d+\s+\d+\/\d+|\d+\/\d+|\d{1,3}(?:,\d{3})+(?!\d)|\d*\.\d+|\d+)(?:\s*-\s*\d+(?:\.\d+)?)?\s*/.exec(s); // "2-3 cloves": the first number
   if(m){
     qty=kNum(m[1]); s=s.slice(m[0].length);
     const two=/^([a-z]+\.?\s+[a-z]+\.?)\b\s*/i.exec(s), one=/^([a-z]+\.?)(?=\s|$)\s*/i.exec(s);

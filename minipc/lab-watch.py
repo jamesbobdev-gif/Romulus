@@ -136,9 +136,11 @@ def check_memory(min_pct):
 
 
 def check_devices(names):
+    if not names:  # none to watch: a box without Tailscale has nothing to ask
+        return {}
     try:
         peers = json.loads(run(['tailscale', 'status', '--json']) or '{}').get('Peer') or {}
-    except ValueError:
+    except (OSError, subprocess.SubprocessError, ValueError):
         return {n: (False, n + ': Tailscale status unreadable') for n in names}
     seen = {(p.get('HostName') or '').lower(): bool(p.get('Online')) for p in peers.values()}
     out = {}
@@ -151,17 +153,18 @@ def check_devices(names):
 # ── what to send: a problem alerts after two bad checks in a row, once, and again when it clears ──
 
 def decide(prev, now):
-    """prev/now: {check: {'ok': bool, 'say': str, 'bad': n bad in a row, 'told': bool}} → (new state, messages)."""
+    """prev/now: {check: {'ok': bool, 'say': str, 'bad': n bad in a row, 'told': bool}} → (new state, messages).
+    A message is (check, title, note)."""
     state, msgs = {}, []
     for k, (ok, say) in now.items():
         p = prev.get(k) or {}
         bad = 0 if ok else p.get('bad', 0) + 1
         told = p.get('told', False)
         if not ok and bad >= 2 and not told:
-            msgs.append(('Lab: ' + say, 'Seen on two checks in a row on the mini PC.'))
+            msgs.append((k, 'Lab: ' + say, 'Seen on two checks in a row on the mini PC.'))
             told = True
         elif ok and told:
-            msgs.append(('Lab: back to normal', say))
+            msgs.append((k, 'Lab: back to normal', say))
             told = False
         state[k] = {'ok': ok, 'say': say, 'bad': bad, 'told': told}
     return state, msgs
@@ -190,20 +193,16 @@ def main(argv):
     state, msgs = decide({k: v for k, v in prev.items() if not k.startswith('_')}, checks)
     for k, v in state.items():
         print(('ok   ' if v['ok'] else 'BAD  ') + v['say'])
-    sent_ok = True
-    for title, note in msgs:
+    for k, title, note in msgs:
         try:
             r = send(push_settings(), title, note)
             print('notified:', title, r)
-            sent_ok = sent_ok and bool(r.get('ok'))
+            sent_ok = bool(r.get('ok'))
         except Exception as e:
             print('could not notify:', title, '-', e)
             sent_ok = False
-    if not sent_ok:  # try again next time: forget that these were told
-        for title, _ in msgs:
-            for v in state.values():
-                if title.endswith(v['say']):
-                    v['told'] = False
+        if not sent_ok:  # try again next time: that check is as it was before this message
+            state[k]['told'] = not state[k]['told']
     state['_restarts'] = restarts
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
     with open(STATE + '.new', 'w') as f:

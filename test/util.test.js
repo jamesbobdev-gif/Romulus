@@ -23,6 +23,7 @@ test('escapeHtml escapes the four characters and treats null as empty, in both c
 
 test('hostOf keeps www, siteOf drops it and takes a bare domain', () => {
   assert.strictEqual(node.hostOf('https://WWW.Walmart.com/cart'), 'www.walmart.com');
+  for (const u of [node, page]) assert.strictEqual(u.hostOf('http://localhost.:9334/'), 'localhost'); // a dot at the end is the same host
   assert.strictEqual(node.hostOf('not a link'), '');
   assert.strictEqual(node.siteOf('https://www.walmart.com/cart'), 'walmart.com');
   assert.strictEqual(node.siteOf('canvas.example.edu'), 'canvas.example.edu');

@@ -333,3 +333,12 @@ test('nothing kept about them leaves in an address or a box, however a page asks
   assert.match(sb.sbCarries('x'.repeat(sb.SB_TYPE_MAX + 1), priv, sb.SB_TYPE_MAX), /longer/);
   assert.match(serverSrc, /kept: priv\.kept, task: priv\.task/); // the function hands both to the run
 });
+
+test('a host name written with its closing dot is the same host to the guards, here and on the phone', () => {
+  for (const u of ['http://localhost./x', 'http://printer.lan./', 'https://mail.google.com./mail']) {
+    assert.notStrictEqual(sb.sbUrlRefusal(u), '', u);
+    assert.notStrictEqual(p.pbUrlRefusal(u), '', u);
+  }
+  assert.strictEqual(sb.sbUrlRefusal('https://example.org./page'), '');
+  assert.strictEqual(p.pbUrlRefusal('https://example.org./page'), '');
+});
