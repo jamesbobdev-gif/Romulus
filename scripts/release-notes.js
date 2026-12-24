@@ -2,7 +2,8 @@
    commit subjects between version commits ("v1.3.154"). renderer/js/whats-new.js shows them once after an update.
    scripts/release.js runs it right after bumping the version, so the commits since the last version commit become
    the new version's notes and the file goes into the "vX" commit. By hand: node scripts/release-notes.js [version]
-   Commits about the website, releases, builds and tests are left out; "he" and "his" in a subject read "you".
+   Commits about the website, releases, builds, tests and the code itself (a subject that names a file or a function)
+   are left out; "he" and "his" in a subject read "you".
    Each note also gets its details (shown when it is tapped): the whole subject and the commit body's plain sentences,
    leaving out any that name code (files, functions). */
 const fs = require('fs');
@@ -11,7 +12,9 @@ const path = require('path');
 const KEEP_VERSIONS = 20;
 // "v1.3.154", and "Romulus v1.3.175" (a version commit some sessions name after the app)
 const VERSION_RE = /^(?:Romulus\s+)?v?(\d+\.\d+\.\d+)$/;
-const SKIP_RE = /^(Site|Release|Build|CI|Tests?|README|Docs?|npm run release|Merge|Revert|Bump)\b|code moved only|nothing changed\)/i;
+const SKIP_RE = /^(Site|Release|Build|CI|Tests?|README|Docs?|Lint|Checks?|Repo checks|Architecture review|npm run release|Merge|Revert|Bump)\b|code moved only|nothing changed\)/i;
+// work on the code that names no file: nothing in it for someone who uses the app
+const INTERNAL_RE = /\b(page scripts?|page code|bridge|baseline|stylesheets?|refactor\w*|hand-written copies)\b/i;
 
 function cap(word, like) { return like[0] === like[0].toUpperCase() ? word[0].toUpperCase() + word.slice(1) : word; }
 const IRREGULAR = { has: 'have', is: 'are', was: 'were', does: 'do', goes: 'go', "doesn't": "don't", "isn't": "aren't", "wasn't": "weren't", "hasn't": "haven't" };
@@ -60,12 +63,16 @@ function wholeNote(full, line) {
 // the details under a note: the whole subject, then the body's sentences that don't name code; '' when that says no more than the note
 const CODE_RE = /\b[\w./-]+\.(js|mjs|ts|json|sql|md|css|html|java|kt|swift|py|sh|yml)\b|`|\b\w+\(\)|\b[a-z]{2,}[A-Z]\w*|\b[a-z]+_[a-z_]+\b|\bv\d+\.\d+\.\d+|\b(commit|npm|tests?)\b/;
 const MAX_DETAIL = 520;
+const namesCode = (s) => CODE_RE.test(String(s).replace(/\b(macOS|webOS|tvOS|watchOS)\b/g, ''));
+// the lines under a commit message that are about the commit, not the change: "Co-Authored-By: ...", "Claude-Session: https://..."
+const TRAILER_RE = /^([\w-]+:\s.*<[^>]*@|[A-Za-z]+(-[A-Za-z]+)+:\s|.*\bGenerated with\b)/;
+const PRIVATE_LINK_RE = /https?:\/\/(www\.)?claude\.(ai|com)\S*/i;
 function detailText(subject, body, note) {
   const head = youVoice(String(subject).replace(/\s*\([^)]*\)\s*$/, '').trim()).replace(/;\s+(\w)/g, (m, c) => '. ' + c.toUpperCase()).replace(/[,.;:]*$/, '.');
-  const text = String(body || '').split('\n').filter((l) => !/^[\w-]+:\s.*<[^>]*@/.test(l.trim()))
+  const text = String(body || '').split('\n').filter((l) => !TRAILER_RE.test(l.trim()))
     .map((l) => /^\s*[-*]\s/.test(l) ? '\n' + l.replace(/^\s*[-*]\s+/, '') : l).join('\n')
     .split(/\n\s*\n/).map((p) => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean).join(' ');
-  const sentences = text.split(/(?<=[.!?])\s+(?=["(A-Z])/).filter((x) => x && !CODE_RE.test(x)).map(youVoice);
+  const sentences = text.split(/(?<=[.!?])\s+(?=["(A-Z])/).filter((x) => x && !namesCode(x) && !PRIVATE_LINK_RE.test(x)).map(youVoice);
   let out = head.charAt(0).toUpperCase() + head.slice(1);
   for (const x of sentences) { if ((out + ' ' + x).length > MAX_DETAIL) break; out += ' ' + x; }
   return out.replace(/\.$/, '') === String(note).replace(/\.$/, '') ? '' : out;
@@ -100,7 +107,7 @@ function notesFromLog(subjects, version) {
     const s = subj.trim();
     const v = s.match(VERSION_RE);
     if (v) { if (cur) out.push(cur); cur = { version: v[1], all: [] }; continue; }
-    if (!cur || !s || SKIP_RE.test(s)) continue;
+    if (!cur || !s || SKIP_RE.test(s) || INTERNAL_RE.test(s) || namesCode(s)) continue;
     const full = youVoice(s);
     const line = shortNote(full);
     if (line && !cur.all.some((c) => c.line === line)) cur.all.push({ line, detail: detailText(s, body, line), whole: wholeNote(full, line) });
@@ -135,8 +142,19 @@ function logInVersionOrder(git, keep = KEEP_VERSIONS) {
   return out;
 }
 
+// what a released version said stays as it was, including a note reworded by hand; only the version being released is made new
+function keepReleased(entries, shipped, version) {
+  const old = new Map((shipped || []).map((e) => [e.version, e]));
+  return entries.map((e) => (e.version !== version && old.get(e.version)) || e);
+}
+// the entries in the notes file as it is now; [] when there is none or it can't be read
+function readEntries(text) {
+  const m = String(text || '').match(/window\.ROMULUS_NOTES=([\s\S]*);\s*$/);
+  try { return m ? JSON.parse(m[1]) : []; } catch (e) { return []; }
+}
+
 function fileText(entries) {
-  return '/* Patch notes for "What\'s new" (whats-new.js). Made by scripts/release-notes.js from the commits; don\'t edit by hand. */\n' +
+  return '/* Patch notes for "What\'s new" (whats-new.js). Made by scripts/release-notes.js from the commits; it keeps what released versions say. */\n' +
     'window.ROMULUS_NOTES=' + JSON.stringify(entries, null, 1) + ';\n';
 }
 
@@ -144,11 +162,13 @@ function write(version) {
   const root = path.join(__dirname, '..');
   const v = version || require('../package.json').version;
   const git = (args) => require('child_process').execFileSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true, maxBuffer: 16 * 1024 * 1024 });
-  const entries = notesFromLog(logInVersionOrder(git), v);
-  fs.writeFileSync(path.join(root, 'renderer', 'js', 'release-notes-data.js'), fileText(entries));
+  const file = path.join(root, 'renderer', 'js', 'release-notes-data.js');
+  const shipped = fs.existsSync(file) ? readEntries(fs.readFileSync(file, 'utf8')) : [];
+  const entries = keepReleased(notesFromLog(logInVersionOrder(git), v), shipped, v);
+  fs.writeFileSync(file, fileText(entries));
   console.log('patch notes written: ' + (entries[0] ? entries[0].version + ', ' + entries[0].notes.length + ' notes' : 'none'));
   return entries;
 }
 
 if (require.main === module) write(process.argv[2]);
-module.exports = { notesFromLog, logInVersionOrder, shortNote, youVoice, detailText, fileText, write };
+module.exports = { notesFromLog, logInVersionOrder, shortNote, youVoice, detailText, keepReleased, readEntries, fileText, write };
