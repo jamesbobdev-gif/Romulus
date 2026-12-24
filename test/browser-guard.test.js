@@ -23,7 +23,7 @@ const here = 'https://jobs.example.com/apply';
 proxy.learnRefs(['- button "Apply now" [ref=e1]', '- button "Submit application" [ref=e2]', '- button "Upload resume" [ref=e3]',
   '- button "Easy Apply" [ref=e4]', '- button "Submit" [ref=e5]', '- button "Place order" [ref=e6]', '- link "Sign out" [ref=e7]'].join('\n'));
 
-test('Apply opens the form; Submit waits for his yes', () => {
+test('Apply now, Easy Apply and Submit wait for his yes; the resume box does not', () => {
   assert.strictEqual(proxy.lockedOut(call('browser_click', { target: 'e1' })), null);
   assert.strictEqual(proxy.lockedOut(call('browser_click', { target: 'e4' })), null);
   assert.strictEqual(proxy.lockedOut(call('browser_click', { target: 'e3' })), null);
@@ -33,7 +33,9 @@ test('Apply opens the form; Submit waits for his yes', () => {
   assert.match(proxy.buyRefusal(call('browser_click', { target: 'e2' }), here), /Not without a yes: "button Submit application"/);
   assert.match(proxy.buyRefusal(call('browser_click', { target: 'e5' }), here), /Not without a yes/);
   assert.match(proxy.buyRefusal(call('browser_click', { target: 'e6' }), here), /places the order/);
-  assert.strictEqual(proxy.buyRefusal(call('browser_click', { target: 'e1' }), here), null);
+  // some sites send the application on that one tap
+  assert.match(proxy.buyRefusal(call('browser_click', { target: 'e1' }), 'https://jobs.example.com/postings/12'), /Not without a yes/);
+  assert.match(proxy.buyRefusal(call('browser_click', { target: 'e4' }), 'https://jobs.example.com/postings/12'), /Not without a yes/);
   assert.strictEqual(proxy.buyRefusal(call('browser_click', { target: 'e3' }), here), null);
 });
 

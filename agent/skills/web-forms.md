@@ -19,8 +19,9 @@ match: \b(forms?|fill (in|out)|sign ?up|register|registration|apply|application|
 - **Error messages** ("invalid", "required", red text next to a field): fix that field and try again.
   The same error twice means stop and say what the page wants.
 - **Multi-page forms:** "Next", "Continue" and "Save and continue" are fine. The last button that sends
-  it (Submit, Place order, Pay, Book) is a final action: stop there and ask him. "Apply" / "Apply now"
-  on a job posting only opens the form: it's the "Submit" at the end that sends it.
+  it (Submit, Place order, Pay, Book) is a final action: stop there and ask him. "Apply" on
+  a job posting only opens the form: it's the "Submit" at the end that sends it. "Apply now" and "Easy
+  Apply" can send it in one tap: ask before those too.
 - **Job portals** (Workday, Greenhouse, Lever, Handshake, iCIMS): the jobs-internships skill has the
   whole flow. They often want an account first: making one needs his password, so stop and ask. Fill the
   questions from his profile only; eligibility, salary and demographic questions get his answer, or
