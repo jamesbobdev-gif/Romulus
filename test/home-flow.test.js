@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { homeRoute, homeQuiet, homeSignInLooks, homeNudges, homeBrief, homeBriefAdd, homeBriefDupe, HOME_ROUTE_MS, HOME_WAIT_MS } = require('../renderer/js/home-flow.js');
 
-const now = Date.UTC(2026, 11, 2, 15, 0);
+const now = new Date(2026, 11, 2, 15).getTime(); // his own clock: a UTC time is before 5 am in some zones, when no brief is written
 const tent = () => ({ id: 'a', title: 'find a tent', ws: 'agent', status: 'done', history: [{ who: 'claude', text: 'Three tents', at: now - 60000 }] });
 const thread = [{ said: 'find a tent', at: now - 120000, id: 'a' }];
 
