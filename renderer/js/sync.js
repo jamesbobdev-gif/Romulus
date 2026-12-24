@@ -510,8 +510,7 @@ function canonTasks(tasks){
   return stableJson(tasks.slice().sort(function(a,b){ return a.id<b.id?-1:1; }));
 }
 function stripWs(t){ const c=Object.assign({},t); delete c.ws; return c; }
-// a task as it goes up: also without the old conversation of a long-finished Agent task, which stays on this device (history-trim.js)
-function upTask(t){ return stripWs(histUpForm(t)); }
+function upTask(t){ return stripWs(histUpForm(t)); } // as it goes up: also without a long-finished Agent task's old conversation, which stays on this device (history-trim.js)
 // Doc pushed to a channel: only that workspace's tasks, without the ws field —
 // remote docs stay compatible with devices that know nothing about workspaces.
 // The family list (shared with other people) carries only its own deletions and the devices on it (family-list.js).
