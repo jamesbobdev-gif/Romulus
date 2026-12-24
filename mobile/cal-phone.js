@@ -86,16 +86,32 @@
         if (ev && ev.UID && st && !(ev.STATUS && /CANCELLED/i.test(ev.STATUS.value))) {
           out.push({ id: un(ev.UID.value) + (ev['RECURRENCE-ID'] ? '@' + ev['RECURRENCE-ID'].value : ''), title: un(ev.SUMMARY && ev.SUMMARY.value),
             recurring: !!(ev.RRULE || ev['RECURRENCE-ID']), ours: false, allDay: typeof st === 'string', start: st,
-            end: typeof st === 'string' ? null : (function (en) { return en instanceof Date ? en : null; })(when(ev.DTEND)),
+            end: when(ev.DTEND) || lasts(st, ev.DURATION),
             where: un(ev.LOCATION && ev.LOCATION.value), notes: un(ev.DESCRIPTION && ev.DESCRIPTION.value).slice(0, 1000) });
         }
         ev = null; return;
       }
       if (!ev) return;
-      var m = line.match(/^([A-Z-]+)((?:;[^:]*)?):(.*)$/);
+      var m = line.match(/^([A-Z-]+)((?:;(?:"[^"]*"|[^":])*)?):(.*)$/);
       if (m && !(m[1] in ev)) ev[m[1]] = { params: m[2], value: m[3] };
     });
     return out;
+  }
+  // lasts, inZone and when: as in agent/ics.js
+  function lasts(st, p) {
+    var m = p && p.value.trim().match(/^\+?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
+    if (!m) return null;
+    var days = (+m[1] || 0) * 7 + (+m[2] || 0);
+    if (typeof st === 'string') { var d = st.split('-').map(Number); return new Date(Date.UTC(d[0], d[1] - 1, d[2] + (days || 1))).toISOString().slice(0, 10); }
+    return new Date(st.getTime() + ((days * 24 + (+m[3] || 0)) * 60 + (+m[4] || 0)) * 60000 + (+m[5] || 0) * 1000);
+  }
+  var zones = {};
+  function inZone(utc, tz) {
+    try {
+      var f = zones[tz] || (zones[tz] = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }));
+      var ahead = function (t) { var p = {}; f.formatToParts(new Date(t)).forEach(function (x) { p[x.type] = +x.value; }); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - t; };
+      return new Date(utc - ahead(utc - ahead(utc)));
+    } catch (e) { return null; }
   }
   function when(p) {
     if (!p) return null;
@@ -104,7 +120,9 @@
     if (m) return m[1] + '-' + m[2] + '-' + m[3];
     m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/);
     if (!m) return null;
-    return m[7] ? new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6])) : new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+    var utc = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]), tz = /;TZID="?([^";]+)/.exec(p.params || '');
+    if (m[7]) return new Date(utc);
+    return (tz && inZone(utc, tz[1])) || new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
   }
   function tagFor(name) {
     var s = String(name || '').replace(/\bcalendar\b/gi, '').trim();
