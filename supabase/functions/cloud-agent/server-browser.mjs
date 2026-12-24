@@ -28,7 +28,8 @@ export const SB_SIGN_OUT = /\b(sign|log) ?(out|off)\b|logout|signout|logoff/i;
 export const SB_CHECKOUT = /check-?out|\/buy\b|payment|\/pay\b|place-?order|\/orders?\b|purchase|\/apply\b|application|\/submit\b|\/(cart|bag|basket)\b|\/contact|\/compose\b|reserv|\/booking|\/donate|\/transfer/i;
 export const SB_SENDS_ON_ENTER = /\b(message|comment|reply|chat|post|review|feedback|tweet|write (a|your|something)|what'?s on your mind|say something)\b/i;
 export const SB_COMMIT = /\b(subscribe|(start|begin|try|claim|get)\b[^.\n]{0,20}\bfree trial|place (a |my |your )?bid|bid now|join now|tweet|retweet|repost|withdraw|(accept|make) (the |this |an |my )?offer)\b/i;
-export const SB_COMMIT_WHOLE = /^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp)$/i;
+export const SB_COMMIT_WHOLE = /^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp|reserve|buy( it)?( now)?)$/i;
+export const SB_CART = /\/(cart|bag|basket)\b/i; // a cart page: Remove and Apply (a coupon) change only the cart there
 export const SB_SEARCHES = /\b(search(box)?|find|look ?up|filter|keywords?|zip|postal|postcode|location|city|where|quantity|qty)\b/i;
 export const SB_PRIVATE = ['mail.google.com', 'outlook.office.com', 'outlook.office365.com', 'outlook.live.com', 'outlook.cloud.microsoft', 'mail.yahoo.com', 'mail.proton.me', 'www.icloud.com',
   'calendar.google.com', 'contacts.google.com', 'drive.google.com', 'docs.google.com', 'sheets.google.com', 'slides.google.com', 'keep.google.com', 'photos.google.com', 'pay.google.com', 'passwords.google.com', 'myaccount.google.com', 'myactivity.google.com', 'takeout.google.com', 'onedrive.live.com', 'teams.microsoft.com', 'sharepoint.com', 'office.com', 'microsoft365.com'];
@@ -69,6 +70,11 @@ export function sbCheckout(url) { try { return SB_CHECKOUT.test(new URL(String(u
 const SB_WAITS = ' Nobody is at the app during a scheduled run to say yes, so this step is never taken here. Do what reading allows, then say in your note exactly what is left: it waits for them on one of their devices.';
 // what the page itself calls the element, one text at a time (pbNames on the phone)
 function sbNames(c) { return Array.isArray(c && c.names) ? c.names.map(String) : [String(c && c.label || '').trim()]; }
+// pbLastHere on the phone: Remove and Apply where they are the last step
+function sbLastHere(n, here) {
+  let path = ''; try { path = new URL(here).pathname; } catch (e) { /* no address: counts as the last step */ }
+  return !SB_CART.test(path) && (/^remove$/i.test(n) || (/^apply$/i.test(n) && sbCheckout(here)));
+}
 /* → why this step isn't taken (words for the AI), or ''.
    c: {here: the page's address, label: the element's words, names: the same one by one, search: the page marks it a
        search box, secret: a password or card field} */
@@ -80,8 +86,8 @@ export function sbRefusal(name, a, c) {
   if (name === 'browser_click' && SB_SIGN_OUT.test(label)) return 'Refused: this browser is signed in nowhere, and signing out is never clicked.';
   if (name === 'browser_click' && (SB_BUY.test(label) || SB_SUBMIT.test(label) || SB_FINAL.test(label)))
     return 'Refused: ' + said + ' buys, sends, submits, books, posts, signs up, cancels or deletes.' + SB_WAITS;
-  if (name === 'browser_click' && (SB_COMMIT.test(label) || sbNames(c).some(function (n) { return SB_COMMIT_WHOLE.test(n); })))
-    return 'Refused: ' + said + ' commits them to something (a subscription, a bid, a post, an order).' + SB_WAITS;
+  if (name === 'browser_click' && (SB_COMMIT.test(label) || sbNames(c).some(function (n) { return SB_COMMIT_WHOLE.test(n) || sbLastHere(n, here); })))
+    return 'Refused: ' + said + ' commits them to something (a subscription, a bid, a post, an order, an application, something removed).' + SB_WAITS;
   if (name === 'browser_type' && a.submit && (sbCheckout(here) || SB_BUY.test(label) || SB_SUBMIT.test(label) || SB_SENDS_ON_ENTER.test(label)))
     return 'Refused: pressing Enter here can place an order or send what you typed.' + SB_WAITS;
   if (name === 'browser_type' && a.submit && !c.search && !SB_SEARCHES.test(sbNames(c).join(' ')))
