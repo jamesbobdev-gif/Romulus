@@ -146,3 +146,17 @@ test('a hint or banner put away on one device stays away on the others; the welc
   // and a device that still shows it never brings it back for the one that put it away
   assert.deepStrictEqual(s.sharedMerge(phone.stamps, pc.doc, keys).set, {});
 });
+
+test('a new install\'s starting tabs are not a choice: they do not reach a computer that never set any', () => {
+  const off = '["school","work"]';
+  const phone = s.sharedNote({}, { tabsOff: off }, KEYS, NOW, ['tabsOff']);
+  assert.deepStrictEqual(phone.tabsOff, { at: 0, seen: off });
+  const up = s.sharedMerge(phone, null, KEYS);
+  assert.strictEqual(up.changedRemote, false);
+  assert.strictEqual(up.doc.s.tabsOff, undefined);
+  // a computer where he did choose still sets the phone
+  const got = s.sharedMerge(phone, { v: 1, s: { tabsOff: { v: '["hours"]', at: NOW - 5 } } }, KEYS);
+  assert.strictEqual(got.set.tabsOff, '["hours"]');
+  // and once he switches one on the phone, that is a change like any other
+  assert.strictEqual(s.sharedNote(phone, { tabsOff: '["school"]' }, KEYS, NOW + 1).tabsOff.at, NOW + 1);
+});
