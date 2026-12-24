@@ -111,7 +111,7 @@ test('the sync key shape the database checks matches every key the app makes', (
   assert.ok(frm.includes("array['review', 'learned', 'settings', 'kitchen', 'macros', 'health', 'devices']") && frm.includes("'|' || last || '|forms))'"), 'the forms migration adds forms after the last name');
   // 20261209_sync_screen_key.sql does the same for screen (the Screen time tab's record)
   const scr = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261209_sync_screen_key.sql'), 'utf8');
-  assert.ok(scr.includes("array['forms', 'review', 'learned', 'settings', 'kitchen', 'macros', 'health', 'devices']") && scr.includes("'|' || last || '|screen))'"), 'the screen migration adds screen after the last name');
+  assert.ok(scr.includes("array['asks', 'forms', 'review', 'learned', 'settings', 'kitchen', 'macros', 'health', 'devices']") && scr.includes("'|' || last || '|screen))'"), 'the screen migration adds screen after the last name');
   // 20261211_sync_asks_key.sql does the same for asks (questions left for the local model, agent/ask-relay.js)
   const asks = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261211_sync_asks_key.sql'), 'utf8');
   assert.ok(asks.includes("array['screen', 'forms', 'review', 'learned', 'settings', 'kitchen', 'macros', 'health', 'devices']") && asks.includes("'|' || last || '|asks))'"), 'the asks migration adds asks after the last name');
