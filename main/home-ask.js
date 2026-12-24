@@ -10,13 +10,15 @@
    last week, sender, subject and first words only (agent/look-ahead.js recentMail).
    What never goes to a cloud AI: a question with one of his private words (his own model answers it, or it becomes
    an Agent task), a question about his money (always an Agent task: Finance is read only by the local lane), any
-   private task or private line, and in 'split' his health numbers, notes and email. */
+   private task or private line, in 'split' his health numbers, notes and email, and his health numbers in any mode
+   until he has allowed it (renderer/js/health-consent.js). */
 const homeAsk = require('../agent/home-ask');
 const homeSources = require('../renderer/js/home-sources');
 const routing = require('../agent/routing');
 const lookAhead = require('../agent/look-ahead');
 const gmailDates = require('./gmail-dates');
-const { calendarForAgent } = require('../agent/task-context');
+const { calendarForAgent, agentRow } = require('../agent/task-context');
+const { healthMaySend } = require('../agent/grocery');
 
 const STEP_MS = 25 * 1000; // an AI that hasn't answered by then is passed over: this is the quick lane
 let ctx = null; // { readPicture, agentLog }
@@ -40,7 +42,10 @@ async function ask(_e, req) {
       if (gmailDates.mailAllowed()) { try { mails = await lookAhead.recentMail(gmailDates.gmail); } catch (e) { ctx.agentLog('home answer: mail skipped: ' + e.message); mails = []; } }
       home.push(Object.assign({ topic: 'mail' }, homeSources.mail(mails, now)));
     }
-    const local = homeSources.local(home.map((s) => s.topic), mode, priv); // his own model only
+    const topics = home.map((s) => s.topic);
+    // his yes to an AI having his health numbers (renderer/js/health-consent.js): this computer's copy, or a newer one synced
+    const healthOk = mode === 'cloud' && topics.includes('health') && healthMaySend(await agentRow(':macros').catch(() => ''), req.healthAi);
+    const local = homeSources.local(topics, mode, priv, healthOk); // his own model only
     const notPrivate = (line) => !routing.privateMatch({ title: line });
     const { tasks, held } = homeAsk.sendable(plain ? [] : req.tasks, local ? null : (t) => !routing.privateMatch({ id: t.id, title: t.title }));
     const sections = homeSources.clean(plain ? [] : req.sections).concat(home).map((s) => (local ? s : homeSources.sift(s, notPrivate)));
@@ -57,7 +62,7 @@ async function ask(_e, req) {
       ctx.agentLog('home answer: ' + ((r && (r.detail || r.why)) || 'no answer'));
       // a private question about his day with no model of his own to answer it: the Agent's own lane takes it, as before
       if (local && priv && !home.length && mode !== 'local') return { task: true };
-      return { why: local ? 'Your own model answers this one. ' + ((r && r.why) || 'It did not answer.') : (r && r.why) || 'No answer.' };
+      return { why: local ? (mode === 'cloud' && topics.includes('health') && !healthOk ? 'Your own model answers this one until you let your AI use your health data (Health tab, Food plan). ' : 'Your own model answers this one. ') + ((r && r.why) || 'It did not answer.') : (r && r.why) || 'No answer.' };
     }
     const out = homeAsk.answer(r.text, plain ? null : text);
     ctx.agentLog('home answer: ' + (out.task ? 'passed to the Agent' : 'from ' + r.via + (local ? ' (kept on his own model)' : '') + ' in ' + Math.round((Date.now() - began) / 100) / 10 + 's' +

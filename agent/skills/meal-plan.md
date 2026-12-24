@@ -18,7 +18,7 @@ When the task only sets or changes a target, don't plan meals and don't ask the 
 - Work the number out. A per-pound or per-kilo rule needs his weight: from this task, his replies,
   `bodyWeight`, or his preferences (About him), in that order. Without any of them, set `needs-you` with "What do you weigh right now?" in
   `ask` (`choices: []`, any units) and nothing else; save the answer as a `pref` under "About him"
-  and say in the note he can keep it on the Health tab (Weight) so it's never asked again.
+  and say in the note he can keep it on the Health tab (Weight, with "Let my AI use my health data" on) so it's never asked again.
   1 kg = 2.2 lb. Round to fives (protein, carbs, fat) or tens (calories). Keep it sane: protein
   2 g per pound at most; if the rule gives more, use that cap and say so.
 - `macros`: only what changed, with `"keep":true`, e.g. {"protein":180,"keep":true}. The app changes

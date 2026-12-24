@@ -157,6 +157,15 @@ function macroBrief(text, now = Date.now()) {
   return out;
 }
 
+/* may a cloud AI have his weight, Food plan or health numbers? Only on his yes (renderer/js/health-consent.js), which
+   rides in the same ':macros' row; own: the page's copy, when it is newer. No answer is a no. */
+function healthMaySend(text, own) {
+  let p; try { p = JSON.parse(String(text || '')); } catch (e) { p = null; }
+  // the newest answer holds, and a tie is a no: the page's healthAiNewer, which test/health-consent.test.js holds this to
+  const said = [own, p && p.ai].filter((a) => a && typeof a === 'object' && typeof a.ok === 'boolean' && Number(a.at) > 0);
+  const newest = Math.max(...said.map((a) => Number(a.at)));
+  return said.length > 0 && said.filter((a) => Number(a.at) === newest).every((a) => a.ok);
+}
 // his weight from the same ':macros' row (the Health tab's Weight: typed, or the phone's newest weigh-in)
 // → {lb, kg, asOf: 'YYYY-MM-DD', daysAgo, from}, or undefined
 function weightBrief(text, now = Date.now()) {
@@ -209,4 +218,4 @@ function foodBrief(t, tasks, kitchen) {
   return { usualGroceries: usual.length ? usual : undefined, pantry: pantry.length ? pantry : undefined, recipes: recipes.length ? recipes : undefined };
 }
 
-module.exports = { itemDue, groceryBrief, groceryChanges, groceryListFor, newestGroceryList, lastOrderFor, ebtBrief, isGroceryRun, macroBrief, macroChanges, knownOrders, asksPantryFill, emptyPantryClaim, isFoodTask, foodBrief, weightBrief };
+module.exports = { itemDue, groceryBrief, groceryChanges, groceryListFor, newestGroceryList, lastOrderFor, ebtBrief, isGroceryRun, healthMaySend, macroBrief, macroChanges, knownOrders, asksPantryFill, emptyPantryClaim, isFoodTask, foodBrief, weightBrief };

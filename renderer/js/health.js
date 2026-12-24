@@ -269,11 +269,11 @@ function weightSay(w){
   if(!w)return '';
   return (w.lb%1?w.lb.toFixed(1):String(w.lb))+' lb'+(w.from==='typed in'?', typed in':w.from?', from '+w.from:'')+(w.at?', '+new Date(w.at).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'');
 }
-// the ':macros' row's text: the plan (or nothing) and his weight
-function macroRowText(plan,weight){
+// the ':macros' row's text: the plan (or nothing), his weight, and whether an AI may have them (health-consent.js)
+function macroRowText(plan,weight,ai){
   const w=weightClean(weight);
-  if(!plan&&!w)return '';
-  return JSON.stringify(Object.assign({},plan||{},w?{weight:w}:{}));
+  if(!plan&&!w&&!ai)return '';
+  return JSON.stringify(Object.assign({},plan||{},w?{weight:w}:{},ai?{ai:ai}:{}));
 }
 
 /* ── the top of the Health tab (pure, for tests) ── */

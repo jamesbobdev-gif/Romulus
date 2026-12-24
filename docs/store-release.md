@@ -64,8 +64,8 @@ library is Vosk 0.3.75, the first built for the 16 KB memory pages Play requires
     | Device or other IDs | the notification address, and the hash of the IP address (F) | required | no | no |
 
   - "Shared: no" rests on Play's exemption for a transfer the person starts or agrees to: they connect the AI and send
-    it the task. Health is marked **shared: yes** because the app has no consent screen of its own before a weight or
-    another health number goes to a cloud AI. See "Health data and AI" below.
+    it the task. Health goes only after the person allows it in the app ("Health data and AI" below); it is still marked
+    **shared: yes**, the careful answer for the most sensitive type here.
   - Not declared, with the reason: Finance, Files and docs, Screen time (end-to-end encrypted, or never leaves);
     voice (the phone's own speech service hears it, not Romulus); Gmail and Outlook messages (read on a computer only);
     payment info (plans are bought on Stripe's page, never in the Play build).
@@ -92,14 +92,15 @@ library is Vosk 0.3.75, the first built for the 16 KB memory pages Play requires
   - Resting heart rate: shown on the Health tab as a trend.
   - Weight: shown on the Health tab, and used to size the Food plan and the grocery orders built from it.
   - Nutrition: shows what was eaten against the Food plan.
-  - Where it goes: kept 60 days on the person's devices; synced only end-to-end encrypted; weight and the Food plan go to
-    the AI the person chose, on grocery and meal tasks; the last eight days go to a cloud AI only if they choose
+  - Where it goes: kept 60 days on the person's devices; synced only end-to-end encrypted; only if the person
+    allows it in the app, weight and the Food plan go to the AI they chose, on grocery and meal tasks, and the last eight days go to a cloud AI if they also choose
     "Everything: the quickest AI" for Home answers. Never sold, never for ads. Policy link `.../PRIVACY.md#health`.
     Google can take a week or more to review the declaration.
-- **Health data and AI** (open, settle before submitting): Google allows health data to go to a third party only with
-  the person's explicit consent, and Apple (guideline 5.1.2) asks for clear disclosure and explicit permission before
-  personal data goes to a third-party AI. Today the app says so in Settings and in this policy, but doesn't ask before a
-  weight goes to a cloud AI. Add that question to the app, or keep weight with the local model only.
+- **Health data and AI**: Google allows health data to go to a third party only with the person's explicit consent, and
+  Apple (guideline 5.1.2) wants clear disclosure and explicit permission before personal data goes to a third-party AI.
+  The app asks once ("Let your AI use your health data?", renderer/js/health-consent.js), naming the data and the
+  companies; until the answer is yes nothing goes. Changed under Health → Food plan. If a reviewer asks, send a
+  screenshot of that question, and use it in the Health Connect declaration's video.
 - **Usage access** (Screen time): off by default. If Play asks, it reads app usage only to show the person their own
   Screen time tab, and syncs it only end-to-end encrypted.
 - **AI-generated content**: Romulus shows replies from AI services the user connects. Every AI reply has a
@@ -208,7 +209,8 @@ prepare-www.js --store appstore && npx cap sync ios && npx cap open ios`).
    reviewer note: "The Health tab reads steps, sleep and workouts from Apple Health, read-only, to tick off
    the user's own goal to-dos such as 'Walk 8,000 steps', and shows weight, resting heart rate, calories and logged
    food beside a food plan. Daily totals are kept 60 days on the user's devices and sync only end-to-end encrypted. The
-   user's weight and food plan are given to the AI they connected when it works on their grocery or meal-plan task."
+   user's weight and food plan are given to the AI they connected, for their grocery or meal-plan tasks, only after they tap Allow on
+   a question that names the data and the AI companies (Health, Food plan, Let my AI use my health data)."
    Apple does not allow health data in iCloud: Romulus syncs through its own server, not iCloud.
 
 **Before paying Apple**: Actions → *iPhone build check* → Run workflow compiles the project unsigned on a GitHub

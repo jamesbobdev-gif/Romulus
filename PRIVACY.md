@@ -52,13 +52,15 @@ Food plan and grocery orders to you.
   numbers (each walk's steps, each night's stages) are not kept.
 - **Sync**: when device sync is on, the daily entries go to your other devices, so a computer can show them and tick
   tasks off too. They are always encrypted on the phone first, so the sync server can't read them.
-- **Your weight and Food plan go to the Agent's AI** when it works on a grocery or meal-plan task, so it can work out
-  amounts. That is the AI you chose for the task, which may be a cloud service. The weight is the one you typed or the
-  newest one your phone's health store has. If you don't want that, don't allow weight, and leave it out of the
-  Food plan.
+- **An AI gets health data only if you allow it.** Romulus asks once, in the app, and says what goes where. Until you
+  say yes, none of it is sent to a cloud AI. Change it any time on the Health tab, under Food plan ("Let my AI use my
+  health data"); your answer reaches your other devices through sync, the next time each one connects.
+- **If you allow it, your weight and Food plan go to the Agent's AI** when it works on a grocery or meal-plan task, and
+  your Food plan when it suggests meals in the Kitchen, so it can work out amounts. That is the AI you chose, which may
+  be a cloud service. The weight is the one you typed or the newest one your phone's health store has.
 - **Questions you ask on Home** ("how did I sleep this week"): your own model, on your own computer, reads the last
-  eight days to answer. A cloud AI reads them only if you choose "Everything: the quickest AI" under Settings, Agent,
-  Home answers.
+  eight days to answer. A cloud AI reads them only if you allowed it as above and also choose "Everything: the quickest
+  AI" under Settings, Agent, Home answers.
 - No other AI or service gets your health data from Romulus. It is never sold, and never used for ads or marketing.
 - **To stop**: turning Health off stops the reading. Health Connect's own settings, or on an iPhone the Health app
   under Sharing → Apps → Romulus, take the permission back. Entries already kept drop off after 60 days, and
@@ -165,7 +167,7 @@ goes until you say yes, on that device ("Always", "Just this once" or "No thanks
   is the question, your open tasks' names and dates, your calendar for the days it asks about and, when the question
   is about them, your pantry and recipes, grocery list and last orders, logged hours or group lists, with the same
   private checks. Your notes, health numbers and email are not sent there unless you chose "Everything: the quickest
-  AI" (email is only ever read on a computer). No task is made of it and nothing of it is kept: the answer comes back in the same call, sealed to
+  AI", and your health numbers only if you also allowed that (email is only ever read on a computer). No task is made of it and nothing of it is kept: the answer comes back in the same call, sealed to
   a key made on your phone for that one question, and the AI gets no web search for it.
 - **What is sent**: that one task (its title, your notes and the conversation on it) and your "What Claude knows
   about you" notes, leaving out any line with one of your private words, a card number or an ID number. The app
