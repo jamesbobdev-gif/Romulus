@@ -1,6 +1,21 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; it keeps what released versions say. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.184",
+  "notes": [
+   "Email: your own model reads it first",
+   "Receipts are read only by your own model",
+   "A simpler first minute",
+   "Screen time syncs between your devices"
+  ],
+  "details": [
+   "Email: your own model reads it first. With a local model set up, it reads your email for dates, the morning look-ahead and email triggers. A cloud AI is asked only when it doesn't answer. \"Keep email on my own computer\" (Settings, Calendar & email) means none is ever asked.",
+   "Receipts are read only by your own model. Finance no longer sends receipt emails to a cloud AI. Without a local model set up, new receipts aren't read.",
+   "A simpler first minute. A new install opens on Home, ready for a message, with no welcome card. When a message needs an AI and none is connected, its card offers Romulus cloud or a free AI.",
+   "Screen time syncs between your devices. The Romulus server was refusing the Screen time record, so each device kept its own. It is accepted now."
+  ]
+ },
+ {
   "version": "1.3.183",
   "notes": [
    "Backup restore: a finished Agent task comes back with its whole conversation"
@@ -180,15 +195,6 @@ window.ROMULUS_NOTES=[
   ],
   "details": [
    "IPhone: the Agent's notifications, with a reply typed in them. Straight from Apple's push service, no Firebase on iPhone. Tapping opens the task."
-  ]
- },
- {
-  "version": "1.3.163",
-  "notes": [
-   "Home: asked what you can make"
-  ],
-  "details": [
-   "Home: asked what you can make, suggest meals from the pantry, not only saved recipes."
   ]
  }
 ];
