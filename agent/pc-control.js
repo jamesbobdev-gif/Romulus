@@ -90,12 +90,13 @@ const FINAL_WHY = /\b(send|submit|buy|purchase|pay|place (the |my |your |an )?or
 /* Two steps are final by what they are, whatever reason the AI gives: the keys that open Windows' Run box or its
    admin menu, and typing what reads as a command or a script's name. Text on the screen can talk an AI into
    "win+r, type this, Enter" with a harmless reason; this way he sees the command before it is typed. */
-const RUN_KEYS = /(^|\+)(win|windows|meta|super|cmd)\+(r|x)$/;
+/* by the keys that will be pressed, not by how the AI spelt them: "win++r" presses the same two keys as "win+r" */
+const runKeys = (keys) => { const vks = (keyCombo(keys) || []).map((k) => k.vk); return vks.includes(91) && (vks.includes(82) || vks.includes(88)); };
 const SHELLISH = /\b(powershell|pwsh|cmd(\.exe)?|wscript|cscript|mshta|rundll32|regsvr32|bitsadmin|certutil|curl|wget|iwr|iex|invoke-(webrequest|expression|restmethod)|start-process|schtasks|reg add|net user|(ba)?sh -c)\b|\.(ps1|bat|cmd|vbs|hta|scr|msi)\b/i;
 function finalStep(a) {
   if (!a || !['click', 'type', 'key'].includes(a.do)) return null;
   const tail = ' Reply yes to let it, or anything else to stop that step.';
-  if (a.do === 'key' && RUN_KEYS.test(String(a.keys || '').toLowerCase().replace(/\s+/g, '')))
+  if (a.do === 'key' && runKeys(a.keys))
     return 'It is about to press ' + String(a.keys).slice(0, 30) + ', which opens a box that runs commands on this computer' + (a.why ? ' (its reason: "' + String(a.why).slice(0, 160) + '")' : '') + '.' + tail;
   if (a.do === 'type' && SHELLISH.test(String(a.text || '')))
     return 'It is about to type what reads as a command: "' + String(a.text).replace(/\s+/g, ' ').slice(0, 200) + '".' + tail;
