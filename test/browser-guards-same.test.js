@@ -72,6 +72,36 @@ test('the same button gets the same answer on the computer, the phone and the se
     assert.deepStrictEqual(ask('browser_click', {}, 'button', name, here), all(false), name);
 });
 
+test('Buy and Reserve always wait; Remove and Apply wait where they are the last step', () => {
+  const shop = 'https://shop.example.com', at = (name, page) => ask('browser_click', {}, 'button', name, page);
+  for (const page of ['/item/12', '/cart', '/checkout']) for (const name of ['Buy', 'Buy it now', 'Reserve']) assert.deepStrictEqual(at(name, shop + page), all(true), name + ' on ' + page);
+  // taking something out of the cart, or a coupon in it, changes nothing but the cart
+  for (const page of ['/cart', '/gp/cart/view.html', '/checkout/cart/', '/basket']) for (const name of ['Remove', 'Apply']) assert.deepStrictEqual(at(name, shop + page), all(false), name + ' on ' + page);
+  // anywhere else Remove can take away an address, a card or a person
+  for (const page of ['/account/addresses', '/checkout', '/?back=/cart']) assert.deepStrictEqual(at('Remove', shop + page), all(true), 'Remove on ' + page);
+  // Apply opens the form from a posting; on the form, or at a checkout, it sends
+  assert.deepStrictEqual(at('Apply', 'https://jobs.example.com/postings/12'), all(false));
+  for (const page of ['https://jobs.example.com/postings/12/apply', 'https://jobs.example.com/application/3', shop + '/checkout', shop + '/payment']) assert.deepStrictEqual(at('Apply', page), all(true), 'Apply on ' + page);
+  for (const name of ['Buying guide', 'Apply filters', 'Reserved seats', 'Remove filter']) assert.deepStrictEqual(at(name, shop + '/item/12'), all(false), name);
+  // a page whose address could not be read counts as the last step
+  assert.ok(proxy.buyRefusal({ id: 1, params: { name: 'browser_click', arguments: { ref: 'e1' } } }, null) === null, 'the last name above is harmless anywhere');
+  proxy.learnRefs('- button "Apply" [ref=e1]');
+  assert.ok(proxy.buyRefusal({ id: 1, params: { name: 'browser_click', arguments: { ref: 'e1' } } }, null));
+  assert.ok(phone.pbRefusal('browser_click', {}, { here: '', label: 'Apply', names: ['Apply'] }));
+});
+
+test('taking an item out of the cart does not use up the yes to the order', () => {
+  const c = (name, page) => ({ here: 'https://shop.example.com' + page, label: name, names: [name] });
+  const press = (name, page) => { proxy.learnRefs('- button "' + name + '" [ref=e1]'); return proxy.noteAction({ id: 1, params: { name: 'browser_click', arguments: { ref: 'e1' } } }, 'https://shop.example.com' + page); };
+  try {
+    for (const [name, page, spends] of [['Remove', '/cart', false], ['Apply', '/cart', false], ['Remove', '/account/cards', true], ['Buy', '/item/12', true], ['Reserve', '/table', true]]) {
+      proxy.resetSpent();
+      assert.strictEqual(press(name, page), spends, name + ' on ' + page + ', computer');
+      assert.strictEqual(phone.pbSpends('browser_click', {}, c(name, page)), spends, name + ' on ' + page + ', phone');
+    }
+  } finally { proxy.resetSpent(); }
+});
+
 test('Enter goes through in a search box and nowhere else, on all three', () => {
   const here = 'https://club.example.com/', typed = { text: 'x', submit: true };
   for (const name of ['Search', 'Find a store', 'ZIP code', 'City', 'Filter by brand', 'Quantity']) assert.deepStrictEqual(ask('browser_type', typed, 'textbox', name, here), all(false), name);
