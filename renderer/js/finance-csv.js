@@ -52,6 +52,7 @@
     category: /^category/i,
   };
   const DESC_NAMED = /description|payee|merchant|^name$/i;
+  const NOT_DESC = /date|category|\b(code|city|state)\b/i; // "Merchant Category" is not who was paid
   function findColumns(header) {
     const at = {};
     header.forEach((h, i) => {
@@ -59,11 +60,11 @@
       for (const k of Object.keys(COLS)) {
         if (at[k] != null) continue;
         if (k === 'memo' && at.desc === i) continue;
-        if (COLS[k].test(w) && !(k === 'credit' && /card/i.test(w)) && !(k === 'desc' && /date/i.test(w))) { at[k] = i; break; }
+        if (COLS[k].test(w) && !(k === 'credit' && /card/i.test(w)) && !(k === 'desc' && NOT_DESC.test(w))) { at[k] = i; break; }
       }
     });
     // a "Details" column beside a "Description" one holds the kind of row (Chase: DEBIT, CREDIT), not who was paid
-    const named = header.findIndex((h) => DESC_NAMED.test(txt(h, 80)) && !/date/i.test(txt(h, 80)));
+    const named = header.findIndex((h) => DESC_NAMED.test(txt(h, 80)) && !NOT_DESC.test(txt(h, 80)));
     if (named >= 0 && at.desc != null && !DESC_NAMED.test(txt(header[at.desc], 80))) at.desc = named;
     return at;
   }

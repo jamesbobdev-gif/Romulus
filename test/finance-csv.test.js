@@ -56,3 +56,8 @@ test('a file with both a Details and a Description column takes the payee from D
   const r = C.readCsv('Details,Posting Date,Description,Amount,Type,Balance\nDEBIT,10/02/2026,EXAMPLE STREAMING,-15.49,ACH_DEBIT,984.51\nCREDIT,10/01/2026,PAYROLL,1000.00,ACH_CREDIT,1000.00\n');
   assert.deepStrictEqual(r.transactions.map((t) => t.description), ['EXAMPLE STREAMING', 'PAYROLL']);
 });
+
+test('a Merchant Category column is not taken for who was paid', () => {
+  const r = C.readCsv('Date,Details,Merchant Category,Amount\n10/02/2026,TRADER JOES 552,Groceries,-15.49\n10/01/2026,PAYROLL,Income,1000.00\n');
+  assert.deepStrictEqual(r.transactions.map((t) => t.description).sort(), ['PAYROLL', 'TRADER JOES 552']);
+});
