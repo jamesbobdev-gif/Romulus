@@ -433,6 +433,7 @@ if(typeof module!=='undefined'&&module.exports){
       devState.picked={}; devState.removing=true; devicesDraw();
       try{
         await devicesRemoveByPass(ids);
+        if(window.aloneForget)window.aloneForget();
         const said=names+(one?' is':' are')+' off sync.';
         devState.notice={text:said,until:Date.now()+3*60000}; setSyncStatus(said);
       }catch(e){ setSyncStatus('couldn’t remove '+names+': '+e.message,true); }

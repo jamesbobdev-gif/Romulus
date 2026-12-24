@@ -70,6 +70,8 @@ if(typeof module!=='undefined'&&module.exports){
   const aloneGet=function(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } };
   const aloneSet=function(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){ /* no storage here: the count starts over next time */ } };
   let aloneSeenDoc=null;
+  // he took devices off sync himself (devices.js, settings.js): they are not missed. The next sync notes the ones still there
+  window.aloneForget=function(){ aloneSet(ALONE_MEM_KEY,null); aloneSeenDoc=null; };
   /* Called by devicesDraw (devices.js) after every sync's look at the ':devices' row. */
   window.aloneDraw=function(){
     const bar=document.getElementById('aloneBar'); if(!bar)return;

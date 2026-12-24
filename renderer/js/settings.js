@@ -766,7 +766,7 @@ async function syncRotateKey(opts){
     const said=(removedNames.length?devicesNames(removedNames)+(removedNames.length>1?' are':' is')+' off sync. ':'')+'New sync key saved'+(pairAgain.length?'; pair these again with Add a device: '+pairAgain.join(', '):': your other devices follow by themselves')+(left?' ('+left+' old rows could not be blanked; try again later)':'')+'.';
     devState.notice={text:said,until:Date.now()+3*60000};
     syncFillForm();
-    setSyncStatus(said);
+    setSyncStatus(said); if(gone.length&&window.aloneForget)window.aloneForget();
   }catch(e){
     setSyncStatus('rotation stopped before switching keys: '+e.message+' (this device is unchanged)',true);
   }
