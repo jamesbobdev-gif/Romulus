@@ -5,14 +5,14 @@
     "renderer/js/settings.js": 895,
     "renderer/js/family.js": 888,
     "renderer/js/sync.js": 837,
-    "agent/runner.js": 795,
+    "agent/runner.js": 797,
     "main/finance.js": 791,
     "agent/providers.js": 775,
     "agent/browser-proxy.js": 736,
     "renderer/js/cloud-agent.js": 712,
     "renderer/js/ideas.js": 709,
+    "agent/calendars.js": 689,
     "supabase/functions/tasks-mcp/index.ts": 684,
-    "agent/calendars.js": 657,
     "minipc/bench/bench-agent.py": 635
   },
   "mixedEndings": [

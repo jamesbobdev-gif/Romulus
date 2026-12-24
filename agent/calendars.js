@@ -97,25 +97,30 @@ const google = {
     if ('title' in ch) body.summary = ch.title;
     if ('where' in ch) body.location = ch.where || '';
     if ('details' in ch) body.description = ch.details || '';
-    if (ch.when) Object.assign(body, ch.when.allDay ? { start: { date: ch.when.date }, end: { date: ch.when.endDate } }
-      : { start: { dateTime: ch.when.start, timeZone: ch.when.tz }, end: { dateTime: ch.when.end, timeZone: ch.when.tz } });
+    if (ch.when) Object.assign(body, googleWhen(ch.when, true));
     return (await this.api(token, 'PATCH', 'calendars/' + encodeURIComponent(cal) + '/events/' + encodeURIComponent(id), body)).id;
   },
   async put(token, cal, id, ev) {
     // plain: an event he made in the Calendar tab, not a task's, so it carries no mark of the app
     const body = { summary: ev.summary, description: ev.description || undefined, location: ev.where || undefined,
-      extendedProperties: ev.plain ? undefined : { private: { tasksApp: '1' } },
-      start: ev.allDay ? { date: ev.date } : { dateTime: ev.start, timeZone: ev.tz }, end: ev.allDay ? { date: ev.endDate } : { dateTime: ev.end, timeZone: ev.tz } };
+      extendedProperties: ev.plain ? undefined : { private: { tasksApp: '1' } } };
     const path = 'calendars/' + encodeURIComponent(cal) + '/events';
     if (id) {
-      try { return (await this.api(token, 'PATCH', path + '/' + encodeURIComponent(id), body)).id; } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
+      try { return (await this.api(token, 'PATCH', path + '/' + encodeURIComponent(id), Object.assign({}, body, googleWhen(ev, true)))).id; } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
     }
-    return (await this.api(token, 'POST', path, body)).id;
+    return (await this.api(token, 'POST', path, Object.assign({}, body, googleWhen(ev)))).id;
   },
   async remove(token, cal, id) {
     try { await this.api(token, 'DELETE', 'calendars/' + encodeURIComponent(cal) + '/events/' + encodeURIComponent(id)); } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
   }
 };
+
+// start and end as Google takes them. change: an event already there, where a day and a time side by side are refused,
+// so the one it no longer has is taken off (null)
+function googleWhen(w, change) {
+  const at = (date, time) => (w.allDay ? Object.assign({ date }, change ? { dateTime: null, timeZone: null } : {}) : Object.assign({ dateTime: time, timeZone: w.tz }, change ? { date: null } : {}));
+  return { start: at(w.date, w.start), end: at(w.endDate, w.end) };
+}
 
 /* An event someone else put on his calendar (an invitation; anyone can send one, so its text is
    theirs) → { from, answer: accepted | tentative | needsAction | declined }; his own events → undefined.
@@ -330,7 +335,8 @@ function connect(provider, opts = {}) {
         if (!a) { a = { id: provider[0] + '-' + crypto.randomBytes(4).toString('hex'), provider }; list.push(a); }
         Object.assign(a, { email: email || a.email || null, scope: td.scope || '',
           tokens: { access_token: td.access_token, refresh_token: td.refresh_token, expiry_date: Date.now() + td.expires_in * 1000 } });
-        if (opts.clientId) { a.clientId = c.clientId; a.clientSecret = c.clientSecret; }
+        // the client these tokens came from: his own, or none kept for the app's
+        if (opts.clientId) { a.clientId = c.clientId; a.clientSecret = c.clientSecret; } else { delete a.clientId; delete a.clientSecret; }
         delete a.broken;
         // nothing goes onto or comes off it until a calendar is switched on in Settings
         cfg.calAccounts = list;
