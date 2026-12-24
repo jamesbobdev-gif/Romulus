@@ -36,7 +36,7 @@ function mergeHours(remoteDoc){
   local.entries.concat(remote.entries).forEach(function(it){ const prev=byId[it.id]; if(!prev||(it.updatedAt||0)>(prev.updatedAt||0))byId[it.id]=it; });
   const entries=Object.keys(byId).map(function(id){ return byId[id]; })
     .filter(function(it){ return !(tombs[it.id]&&tombs[it.id]>=(it.updatedAt||0)); });
-  const cutoff=Date.now()-60*86400000; // drop tombstones older than 60 days
+  const cutoff=Date.now()-180*86400000; // drop tombstones older than 180 days, as the lists do (sync.js says why)
   const mergedTombs=Object.keys(tombs).filter(function(id){ return tombs[id]>cutoff; })
     .map(function(id){ return {id:id,deletedAt:tombs[id]}; });
   const merged={entries:entries,tombstones:mergedTombs};
