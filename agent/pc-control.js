@@ -103,6 +103,15 @@ function finalStep(a) {
   if (!a.why || !FINAL_WHY.test(a.why)) return null;
   return 'It is about to do this: "' + String(a.why).slice(0, 200) + '".' + tail;
 }
+/* What a yes to a final step covers: the Run box keys, that very text typed as a command, or a step final by its
+   reason. main/overlay.js lets the step after a yes through only when it is the same kind as the one he was
+   asked about, so a yes to "click Send" is not a yes to a command typed next. → a short name, or null */
+function finalKind(a) {
+  if (!finalStep(a)) return null;
+  if (a.do === 'key' && runKeys(a.keys)) return 'run';
+  if (a.do === 'type' && SHELLISH.test(String(a.text || ''))) return 'type:' + String(a.text).replace(/\s+/g, ' ').trim();
+  return 'why';
+}
 /* A card number typed in pieces (four digits a step, or one field after another) is still a card number: the
    digits of the last few all-number things typed, put together, with the check digit every card number carries.
    texts: what was typed in the last steps, oldest first, the one about to be typed last. */
@@ -204,4 +213,4 @@ async function next(cfg, { goal, steps, image, w, h, lane, stick }, deps) {
   return { why: 'No AI answered. ' + tried.join(' · ') };
 }
 
-module.exports = { next, parseAction, promptText, keyCombo, describe, firstJson, finalStep, cardAcross, MAX_STEPS, SHOT_W };
+module.exports = { next, parseAction, promptText, keyCombo, describe, firstJson, finalStep, finalKind, cardAcross, MAX_STEPS, SHOT_W };
