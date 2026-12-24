@@ -15,7 +15,7 @@ const caldav = require('./caldav');
 let io = null; // { readConfig, writeConfig, openExternal, clients }
 function init(opts) { io = opts; migrate(); }
 
-const { pad2: pad, dayKey: localDate } = require('./util');
+const { pad2: pad, dayKey: localDate, hostOf } = require('./util');
 const localTime = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes());
 const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const accounts = (cfg) => (Array.isArray(cfg.calAccounts) ? cfg.calAccounts : []);
@@ -83,16 +83,8 @@ const google = {
     }
   },
   async events(token, cal, from, to) {
-    const url = 'calendars/' + encodeURIComponent(cal) + '/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=' +
-      encodeURIComponent(from.toISOString()) + '&timeMax=' + encodeURIComponent(to.toISOString());
-    // a busy calendar over a few months is more than one page: read on, up to 1000 like Outlook's below
-    const items = [];
-    for (let page = 0, next = ''; page < 4; page++) {
-      const r = await this.api(token, 'GET', url + (next ? '&pageToken=' + encodeURIComponent(next) : ''));
-      items.push(...((r && r.items) || []));
-      next = r && r.nextPageToken;
-      if (!next) break;
-    }
+    const items = await require('./google-pages').googlePages((url) => this.api(token, 'GET', url), 'calendars/' + encodeURIComponent(cal) +
+      '/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=' + encodeURIComponent(from.toISOString()) + '&timeMax=' + encodeURIComponent(to.toISOString()));
     return items.filter((e) => e.status !== 'cancelled').map((e) => ({
       id: e.id, title: e.summary || '', recurring: !!e.recurringEventId, ours: !!(e.extendedProperties && e.extendedProperties.private && e.extendedProperties.private.tasksApp),
       allDay: !e.start.dateTime, start: e.start.dateTime ? new Date(e.start.dateTime) : e.start.date, end: e.end && (e.end.dateTime ? new Date(e.end.dateTime) : e.end.date),
@@ -418,7 +410,7 @@ async function addCaldav(opts) {
   if (!username || !appPassword) return { ok: false, error: 'Enter the address and the password.' };
   const server = caldav.normServer(o.server) || caldav.guessServer(username);
   if (!server) return { ok: false, needsServer: true, error: 'Enter your calendar server’s address.' };
-  const host = new URL(server).hostname;
+  const host = hostOf(server);
   const name = String(o.name || '').trim().slice(0, 40) || (CALDAV_NAMES.find(([re]) => re.test(host)) || [null, host.replace(/^(www|caldav|dav|cal|calendar)\./, '')])[1];
   const acct = { id: 'd-' + crypto.randomBytes(4).toString('hex'), provider: 'caldav', server, username, appPassword, email: username, name };
   let found;

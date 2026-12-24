@@ -184,12 +184,12 @@ function agentApplyResult(u){
       if(u.list&&u.list.recipe&&typeof kitchenAgentRecipe==='function'){ const nr=kitchenAgentRecipe(u.list.recipe); if(nr)agentSay(t,'sys','Saved to your recipes: '+nr.name); }
       // a meal plan's per-day targets: his Food plan (health.js) is set to them, and grocery orders buy for it
       if(u.macros&&typeof healthSetPlan==='function'){ const line=healthSetPlan(u.macros,t.title); if(line)agentSay(t,'sys','Food plan (Health tab): '+line); }
-      // the class sweep's finds go on his School list (wiring.js importClassItems)
+      // the class sweep's finds go on his School list (wiring-school.js importClassItems)
       if(Array.isArray(u.school)&&u.school.length&&typeof importClassItems==='function'){
         const s=importClassItems(u.school);
         agentSay(t,'sys','School list: '+s.added+' added'+(s.moved?', '+s.moved+' with a new date':'')+(s.labeled?', '+s.labeled+' given their class':'')+' (of '+u.school.length+' found)');
       }
-      // and the listed work it saw he already turned in comes off (wiring.js markClassDone)
+      // and the listed work it saw he already turned in comes off (wiring-school.js markClassDone)
       if(Array.isArray(u.schoolDone)&&u.schoolDone.length&&typeof markClassDone==='function'){
         const d=markClassDone(u.schoolDone);
         if(d.checked)agentSay(t,'sys','Checked off, already turned in: '+d.titles.join('; '));
@@ -203,7 +203,7 @@ function agentApplyResult(u){
       const extra=Array.isArray(u.options)&&u.options.length?{options:u.options.map(function(o){ return o.label; })}:{};
       if(u.lane==='local')extra.lane='local';
       if(['gemini','openai','openrouter','xai','groq','cloudflare','nvidia'].indexOf(u.via)!==-1)extra.via=u.via; // agent-chat.js PINNED_CLOUDS
-      if(u.lane!=='local'&&typeof u.model==='string'&&u.model)extra.model=u.model.slice(0,80); // which model wrote it (lists.js shows it by the name)
+      if(u.lane!=='local'&&typeof u.model==='string'&&u.model)extra.model=u.model.slice(0,80); // which model wrote it (task-panel.js shows it by the name)
       if(t.shot)extra.images=[t.shot];
       if(Array.isArray(u.plan)&&u.plan.length>=2){ t.goalPlan=u.plan; extra.plan=u.plan; } // a goal's steps: Start button (goals.js planBox)
       if(thoughts){
@@ -223,7 +223,7 @@ function agentApplyResult(u){
         agentSay(t,'sys','You wrote while it was working: going again with that');
       }
       // what it would like to remember for later (its `pref` lines): shown in the conversation with Keep / Forget
-      // (lists.js prefsBox), never saved by itself. A page the run read could have planted the line.
+      // (task-panel.js prefsBox), never saved by itself. A page the run read could have planted the line.
       const lines=(Array.isArray(u.pref)?u.pref:[u.pref]).filter(function(l){ return typeof l==='string'&&l.trim(); }).slice(0,6);
       if(lines.length)agentSay(t,'sys','It would like to remember '+(lines.length>1?'these':'this')+' for next time. Keep?',{prefs:lines});
       // sites the local model needed and couldn't open: the to-do on his Human list allows one (local-sites.js finds this task by siteWant)
@@ -285,7 +285,7 @@ function applyPinned(t,p){
   if(!t.due&&due){ t.due=due; t.dueTime=time; }
   const add=[details,url].filter(function(x){ return x&&String(t.notes||'').indexOf(x)===-1; });
   if(add.length)t.notes=add.concat(t.notes?[t.notes]:[]).join('\n\n');
-  if(url){ try{ t.site=new URL(url).hostname.toLowerCase(); }catch(e){} }
+  if(url){ const h=hostOf(url); if(h)t.site=h; }
   agentSay(t,'sys','Found it: “'+String(was||'').trim()+'” is '+course+', '+title+(due?' (due '+due+(time?' '+time:'')+')':'')+'. Your task says so now.');
 }
 function fmtWhen(ms){

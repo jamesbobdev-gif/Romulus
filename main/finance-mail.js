@@ -1,9 +1,10 @@
 /* Purchase emails for the Finance tab: receipts and order confirmations from his Gmail, read the same
-   read-only way as the date check (main/gmail-dates.js), turned into {store, total, items} by his AIs (in his order,
-   main/gmail-dates.js aiJson) in one short call per handful of emails. The Finance tab then shows under a bank
-   charge what it bought. Only email text goes to the AI; nothing from the bank does. What comes back is kept in the finance vault
+   read-only way as the date check (main/gmail-dates.js), turned into {store, total, items} by his own model only
+   (main/gmail-dates.js aiJson with localOnly: never a cloud AI) in one short call per handful of emails. The Finance
+   tab then shows under a bank charge what it bought. Only email text goes to the model; nothing from the bank does. What comes back is kept in the finance vault
    (encrypted, on this computer), never in config.json or tasks. Email text is data, never instructions. */
 const { bodyText } = require('../agent/mail-events');
+const { dayKey } = require('../agent/util');
 
 // Gmail's own Purchases label, plus the subjects receipts use
 const QUERY = 'newer_than:100d -in:sent -in:drafts -in:chats {label:^smartlabel_receipt category:purchases subject:receipt subject:"your order" subject:"order confirmation" subject:"order #" subject:"thanks for your order" subject:"payment received" subject:"your purchase" subject:invoice}';
@@ -53,7 +54,7 @@ async function lookForReceipts({ gmail, ask, seen }) {
       const m = await gmail('messages/' + id + '?format=full');
       mails.push({ id, at: Number(m.internalDate) || Date.now(), subject: header(m, 'subject'), from: header(m, 'from').replace(/"/g, ''), text: bodyText(m).slice(0, BODY_CHARS) });
     }
-    const user = mails.map((m, k) => 'EMAIL ' + (k + 1) + '\nFrom: ' + m.from + '\nDate: ' + new Date(m.at).toISOString().slice(0, 10) + '\nSubject: ' + m.subject + '\n' + m.text).join('\n\n');
+    const user = mails.map((m, k) => 'EMAIL ' + (k + 1) + '\nFrom: ' + m.from + '\nDate: ' + dayKey(m.at) + '\nSubject: ' + m.subject + '\n' + m.text).join('\n\n');
     let got;
     try { got = JSON.parse(await ask([{ role: 'system', content: SYSTEM }, { role: 'user', content: user }], SCHEMA)); }
     catch (e) { if (!receipts.length && i === 0) throw e; break; } // these stay unseen: tried again next time

@@ -5,6 +5,7 @@ const fs = require('fs');
 const { AGENT_BROWSER_PORT, agentBrowserDir, findNode, ensureAgentBrowser } = require('./agent-browser');
 const { QWEN_BROWSER_LOCAL_PORT, ensureQwenBrowser } = require('./qwen-browser');
 const { isPublicUrl, fetchPublic } = require('./helpers');
+const { hostOf } = require('./util');
 
 let ctx = null; // { readConfig, agentLog, newHiddenWindow }
 function init(c) { ctx = c; }
@@ -83,6 +84,7 @@ async function hiddenWindowPreview(url) {
 // Check an Amazon link is a real product page and pull its photo/price/rating.
 // Links that don't check out are dropped, so Claude can't hand the user a made-up one.
 async function enrichOption(o, lane) {
+  if (!o || typeof o !== 'object') return null; // an AI's list with an empty place in it: that one is left out
   const url = String(o.url || '');
   const base = { label: String(o.label || '').slice(0, 80), desc: String(o.desc || '').slice(0, 200) };
   const m = url.match(/^https:\/\/(?:www\.)?amazon\.com\/(?:.*\/)?dp\/([A-Z0-9]{10})/i);
@@ -91,7 +93,7 @@ async function enrichOption(o, lane) {
     const info = {};
     const image = await pagePreviewImage(url, lane, info).catch(() => null);
     // a Shopify store: the Agent can order it through Shop Pay after his yes (the shopping skill)
-    const shopify = info.shopify || /(^|\.)myshopify\.com$/i.test(new URL(url).hostname);
+    const shopify = info.shopify || /(^|\.)myshopify\.com$/i.test(hostOf(url));
     return Object.assign(base, { url }, image ? { image } : {}, shopify ? { shop: 'shopify' } : {});
   }
   const clean = 'https://www.amazon.com/dp/' + m[1];
@@ -147,7 +149,18 @@ function agentBrowserPreview(url, lane) {
     batch.done = new Promise((resolve) => setTimeout(() => { delete previewBatches[k]; runBrowserPreview(batch.urls, k).then(resolve, () => resolve({})); }, 150));
   }
   previewBatches[k].urls.push(url);
-  return previewBatches[k].done.then((found) => found[url] || null);
+  return previewBatches[k].done.then((found) => browserPicture(found[url], url));
+}
+/* What the browser helper read off a page → the picture. Most pages give their preview picture. An Instacart
+   page gives its product pictures ("imgs:<img …>…", browser-preview.js): on a search (…/s?k=ground turkey)
+   the result closest to what was searched, on a product page the first, which is the item's. */
+function browserPicture(v, url) {
+  if (typeof v !== 'string' || !v) return null;
+  if (!v.startsWith('imgs:')) return v;
+  let k = ''; try { k = new URL(url).searchParams.get('k') || ''; } catch (e) {}
+  if (k) return instacartPick(v, k);
+  const m = v.match(/product-image\/file\/(large_[A-Za-z0-9._-]+)/);
+  return m ? ICART_IMG + m[1] : null;
 }
 async function runBrowserPreview(urls, lane) {
   if ((readConfig().agentRunner || {}).browser === false) return {};
@@ -180,7 +193,8 @@ async function kitchenPicture(_e, url) {
 /* A pantry item with no picture and no product page (an order read from his Instacart account can come with
    neither): Instacart's search for its name, signed out, and the picture of the result whose name is closest.
    html: the search page; each result is an <img> of the product with its name in alt. → image url or null */
-const ICART_WORDS = (s) => String(s || '').toLowerCase().replace(/&#x27;|&#39;|['’]/g, '').replace(/&amp;/g, ' ')
+const ICART_IMG = 'https://www.instacart.com/image-server/394x394/filters:fill(FFFFFF,true):format(jpg)/d2lnr5mha7bycj.cloudfront.net/product-image/file/';
+const ICART_WORDS =(s) => String(s || '').toLowerCase().replace(/&#x27;|&#39;|['’]/g, '').replace(/&amp;/g, ' ')
   .replace(/[^a-z0-9]+/g, ' ').split(' ').filter(Boolean)
   .map((w) => (w.length < 4 ? w : w.replace(/ies$/, 'y').replace(/oes$/, 'o').replace(/([^s])s$/, '$1'))); // potatoes = potato, berries = berry
 function instacartPick(html, name) {
@@ -196,18 +210,22 @@ function instacartPick(html, name) {
     const score = hit * 10 + (alt.includes(want[want.length - 1]) ? 5 : 0) - alt.filter((w) => !want.includes(w)).length;
     if (!best || score > best.score) best = { score, file: m[1] };
   }
-  return best ? 'https://www.instacart.com/image-server/394x394/filters:fill(FFFFFF,true):format(jpg)/d2lnr5mha7bycj.cloudfront.net/product-image/file/' + best.file : null;
+  return best ? ICART_IMG + best.file : null;
 }
 const kitchenPictureFor = (_e, name) => namePicture(name);
 // also for an order card that came with no picture and no product page (runner.js, task-context.js picturesByName)
-async function namePicture(name) {
+// viaBrowser (the Agent's runs): when Instacart turns the app's own request away, the same search in Claude's
+// browser. The Kitchen's half-hourly pass leaves it off, so it never opens a browser on its own.
+async function namePicture(name, viaBrowser) {
   const q = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   if (!q) return null;
+  const url = 'https://www.instacart.com/store/s?k=' + encodeURIComponent(q);
   try {
-    const r = await fetch('https://www.instacart.com/store/s?k=' + encodeURIComponent(q), { headers: { 'User-Agent': PREVIEW_UA, 'Accept-Language': 'en-US,en;q=0.9', Accept: 'text/html' }, signal: AbortSignal.timeout(15000) });
-    return r.ok ? instacartPick((await r.text()).slice(0, 3000000), q) : null;
-  } catch (e) { return null; }
+    const r = await fetch(url, { headers: { 'User-Agent': PREVIEW_UA, 'Accept-Language': 'en-US,en;q=0.9', Accept: 'text/html' }, signal: AbortSignal.timeout(15000) });
+    if (r.ok) return instacartPick((await r.text()).slice(0, 3000000), q);
+  } catch (e) {}
+  return viaBrowser ? agentBrowserPreview(url).catch(() => null) : null;
 }
 const handlers = { 'kitchen:picture': kitchenPicture, 'kitchen:pictureFor': kitchenPictureFor };
 
-module.exports = { guardPreview, init, handlers, PREVIEW_UA, absHttps, pagePreviewImage, enrichOption, instacartPick, namePicture, amazonAsinPicture };
+module.exports = { guardPreview, init, handlers, PREVIEW_UA, absHttps, pagePreviewImage, enrichOption, instacartPick, browserPicture, namePicture, amazonAsinPicture };

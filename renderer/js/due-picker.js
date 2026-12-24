@@ -5,7 +5,7 @@
    wait in #newDueEnd, #newEndTime, #newRemind and #newRepeat, and go when the date goes.
    A day typed in the title ("dentist friday at 3") shows on the button too, dashed, so you can see it. */
 
-function duePickKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function duePickKey(d){ return (typeof dayKey==='function'?dayKey:require('./util').dayKey)(d); }
 // the quick picks for a given day: [{name, key}] (key is YYYY-MM-DD)
 function duePickDays(now){
   const base=new Date(now||Date.now()); base.setHours(0,0,0,0);

@@ -513,21 +513,36 @@ $('syncSection').addEventListener('toggle',function(){ if(this.open)syncShowFirs
 // one code carries the whole form to another device (the anon key box hides its text, so it can't be copied on its own)
 const SYNC_CODE_PREFIX='tasks-sync:';
 const SYNC_CODE_FIELDS=[['u','syncUrl'],['k','syncAnonKey'],['s','syncKey'],['w','syncKeyW'],['a','syncKeyA'],['c','syncKeyS'],['f','syncKeyF']];
-$('syncCopyBtn').addEventListener('click',function(){
-  const o={}; SYNC_CODE_FIELDS.forEach(function(x){ const v=$(x[1]).value.trim(); if(v)o[x[0]]=v; });
-  if(!o.u||!o.k||!o.s){ setSyncStatus('fill in the three fields first',true); return; }
-  const code=SYNC_CODE_PREFIX+btoa(JSON.stringify(o));
+$('syncCopyBtn').addEventListener('click',async function(){
+  const code=await syncCodeForDevice();
+  if(!code){ setSyncStatus('fill in the three fields first',true); return; }
   const done=function(){ setSyncStatus('sync code copied: paste it into the first box on the other device'); };
   const oldCopy=function(){ const ta=document.createElement('textarea'); ta.value=code; ta.style.cssText='position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(e){} ta.remove(); if(ok)done(); else setSyncStatus('couldn’t copy',true); };
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(code).then(done,oldCopy); else oldCopy();
 });
 function syncCodeNow(){
+  // sync is on: the code is the settings this device syncs with (pairCodeFromCfg in pair.js), whatever the boxes
+  // hold. The boxes count only before anything is saved.
+  const saved=typeof pairCodeFromCfg==='function'?pairCodeFromCfg(syncState.cfg,SYNC_CODE_PREFIX):null;
+  if(saved)return saved;
   const o={}; SYNC_CODE_FIELDS.forEach(function(x){ const v=$(x[1]).value.trim(); if(v)o[x[0]]=v; });
   return o.u&&o.k&&o.s?SYNC_CODE_PREFIX+btoa(JSON.stringify(o)):null;
 }
+/* The sync code for another device to use: with a pass of its own in it (devices.js), made here, when the form
+   holds the key this device syncs with and the server has passes. Otherwise the plain code. */
+async function syncCodeForDevice(){
+  const code=syncCodeNow(); if(!code)return null;
+  const p=syncState.cfg&&syncState.cfg.personal;
+  if(!validProfile(p)||typeof syncPassMint!=='function')return code; // nothing saved yet: the boxes' code, with no pass
+  const pass=await syncPassMint();
+  return pass?pairCodeWithPass(code,SYNC_CODE_PREFIX,pass):code;
+}
+let syncPendingPass=null; // the pass a sync code brought for this device, until Save & sync keeps it: {key, pass}
 function fillFromSyncCode(t){
   let o; try{ o=JSON.parse(atob(t.slice(SYNC_CODE_PREFIX.length))); }catch(err){ setSyncStatus('that sync code is cut off: try again',true); return false; }
   SYNC_CODE_FIELDS.forEach(function(f){ $(f[1]).value=o[f[0]]||''; });
+  const pass=typeof pairCodePass==='function'?pairCodePass(t,SYNC_CODE_PREFIX):'';
+  syncPendingPass=pass&&o.s?{key:String(o.s).trim(),pass:pass}:null;
   return true;
 }
 /* phone pairing by QR: the computer draws the sync code (main/device-sync.js sync:qr), the phone scans it
@@ -538,7 +553,7 @@ if(window.desktop&&window.desktop.syncQr){
   qb.hidden=false;
   qb.addEventListener('click',async function(){
     if(!box.hidden){ hideQr(); return; }
-    const code=syncCodeNow(); if(!code){ setSyncStatus('fill in the three fields first',true); return; }
+    const code=await syncCodeForDevice(); if(!code){ setSyncStatus('fill in the three fields first',true); return; }
     const r=await window.desktop.syncQr(code).catch(function(e){ return {ok:false,error:e.message}; });
     if(!r.ok){ setSyncStatus('couldn’t draw the code: '+r.error,true); return; }
     box.innerHTML=r.svg; box.hidden=false; qb.textContent='Hide the code';
@@ -585,6 +600,10 @@ $('syncSaveBtn').addEventListener('click',function(){
   // the lists share the project; a key typed for one is its own, blank = made from the sync key
   const raw={personal:{url:url,key:key,syncKey:sk}};
   const cur=syncState.cfg&&syncState.cfg.personal; if(cur&&cur.v2&&cur.syncKey===sk)raw.personal.v2=true; // the same key stays end-to-end encrypted
+  // this device's pass (devices.js): the one a pairing code just brought, else the one it already has for this key
+  const pend=syncPendingPass; syncPendingPass=null;
+  if(pend&&pend.key===sk)raw.personal.pass=pend.pass;
+  else if(cur&&cur.pass&&cur.syncKey===sk&&cur.url===url)raw.personal.pass=cur.pass;
   const own=[['work','syncKeyW'],['agent','syncKeyA'],['school','syncKeyS']];
   for(const x of own){ const v=$(x[1]).value.trim(); if(!v)continue; if(v===sk){ setSyncStatus('a list’s own key must differ from the sync key',true); return; } if(!SYNC_KEY_SHAPE.test(v)){ setSyncStatus('a list’s key starts with tk_ and has only letters, digits, - and _',true); return; } raw[x[0]]={url:url,key:key,syncKey:v}; }
   if(raw.agent&&!/^tk_agent_/.test(raw.agent.syncKey)){ setSyncStatus('an Agent key has to start with tk_agent_',true); return; }
@@ -614,8 +633,8 @@ $('syncSaveBtn').addEventListener('click',function(){
     // sent only to see whether older, readable lists are there, and nothing is written under it.
     if(!raw.personal.v2&&!(hosted&&hostedIs(url))&&typeof syncNewListPlan==='function'&&syncCryptoOk()&&!(raw.work||raw.agent||raw.school)){
       try{
-        const there=await syncRpc({url:url,key:key},'sync_get',{p_sync_key:await syncV2RowKey(sk)});
-        const plan=there&&there[0]&&syncIsSealed(there[0].doc)?'adopt':syncNewListPlan(await syncRpc({url:url,key:key},'sync_get',{p_sync_key:sk}),true,false);
+        const there=await syncRpc({url:url,key:key,pass:raw.personal.pass||''},'sync_get',{p_sync_key:await syncV2RowKey(sk)});
+        const plan=there&&there[0]&&syncIsSealed(there[0].doc)?'adopt':syncNewListPlan(await syncRpc({url:url,key:key,pass:raw.personal.pass||''},'sync_get',{p_sync_key:sk}),true,false);
         if(plan!=='leave')raw.personal.v2=true;
       }catch(e){} // the project couldn't be asked: the lists sync as before, and the button stays
     }
@@ -657,7 +676,7 @@ $('syncOffBtn').addEventListener('click',function(){
    sync code sent somewhere it shouldn't have gone, a phone lost). Order: copy every row and read each copy
    back, only then switch this device, only then blank the old rows, so a failure half-way changes nothing.
    Lists with a key of their own (not made from the sync key) are not touched. */
-const SYNC_SIDE_ROWS={personal:[':ideas',':hours',':updates',':finance',':kitchen',':settings',':review'],agent:[':prefs',':locked',':routing',':standing',':worker',':files',':files-gone',':macros',':learned',':forms'],work:[],school:[]};
+const SYNC_SIDE_ROWS={personal:[':ideas',':hours',':updates',':finance',':kitchen',':settings',':review'],agent:[':prefs',':locked',':routing',':standing',':worker',':files',':files-gone',':macros',':learned',':forms',':asks'],work:[],school:[]};
 const SYNC_TOMBSTONE={v:1,tasks:[],tombstones:[],rotated:true}; // what an old device finds under the old key
 function syncRotateMoves(c,newKey){ // every row that follows the personal key: old profile → new profile
   const out=[];
@@ -690,14 +709,20 @@ async function syncCopyRows(moves){ // each row copied to its new key and read b
     if(stableJson(back)!==stableJson(doc))throw new Error('the copy of '+m.ws+m.sfx+' did not read back');
   }
 }
-// opts.remove: a device id from Settings → Devices (devices.js) that doesn't get the new key; opts.confirmed: asked already
+// opts.remove: a device id, or a list of them, from Settings → Devices (devices.js) that don't get the new key;
+// opts.confirmed: asked already
 async function syncRotateKey(opts){
   opts=opts&&opts.confirmed?opts:{}; // the button's click hands in an event
+  // one at a time: a second key change started while the first still ran made a second new key from a half-moved
+  // one, and his devices ended up on different keys
+  if(syncState.rotating){ setSyncStatus('the sync key is already being changed: wait for it to finish',true); return; }
   const c=syncState.cfg, p=c&&c.personal;
   if(!validProfile(p)){ setSyncStatus('save the sync settings first',true); return; }
+  const gone=devicesRemoveIds(opts.remove);
   const moving=['Personal (with Notes and Hours)'].concat(['work','agent','school'].filter(function(ws){ return validProfile(c[ws])&&c[ws].derived; }).map(function(ws){ return ws==='agent'?'Agent (with what Claude knows about you, the Locked profile and the routing rules)':ws[0].toUpperCase()+ws.slice(1); }));
   if(!opts.confirmed&&!confirm('Make a new sync key?\n\nThese lists move to keys made from the new one: '+moving.join(', ')+'. The old rows are blanked.\n\nThe devices listed under Devices move to the new key by themselves the next time they sync. A device not listed there (an older version) stops syncing until you pair it again. Lists with a key of their own are left alone.'))return;
   const newKey=newSyncKey();
+  syncState.rotating=true; if(typeof devicesDraw==='function')devicesDraw(); // the Remove buttons wait too
   const rotateBtn=$('syncRotateBtn'); if(rotateBtn)rotateBtn.disabled=true;
   // nothing may upload to the old keys while the rows move
   clearInterval(syncState.pollTimer); clearTimeout(syncState.pushTimer);
@@ -720,25 +745,25 @@ async function syncRotateKey(opts){
     await syncCfgPersist(syncState.cfg);
     // 2b. the hand-off under the old key, and the device list without the removed one under the new key
     // no device list (a database without the ':devices' row yet): nobody can be handed the new key
-    let pairAgain=devDoc&&devDoc.devices?[]:['your other devices'], removedName=null;
+    let pairAgain=devDoc&&devDoc.devices?[]:['your other devices'], removedNames=[];
     if(devDoc&&devDoc.devices&&!devDoc.rotated){
       const me=deviceId(), meNow=await deviceMe();
-      const keep=Object.keys(devDoc.devices).filter(function(id){ return id!==me&&id!==opts.remove; });
+      const keep=Object.keys(devDoc.devices).filter(function(id){ return id!==me&&gone.indexOf(id)<0; });
       try{
         const h=await devicesHandoff(devDoc,keep,JSON.stringify(raw));
         pairAgain=h.left;
-        await syncPushDoc(oldDevices,{v:1,devices:devDoc.devices,rotated:{at:Date.now(),by:{id:me,name:meNow.name},removed:opts.remove||null,handoff:h.handoff}});
-        const kept={}; Object.keys(devDoc.devices).forEach(function(id){ if(id!==opts.remove)kept[id]=devDoc.devices[id]; });
+        await syncPushDoc(oldDevices,{v:1,devices:devDoc.devices,rotated:{at:Date.now(),by:{id:me,name:meNow.name},removed:gone.length>1?gone:gone[0]||null,handoff:h.handoff}});
+        const kept={}; Object.keys(devDoc.devices).forEach(function(id){ if(gone.indexOf(id)<0)kept[id]=devDoc.devices[id]; });
         const next=devicesWithMe({v:1,devices:kept},me,meNow,Date.now());
         await syncPushDoc(newDevices,next);
         devState.doc=next;
-        if(opts.remove&&devDoc.devices[opts.remove])removedName=devDoc.devices[opts.remove].name||'That device';
+        removedNames=gone.filter(function(id){ return devDoc.devices[id]; }).map(function(id){ return devDoc.devices[id].name||'That device'; });
       }catch(e){ pairAgain=['every other device (the hand-off wasn’t saved: '+e.message+')']; }
     }
     // 3. the old rows are blanked (an old device then shows an empty list, never live data)
     let left=0;
     for(const m of moves){ try{ await syncPushDoc(m.from,m.sfx?Object.assign({text:''},SYNC_TOMBSTONE):SYNC_TOMBSTONE); }catch(e){ left++; } }
-    const said=(removedName?removedName+' is off sync. ':'')+'New sync key saved'+(pairAgain.length?'; pair these again with Add a device: '+pairAgain.join(', '):': your other devices follow by themselves')+(left?' ('+left+' old rows could not be blanked; try again later)':'')+'.';
+    const said=(removedNames.length?devicesNames(removedNames)+(removedNames.length>1?' are':' is')+' off sync. ':'')+'New sync key saved'+(pairAgain.length?'; pair these again with Add a device: '+pairAgain.join(', '):': your other devices follow by themselves')+(left?' ('+left+' old rows could not be blanked; try again later)':'')+'.';
     devState.notice={text:said,until:Date.now()+3*60000};
     syncFillForm();
     setSyncStatus(said);
@@ -746,6 +771,7 @@ async function syncRotateKey(opts){
     setSyncStatus('rotation stopped before switching keys: '+e.message+' (this device is unchanged)',true);
   }
   if(rotateBtn)rotateBtn.disabled=false;
+  syncState.rotating=false; if(typeof devicesDraw==='function')devicesDraw();
   startSyncLoop();
 }
 /* One key for every list: a setup from before the Work, Agent and School keys were made from the sync key

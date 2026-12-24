@@ -24,9 +24,22 @@ let offered = null; // a version that's out and waiting for his yes
 let downloading = null; // the version downloading now
 let ready = null; // the version waiting to install
 
-// install only when nobody is using the computer and the agent isn't mid-task
-function shouldInstallNow({ idleSec, busy }) {
-  return idleSec >= IDLE_ENOUGH_SEC && !busy;
+/* A sleeping laptop wakes for a few seconds now and then (a nudged mouse, the charger). To the app that moment
+   looks like hours of idle, so the install used to start in it, and the installer was then frozen half-way when
+   the computer went back to sleep. It finished only after he opened the lid, and closed the app each time he
+   opened it until it was done (2026-12-14). So the computer must also have been awake a while: a clock looked at
+   every half minute tells how long, since a gap between two looks is time it spent asleep. */
+const AWAKE_LOOK_MS = 30 * 1000;
+const AWAKE_ENOUGH_MS = 5 * 60 * 1000;
+// how long the computer has been awake: { from: awake since, last: the last look, now } → ms
+function awakeFor({ from, last, now }) {
+  if (now - last > 3 * AWAKE_LOOK_MS) return 0; // it slept since the last look: awake only just now
+  return Math.max(0, now - from);
+}
+
+// install only when nobody is using the computer, the agent isn't mid-task, and it isn't about to fall asleep again
+function shouldInstallNow({ idleSec, busy, awakeMs }) {
+  return idleSec >= IDLE_ENOUGH_SEC && !busy && (awakeMs == null || awakeMs >= AWAKE_ENOUGH_MS);
 }
 
 /* A computer that runs the local model for every device (localModel.worker, on Linux: the same test as
@@ -140,8 +153,15 @@ function start() {
     downloading = null; offered = null;
     ctx.agentLog('update: ' + info.version + (placed ? ' in place; starts on the next restart, or when the computer is idle' : ' ready; installs on quit or when the computer is idle'));
     tell();
+    let awakeFrom = Date.now(), lastLook = Date.now();
     setInterval(() => {
-      if (shouldInstallNow({ idleSec: ctx.powerMonitor.getSystemIdleTime(), busy: ctx.busy() })) installNow();
+      const now = Date.now();
+      if (!awakeFor({ from: awakeFrom, last: lastLook, now })) awakeFrom = now;
+      lastLook = now;
+    }, AWAKE_LOOK_MS);
+    setInterval(() => {
+      const awakeMs = awakeFor({ from: awakeFrom, last: lastLook, now: Date.now() });
+      if (shouldInstallNow({ idleSec: ctx.powerMonitor.getSystemIdleTime(), busy: ctx.busy(), awakeMs })) installNow();
     }, IDLE_CHECK_MS);
   });
   autoUpdater.on('error', (e) => {
@@ -214,16 +234,25 @@ function skip() {
   return state();
 }
 
+/* Run as a service (minipc/romulus.service sets ROMULUS_SERVICE=1), the service starts the app again by itself
+   once it quits. Opening a copy here as well made two: the one opened here took the app's only place, outside the
+   service and without its screen, and went quiet, while the service's copy found the place taken, quit, and was
+   started again every 15 seconds for hours, so local tasks sat waiting (2026-12-16). A service's copy only quits. */
+function runByService(env) { return !!(env && env.ROMULUS_SERVICE); }
+
 function installNow() {
   if (!ready) return;
   ctx.agentLog('update: installing ' + ready);
   if (placed) {
-    // the new file is the app already: open it and close this one (run as a service, the service starts it again)
+    // the new file is the app already: open it and close this one, or as a service only close it
     const { app } = require('electron');
-    try {
-      require('child_process').spawn(process.env.APPIMAGE, process.argv.slice(1), { detached: true, stdio: 'ignore',
-        env: Object.assign({}, process.env, { APPIMAGE_SILENT_INSTALL: 'true' }) }).unref();
-    } catch (e) { ctx.agentLog('update: could not reopen: ' + e.message); }
+    if (runByService(process.env)) ctx.agentLog('update: closing; the service starts ' + ready);
+    else {
+      try {
+        require('child_process').spawn(process.env.APPIMAGE, process.argv.slice(1), { detached: true, stdio: 'ignore',
+          env: Object.assign({}, process.env, { APPIMAGE_SILENT_INSTALL: 'true' }) }).unref();
+      } catch (e) { ctx.agentLog('update: could not reopen: ' + e.message); }
+    }
     app.quit();
     return;
   }
@@ -255,4 +284,4 @@ const handlers = {
   },
 };
 
-module.exports = { init, start, wantsPrerelease, installNow, placeAppImage, shouldInstallNow, mode, unattended, onAvailable, versionNewer, shared, handlers };
+module.exports = { init, start, wantsPrerelease, installNow, placeAppImage, runByService, shouldInstallNow, awakeFor, mode, unattended, onAvailable, versionNewer, shared, handlers };

@@ -525,8 +525,7 @@ function cvCompose(o, node) {
   if (!canEvent && !e) card.appendChild(el('p', 'cv-hint', window.calData.connected() ? 'None of your calendars can take new events from here.' : 'Connect a calendar in Settings to add events. Until then it goes on your tasks.'));
   // the boxes as an event being changed opened with: its day and hours go back only when he changed them
   const was = { date: date.value, s: s.value, en: en.value, all: all.checked, details: details.value };
-  // what he typed, with any day and time in the words taking over the boxes (a new event only: one being
-  // changed keeps its title as it is, "Friday planning" is its name and not a day to move it to)
+  // what he typed, with any day and time in the words taking over the boxes (a new event only: "Friday planning" being changed keeps its name)
   const read = () => {
     const base = calDDay(date.value || calDKey(t.s));
     const w = e ? { title: title.value.trim(), date: base, time: null } : calWords(title.value, new Date(), base);

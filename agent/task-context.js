@@ -7,6 +7,7 @@ const os = require('os');
 const supabase = require('./supabase');
 const siteNotes = require('./site-notes');
 const calendars = require('./calendars');
+const { dayKey } = require('./util');
 
 let ctx = null; // { userData, readConfig, agentLog, compactHowtos }
 function init(c) { ctx = c; }
@@ -86,7 +87,7 @@ const isPrivate = (t) => { try { return !!require('./routing').privateMatch(t); 
 function learnHowto(t, text, urls, lane) {
   if (!text) return;
   try {
-    const r = howtos.learn(howtos.load(howtoFile()), { task: t.title, text, urls, lane, today: new Date().toISOString().slice(0, 10), priv: isPrivate(t) });
+    const r = howtos.learn(howtos.load(howtoFile()), { task: t.title, text, urls, lane, today: dayKey(new Date()), priv: isPrivate(t) });
     if (!r) return;
     howtos.save(howtoFile(), r.list);
     agentLog((lane === 'local' ? 'local: ' : '') + 'learned a how-to for "' + String(t.title).slice(0, 50) + '"' + (r.replaced ? ' (replaced ' + r.replaced + ' older)' : ''));

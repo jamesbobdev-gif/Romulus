@@ -146,7 +146,7 @@ function healthFromAll(day){
   if(day&&day.from)Object.keys(HEALTH_FIELD).forEach(function(kind){ (day.from[kind]||[]).forEach(function(n){ if(all.indexOf(n)===-1)all.push(n); }); });
   return all;
 }
-function healthYmd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function healthYmd(d){ return (typeof dayKey==='function'?dayKey:require('./util').dayKey)(d); }
 function healthCutoff(now){ const d=new Date(now||Date.now()); d.setHours(0,0,0,0); d.setDate(d.getDate()-HEALTH_KEEP_DAYS); return healthYmd(d); }
 function healthPrune(h,now){ const cut=healthCutoff(now); Object.keys(h.days).forEach(function(k){ if(k<cut)delete h.days[k]; }); return h; }
 
@@ -269,11 +269,11 @@ function weightSay(w){
   if(!w)return '';
   return (w.lb%1?w.lb.toFixed(1):String(w.lb))+' lb'+(w.from==='typed in'?', typed in':w.from?', from '+w.from:'')+(w.at?', '+new Date(w.at).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'');
 }
-// the ':macros' row's text: the plan (or nothing) and his weight
-function macroRowText(plan,weight){
+// the ':macros' row's text: the plan (or nothing), his weight, and whether an AI may have them (health-consent.js)
+function macroRowText(plan,weight,ai){
   const w=weightClean(weight);
-  if(!plan&&!w)return '';
-  return JSON.stringify(Object.assign({},plan||{},w?{weight:w}:{}));
+  if(!plan&&!w&&!ai)return '';
+  return JSON.stringify(Object.assign({},plan||{},w?{weight:w}:{},ai?{ai:ai}:{}));
 }
 
 /* ── the top of the Health tab (pure, for tests) ── */

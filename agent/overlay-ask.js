@@ -11,6 +11,9 @@ const providers = require('./providers');
 
 const ASK_MS = 2 * 60 * 1000;
 const LOCAL_MS = 4 * 60 * 1000; // the mini PC reads a picture slowly
+// a long input (agent/ai-json.js): the room it asks Ollama for, the same as minipc/setup.sh sets, so the model isn't
+// loaded again for it. Ollama drops the start of anything longer without a word, so too long a one is refused here
+const LOCAL_CTX = 16384, LOCAL_ANSWER = 3000, LOCAL_MAX_CHARS = (LOCAL_CTX - LOCAL_ANSWER) * 3;
 // Claude Code's model names → the API's, for when he saved an Anthropic key (a straight call, no CLI)
 const CLAUDE_API_MODELS = { opus: 'claude-opus-5-5', sonnet: 'claude-sonnet-5-5', haiku: 'claude-haiku-5-5' };
 
@@ -56,7 +59,7 @@ async function postJson(fetch, url, headers, body, ms) {
 const dataUrl = (img) => 'data:' + img.mime + ';base64,' + img.b64;
 
 /* one call → the answer's text (throws when there's none). maxTokens: a longer answer (agent/ai-json.js) */
-async function callOne(step, cfg, { text, image, maxTokens }, deps) {
+async function callOne(step, cfg, { text, image, maxTokens, format }, deps) {
   const s = providers.settings(cfg), f = deps.fetch;
   const key = (k) => String(((cfg || {}).ai || {})[k] || s[k] || '').trim();
   if (step.how === 'anthropic') {
@@ -100,7 +103,12 @@ async function callOne(step, cfg, { text, image, maxTokens }, deps) {
   if (step.how === 'ollama') {
     const msg = { role: 'user', content: text };
     if (image) msg.images = [image.b64];
-    const j = await postJson(f, deps.local.url + '/api/chat', {}, { model: deps.local.model, stream: false, think: false, messages: [msg] }, LOCAL_MS);
+    const body = { model: deps.local.model, stream: false, think: false, messages: [msg] };
+    if (format) { // a JSON schema the answer must fit (agent/ai-json.js)
+      if (text.length > LOCAL_MAX_CHARS) throw new Error('too long for the local model to read in one go');
+      Object.assign(body, { format, options: { temperature: 0, num_ctx: LOCAL_CTX, num_predict: LOCAL_ANSWER } });
+    }
+    const j = await postJson(f, deps.local.url + '/api/chat', {}, body, LOCAL_MS);
     return (j.message && j.message.content) || '';
   }
   throw new Error('unknown');

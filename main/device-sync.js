@@ -37,7 +37,7 @@ handle('sync:qr', async (_e, text) => {
   text = String(text || '');
   // a sync code, or a 10-minute pairing code (renderer/js/pair.js), or Finance's (renderer/js/finance.js finShareFold)
   // or the page the phone app is downloaded from (Settings → Get set up, renderer/js/setup-list.js)
-  const ok = (text.startsWith('tasks-sync:') && text.length <= 2000) || /^tasks-(fin)?pair:[0-9A-Z]{12}$/.test(text) || text === PHONE_APP_URL;
+  const ok = (text.startsWith('tasks-sync:') && text.length <= 2000) || /^tasks-(fin)?pair:[0-9A-Z]{12}$/.test(text) || /^tasks-pair:\d{6}$/.test(text) || text === PHONE_APP_URL;
   if (!ok) return { ok: false, error: 'not a sync code' };
   return { ok: true, svg: await require('qrcode').toString(text, { type: 'svg', errorCorrectionLevel: 'L', margin: 2 }) };
 });

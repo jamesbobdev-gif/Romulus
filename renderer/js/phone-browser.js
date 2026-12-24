@@ -20,7 +20,8 @@ const PB_TOOLS=['browser_open','browser_look','browser_click','browser_type','br
 const PB_NEEDS=/\b(order|reorder|buy|purchase|book (a|an|me|my|us|the|it|that)|reserve|reservation|sign (me )?up|register|enrol+|apply|application|fill (in|out)|form|cart|check ?out|cancel|unsubscribe|renew|schedule (an? )?(appointment|pickup|delivery)|log ?in|sign ?in|my account|add to (my )?(cart|bag|basket|list))\b/i;
 
 /* The guards' words, the same as the computer's browser uses (agent/browser-proxy.js: BUY, SUBMIT, CLOUD_FINAL, SECRET,
-   SIGN_OUT, CHECKOUT, SENDS_ON_ENTER, MAIL, PRIVATE). test/phone-browser.test.js fails when the two drift apart. */
+   SIGN_OUT, CHECKOUT, SENDS_ON_ENTER, COMMIT, COMMIT_WHOLE, CART, APPLY_NOW, SEARCHES, MAIL, PRIVATE). test/phone-browser.test.js fails
+   when the two drift apart, also when one side gets a pattern the other doesn't have. */
 const PB_BUY=/\b(place (your |my )?(order|booking|reservation)|order now|reserve now|confirm (your |my |the )?(order|purchase|booking|reservation|payment)|complete (my |your |the )?(reservation|checkout)|submit order|complete (purchase|order|booking)|buy now|buy tickets?|pay now|purchase|book (now|flight|trip|it)|confirm (and |& )?(pay|purchase|booking)|(zahlungspflichtig |jetzt )?bestellen|jetzt kaufen|jetzt bezahlen|realizar (el )?pedido|comprar ahora|pagar ahora|confirmar (el )?pedido|commander|acheter maintenant|payer maintenant|valider (la |ma )?commande)\b/i;
 const PB_SUBMIT=/\b(submit|(send|finish|complete) (my |your |the |this )?application)\b/i;
 const PB_FINAL=/\b(send|delete|pay|book|sign ?up|register|enroll|create (my |an |your )?account|(post|add|leave) (a |my |your )?(comment|reply|review)|post|publish|transfer|donate|unsubscribe|yes,? cancel|confirm (the |my )?cancel+ation|finish cancel+ing|cancel\b[^.\n]{0,28}\b(order|subscription|membership|account|booking|reservation|plan|flight|trip|service)|(end|stop|terminate|close|discontinue|turn off|pause)\b[^.\n]{0,24}\b(membership|subscription|plan|account|service|auto-?renew(al)?|billing)|senden|absenden|löschen|bezahlen|buchen|veröffentlichen|überweisen|enviar|eliminar|borrar|pagar|reservar|publicar|transferir|envoyer|supprimer|payer|réserver|publier|virer)\b/i;
@@ -28,14 +29,23 @@ const PB_SECRET=/\b(pin|card ?number|cvv|cvc|security code|expir(y|ation)|pass(w
 const PB_SIGN_OUT=/\b(sign|log) ?(out|off)\b|logout|signout|logoff/i;
 const PB_CHECKOUT=/check-?out|\/buy\b|payment|\/pay\b|place-?order|\/orders?\b|purchase|\/apply\b|application|\/submit\b|\/(cart|bag|basket)\b|\/contact|\/compose\b|reserv|\/booking|\/donate|\/transfer/i;
 const PB_SENDS_ON_ENTER=/\b(message|comment|reply|chat|post|review|feedback|tweet|write (a|your|something)|what'?s on your mind|say something)\b/i;
+// buttons that commit them to something (a subscription, a bid, a public post): by their words, or a short button by its whole name
+const PB_COMMIT=/\b(subscribe|(start|begin|try|claim|get)\b[^.\n]{0,20}\bfree trial|place (a |my |your )?bid|bid now|join now|tweet|retweet|repost|withdraw|(accept|make) (the |this |an |my )?offer)\b/i;
+const PB_COMMIT_WHOLE=/^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp|reserve|buy( it)?( now)?)$/i;
+const PB_CART=/\/(cart|bag|basket)\b/i; // a cart page: Remove and Apply (a coupon) change only the cart there
+// can send an application in that one tap, on any page; by how the button's name starts, so a listing that mentions it still opens
+const PB_APPLY_NOW=/^((easy|quick|instant|fast|express|(1|one)[- ]?(click|tap))[- ]?apply|apply (now|instantly|in (1|one) (click|tap)|with (linkedin|indeed|(my|your) profile)))\b(?! filter)/i;
+// the only fields Enter is pressed in without a yes: anywhere else it can send what is on the page
+const PB_SEARCHES=/\b(search(box)?|find|look ?up|filter|keywords?|zip|postal|postcode|location|city|where|quantity|qty)\b/i;
 const PB_MAIL=['mail.google.com', 'outlook.office.com', 'outlook.office365.com', 'outlook.live.com', 'outlook.cloud.microsoft', 'mail.yahoo.com', 'mail.proton.me', 'www.icloud.com'];
 const PB_PRIVATE=PB_MAIL.concat(['calendar.google.com', 'contacts.google.com', 'drive.google.com', 'docs.google.com', 'sheets.google.com', 'slides.google.com', 'keep.google.com', 'photos.google.com', 'pay.google.com', 'passwords.google.com', 'myaccount.google.com', 'myactivity.google.com', 'takeout.google.com', 'onedrive.live.com', 'teams.microsoft.com', 'sharepoint.com', 'office.com', 'microsoft365.com']);
 
-function pbHost(u){ try{ return new URL(String(u)).hostname.toLowerCase().replace(/^www\./,''); }catch(e){ return ''; } }
+function pbHostOf(u){ return (typeof hostOf==='function'?hostOf:require('./util').hostOf)(u); }
+function pbHost(u){ return pbHostOf(u).replace(/^www\./,''); }
 function pbHostIn(url,hosts){ const h=pbHost(url); return !!h&&hosts.some(function(a){ a=a.replace(/^www\./,''); return h===a||h.slice(-a.length-1)==='.'+a; }); }
 // this phone, the Wi-Fi it is on and private ranges (the same rule as agent/browser-proxy.js privateHost)
 function pbPrivateHost(url){
-  let h; try{ h=new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g,''); }catch(e){ return true; }
+  const h=pbHostOf(url).replace(/^\[|\]$/g,'');
   if(!h||h==='localhost'||/\.(localhost|local|internal|home|lan|arpa|test|invalid)$/.test(h)||(h.indexOf('.')<0&&h.indexOf(':')<0))return true;
   if(/^\d+(\.\d+){3}$/.test(h)){ const p=h.split('.').map(Number), a=p[0], b=p[1]; return a===0||a===10||a===127||(a===169&&b===254)||(a===172&&b>=16&&b<=31)||(a===192&&b===168)||(a===100&&b>=64&&b<=127)||a>=224; }
   if(h.indexOf(':')>=0)return h==='::1'||h==='::'||/^(fc|fd|fe[89ab])/i.test(h)||/^::ffff:/i.test(h);
@@ -84,8 +94,18 @@ function pbApproval(t){
   return {yes:yes,host:yes?pbHost(t.browserAt):''};
 }
 
+const PB_ENTER_NO='Enter is only for search boxes here:';
+// what the page itself calls the element, one text at a time (pbPageLabel's names; its label is all of them in one)
+function pbNames(c){ return Array.isArray(c&&c.names)?c.names.map(String):[String(c&&c.label||'').trim()]; }
+// Remove takes something away and Apply sends the form it is on. Not on a cart page, and a plain Apply on a posting only opens the form
+function pbLastHere(n,here){
+  let path=''; try{ path=new URL(here).pathname; }catch(e){ /* no address: counts as the last step */ }
+  return !PB_CART.test(path)&&(/^remove$/i.test(n)||PB_APPLY_NOW.test(n)||(/^apply$/i.test(n)&&pbCheckout(here)));
+}
+function pbCommits(c){ return PB_COMMIT.test(String(c&&c.label||''))||pbNames(c).some(function(n){ return PB_COMMIT_WHOLE.test(n)||pbLastHere(n,String(c&&c.here||'')); }); }
 /* → why this step isn't taken (words for the AI), or ''.
-   c: {here: the page's address, label: the element's words, secret: a password or card field,
+   c: {here: the page's address, label: the element's words, names: the same one by one, search: the page marks it a
+       search box, secret: a password or card field,
        yes: their latest reply is a yes, approved: ...and it covers this site and isn't used up, spent: it is used up} */
 function pbRefusal(name,a,c){
   a=a||{}; c=c||{};
@@ -103,14 +123,18 @@ function pbRefusal(name,a,c){
     return 'Not without a yes: "'+label.slice(0,80)+'" sends it. Say in your note what is filled in and ask them to reply yes.'+again;
   if(name==='browser_click'&&PB_FINAL.test(label))
     return 'Not without a yes: "'+label.slice(0,80)+'" can\'t be taken back (sending, deleting, paying, booking, posting, cancelling). Say in your note exactly what it would do and ask them to reply yes.'+again;
+  if(name==='browser_click'&&pbCommits(c))
+    return 'Not without a yes: "'+label.slice(0,80)+'" commits them to something (a subscription, a bid, a post, an order, an application, something removed). Say in your note exactly what it would do and ask them to reply yes.'+again;
   if(name==='browser_type'&&a.submit&&(pbCheckout(here)||PB_BUY.test(label)||PB_SUBMIT.test(label)||PB_SENDS_ON_ENTER.test(label)))
     return 'Not without a yes: pressing Enter here can place the order or send what you typed. Type without submit, use the page\'s own buttons for the earlier steps, and ask them to reply yes before the last one.'+again;
+  if(name==='browser_type'&&a.submit&&!c.search&&!PB_SEARCHES.test(pbNames(c).join(' ')))
+    return PB_ENTER_NO+' in any other field it can send or submit what is on the page. Type without submit, then tap the page\'s own button for this step (a button that sends, posts, pays or submits waits for their yes).'+again;
   return '';
 }
 // a step that went through and uses up their yes: the order button, Submit, Send, Enter on a checkout page
 function pbSpends(name,a,c){
   const label=String(c&&c.label||'');
-  if(name==='browser_click')return PB_BUY.test(label)||PB_SUBMIT.test(label)||PB_FINAL.test(label);
+  if(name==='browser_click')return PB_BUY.test(label)||PB_SUBMIT.test(label)||PB_FINAL.test(label)||pbCommits(c);
   return name==='browser_type'&&!!(a&&a.submit)&&pbCheckout(c&&c.here);
 }
 
@@ -223,19 +247,27 @@ function pbPageOutline(){
   window.__romEls=els;
   return JSON.stringify({url:location.href,title:String(document.title||'').slice(0,150),text:lines.join('\n').slice(0,60000),n:els.length});
 }
-/* one marked element as it is right now → JSON {url, label, secret, kind} or 'null' when it is gone */
+/* one marked element as it is right now → JSON {url, label, names, search, secret, kind} or 'null' when it is gone.
+   names: each thing the page calls it (its aria-label or <label>, its words, its picture's words, its title...), so a
+   button that is only "Confirm" is known by its whole name; label: all of them and its name attribute in one line */
 function pbPageLabel(o){
   var el=(window.__romEls||[])[o.i];
   if(!el||!el.isConnected)return 'null';
   function txt(s){ return String(s==null?'':s).replace(/\s+/g,' ').trim(); }
-  var n=el.getAttribute('aria-label')||'';
+  var n=el.getAttribute('aria-label')||'', by=el.getAttribute('aria-labelledby');
+  if(!n&&by)n=by.split(/\s+/).map(function(id){ var x=el.ownerDocument.getElementById(id); return x?x.textContent:''; }).join(' ');
   if(!n&&el.id){ try{ var l=el.ownerDocument.querySelector('label[for="'+String(el.id).replace(/["\\]/g,'\\$&')+'"]'); if(l)n=l.textContent; }catch(e){} }
   if(!n&&el.closest){ var p=el.closest('label'); if(p)n=p.textContent; }
   var tag=el.tagName, field=tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||el.isContentEditable;
-  var label=txt([n,field?'':el.innerText||el.textContent,tag==='INPUT'&&/^(button|submit|reset)$/i.test(el.type)?el.value:'',el.getAttribute('placeholder'),el.getAttribute('title'),el.getAttribute('name'),el.getAttribute('alt')].join(' ')).slice(0,300);
+  var words=field?'':txt(el.innerText||el.textContent), pic='';
+  if(!field&&!words&&el.querySelector){ var im=el.querySelector('img[alt],[aria-label],[title]'); if(im)pic=im.getAttribute('alt')||im.getAttribute('aria-label')||im.getAttribute('title'); }
+  var names=[n,words,pic,tag==='INPUT'&&/^(button|submit|reset)$/i.test(el.type)?el.value:'',el.getAttribute('placeholder'),el.getAttribute('title'),el.getAttribute('alt')]
+    .map(function(s){ return txt(s).slice(0,300); }).filter(Boolean), own=txt(el.getAttribute('name'));
+  var label=names.concat(own||[]).join(' ').slice(0,300);
   var type=(el.getAttribute('type')||'').toLowerCase(), ac=(el.getAttribute('autocomplete')||'').toLowerCase();
   var secret=type==='password'||/cc-|one-time-code|password/.test(ac);
-  return JSON.stringify({url:location.href,label:label,secret:secret,kind:tag.toLowerCase()});
+  var search=type==='search'||(el.getAttribute('role')||'').toLowerCase()==='searchbox';
+  return JSON.stringify({url:location.href,label:label,names:names.length?names:own?[own]:[],search:search,secret:secret,kind:tag.toLowerCase()});
 }
 function pbPageClick(o){
   var el=(window.__romEls||[])[o.i];
@@ -319,8 +351,9 @@ async function pbStep(b,name,a,st,o){
     if(!at)return 'That element is gone: the page changed. Look again (browser_look) and use a ref from the new page.';
     st.here=at.url;
     const covered=!!o.yes&&!st.spent&&!!o.host&&pbHostIn(at.url,[o.host]);
-    const c={here:at.url,label:at.label,secret:at.secret,yes:!!o.yes,approved:covered,spent:!!st.spent};
+    const c={here:at.url,label:at.label,names:at.names,search:!!at.search,secret:at.secret,yes:!!o.yes,approved:covered,spent:!!st.spent};
     const no=pbRefusal(name,a,c);
+    if(no&&no.indexOf(PB_ENTER_NO)===0)return no; // nothing to ask them: the AI uses the page's button instead
     if(no){ say('Stopped before "'+String(at.label).slice(0,40)+'": it needs your yes'); return no; }
     const spends=pbSpends(name,a,c);
     let r;
@@ -367,7 +400,7 @@ function pbWants(t){
   return PB_NEEDS.test(String(t.title||'')+'\n'+String(t.notes||'')+'\n'+String(t.reply||''));
 }
 
-if(typeof module!=='undefined'&&module.exports)module.exports={PB_TOOLS,PB_MAX_STEPS,PB_PART,PB_BUY,PB_SUBMIT,PB_FINAL,PB_SECRET,PB_SIGN_OUT,PB_CHECKOUT,PB_SENDS_ON_ENTER,PB_MAIL,PB_PRIVATE,
+if(typeof module!=='undefined'&&module.exports)module.exports={PB_TOOLS,PB_MAX_STEPS,PB_PART,PB_BUY,PB_SUBMIT,PB_FINAL,PB_SECRET,PB_SIGN_OUT,PB_CHECKOUT,PB_SENDS_ON_ENTER,PB_COMMIT,PB_COMMIT_WHOLE,PB_SEARCHES,PB_MAIL,PB_PRIVATE,
   PB_ACT_LINK,pbActLink,pbHost,pbHostIn,pbPrivateHost,pbFixUrl,pbUrlRefusal,pbIsYes,pbApproval,pbRefusal,pbSpends,pbRefIndex,pbCall,pbView,pbStep,pbRun,pbWants,
   pbPageOutline,pbPageLabel,pbPageClick,pbPageType,pbPageSelect};
 
@@ -400,7 +433,7 @@ if(typeof document!=='undefined'){
     step:function(line){ pbUI.step=line; const n=document.querySelector('.pb-step'); if(n)n.textContent=line; }
   };
 
-  /* on a task's card (lists.js): what the browser is doing while it works, and a way in to look or sign in */
+  /* on a task's card (task-panel.js): what the browser is doing while it works, and a way in to look or sign in */
   function pbRow(t,box){
     if(!pbHas)return;
     const mine=pbUI.running===t.id;

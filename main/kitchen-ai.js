@@ -12,7 +12,7 @@ const mealIdeas = require('../agent/meal-ideas');
 const pantryPhoto = require('../renderer/js/pantry-photo');
 const mealPrep = require('../agent/meal-prep');
 const { agentRow } = require('../agent/task-context');
-const { newestGroceryList, macroBrief } = require('../agent/grocery');
+const { newestGroceryList, macroBrief, healthMaySend } = require('../agent/grocery');
 
 const CLOUD_FIRST = { cloudFirst: true }; // every Kitchen ask: his own AI order, Lupa last
 let ctx = null; // { dataFile, readPicture, agentLog }
@@ -31,9 +31,11 @@ function usualGroceries() {
 // what both asks send along: his pantry, recipes, usual groceries, preferences, aim and Food plan (meal-ideas input)
 async function askData(req, pantry) {
   const prefs = await agentRow(':prefs').catch(() => '');
-  // his Food plan: this computer's copy from the page, else the synced ':macros' row; none once it has run out
-  let brief = req.plan && typeof req.plan === 'object' ? macroBrief(JSON.stringify(req.plan)) : undefined;
-  if (!brief) brief = macroBrief(await agentRow(':macros').catch(() => ''));
+  // his Food plan: this computer's copy from the page, else the synced ':macros' row; none once it has run out,
+  // and none until he has said an AI may have it (renderer/js/health-consent.js; req.healthAi: this computer's copy of his answer)
+  const row = await agentRow(':macros').catch(() => ''), may = healthMaySend(row, req.healthAi);
+  let brief = may && req.plan && typeof req.plan === 'object' ? macroBrief(JSON.stringify(req.plan)) : undefined;
+  if (may && !brief) brief = macroBrief(row);
   return mealIdeas.input({ pantry, recipes: req.recipes, usual: usualGroceries(), prefs, aim: req.aim, plan: brief && brief.perDay });
 }
 

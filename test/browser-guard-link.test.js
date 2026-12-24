@@ -116,5 +116,8 @@ test('what Playwright sends back has the number blanked out, spaced or not, and 
   assert.strictEqual((out.match(/•••• •••• •••• 1984/g) || []).length, 2);
   assert.match(out, /CVC\\": •••/);
   assert.match(out, /\$987\.00/); // a price that happens to be the code's digits stays
+  // a real snapshot names each control's ref between the label and the value
+  const real = proxy.blank(JSON.stringify({ id: 4, result: { content: [{ type: 'text', text: '- textbox "CVC" [ref=e3]: "987"\n- text: Subtotal $987.00' }] } }) + '\n');
+  assert.doesNotMatch(real, /e3\]: \\"987/); assert.match(real, /•••/); assert.match(real, /\$987\.00/);
   assert.strictEqual(proxy.blank('nothing here'), 'nothing here');
 });

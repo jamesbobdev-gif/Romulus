@@ -130,3 +130,11 @@ test('the day after tomorrow is two days on, in a question and in quick add', ()
   const w = calWords('Lunch the day after tomorrow 1pm', NOW);
   assert.deepStrictEqual([w.title, w.date.getDate(), w.time.h], ['Lunch', 4, 13]);
 });
+
+test('"how many" about something that is not on the calendar is left for the AI', () => {
+  assert.strictEqual(ask('How many steps did I average this week?'), null);
+  assert.strictEqual(ask('how many hours did I sleep this week?'), null);
+  assert.match(ask('how many events this week'), /^\d+ events this week/);
+  assert.match(ask('how many meetings on sunday'), /^None\./);
+  assert.match(ask('how many soccer practices this week'), /^1 practice this week/);
+});

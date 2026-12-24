@@ -407,9 +407,13 @@ async function voiceAdd(smart){
     if(!p.title){ ti.value=before; voiceToast('Heard \u201C'+said+'\u201D but no task in it',true); return; }
     // fill the boxes like you'd typed it, add, then put the sticky date/time back how they were
     const dueEl=$('newDue'), timeEl=$('newTime'), oldDue=dueEl.value, oldTime=timeEl.value;
+    // the end, reminder and repeat picked for the date in the box belong to that date, not to this task
+    const more=['newDueEnd','newEndTime','newRemind','newRepeat'], oldMore=more.map(function(id){ return $(id).value; });
     ti.value=p.title; dueEl.value=p.due||''; timeEl.disabled=!p.due; timeEl.value=p.dueTime||'';
+    more.forEach(function(id){ $(id).value=''; });
     const res=await addTask();
     dueEl.value=oldDue; timeEl.value=oldTime; timeEl.disabled=!oldDue;
+    more.forEach(function(id,i){ $(id).value=oldMore[i]; });
     if(res==='routed')return; // it went to the Health or Kitchen tab, which already said so (tab-route.js)
     if(res==='same'){ voiceToast('You already have that one. Open it, or add it anyway, just under the add box.'); return; }
     voiceToast(cmd.raw?'Sent to the Agent: \u201C'+p.title+'\u201D':'Added \u201C'+p.title+'\u201D to '+VOICE_TAB_NAME[cmd.tab]+(cmd.learned?' (like your past ones)':'')+' \u00B7 '+(p.due?dateInfo(p.due,p.dueTime).text:'no date'));
@@ -430,18 +434,18 @@ async function voiceAdd(smart){
 function optionKind(url){
   if(!url)return 'pick';
   if(isModelSite(url))return 'print';
-  let h=''; try{ h=new URL(String(url)).hostname.toLowerCase(); }catch(e){ return 'link'; }
+  const h=hostOf(url); if(!h)return 'link';
   return /(^|\.)(amazon\.[a-z.]+|amzn\.(to|com)|bestbuy\.com|walmart\.com|target\.com|newegg\.com|ebay\.com|etsy\.com|homedepot\.com|lowes\.com|costco\.com|bhphotovideo\.com|microcenter\.com|bambulab\.com|aliexpress\.com|temu\.com|adorama\.com|rei\.com|ikea\.com)$/.test(h)?'buy':'link';
 }
 // an Amazon product page: The Agent orders it (after a yes)
 function isAmazon(url){
-  let h=''; try{ h=new URL(String(url)).hostname.toLowerCase(); }catch(e){ return false; }
+  const h=hostOf(url); if(!h)return false;
   return /(^|\.)(amazon\.com|amzn\.(to|com))$/.test(h);
 }
 // a store the Agent orders from itself (after a yes): the big stores where his
 // card is saved in his account, and Shopify stores (Shop Pay). → the store's name, or '' (shopping skill)
 function buyStoreOf(o){
-  const url=o&&o.url; let h=''; try{ h=new URL(String(url)).hostname.toLowerCase(); }catch(e){ return ''; }
+  const url=o&&o.url; const h=hostOf(url); if(!h)return '';
   if(isAmazon(url))return 'Amazon';
   if(/(^|\.)walmart\.com$/.test(h))return 'Walmart';
   if(/(^|\.)target\.com$/.test(h))return 'Target';
@@ -452,15 +456,15 @@ function buyStoreOf(o){
 }
 // a flight or event-ticket site: The Agent books it after a yes, like Amazon (tickets skill)
 function isTicketSite(url){
-  let h=''; try{ h=new URL(String(url)).hostname.toLowerCase(); }catch(e){ return false; }
+  const h=hostOf(url); if(!h)return false;
   return /(^|\.)(ticketmaster\.com|livenation\.com|axs\.com|seatgeek\.com|stubhub\.com|vividseats\.com|delta\.com|united\.com|aa\.com|southwest\.com|jetblue\.com|spirit\.com|flyfrontier\.com|alaskaair\.com|amtrak\.com|greyhound\.com|flixbus\.com|megabus\.com)$/.test(h);
 }
 function isModelSite(url){
-  let h=''; try{ h=new URL(String(url)).hostname.toLowerCase(); }catch(e){ return false; }
+  const h=hostOf(url); if(!h)return false;
   return /(^|\.)(makerworld|printables|thingiverse|thangs|cults3d|myminifactory|prusaprinters)\.com$/.test(h);
 }
 function siteName(url){
-  let h=''; try{ h=new URL(String(url)).hostname.toLowerCase(); }catch(e){ return 'Open'; }
+  const h=hostOf(url); if(!h)return 'Open';
   if(/(^|\.)amazon\.|(^|\.)amzn\.(to|com)$/.test(h))return 'Amazon';
   const parts=h.replace(/^www\d?\./,'').split('.');
   // last label before the TLD (handles co.uk-style endings too)

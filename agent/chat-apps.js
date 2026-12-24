@@ -148,6 +148,7 @@ async function slCall(token, method, params, o) {
 // Slack sends &, < and > as codes and wraps links in <...>, and wants the codes back
 const slIn = (s) => String(s || '').replace(/<(?:mailto:)?((?:https?:)?[^|>\s]+)(?:\|[^>]*)?>/g, '$1')
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+// not escapeHtml: Slack knows these three codes only, so a &quot; would show as typed
 const slOut = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 // → {bot, team}
 async function slMe(token, o) { const m = await slCall(token, 'auth.test', {}, o); return { bot: m.user || '', team: m.team || '' }; }

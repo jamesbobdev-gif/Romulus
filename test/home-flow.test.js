@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { homeRoute, homeQuiet, homeSignInLooks, homeNudges, homeBrief, homeBriefAdd, homeBriefDupe, HOME_ROUTE_MS, HOME_WAIT_MS } = require('../renderer/js/home-flow.js');
 
-const now = Date.UTC(2026, 11, 2, 15, 0);
+const now = new Date(2026, 11, 2, 15).getTime(); // his own clock: a UTC time is before 5 am in some zones, when no brief is written
 const tent = () => ({ id: 'a', title: 'find a tent', ws: 'agent', status: 'done', history: [{ who: 'claude', text: 'Three tents', at: now - 60000 }] });
 const thread = [{ said: 'find a tent', at: now - 120000, id: 'a' }];
 
@@ -69,6 +69,10 @@ test('homeBrief: what is due, late and waiting, from his lists', () => {
   const th = homeBriefAdd([], tasks, now);
   assert.strictEqual(th.length, 1); assert.strictEqual(th[0].from, 'romulus');
   assert.strictEqual(homeBriefAdd(th, tasks, now + 60000), null, 'once a day');
+  const ticked = homeBriefAdd(th, tasks.map((t) => (t.id === 'a1' ? Object.assign({}, t, { done: true }) : t)), now + 60000);
+  assert.strictEqual(ticked.length, 1); assert.strictEqual(ticked[0].at, th[0].at, 'the same message, in its place');
+  assert.ok(!/Pay rent/.test(ticked[0].text) && /Return books/.test(ticked[0].text), 'a to-do ticked off since leaves today\'s brief');
+  assert.match(homeBriefAdd(th, tasks.map((t) => Object.assign({}, t, { done: true })), now + 60000)[0].text, /Nothing left/);
   assert.ok(homeBriefDupe(th.concat([Object.assign({}, th[0], { at: th[0].at + 5 })]), th[0]), 'two devices: the older one goes');
 });
 
@@ -82,4 +86,11 @@ test('homeQuiet: a background look at his orders stays out of the thread and the
   assert.strictEqual(homeNudges(busy, [{ ...look, status: 'needs-you' }], 0, now), null);
   assert.deepStrictEqual(homeSignInLooks([{ ...look, note: 'DoorDash asked for a sign-in, so I couldn’t check' }, { ...look, id: 'N', status: 'needs-you', note: 'Log in to DoorDash' },
     { ...look, id: 'S', note: 'Skipped for now.' }, { ...look, id: 'F', note: 'Found 2 orders' }, { ...look, id: 'D', done: true, note: 'sign in' }]).map((t) => t.id), ['L', 'N']);
+});
+
+test('homeBrief: a to-do over several days is late only after its last day', () => {
+  const key = (n) => { const d = new Date(now); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const on = homeBrief([{ title: 'Pack for the trip', due: key(-1), dueEnd: key(2) }, { title: 'Pay rent', due: key(0) }], now);
+  assert.ok(!/Late/.test(on) && !/Pack for the trip/.test(on), 'still on: not late');
+  assert.match(homeBrief([{ title: 'Pack for the trip', due: key(-3), dueEnd: key(-1) }], now), /\*\*Late\*\*\n- Pack for the trip/);
 });

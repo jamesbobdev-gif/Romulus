@@ -12,6 +12,26 @@
 <title>Romulus</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="agent.css">
+<link rel="stylesheet" href="ideas.css">
+<link rel="stylesheet" href="settings.css">
+<link rel="stylesheet" href="swipe.css">
+<link rel="stylesheet" href="agent-cards.css">
+<link rel="stylesheet" href="finance.css">
+<link rel="stylesheet" href="connect-accounts.css">
+<link rel="stylesheet" href="hours.css">
+<link rel="stylesheet" href="year-review.css">
+<link rel="stylesheet" href="health.css">
+<link rel="stylesheet" href="setup-list.css">
+<link rel="stylesheet" href="family.css">
+<link rel="stylesheet" href="ai-report.css">
+<link rel="stylesheet" href="kitchen.css">
+<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="apps.css">
+<link rel="stylesheet" href="command-bar.css">
+<link rel="stylesheet" href="whats-new.css">
+<link rel="stylesheet" href="home-calm.css">
+<link rel="stylesheet" href="agent-profile.css">
 <link rel="stylesheet" href="calendar.css">
 <link rel="stylesheet" href="date-pop.css">
 <link rel="stylesheet" href="screen-time.css">
@@ -170,6 +190,7 @@
       <!-- every device on these lists, and taking one off (devices.js) -->
       <div id="devicesBox" hidden style="margin-top:14px">
         <div class="settings-label" style="margin-bottom:4px">Devices</div>
+        <p id="devicesAlone" class="settings-hint" role="status" hidden style="margin:0 0 8px;color:var(--ink)"></p>
         <div id="devicesList"></div>
         <p id="devicesNote" class="settings-hint" style="margin:8px 0 0"></p>
       </div>
@@ -442,6 +463,8 @@
         <div id="mailEventsBox" class="cal-acct" hidden>
           <label class="switch" style="margin-bottom:6px"><input type="checkbox" id="mailOn"><span class="track" aria-hidden="true"></span><span>Turn dates in my Gmail into tasks</span></label>
           <p class="settings-hint" style="margin:0">Only reads new mail. <span id="mailStatus"></span> <button id="mailRenew" class="mono" hidden>Renew sign-in</button></p>
+          <label class="switch" style="margin:10px 0 6px"><input type="checkbox" id="mailLocalOnly"><span class="track" aria-hidden="true"></span><span>Keep email on my own computer</span></label>
+          <p class="settings-hint" style="margin:0" id="mailLocalHint"></p>
         </div>
         <div class="settings-row" id="calSyncRow" hidden style="margin-top:12px">
           <button id="gcalSyncBtn" class="ghost mono">Sync now</button>
@@ -540,8 +563,10 @@
     <!-- asked this already this week: go to that task instead of a second one (task-actions.js showSameAsk) -->
     <div id="sameAsk" class="nudge same-ask" role="status" aria-live="polite" hidden><span id="sameAskText"></span> <button id="sameAskOpen" class="btn-accent" type="button">Open it</button><button id="sameAskAdd" class="ghost mono" type="button">Add anyway</button></div>
   </section>
-  <!-- nothing syncing yet: recommend it, on every tab, until it is set up or put off (welcome.js drawSyncNudge) -->
-  <div id="syncNudge" class="nudge sync-nudge" hidden><span id="syncNudgeText"></span> <button id="syncNudgeBtn" class="btn-accent">Set up sync</button><button id="syncNudgeLater" class="ghost mono">Not now</button></div>
+  <!-- nothing syncing yet: recommend it on To do, in one line, until it is set up or put off (welcome.js drawSyncNudge) -->
+  <div id="syncNudge" class="nudge sync-nudge" hidden><span id="syncNudgeText"></span> <button id="syncNudgeBtn" class="btn-accent">Set up sync</button><button id="syncNudgeLater" class="nudge-x" type="button" aria-label="Not now" title="Not now">&times;</button></div>
+  <!-- a device that may be syncing alone, on this side or the other (device-alone.js) -->
+  <div id="aloneBar" class="nudge alone-nudge" role="status" hidden><span id="aloneText"></span> <button id="aloneBtn" class="btn-accent" type="button"></button><button id="aloneOk" class="ghost" type="button">It's fine</button></div>
   <!-- outside the add box, so a spoken command's result shows on Notes (no add box there) too -->
   <div id="voiceToast" class="voice-toast" hidden></div>
   <!-- "Hey Romulus": a speech bubble at the bottom, so you can see it heard you (task-actions.js wakeBubble) -->
@@ -564,7 +589,7 @@
     <div class="home-main">
       <!-- a local task it stopped on: the local model's browser, live, to click into and sign in (agent-live-view.js drawLupaStuck) -->
       <div id="homeStuck" class="lupa-stuck home-stuck" hidden></div>
-      <!-- the Agent's suggestions, email dates, bills and charges worth a look, Accept / Deny (lists.js drawSuggestions) -->
+      <!-- the Agent's suggestions, email dates, bills and charges worth a look, Accept / Deny (list-cards.js drawSuggestions) -->
       <div id="homeSuggest" class="yes-prompts home-suggest" hidden></div>
       <div id="homeThread" class="home-thread" aria-live="polite"></div>
       <div class="home-foot">
@@ -582,20 +607,8 @@
 
   <!-- List view -->
   <div id="listView">
-    <!-- first launch only (welcome.js): what to set up -->
-    <div id="welcomeCard" class="connect-card welcome" hidden>
-      <b>Welcome to Romulus</b>
-      <div class="welcome-choices">
-        <button id="welcomeTasksBtn" class="btn-accent">Just tasks</button>
-        <button id="welcomeDemoBtn" class="ghost">Show me with examples</button>
-        <button id="welcomeAiBtn" class="ghost">Add an AI assistant</button>
-        <button id="welcomeSyncBtn" class="ghost">Sync with my phone</button>
-        <button id="welcomeCalBtn" class="ghost">Connect my calendar and email</button>
-        <button id="welcomeImportBtn" class="ghost">Bring tasks from another app</button>
-      </div>
-    </div>
     <!-- the example to-dos are on the list (demo.js): say so, and take them away in one click -->
-    <div id="demoBar" class="nudge sync-nudge" hidden><span>These to-dos are examples to try things on. Nothing here is real.</span> <button id="demoRemoveBtn" class="btn-accent">Remove the examples</button></div>
+    <div id="demoBar" class="nudge sync-nudge" hidden><span>These to-dos are examples.</span> <button id="demoRemoveBtn" class="btn-accent">Remove them</button></div>
     <!-- bringing tasks over from Todoist, TickTick, Google Tasks, a spreadsheet… (task-import.js) -->
     <div id="importCard" class="connect-card welcome import-card" hidden>
       <b>Bring your tasks over</b>
@@ -632,13 +645,18 @@
     <!-- a local task it stopped on: the local model's browser, live (agent-live-view.js drawLupaStuck) -->
     <div id="lupaStuck" class="lupa-stuck" hidden></div>
     <details id="lupaFiles" class="lupa-files" hidden></details>
-    <!-- the Agent is waiting on a yes: answer it here, or tap the card for the task (lists.js drawYesPrompts) -->
+    <!-- the Agent is waiting on a yes: answer it here, or tap the card for the task (list-cards.js drawYesPrompts) -->
     <!-- to-dos someone in the group sent: add to the list or say no (family.js famDrawIncoming) -->
     <div id="famIncoming" class="yes-prompts" hidden></div>
     <div id="yesPrompts" class="yes-prompts" hidden></div>
     <div id="suggestPrompts" class="yes-prompts" hidden></div>
     <ul id="openList" class="list"></ul>
     <div id="emptyState" class="empty" hidden></div>
+    <!-- a new install's empty To do list (welcome.js drawFirstLinks): two ways to fill it, gone after the first task -->
+    <div id="welcomeCard" class="first-links" hidden>
+      <button id="welcomeDemoBtn" class="home-link" type="button">Show me with examples</button>
+      <button id="welcomeImportBtn" class="home-link" type="button">Bring tasks from another app</button>
+    </div>
     <!-- Agent tab, an AI connected but no tasks yet: things to try, one tap each (welcome.js) -->
     <div id="agentExamples" class="agent-examples" hidden>
       <span class="agent-examples-head">Try one:</span>
@@ -667,7 +685,7 @@
       </div>
       <ul id="doneList" class="list donelist" hidden></ul>
     </section>
-    <!-- the Agent tab only: one log of what it did, across every task (wiring.js loadLog, welcome.js drawAgentSetup) -->
+    <!-- the Agent tab only: one log of what it did, across every task (wiring-log.js loadLog, welcome.js drawAgentSetup) -->
     <details class="settings-collapse agent-log" id="actionsSection" hidden>
       <summary class="settings-subhead">What the Agent did</summary>
       <p class="settings-hint">Everything it did, across every task. Tap a line to open its task.</p>
@@ -753,6 +771,7 @@
 <script src="js/live-relay.js"></script>
 <script src="js/agent-live-view.js"></script>
 <script src="js/agent-ask.js"></script>
+<script src="js/cart-pictures.js"></script>
 <script src="js/grocery-list.js"></script>
 <script src="js/cart-keep.js"></script>
 <script src="js/agent-draft.js"></script>
@@ -760,7 +779,11 @@
 <script src="js/seat-map.js"></script>
 <script src="js/markdown.js"></script>
 <script src="js/busy-line.js"></script>
+<script src="js/task-row.js"></script>
+<script src="js/task-options.js"></script>
+<script src="js/task-panel.js"></script>
 <script src="js/lists.js"></script>
+<script src="js/list-cards.js"></script>
 <script src="js/calendar-view.js"></script>
 <script src="js/cal-answer.js"></script>
 <script src="js/cal-data.js"></script>
@@ -770,6 +793,14 @@
 <script src="js/screen-time.js"></script>
 <script src="js/kitchen-aim.js"></script>
 <script src="js/kitchen-week.js"></script>
+<script src="js/kitchen-food.js"></script>
+<script src="js/kitchen-data.js"></script>
+<script src="js/kitchen-meals.js"></script>
+<script src="js/kitchen-shop.js"></script>
+<script src="js/kitchen-cards.js"></script>
+<script src="js/kitchen-ideas.js"></script>
+<script src="js/kitchen-pantry.js"></script>
+<script src="js/kitchen-recipes.js"></script>
 <script src="js/kitchen.js"></script>
 <script src="js/meal-ideas.js"></script>
 <script src="js/pantry-pictures.js"></script>
@@ -777,6 +808,7 @@
 <script src="js/kitchen-photo.js"></script>
 <script src="js/phone-ai.js"></script>
 <script src="js/phone-browser.js"></script>
+<script src="js/cloud-agent-words.js"></script>
 <script src="js/cloud-agent.js"></script>
 <script src="js/finance-core.js"></script>
 <script src="js/finance-share.js"></script>
@@ -792,6 +824,13 @@
 <script src="js/finance-spend.js"></script>
 <script src="js/finance-pages.js"></script>
 <script src="js/ebt-alerts.js"></script>
+<script src="js/finance-setup.js"></script>
+<script src="js/finance-charts.js"></script>
+<script src="js/finance-stocks-card.js"></script>
+<script src="js/finance-statement-tables.js"></script>
+<script src="js/finance-ebt-card.js"></script>
+<script src="js/finance-subs.js"></script>
+<script src="js/finance-pair.js"></script>
 <script src="js/finance.js"></script>
 <script src="js/year-review-view.js"></script>
 <script src="js/year-review-story.js"></script>
@@ -799,8 +838,12 @@
 <script src="js/ai-accounts-ui.js"></script>
 <script src="js/usage-share.js"></script>
 <script src="js/shared-settings.js"></script>
+<script src="js/wiring-ai.js"></script>
+<script src="js/wiring-log.js"></script>
+<script src="js/wiring-school.js"></script>
 <script src="js/wiring.js"></script>
 <script src="js/tab-drag.js"></script>
+<script src="js/tab-more.js"></script>
 <script src="js/task-reminders.js"></script>
 <script src="js/date-pop.js"></script>
 <script src="js/due-picker.js"></script>
@@ -811,6 +854,7 @@
 <script src="js/home-ask.js"></script>
 <script src="js/home-sources.js"></script>
 <script src="js/home-stop.js"></script>
+<script src="js/home-first.js"></script>
 <script src="js/home.js"></script>
 <script src="js/home-flow.js"></script>
 <script src="js/home-pantry.js"></script>
@@ -826,6 +870,7 @@
 <script src="js/link-email.js"></script>
 <script src="js/family.js"></script>
 <script src="js/devices.js"></script>
+<script src="js/device-alone.js"></script>
 <script src="js/local-model.js"></script>
 <script src="js/contact.js"></script>
 <script src="js/welcome.js"></script>
@@ -841,6 +886,7 @@
 <script src="js/app-logos.js"></script>
 <script src="js/apps.js"></script>
 <script src="js/health.js"></script>
+<script src="js/health-consent.js"></script>
 <script src="js/health-view.js"></script>
 <script src="js/screen-time-view.js"></script>
 <script src="js/backup.js"></script>

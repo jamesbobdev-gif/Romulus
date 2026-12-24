@@ -10,7 +10,7 @@
      what was filled, what's still empty and what he needs to give
    Passwords, SSN, card and bank numbers are never filled, whatever it answers. The browser lock
    (agent/browser-proxy.js) still refuses final clicks: this only types and chooses.
-   No Electron here, so it can be tested on its own (agent/local-lane.js passes in `ask`, which calls Ollama). */
+   No Electron here, so it can be tested on its own (agent/local-lane-task.js passes in `ask`, which calls Ollama). */
 
 const pageReader = require('./page-reader');
 
@@ -161,7 +161,7 @@ async function fill({ browser, state, ask, task, prefs, locked, details }) {
   return {
     text: 'Form mode tried ' + todo.length + ' field(s): ' + said.join(', ') + '.\n' + how + retried +
       (missing.length ? '\nMissing (he needs to give these): ' + missing.join(', ') : '') +
-      '\nCheck the page below: fix only what is wrong or still empty and that you have details for.' + (page ? '\n\nThe page now:\n' + page : ''),
+      '\nCheck the page below: fix only what is wrong or still empty and that you have details for.' + (pageNow ? '\n\nThe page now:\n' + pageNow : ''),
     filled: todo.length, missing,
   };
 }

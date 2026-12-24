@@ -63,7 +63,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
   const stoppedKeep=function(p){ try{ if(p)localStorage.setItem(STOPPED_KEY,JSON.stringify(p)); else localStorage.removeItem(STOPPED_KEY); }catch(e){} };
   // the synced copy: another device's newer plan wins over this device's
   const pullPlan=async function(){
-    const p=macrosProfile(); if(!p)return;
+    const p=macrosProfile(); if(!p)return true;
     try{
       const r=await syncPullRow(p); planSync.loadedAt=r.updatedAt; planSync.pulled=true;
       let raw=null; try{ raw=JSON.parse(r.doc&&r.doc.text||'null'); }catch(e){}
@@ -73,18 +73,25 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
       // his weight: the newer of this device's and the synced one; push back when this device's is newer
       const mine=healthWeight(), w=weightNewer(mine,raw&&raw.weight);
       if(w&&(!mine||w.at>mine.at))healthWeightKeep(w);
-      if(w&&!(raw&&weightClean(raw.weight)&&weightClean(raw.weight).at>=w.at))setTimeout(function(){ pushPlan(); },0);
+      // and his answer about AIs (health-consent.js), the same way: the newer one holds
+      const ai=healthAiTake(raw&&raw.ai), rai=healthAiClean(raw&&raw.ai);
+      if((w&&!(raw&&weightClean(raw.weight)&&weightClean(raw.weight).at>=w.at))||(ai&&!(rai&&rai.at>=ai.at)))setTimeout(function(){ pushPlan(); },0);
       planSync.msg='';
-    }catch(e){ planSync.msg='not synced yet ('+e.message+')'; }
+      return true;
+    }catch(e){ planSync.msg='not synced yet ('+e.message+')'; return false; }
   };
   const pushPlan=async function(){
     const p=macrosProfile();
     if(!p){ planSync.msg='kept on this device: turn sync on so the Agent’s computer sees it'; return; }
-    const text=macroRowText(plan,healthWeight());
-    const doc=plan?{v:1,text:text}:{v:1,text:text,clearedAt:Date.now()};
     try{
       for(let i=0;i<3;i++){
-        if(!planSync.pulled||i){ const r=await syncPullRow(p); planSync.loadedAt=r.updatedAt; planSync.pulled=true; }
+        if(!planSync.pulled||i){
+          const r=await syncPullRow(p); planSync.loadedAt=r.updatedAt; planSync.pulled=true;
+          // his answer about AIs, changed on another device meanwhile: the newer one goes back up, never this older one
+          try{ healthAiTake(JSON.parse(r.doc&&r.doc.text||'null')?.ai); }catch(e){ /* not a row this can read: his answer here stands */ }
+        }
+        const text=macroRowText(plan,healthWeight(),healthAiNow());
+        const doc=plan?{v:1,text:text}:{v:1,text:text,clearedAt:Date.now()};
         if(await syncPushCas(p,doc,planSync.loadedAt)){ planSync.msg='saved'; break; } // false: changed elsewhere meanwhile, and his Save wins
         // no row, and the server won't make one: it doesn't know ':macros' yet (supabase/migrations/20261117_sync_macros_key.sql)
         if(!planSync.loadedAt&&!(await syncPullRow(p)).updatedAt){ planSync.msg='saved here only: the sync server needs one update before the Agent’s computer can see it (paste supabase/migrations/20261117_sync_macros_key.sql into its SQL Editor and press Run)'; break; }
@@ -92,6 +99,12 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
       }
     }catch(e){ planSync.msg='saved here; not synced yet ('+e.message+')'; }
   };
+  // ask whether an AI may have them (health-consent.js), once there is something it could be given
+  const offerAi=function(){
+    const all=typeof window.homeSrcModeNow==='function'&&window.homeSrcModeNow()==='cloud'&&Object.keys(state.health.days).length>0;
+    if(plan||healthWeight()||all)healthAiOffer();
+  };
+  healthAiChanged=function(){ pushPlan().then(function(){ if(state.activeTab==='health'&&!planEdit)draw(); }); if(state.activeTab==='health'&&!planEdit)draw(); };
   const today=function(){ return healthYmd(new Date()); };
   const fmt=function(kind,v){ return typeof v!=='number'?'–':kind==='steps'?v.toLocaleString('en-US'):healthFmtMin(v); };
   // the top: this week's exercise as a ring, and today's steps, exercise and last night's sleep as three pills
@@ -261,7 +274,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
     }
     card.appendChild(wrow);
     const say=el('p','settings-hint health-plan-say');
-    say.textContent=plan?macroPlanSay(plan,today())+'. The Agent buys groceries to match.'
+    say.textContent=plan?macroPlanSay(plan,today())+(healthAiOk()?'. The Agent buys groceries to match.':'. The Agent can’t see it until you allow it below.')
       :'Set what you eat a day and the Agent buys groceries to match.';
     card.appendChild(say);
     if(plan&&plan.source)card.appendChild(el('p','settings-hint health-plan-src','Set by the Agent from “'+plan.source+'”.'));
@@ -275,6 +288,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
     const was=plan?null:stoppedGet();
     const undo=el('button','ghost mono','Undo stop'); undo.hidden=!was; undo.title='Bring back the plan you stopped'; foot.appendChild(undo);
     card.appendChild(foot);
+    card.appendChild(healthAiRow());
     undo.addEventListener('click',async function(){
       if(!was)return;
       const back=Object.assign({},was,{at:Date.now()}); // newer than the stop, so every device takes it
@@ -290,14 +304,14 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
       const next={span:spanSel.value,at:Date.now()};
       MACRO_KEYS.forEach(function(k){ next[k]=inputs[k].value; });
       const c=macroPlanClean(next);
-      if(!c&&wChanged){ planEdit=false; save.disabled=true; planSync.msg='saving…'; st.textContent=planSync.msg; await pushPlan(); draw(); return; }
+      if(!c&&wChanged){ planEdit=false; save.disabled=true; planSync.msg='saving…'; st.textContent=planSync.msg; await pushPlan(); draw(); offerAi(); return; }
       if(!c){ planSync.msg='give at least one number'; st.textContent=planSync.msg; return; }
       const t=today();
       c.from=plan&&plan.span===c.span&&plan.from&&macroPlanDaysLeft(plan,t)>0?plan.from:t; // the same span again keeps its dates
       c.until=macroPlanUntil(c.span,c.from);
       plan=c; planEdit=false; keepLocal(); stoppedKeep(null);
       save.disabled=true; planSync.msg='saving…'; st.textContent=planSync.msg;
-      await pushPlan(); if(typeof buzz==='function')buzz('send'); draw();
+      await pushPlan(); if(typeof buzz==='function')buzz('send'); draw(); offerAi();
     });
     stop.addEventListener('click',async function(){
       stoppedKeep(plan); plan=null; planEdit=false; keepLocal();
@@ -528,7 +542,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
     const c=macroPlanMerge(plan,Object.assign({},m,{source:source||''}),today());
     if(!c)return '';
     plan=c; planEdit=false; keepLocal();
-    pushPlan().then(function(){ if(state.activeTab==='health')draw(); });
+    pushPlan().then(function(){ if(state.activeTab==='health')draw(); offerAi(); });
     if(state.activeTab==='health')draw();
     return macroPlanSay(c,today());
   };
@@ -537,6 +551,8 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
   healthWeightChanged=function(){ pushPlan().then(function(){ if(state.activeTab==='health'&&!planEdit)draw(); }); };
   healthPlan=function(){ return plan; };
   // the synced copy, once sync has started; and again each time the tab opens
-  setTimeout(async function(){ await pullPlan(); if(state.activeTab==='health')draw(); },6000);
+  setTimeout(async function(){ const read=await pullPlan(); if(state.activeTab==='health')draw(); if(read)offerAi(); },6000); // not read: another device may have the answer
+  // back in the app: an answer changed on another device holds here too, before anything is asked
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden&&planSync.pulled)pullPlan(); });
   $('tabHealth').addEventListener('click',function(){ if(planSync.pulled)pullPlan().then(function(){ if(state.activeTab==='health'&&!planEdit)draw(); }); });
 }

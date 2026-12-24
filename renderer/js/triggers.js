@@ -1,5 +1,5 @@
 /* Triggers: an Agent task that starts when something happens (agent/triggers.js): an email about X arrives,
-   a calendar event is N hours away, a web page says Y. The "Starts when" row in the task panel (lists.js)
+   a calendar event is N hours away, a web page says Y. The "Starts when" row in the task panel (task-panel.js)
    sets t.trigger; the desktop app looks every few minutes (main/triggers.js) and what fired is queued here
    with t.triggered, the way a repeat's scheduled round is. An armed task shows as "watching".
    One of the page scripts in renderer/js: they share one global scope and load in the order index.html lists them. */
@@ -28,7 +28,7 @@ function triggerPriceLine(p){
 }
 // only a computer looks at the pages (main/triggers.js): a phone has no Watch price button
 const triggerCanWatch=function(){ return !!(window.desktop&&window.desktop.triggersTick); };
-/* "Watch price" on an option card (lists.js): an Agent task of its own that waits for that product's price to drop,
+/* "Watch price" on an option card (task-options.js): an Agent task of its own that waits for that product's price to drop,
    then tells him and offers to buy it (the shopping skill). The same task again for the same page: it says so. */
 function watchPriceFrom(o,label){
   const url=String((o&&o.url)||'').trim();

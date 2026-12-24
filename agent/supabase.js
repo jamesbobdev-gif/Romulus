@@ -9,7 +9,8 @@ const crypto = require('crypto');
 const syncCrypto = require('./sync-crypto');
 
 const base = (a) => String(a.url).replace(/\/+$/, '') + '/rest/v1';
-const headers = (a, extra) => Object.assign({ apikey: a.key, Authorization: 'Bearer ' + a.key }, extra);
+// a.pass: this computer's own pass (renderer/js/devices.js), which the server asks for once a device has been removed
+const headers = (a, extra) => Object.assign({ apikey: a.key, Authorization: 'Bearer ' + a.key }, a.pass ? { 'x-romulus-pass': a.pass } : {}, extra);
 const rpcUrl = (a, fn) => base(a) + '/rpc/' + fn;
 
 // a list's key made from the personal sync key (the same rule as renderer/js/sync.js deriveSyncKey)
@@ -24,7 +25,7 @@ function channel(cfg) {
   const a = s.agent;
   if (a && a.url && a.key && a.syncKey) return a;
   const p = s.personal;
-  if (p && p.url && p.key && p.syncKey) return Object.assign({ url: p.url, key: p.key, syncKey: deriveSyncKey(p.syncKey, 'agent'), derived: true }, p.v2 ? { v2: true } : {});
+  if (p && p.url && p.key && p.syncKey) return Object.assign({ url: p.url, key: p.key, syncKey: deriveSyncKey(p.syncKey, 'agent'), derived: true }, p.v2 ? { v2: true } : {}, p.pass ? { pass: p.pass } : {});
   return null;
 }
 /* End-to-end encrypted lists (a.v2, agent/sync-crypto.js): the database knows a row only by its lookup id, and
@@ -48,7 +49,8 @@ async function rpc(a, fn, body, { timeout = 10000, fetch: f = fetch } = {}) {
     // a download limit on the Romulus server (supabase/migrations/20261111_sync_read_limits.sql) clears by itself
     let msg = ''; try { msg = String((await r.json()).message || ''); } catch (e) {}
     throw new Error(msg === 'read_limit' ? 'read_limit: the sync server limits downloads; trying again later'
-      : r.status === 401 ? 'HTTP 401: the sync server refused this computer’s key' : 'HTTP ' + r.status);
+      : r.status === 401 ? 'HTTP 401: the sync server refused this computer’s key'
+      : msg === 'device_removed' ? 'device_removed: this computer was taken off sync; pair it again in Settings → Device sync' : 'HTTP ' + r.status);
   }
   return r.json();
 }

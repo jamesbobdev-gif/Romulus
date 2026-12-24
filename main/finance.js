@@ -28,7 +28,7 @@
    - Live stock prices (main/finance-stocks.js) come from Yahoo Finance's public chart data: only ticker
      symbols are sent, never shares, amounts or account names.
    - the local model, his own model on the mini PC, can read it (forAgent) for a money question while it's
-     unlocked here: agent/local-lane.js gives that tool only to the local model, in runs with no web, browser or cloud
+     unlocked here: agent/local-lane-task.js gives that tool only to the local model, in runs with no web, browser or cloud
      helpers, and such a task is never handed to Claude or the other cloud AIs (agent/routing.js). */
 const fs = require('fs');
 const path = require('path');
@@ -216,7 +216,7 @@ function lookAtMail(force) {
     let checked = 0;
     for (const a of accts) {
       try {
-        const r = await financeMail.lookForReceipts({ gmail: (sub) => gd.gmail(sub, a.id), ask: gd.aiJson, seen: seenBy[a.id] });
+        const r = await financeMail.lookForReceipts({ gmail: (sub) => gd.gmail(sub, a.id), ask: (m, s) => gd.aiJson(m, s, { localOnly: true }), seen: seenBy[a.id] }); // his own model only: what he bought never goes to a cloud AI
         seenBy[a.id] = r.seen; got.push(...r.receipts); checked += r.checked;
       } catch (e) { errors.push((accts.length > 1 && a.email ? a.email + ': ' : '') + e.message); }
     }
@@ -476,9 +476,9 @@ async function billsNowInTurn() {
   return { due, paid };
 }
 
-/* ── the local model (agent/local-lane.js my_finances): his own model reading it, as plain text ── */
+/* ── the local model (agent/local-lane-task.js my_finances): his own model reading it, as plain text ── */
 const money = (n) => (n < 0 ? '-$' : '$') + Math.abs(Number(n) || 0).toFixed(2);
-const day = (sec) => (sec ? new Date(sec * 1000).toISOString().slice(0, 10) : 'pending');
+const day = (sec) => (sec ? require('../agent/util').dayKey(sec * 1000) : 'pending');
 const isUnlocked = () => !!key;
 /* args: {what: 'overview' | 'transactions' | 'statement', query?, from?, to? (YYYY-MM-DD)} → text for the model.
    Read-only; nothing in it is saved anywhere else. */

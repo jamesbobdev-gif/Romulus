@@ -2,6 +2,7 @@
 const fs = require('fs');
 const calendars = require('../agent/calendars');
 const { performSync } = require('./gcal-sync');
+const { dayKey } = require('../agent/util');
 
 let ctx = null; // { readConfig, dataFile }
 function init(c) { ctx = c; }
@@ -63,7 +64,7 @@ function whenOf(w) {
   if (isNaN(s) || isNaN(e) || e <= s) throw new Error('The end has to be after the start.');
   return { allDay: false, start: s.toISOString(), end: e.toISOString(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone };
 }
-function nextDay(d) { const [y, m, n] = d.split('-').map(Number); const x = new Date(Date.UTC(y, m - 1, n + 1)); return x.toISOString().slice(0, 10); }
+function nextDay(d) { const [y, m, n] = d.split('-').map(Number); return dayKey(new Date(y, m - 1, n + 1)); }
 const fail = (e) => ({ ok: false, why: String((e && e.message) || e).slice(0, 200) });
 handle('cal:range', async (_e, from, to, view, fresh) => {
   try { return Object.assign({ ok: true }, await calendars.range(from, to, view && typeof view === 'object' ? { hidden: [].concat(view.hidden || []).map(String), shown: [].concat(view.shown || []).map(String) } : null, !!fresh)); }

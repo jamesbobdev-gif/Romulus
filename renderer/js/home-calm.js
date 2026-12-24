@@ -1,6 +1,6 @@
 /* Home kept calm: what needs him (the local model stopped on a sign-in, sign-ins to redo, the Agent's questions
    and suggestions) folds into one quiet line over the chat, "3 things need you", that opens on a tap.
-   The cards themselves are drawn as before (agent-live-view.js into #homeStuck, home.js and lists.js into
+   The cards themselves are drawn as before (agent-live-view.js into #homeStuck, home.js and list-cards.js into
    #homeSuggest); this only counts them and shows or hides the two boxes. Loads after home.js. */
 'use strict';
 

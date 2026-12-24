@@ -5,7 +5,7 @@
      - End date: a to-do that runs over several days (t.dueEnd), or from one time to another (t.dueEndTime)
      - Include time, Remind (task-reminders.js), Repeat (recur.js), Clear
    Every change is saved as it is made; there is no Save button. Clicking outside or Esc closes it.
-   Used by the add box (due-picker.js), a task's date chip in the list, and the open task (lists.js).
+   Used by the add box (due-picker.js), a task's date chip in the list, and the open task (task-row.js, task-panel.js).
      datePopOpen(anchor, value, opts)   value: {due, dueTime, dueEnd, dueEndTime, remind, recur}
                                         opts: {key, onChange(value), range, remind, repeat, cal}
      taskDateValue(t) / taskSetDate(t, value)   a task's date as that value, and putting one back on it
@@ -18,7 +18,7 @@ const DP_DOW_SHORT={sun:'sunday',mon:'monday',tue:'tuesday',tues:'tuesday',wed:'
 const DP_NUM={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
 const DP_TIME_RE='\\d{1,2}(?::\\d{2})?\\s*[ap]\\.?m?\\.?|\\d{1,2}:\\d{2}|noon|midday|midnight';
 
-function dpKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function dpKey(d){ return (typeof dayKey==='function'?dayKey:require('./util').dayKey)(d); }
 function dpDay(key){ const p=String(key).split('-').map(Number); return new Date(p[0],p[1]-1,p[2]); }
 function dpAdd(key,n){ const d=dpDay(key); d.setDate(d.getDate()+n); return dpKey(d); }
 function dpHm(h,m){ return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'); }
@@ -106,12 +106,14 @@ function dpParse(text,now,words){
   const from=a.due?dpDay(a.due):now;
   let b=null;
   // "3pm to 5": the 5 is a time, the first one after the start
-  if(a.dueTime&&/^\d{1,2}$/.test(parts[1].trim())){ let h=Number(parts[1]); const sh=Number(a.dueTime.slice(0,2)); if(h<=12&&h<=sh&&h+12<=23)h+=12; if(h<=23)b={dueTime:dpHm(h,0)}; }
+  if(a.dueTime&&/^\d{1,2}$/.test(parts[1].trim())){ let h=Number(parts[1]); const sh=Number(a.dueTime.slice(0,2)); if(h<=12&&h<=sh&&h+12<=23&&h+12>=sh)h+=12; if(h<=23)b={dueTime:dpHm(h,0)}; }
   if(!b)b=dpParseOne(parts[1],from,words);
   if(!b)return null;
   const out={}; if(a.due)out.due=a.due; if(a.dueTime)out.dueTime=a.dueTime;
   if(b.due)out.dueEnd=b.due; else if(a.due)out.dueEnd=a.due;
   if(b.dueTime)out.dueEndTime=b.dueTime;
+  // "fri 11pm to 1am": an end time before the start, with no end day said, is the next morning
+  if(a.due&&!b.due&&a.dueTime&&b.dueTime&&b.dueTime<a.dueTime)out.dueEnd=dpAdd(a.due,1);
   return out;
 }
 
@@ -175,7 +177,7 @@ function dpMerge(v,r,now){
     out.due=at>now?dpKey(now):dpAdd(dpKey(now),1);
   }
   if(r.dueTime)out.dueTime=r.dueTime;
-  if(r.dueEnd)out.dueEnd=r.dueEnd; else if(r.dueEndTime&&!out.dueEnd)out.dueEnd=out.due;
+  if(r.dueEnd)out.dueEnd=r.dueEnd; else if(r.dueEndTime&&!out.dueEnd)out.dueEnd=r.dueTime&&r.dueEndTime<r.dueTime?dpAdd(out.due,1):out.due;
   if(r.dueEndTime)out.dueEndTime=r.dueEndTime;
   return out;
 }

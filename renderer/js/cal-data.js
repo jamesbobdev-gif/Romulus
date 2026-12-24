@@ -8,7 +8,7 @@
 
 const CAL_D_COLORS = ['#2742C8', '#C0392B', '#1E8E5A', '#B7791F', '#7B3FBF', '#0E7C86', '#C2185B', '#5D6D7E'];
 const calDPad = (n) => String(n).padStart(2, '0');
-const calDKey = (d) => d.getFullYear() + '-' + calDPad(d.getMonth() + 1) + '-' + calDPad(d.getDate());
+const calDKey = (d) => (typeof dayKey === 'function' ? dayKey : require('./util').dayKey)(d);
 const calDDay = (k) => { const p = String(k).slice(0, 10).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
 
 // an event's start and end as Dates (an all-day one: midnight to midnight, end the day after its last)

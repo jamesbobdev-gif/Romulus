@@ -174,7 +174,16 @@ const SYNC_CFG_KEY='tasks.sync.v1';
 const syncState={ cfg:null, busy:false, again:false, pushTimer:null, pollTimer:null,
   docs:{}, // the last document pulled per row (url|key → {doc, updatedAt}): sync_get sends nothing back while it's unchanged
   noSince:false, // the project's sync_get is an older one without p_since (migration not applied): pull whole rows
-  errStreak:0, nextTryAt:0 }; // after errors the poll backs off (a minute, then doubling, up to 15 minutes)
+  errStreak:0, nextTryAt:0, retryTimer:null }; // after errors the poll backs off (syncRetryIn)
+const SYNC_RPC_MS=60*1000; // a request with no answer by then is given up, so one that hangs can't hold every later sync
+/* How long until the next try, after `streak` syncs in a row went wrong. A server that refuses (402: over its
+   plan's limit) is left alone: a minute, then doubling, up to 15 minutes. A connection that dropped is another
+   matter: it is usually back in seconds, and waiting 15 minutes on Wi-Fi that drops now and then meant hardly
+   ever syncing (2026-12-14). That is tried again in 15 seconds, then doubling, up to 2 minutes. */
+function syncRetryIn(streak,offline){
+  const n=Math.max(1,streak);
+  return offline?Math.min(2*60000,15000*Math.pow(2,n-1)):Math.min(15*60000,60000*Math.pow(2,n-1));
+}
 const SYNC_POLL_MS=90*1000; // the fallback poll when live updates aren't connected (they usually are)
 /* One project, one sync key. The Work, Agent and School lists live in the same project under keys made
    from the personal one (tk_<id> → tk_work_<id>, tk_agent_<id>, tk_school_<id>; the Agent one must start
@@ -193,7 +202,7 @@ function normalizeSyncCfg(raw){
   // the family list (family-list.js) always has a key of its own: it's shared, so nobody's personal key may lead to it
   ['work','agent','school','family'].forEach(function(k){ const p=raw[k]; if(p&&p.url&&p.syncKey&&!p.derived)out[k]=p; });
   const p=out.personal;
-  if(p&&p.url&&p.key&&p.syncKey)['work','agent','school'].forEach(function(k){ if(!out[k]){ out[k]={url:p.url,key:p.key,syncKey:deriveSyncKey(p.syncKey,k),derived:true}; if(p.v2)out[k].v2=true; } });
+  if(p&&p.url&&p.key&&p.syncKey)['work','agent','school'].forEach(function(k){ if(!out[k]){ out[k]={url:p.url,key:p.key,syncKey:deriveSyncKey(p.syncKey,k),derived:true}; if(p.v2)out[k].v2=true; if(p.pass)out[k].pass=p.pass; } }); // this device's pass (devices.js) goes with every list made from the key
   return (out.personal||out.work)?out:null;
 }
 /* Where the config lives. The sync key is the password to every list, so on the desktop it stays in
@@ -263,7 +272,19 @@ function inTab(t,tab){
   if(tab==='family')return ws==='family'; // the family's list stays on its own tab
   return ws==='personal'||ws==='work'||(ws==='school'&&schoolSurfaced(t));
 }
-function syncHeaders(p){ return {'apikey':p.key,'Authorization':'Bearer '+p.key,'Content-Type':'application/json'}; }
+/* This device's pass (devices.js): its own secret, sent with every request to the project its lists are in, so the
+   server can shut out one device and leave the rest alone. It is kept on the personal profile; the many small
+   profiles built for one row ({url, key, syncKey}) don't carry it, so it is looked up here. */
+function syncPassOf(p){
+  if(p&&p.pass)return p.pass;
+  const me=syncState.cfg&&syncState.cfg.personal, at=function(u){ return String(u||'').trim().replace(/\/+$/,'').toLowerCase(); };
+  return me&&me.pass&&p&&at(p.url)===at(me.url)?me.pass:'';
+}
+function syncHeaders(p){
+  const h={'apikey':p.key,'Authorization':'Bearer '+p.key,'Content-Type':'application/json'};
+  const pass=syncPassOf(p); if(pass)h['x-romulus-pass']=pass;
+  return h;
+}
 /* Every read and write goes through a database function that needs the list's sync key (sync_get,
    sync_put, sync_set: supabase/migrations/20261021_sync_rpc_lockdown.sql). The table itself is closed to
    the anon key, so the key in the app can't list or touch anything but what it knows the key of. */
@@ -272,12 +293,23 @@ async function syncRpc(p,fn,body){
   let res;
   // the request never got out (no connection, or a phone just woken before its network is back): the browser
   // only says "Failed to fetch", so say what it means. The next sync tries again.
-  try{ res=await fetch(p.url.replace(/\/+$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',headers:syncHeaders(p),body:JSON.stringify(body)}); }
-  catch(e){ throw new Error(SYNC_OFFLINE); }
+  // One that gets no answer (the connection died under it) is given up after a minute, the same way.
+  const ac=typeof AbortController==='function'?new AbortController():null;
+  const giveUp=ac?setTimeout(function(){ ac.abort(); },SYNC_RPC_MS):null;
+  try{
+    try{ res=await fetch(p.url.replace(/\/+$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',headers:syncHeaders(p),body:JSON.stringify(body),signal:ac?ac.signal:undefined}); }
+    catch(e){ throw new Error(SYNC_OFFLINE); }
+    if(res.ok){
+      try{ return await res.json(); }
+      catch(e){ throw e&&e.name==='SyntaxError'?e:new Error(SYNC_OFFLINE); } // cut off while the answer was arriving
+    }
+  }finally{ clearTimeout(giveUp); }
   if(!res.ok){
     // the Romulus server limits downloads (supabase/migrations/20261111_sync_read_limits.sql): say so, it clears by itself
     let msg=''; try{ msg=String((await res.json()).message||''); }catch(e){}
     if(msg==='read_limit')throw new Error(SYNC_READ_LIMIT);
+    // this device's pass was cancelled on another device (Settings → Devices → Remove), or it never had one
+    if(msg==='device_removed'){ const e=new Error(SYNC_REMOVED); e.removed=true; throw e; }
     throw new Error('HTTP '+res.status);
   }
   return res.json();
@@ -286,6 +318,7 @@ async function syncRpc(p,fn,body){
    locked after a restart), the sealed text 'enc:v1:...' comes through in place of the key: never send that. */
 function syncKeyLocked(p){ return !!p&&(/^enc:/.test(String(p.key||''))||/^enc:/.test(String(p.syncKey||''))); }
 const SYNC_LOCKED='this computer couldn’t unlock its saved sync key. The system keyring is probably locked: unlock it (or sign out and back in with your password), then restart Romulus.';
+const SYNC_REMOVED='this device isn’t allowed to sync these lists any more. Your tasks stay here. To sync again, pair it from a device that still syncs: Settings → Device sync → Add a device there.';
 const SYNC_OFFLINE='couldn’t reach the sync server just now (no connection?). Everything is safe on this device, and it tries again on its own.';
 const SYNC_READ_LIMIT='sync paused for a while: this account downloaded a lot in a short time. Your lists are safe on this device, and it picks up again on its own.';
 /* End-to-end encryption (sync-crypto.js). A profile with v2:true is found under its lookup id and its rows
@@ -476,13 +509,13 @@ function stableJson(v){
 function canonTasks(tasks){
   return stableJson(tasks.slice().sort(function(a,b){ return a.id<b.id?-1:1; }));
 }
-// also without the old conversation of a long-finished Agent task, which stays on this device (history-trim.js)
-function stripWs(t){ const c=Object.assign({},histUpForm(t)); delete c.ws; return c; }
+function stripWs(t){ const c=Object.assign({},t); delete c.ws; return c; }
+function upTask(t){ return stripWs(histUpForm(t)); } // as it goes up: also without a long-finished Agent task's old conversation, which stays on this device (history-trim.js)
 // Doc pushed to a channel: only that workspace's tasks, without the ws field —
 // remote docs stay compatible with devices that know nothing about workspaces.
 // The family list (shared with other people) carries only its own deletions and the devices on it (family-list.js).
 function wsDoc(ws,remoteDoc){
-  const d={v:1,tasks:state.tasks.filter(function(t){ return taskWs(t)===ws; }).map(stripWs),tombstones:state.tombstones};
+  const d={v:1,tasks:state.tasks.filter(function(t){ return taskWs(t)===ws; }).map(upTask),tombstones:state.tombstones};
   if(ws==='family'&&typeof familyDocExtras==='function')Object.assign(d,familyDocExtras(remoteDoc));
   return d;
 }
@@ -541,7 +574,7 @@ function mergeRemoteWs(remoteDoc,ws,base){
   const upTombs=ws==='family'&&typeof familyTombs==='function'?familyTombs(mergedTombs,remoteDoc):mergedTombs; // what wsDoc sends
   // the online copy is read the way this device would send it, so one that still carries an old conversation
   // (sent by an older build) is left as it is rather than fought over
-  const changedRemote=canonTasks(merged.map(stripWs))!==canonTasks(rTasksRaw.map(histUpForm))||upTombs.length!==rTombs.length;
+  const changedRemote=canonTasks(merged.map(upTask))!==canonTasks(rTasksRaw.map(histUpForm))||upTombs.length!==rTombs.length;
   state.tasks=others.concat(merged);
   state.tombstones=mergedTombs;
   if(changedLocal&&typeof billAlerts==='function')billAlerts(); if(changedLocal&&typeof taskReminders==='function')taskReminders(); // a bill to-do came from the computer (bill-reminders.js)
@@ -550,8 +583,7 @@ function mergeRemoteWs(remoteDoc,ws,base){
 }
 
 async function syncNow(){
-  if(!syncEnabled())return;
-  if(state.loadFailed)return; // the tasks file couldn't be read: nothing is saved over it until a restart (core.js persist)
+  if(!syncEnabled()||state.loadFailed)return; // loadFailed: the tasks file couldn't be read, so nothing is saved over it until a restart (core.js persist)
   if(syncState.busy){ syncState.again=true; return; } // an edit during a sync: run once more right after it
   syncState.busy=true; syncState.again=false;
   try{ await syncOnce(); }
@@ -591,7 +623,6 @@ async function syncOnce(){
           setSyncStatus('your lists moved to another Supabase project; following them there');
           setTimeout(startSyncLoop,0); return;
         }
-        if(row.doc&&typeof markWelcomed==='function')markWelcomed(); // the account already has lists, so it was welcomed on another device
         const r=mergeRemoteWs(row.doc,ws,state.syncBase);
         // this list as it stands right now is what goes up (or already matches): once that is settled below, it is
         // the agreed state the next merge compares against. Taken here, before any wait, so an edit he makes while
@@ -605,6 +636,8 @@ async function syncOnce(){
         if(attempt===3)throw new Error('the list kept changing; will retry');
       }
     }catch(e){
+      // this device's pass was cancelled (Settings → Devices → Remove on another device): sync stops here
+      if(e&&e.removed&&typeof devicesTakenOff==='function'){ await devicesTakenOff(); return; }
       if(!firstErr)firstErr=e;
     }
   }
@@ -657,13 +690,18 @@ async function syncOnce(){
   }
   if((anyLocal||healthNew)&&typeof healthAutoCheck==='function')healthAutoCheck(); // a task's goal reached on the phone, or just synced
   if(firstErr){
-    // back off: a minute, then doubling, up to 15 minutes. Hammering a project that answers 402 (over its plan's limit) helps nobody
+    // back off (syncRetryIn): hammering a project that answers 402 (over its plan's limit) helps nobody, but a
+    // connection that dropped is tried again soon, on a timer of its own (the poll only looks every 90 seconds)
+    const offline=firstErr.message===SYNC_OFFLINE;
     syncState.errStreak=Math.min(syncState.errStreak+1,5);
-    syncState.nextTryAt=Date.now()+Math.min(15*60000,60000*Math.pow(2,syncState.errStreak-1));
+    const wait=syncRetryIn(syncState.errStreak,offline);
+    syncState.nextTryAt=Date.now()+wait;
+    clearTimeout(syncState.retryTimer);
+    if(offline)syncState.retryTimer=setTimeout(syncNow,wait);
     setSyncStatus(/HTTP 402/.test(firstErr.message)?'sync paused: Supabase says the project is over its plan’s limit (egress). It resumes when the limit resets or the plan changes.':firstErr.refused?firstErr.message:'sync error: '+firstErr.message,true);
   }
   else{
-    syncState.errStreak=0; syncState.nextTryAt=0;
+    syncState.errStreak=0; syncState.nextTryAt=0; clearTimeout(syncState.retryTimer);
     syncState.lastAt=Date.now();
     setSyncStatus('synced '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+(liveAllUp()?' · live':''));
     // an account from before the lists were encrypted, on the Romulus server: encrypt them now (hosted-sync.js).
@@ -786,6 +824,14 @@ function liveStop(){
 // The phone suspends sockets in the background: coming back reconnects straight away instead of after the backoff.
 document.addEventListener('visibilitychange',function(){
   if(document.hidden||!syncEnabled())return;
+  if(!liveAllUp()){ liveStop(); liveStart(); }
+});
+// The connection came back (Wi-Fi rejoined, the VPN is up again): sync now, not when the wait after the last miss runs out.
+if(window.addEventListener)window.addEventListener('online',function(){
+  if(!syncEnabled())return;
+  syncState.nextTryAt=0;
+  clearTimeout(syncState.retryTimer);
+  syncState.retryTimer=setTimeout(syncNow,2000); // a moment for the network to settle
   if(!liveAllUp()){ liveStop(); liveStart(); }
 });
 window.__syncNow=syncNow; // debugging hook

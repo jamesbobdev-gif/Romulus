@@ -8,9 +8,17 @@
 function utilPad2(n){ return String(n).padStart(2,'0'); }
 // a Date or a time in ms → "YYYY-MM-DD" on this device's clock (not UTC)
 function dayKey(d){ const t=d instanceof Date?d:new Date(d); return t.getFullYear()+'-'+utilPad2(t.getMonth()+1)+'-'+utilPad2(t.getDate()); }
+/* the page was drawn on day `was`: has midnight passed since? → the new "YYYY-MM-DD", or '' on the same day.
+   A computer left on (or asleep) overnight kept yesterday's date at the top and yesterday as "today" in Hours
+   and the Calendar until Romulus was restarted (init.js pageDayCheck) */
+function pageNewDay(was,now){ const k=dayKey(now); return k!==was?k:''; }
 // a Date or a time in ms → "YYYY-MM"
 function monthKey(d){ const t=d instanceof Date?d:new Date(d); return t.getFullYear()+'-'+utilPad2(t.getMonth()+1); }
 function escapeHtml(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+// a link → its hostname, lowercase ("www." kept); '' when it isn't a link
+function hostOf(u){ try{ return new URL(String(u)).hostname.toLowerCase().replace(/\.$/,''); }catch(e){ return ''; } }
+// text → the same text safe to put inside a RegExp, so it matches itself and nothing else
+function escapeRe(s){ return String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
 // bytes (Uint8Array or ArrayBuffer) → base64, in chunks so a big picture doesn't overflow the call stack
 function bytesToB64(bytes){
   const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes); let s='';
@@ -60,7 +68,7 @@ function webPicture(u){ u=String(u==null?'':u).trim(); return /^(https:\/\/[^\s/
    background picture). So a theme never fetches: no url(), image-set(), src() or @import, and no backslash, which
    is how CSS spells those in disguise. Colors, sizes and fonts already on the device are all a theme needs. */
 function themeSafeCss(css){
-  return String(css==null?'':css).replace(/\\/g,'').replace(/@import\b[^;]*;?/gi,'').replace(/\b(url|image-set|-webkit-image-set|src|image|cross-fade|element)\s*\(/gi,'none(');
+  return String(css==null?'':css).replace(/\\/g,'').replace(/@import\b/gi,'@x-import').replace(/\b(url|image-set|-webkit-image-set|src|image|cross-fade|element)\s*\(/gi,'none(');
 }
 /* The last line of defence for the same thing: a click on any link whose address is not a web page, a mail address,
    a file this page made (blob:) or a place on this page goes nowhere, wherever on the page the link was built. */
@@ -68,4 +76,4 @@ if (typeof document !== 'undefined') document.addEventListener('click', function
   const a=e.target&&e.target.closest?e.target.closest('a[href]'):null;
   if(a&&!/^(https?:|mailto:|blob:|#)/i.test(String(a.getAttribute('href')||'').trim()))e.preventDefault();
 }, true);
-if (typeof module !== 'undefined' && module.exports) module.exports = { webUrl, webPicture, themeSafeCss, dayKey, monthKey, escapeHtml, bytesToB64, b64ToBytes, pictureCanvas, pictureB64, pictureBlob };
+if (typeof module !== 'undefined' && module.exports) module.exports = { webUrl, webPicture, themeSafeCss, dayKey, pageNewDay, monthKey, escapeHtml, hostOf, escapeRe, bytesToB64, b64ToBytes, pictureCanvas, pictureB64, pictureBlob };

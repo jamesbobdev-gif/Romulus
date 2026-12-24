@@ -109,7 +109,7 @@ async function checkPages(tasks, s) {
     s.pageAt[t.id] = Date.now();
     try {
       const text = await fetchPage(t.trigger.url);
-      const raw = await gmailDates.aiJson([{ role: 'system', content: triggers.pagePrompt() }, { role: 'user', content: triggers.pageInput(triggers.clean(t.trigger), text) }], triggers.PAGE_SCHEMA);
+      const raw = await gmailDates.aiJson([{ role: 'system', content: triggers.pagePrompt() }, { role: 'user', content: triggers.pageInput(triggers.clean(t.trigger), text) }], triggers.PAGE_SCHEMA, { notMail: true });
       let a; try { a = JSON.parse(raw); } catch (e) { throw new Error('the answer wasn’t JSON'); }
       const hit = triggers.cleanPage(a, t);
       agentLog('triggers: ' + t.trigger.url.slice(0, 60) + ' → ' + (hit ? 'yes' : 'no') + (a && a.evidence ? ' (' + String(a.evidence).slice(0, 80) + ')' : ''));
@@ -136,7 +136,7 @@ async function checkPrices(tasks, s) {
       if (got && got.blocked) { agentLog('price watch: ' + tr.url.slice(0, 60) + ' showed a bot check; trying again later'); continue; }
       if (!got) {
         if (Date.now() < usage.blockedUntil()) continue;
-        const raw = await gmailDates.aiJson([{ role: 'system', content: priceWatch.pricePrompt() }, { role: 'user', content: priceWatch.priceInput(tr, triggers.stripHtml(html)) }], priceWatch.PRICE_SCHEMA);
+        const raw = await gmailDates.aiJson([{ role: 'system', content: priceWatch.pricePrompt() }, { role: 'user', content: priceWatch.priceInput(tr, triggers.stripHtml(html)) }], priceWatch.PRICE_SCHEMA, { notMail: true });
         let a; try { a = JSON.parse(raw); } catch (e) { throw new Error('the answer wasn’t JSON'); }
         got = priceWatch.cleanAnswer(a);
       }
