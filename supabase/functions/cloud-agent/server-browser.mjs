@@ -30,6 +30,7 @@ export const SB_SENDS_ON_ENTER = /\b(message|comment|reply|chat|post|review|feed
 export const SB_COMMIT = /\b(subscribe|(start|begin|try|claim|get)\b[^.\n]{0,20}\bfree trial|place (a |my |your )?bid|bid now|join now|tweet|retweet|repost|withdraw|(accept|make) (the |this |an |my )?offer)\b/i;
 export const SB_COMMIT_WHOLE = /^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp|reserve|buy( it)?( now)?)$/i;
 export const SB_CART = /\/(cart|bag|basket)\b/i; // a cart page: Remove and Apply (a coupon) change only the cart there
+export const SB_APPLY_NOW = /^((easy|quick|instant|fast|express|(1|one)[- ]?(click|tap))[- ]?apply|apply (now|instantly|in (1|one) (click|tap)|with (linkedin|indeed|(my|your) profile)))\b(?! filter)/i; // can send an application in that one tap, on any page
 export const SB_SEARCHES = /\b(search(box)?|find|look ?up|filter|keywords?|zip|postal|postcode|location|city|where|quantity|qty)\b/i;
 export const SB_PRIVATE = ['mail.google.com', 'outlook.office.com', 'outlook.office365.com', 'outlook.live.com', 'outlook.cloud.microsoft', 'mail.yahoo.com', 'mail.proton.me', 'www.icloud.com',
   'calendar.google.com', 'contacts.google.com', 'drive.google.com', 'docs.google.com', 'sheets.google.com', 'slides.google.com', 'keep.google.com', 'photos.google.com', 'pay.google.com', 'passwords.google.com', 'myaccount.google.com', 'myactivity.google.com', 'takeout.google.com', 'onedrive.live.com', 'teams.microsoft.com', 'sharepoint.com', 'office.com', 'microsoft365.com'];
@@ -73,7 +74,7 @@ function sbNames(c) { return Array.isArray(c && c.names) ? c.names.map(String) :
 // pbLastHere on the phone: Remove and Apply where they are the last step
 function sbLastHere(n, here) {
   let path = ''; try { path = new URL(here).pathname; } catch (e) { /* no address: counts as the last step */ }
-  return !SB_CART.test(path) && (/^remove$/i.test(n) || (/^apply$/i.test(n) && sbCheckout(here)));
+  return !SB_CART.test(path) && (/^remove$/i.test(n) || SB_APPLY_NOW.test(n) || (/^apply$/i.test(n) && sbCheckout(here)));
 }
 /* → why this step isn't taken (words for the AI), or ''.
    c: {here: the page's address, label: the element's words, names: the same one by one, search: the page marks it a

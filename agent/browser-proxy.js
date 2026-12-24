@@ -289,8 +289,7 @@ function mailFilter(line) {
    - "final" clicks (submit, send, buy, pay, book, apply, delete…) and pressing Enter are refused
      until "approved" is true, which the dispatcher sets only when the user's latest reply is a yes */
 const LOCK_FILE = process.env.TASKS_BROWSER_LOCK || '';
-// "Apply" / "Easy Apply" on a job posting only opens the application form; what sends it is "Submit"
-// (and the same buttons in German, Spanish and French: a store in another language is no way round the lock)
+// (and the same buttons in German, Spanish and French: a store in another language is no way round the lock; for Apply see lastHere)
 const FINAL = /\b(submit|send|place (your )?order|buy|purchase|pay|check ?out|confirm|book|reserve|sign ?up|register|enroll|delete|remove|unsubscribe|cancel|post|publish|transfer|donate|(end|stop|terminate|close|discontinue|turn off|pause)\b[^.\n]{0,24}\b(membership|subscription|plan|account|service|auto-?renew(al)?|billing)|absenden|senden|(zahlungspflichtig |jetzt )?bestellen|jetzt kaufen|kaufen|bezahlen|buchen|löschen|bestätigen|veröffentlichen|enviar|realizar (el )?pedido|comprar|pagar|reservar|eliminar|borrar|confirmar|publicar|envoyer|commander|acheter|payer|réserver|supprimer|confirmer|publier|valider)\b/i;
 // signing out is never part of a task, even after a yes: it ends the logins the user made on the mini PC
 // (Blackboard, D2L…), and only he can sign back in
@@ -319,7 +318,7 @@ function learnLinks(text) {
 }
 /* What each ref on the page is called (agent/page-refs.js). Of several words on one thing, the ones a guard below would
    stop at become its name: 2 = waits for his yes on every lane, 1 = only under the lock or on some pages. */
-const pageRefs = createPageRefs((words) => (SIGN_OUT.test(words) || BUY.test(words) || SUBMIT.test(words) || CLOUD_FINAL.test(words) || SECRET.test(words) || COMMIT.test(words) || COMMIT_WHOLE.test(words) ? 2
+const pageRefs = createPageRefs((words) => (SIGN_OUT.test(words) || BUY.test(words) || SUBMIT.test(words) || CLOUD_FINAL.test(words) || SECRET.test(words) || COMMIT.test(words) || COMMIT_WHOLE.test(words) || APPLY_NOW.test(words) ? 2
   : FINAL.test(words) || PRIVATE_FINAL.test(words) || /^(remove|apply)$/i.test(words) ? 1 : 0));
 const refLabels = pageRefs.labels, learnRefs = pageRefs.learn;
 // → a reason to refuse this tool call, or null
@@ -420,7 +419,8 @@ function buyRefusal(msg, here) {
 const COMMIT = /\b(subscribe|(start|begin|try|claim|get)\b[^.\n]{0,20}\bfree trial|place (a |my |your )?bid|bid now|join now|tweet|retweet|repost|withdraw|(accept|make) (the |this |an |my )?offer)\b/i;
 const COMMIT_WHOLE = /^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp|reserve|buy( it)?( now)?)$/i;
 const CART = /\/(cart|bag|basket)\b/i; // here Remove and Apply (a coupon) change only the cart; elsewhere Remove takes something away, and Apply sends the form it is on (on a posting it opens it)
-const lastHere = (n, here) => !CART.test(pathOf(here)) && (/^remove$/i.test(n) || (/^apply$/i.test(n) && (!pathOf(here) || checkoutPage(here))));
+const APPLY_NOW = /^((easy|quick|instant|fast|express|(1|one)[- ]?(click|tap))[- ]?apply|apply (now|instantly|in (1|one) (click|tap)|with (linkedin|indeed|(my|your) profile)))\b(?! filter)/i; // these can send it in that one tap, on any page
+const lastHere = (n, here) => !CART.test(pathOf(here)) && (/^remove$/i.test(n) || APPLY_NOW.test(n) || (/^apply$/i.test(n) && (!pathOf(here) || checkoutPage(here))));
 const pathOf = (url) => { try { return new URL(String(url || '')).pathname; } catch (e) { return ''; } };
 const commitsHere = (label, ref, here) => COMMIT.test(label) || COMMIT_WHOLE.test(nameOf(ref)) || lastHere(nameOf(ref), here);
 const SEARCHES = /\b(search(box)?|find|look ?up|filter|keywords?|zip|postal|postcode|location|city|where|quantity|qty)\b/i;

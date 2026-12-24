@@ -90,6 +90,29 @@ test('Buy and Reserve always wait; Remove and Apply wait where they are the last
   assert.ok(phone.pbRefusal('browser_click', {}, { here: '', label: 'Apply', names: ['Apply'] }));
 });
 
+test('Apply now, Easy Apply and the other one-tap applies wait on every page', () => {
+  const at = (name, page) => ask('browser_click', {}, 'button', name, page), jobs = 'https://jobs.example.com';
+  for (const page of ['/', '/postings/12', '/postings/12/apply', '/search?q=intern']) {
+    for (const name of ['Apply now', 'Apply Now', 'Apply now to Example Co', 'Easy Apply', 'Easy Apply to Software Engineer at Example Co', 'Quick apply', 'Instant Apply', '1-Click Apply', 'One click apply', '1-tap apply',
+      'Apply instantly', 'Apply in one click', 'Apply with LinkedIn', 'Apply with Indeed', 'Apply with your profile']) assert.deepStrictEqual(at(name, jobs + page), all(true), name + ' on ' + page);
+  }
+  // a listing that mentions it, a search filter, and the ways into a form that send nothing by themselves
+  for (const name of ['Software Engineer Example Co Easy Apply', 'Easy Apply filter.', 'Easy Apply filter', 'How to apply', 'Apply filters', 'Apply on company site', 'Apply Manually', 'Autofill with Resume', 'Applying now open'])
+    assert.deepStrictEqual(at(name, jobs + '/postings/12'), all(false), name);
+  assert.deepStrictEqual(at('Apply now', 'https://shop.example.com/cart'), all(false)); // a coupon
+});
+
+test('a yes to Easy Apply does not also send the application', () => {
+  const here = 'https://jobs.example.com/postings/12', c = (name) => ({ here, label: name, names: [name] });
+  try {
+    proxy.resetSpent();
+    proxy.learnRefs('- button "Easy Apply" [ref=e1]');
+    assert.strictEqual(proxy.noteAction({ id: 1, params: { name: 'browser_click', arguments: { ref: 'e1' } } }, here), true);
+    assert.strictEqual(phone.pbSpends('browser_click', {}, c('Easy Apply')), true);
+    assert.match(phone.pbRefusal('browser_click', {}, { ...c('Submit application'), yes: true, spent: true }), /fresh yes/);
+  } finally { proxy.resetSpent(); }
+});
+
 test('taking an item out of the cart does not use up the yes to the order', () => {
   const c = (name, page) => ({ here: 'https://shop.example.com' + page, label: name, names: [name] });
   const press = (name, page) => { proxy.learnRefs('- button "' + name + '" [ref=e1]'); return proxy.noteAction({ id: 1, params: { name: 'browser_click', arguments: { ref: 'e1' } } }, 'https://shop.example.com' + page); };

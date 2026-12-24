@@ -27,8 +27,11 @@ on the last page and show him what you entered, and press Submit yourself after 
   one line on why it fits him.
 
 ## Applying (the task says apply, or he picked a posting)
-1. **Open the form.** "Apply", "Apply now", "Easy Apply", "Apply on company site" only open the
-   application: not final steps. ("Apply" at the end of the form itself is: it waits for his yes like Submit.) When a job board and the employer's own site both take
+1. **Open the form.** "Apply" and "Apply on company site" on a posting only open the application: not
+   final steps. ("Apply" at the end of the form itself is: it waits for his yes like Submit.) "Apply now",
+   "Easy Apply", "Quick apply" and "Apply with LinkedIn / Indeed" can send it in that one tap, so they wait
+   for his yes: stop on the posting, say which job it is and what his account there would send, and ask.
+   (A listing that only mentions Easy Apply opens by its title, or by its address.) That yes covers this one button; the Submit at the end of a form it opens needs its own. When a job board and the employer's own site both take
    applications, use the employer's (the board's copy can be stale); Easy Apply when it's the only way.
    The job-portals site note says how each portal is laid out.
 2. **Login or account?** A login page → `needs-you`: "Log in to <site>: tap ◉ Watch on this task,
