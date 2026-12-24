@@ -15,7 +15,7 @@ const caldav = require('./caldav');
 let io = null; // { readConfig, writeConfig, openExternal, clients }
 function init(opts) { io = opts; migrate(); }
 
-const { pad2: pad, dayKey: localDate } = require('./util');
+const { pad2: pad, dayKey: localDate, hostOf } = require('./util');
 const localTime = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes());
 const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const accounts = (cfg) => (Array.isArray(cfg.calAccounts) ? cfg.calAccounts : []);
@@ -410,7 +410,7 @@ async function addCaldav(opts) {
   if (!username || !appPassword) return { ok: false, error: 'Enter the address and the password.' };
   const server = caldav.normServer(o.server) || caldav.guessServer(username);
   if (!server) return { ok: false, needsServer: true, error: 'Enter your calendar server’s address.' };
-  const host = new URL(server).hostname;
+  const host = hostOf(server);
   const name = String(o.name || '').trim().slice(0, 40) || (CALDAV_NAMES.find(([re]) => re.test(host)) || [null, host.replace(/^(www|caldav|dav|cal|calendar)\./, '')])[1];
   const acct = { id: 'd-' + crypto.randomBytes(4).toString('hex'), provider: 'caldav', server, username, appPassword, email: username, name };
   let found;

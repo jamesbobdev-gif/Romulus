@@ -1,7 +1,7 @@
 // The Home tab's guess at who a message is for (renderer/js/home.js homeWho) and the one-line answer on a card.
 const test = require('node:test');
 const assert = require('node:assert');
-const { homeWho, homePlain, homeHuman, homeFollows, homeAnswer, homeAdopt, homeSwipeTo, HOME_CHAT_MS } = require('../renderer/js/home.js');
+const { homeWho, homeGroceryOrder, homePlain, homeHuman, homeFollows, homeAnswer, homeAdopt, homeSwipeTo, HOME_CHAT_MS } = require('../renderer/js/home.js');
 
 test('things only he can do stay on his list', () => {
   ['call the dentist tomorrow at 9', 'Pay rent every month on the 1st', 'study for the biology quiz', 'buy milk',
@@ -15,6 +15,37 @@ test('looking up, comparing, drafting and ordering go to the Agent', () => {
     'look up museum hours for Sunday', 'write me a reply to this', 'book a flight to Denver next month', 'buy a tent on amazon',
     'what is on this weekend near me', 'is the library open on Sunday?', 'cheapest flight to Denver', 'track my package'].forEach((s) => {
     assert.strictEqual(homeWho(s), 'agent', s);
+  });
+});
+
+test('asking for a grocery order goes to the Agent, whatever the verb', () => {
+  ['buy groceries', 'groceries', 'grocery order', 'i need groceries', 'get groceries', 'make a grocery order',
+    'place my grocery order', 'i want to order groceries', 'can you place a grocery order for me with ebt', 'can i get groceries',
+    'do my grocery order', 'can you do groceries for me', 'do a walmart order', 'Romulus, order groceries'].forEach((s) => {
+    assert.strictEqual(homeGroceryOrder(s), true, s);
+    assert.strictEqual(homeWho(s), 'agent', s);
+  });
+});
+
+test('a question about groceries, a change to the list, or his own to-do is not an order', () => {
+  ['when is my next grocery order', 'what’s on my grocery list', 'did my grocery order go through?', 'how much was my last grocery order',
+    'add eggs to groceries', 'put milk on the grocery list', 'we’re out of milk for the groceries', 'remind me to buy groceries',
+    'I need to pick up groceries after work', 'show my grocery list', 'buy milk', 'order paper towels'].forEach((s) => {
+    assert.strictEqual(homeGroceryOrder(s), false, s);
+  });
+  assert.strictEqual(homeWho('remind me to buy groceries'), 'me');
+});
+
+test('saying not to order groceries, or to cancel or return an order, starts no order', () => {
+  ['do not order groceries this week', 'don’t place the grocery order yet', 'dont order groceries', 'cancel my grocery order',
+    'skip the grocery order this week', 'return the walmart order', 'stop the instacart order',
+    'please don’t get any groceries', 'about the grocery order, cancel it'].forEach((s) => {
+    assert.strictEqual(homeGroceryOrder(s), false, s);
+  });
+  // a "don't" or "skip" about one thing in the order leaves it an order
+  ['order my groceries, don’t forget eggs', 'order groceries but not the expensive milk', 'order groceries and skip the soda',
+    'place my grocery order, no need to stop at aldi'].forEach((s) => {
+    assert.strictEqual(homeGroceryOrder(s), true, s);
   });
 });
 

@@ -22,7 +22,9 @@ test('a heartbeat counts while it is fresh, and not once three are missed', () =
   const now = 1_000_000_000;
   const doc = worker.heartbeat({ name: 'Lupa', model: 'holo4', busy: true }, now - 60 * 1000);
   assert.deepStrictEqual(Object.keys(doc).sort(), ['at', 'busy', 'host', 'model', 'name', 'v']);
+  assert.strictEqual(worker.freshWorker(worker.heartbeat({ name: 'Lupa', asks: true }, now), now).asks, true); // it can answer questions left for its model
   const w = worker.freshWorker(doc, now);
+  assert.strictEqual(w.asks, undefined); // no model set up there: nobody waits for it
   assert.strictEqual(w.name, 'Lupa'); assert.strictEqual(w.model, 'holo4'); assert.strictEqual(w.busy, true);
   assert.strictEqual(worker.freshWorker(doc, now - 60 * 1000 + worker.FRESH_MS + 1), null);
   assert.ok(worker.freshWorker(Object.assign({}, doc, { at: now + 30 * 1000 }), now), 'a clock slightly ahead is fine');

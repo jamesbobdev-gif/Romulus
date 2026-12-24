@@ -20,7 +20,7 @@ function addMinutesIso(dateStr, timeStr, mins) {
   const [y, m, d] = dateStr.split('-').map(Number);
   const [h, mi] = timeStr.split(':').map(Number);
   const dt = new Date(y, m - 1, d, h, mi + mins);
-  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}:00`;
+  return `${dayKey(dt)}T${pad(dt.getHours())}:${pad(dt.getMinutes())}:00`;
 }
 
 // the calendar event for a task that goes on one

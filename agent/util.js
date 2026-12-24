@@ -15,7 +15,7 @@ const dayKey = (d) => {
 const monthKey = (d) => { const t = d instanceof Date ? d : new Date(d); return t.getFullYear() + '-' + pad2(t.getMonth() + 1); };
 
 // a link → its hostname, lowercase ("www." kept); '' when it isn't a link
-const hostOf = (u) => { try { return new URL(String(u)).hostname.toLowerCase(); } catch (e) { return ''; } };
+const hostOf = (u) => { try { return new URL(String(u)).hostname.toLowerCase().replace(/\.$/, ''); } catch (e) { return ''; } };
 
 // a link or a bare domain → the site, lowercase, without "www."; '' when it isn't one
 const siteOf = (u) => {

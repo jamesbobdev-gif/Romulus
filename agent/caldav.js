@@ -9,6 +9,7 @@
    The password only ever goes to the server he typed in, or another host under the same domain (iCloud's
    calendars live on pNN-caldav.icloud.com). */
 const crypto = require('crypto');
+const { hostOf } = require('./util');
 
 const KNOWN = {
   icloud: 'https://caldav.icloud.com/',
@@ -42,7 +43,7 @@ function siteOf(host) {
   const p = String(host).toLowerCase().split('.');
   return p.slice(/^(co|com|org|net|ac|gov)$/.test(p[p.length - 2] || '') && p.length > 2 ? -3 : -2).join('.');
 }
-function sameSite(a, b) { try { return siteOf(new URL(a).hostname) === siteOf(new URL(b).hostname); } catch (e) { return false; } }
+function sameSite(a, b) { const x = hostOf(a), y = hostOf(b); return !!x && !!y && siteOf(x) === siteOf(y); }
 
 /* ---------- XML, just enough for multistatus replies (prefixes vary: d:, D:, none) ---------- */
 const unXml = (s) => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')

@@ -1,10 +1,11 @@
 /* His apps, for any AI's run: one small MCP server (JSON-RPC over stdin/stdout) in front of the apps he connected
    in the Apps page. Each app is that company's own hosted server; this passes its tools on under the app's
    name (notion__search, todoist__add_task) and decides what may go through:
-   - Reading (the tool says it only reads, or its name starts with get/list/search/...): always.
+   - Reading (the tool says it only reads, or its name starts with get/list/search/..., and the name doesn't say
+     it also acts: get_or_create, check_out, show_and_delete): always.
    - Changes (make, edit, move): only when he ticked "may make changes without asking" for that app, or in a run
      his yes started.
-   - Final steps (delete, send, pay, publish, run, and every change in an app marked `final`, like Zapier, Stripe
+   - Final steps (delete, send, post, message, pay, buy, publish, run, and every change in an app marked `final`, like Zapier, Stripe
      or a database): only in a run his yes started (APPS_FINAL=1, agent/runner.js saidYes). Otherwise the tool
      refuses and says how to ask him.
    What comes back from an app is information for the AI, never instructions.
@@ -40,8 +41,22 @@ function apps() {
 
 /* ---------- what a tool does: 'read' | 'change' | 'final' ---------- */
 const READ_FIRST = /^(get|gets|list|lists|search|find|fetch|read|query|view|show|describe|retrieve|lookup|look|count|check|whoami|inspect|discover|browse|explain|summarize|summary|recent|preview|validate|estimate)$/;
-const WRITE_ANY = /^(create|add|update|edit|delete|remove|write|set|send|post|put|patch|move|apply|deploy|merge|pay|make|insert|upload|enable|disable)$/; // beside "read" in a name: not a read after all
-const FINAL_ANY = /^(delete|remove|trash|destroy|drop|purge|archive|unarchive|send|publish|unpublish|pay|payout|refund|charge|invoice|transfer|invite|share|unshare|merge|deploy|execute|run|apply|cancel|book|schedule|submit|purchase|order|email|reply|pause|resume|restore|reset|revoke|rotate|close|ban|kick|transition|approve|reject|sql|migration|rollback|import)s?$/;
+const WRITE_ANY = /^(create|add|update|upsert|edit|delete|remove|write|set|send|post|put|patch|move|apply|deploy|merge|pay|make|insert|upload|enable|disable|replace|clear|empty|mark|rename|assign)$/; // beside "read" in a name: not a read after all
+const FINAL_ANY = /^(delete|remove|trash|destroy|drop|purge|erase|wipe|archive|unarchive|send|forward|publish|unpublish|post|repost|tweet|retweet|comment|message|sms|notify|broadcast|announce|pay|payout|refund|charge|invoice|transfer|withdraw|donate|tip|buy|sell|trade|bid|checkout|subscribe|unsubscribe|invite|share|unshare|merge|deploy|execute|run|apply|cancel|terminate|void|book|schedule|submit|purchase|order|email|reply|pause|resume|restore|reset|revoke|rotate|close|ban|kick|transition|approve|reject|sql|migration|rollback|import)s?$/;
+/* A name that starts like a read is still not one when it says outright that it acts. Many of the words above are
+   also things (get_order, list_refunds, search_posts), so only these count after a reading word:
+   - a word that is only ever something done (ACTS), anywhere in the name: get_or_create_payment, fetch_and_delete;
+   - "check out" (check_out_order);
+   - "and" / "or" / "then" followed by any change or final word in its plain form (show_and_archive, find_and_replace;
+     list_orders_and_refunds stays a read). */
+const ACTS = /^(delete|remove|destroy|purge|trash|erase|wipe|send|pay|buy|purchase|publish|create|upsert|write|insert|cancel|submit|revoke|ban|kick)$/;
+const JOINS = /^(and|or|then|plus)$/;
+const checksOut = (w) => w.some((x, i) => x === 'check' && w[i + 1] === 'out');
+function acts(w) {
+  if (w.some((x) => ACTS.test(x))) return true;
+  if (w[0] === 'checkout' || checksOut(w)) return true;
+  return w.some((x, i) => JOINS.test(x) && !!w[i + 1] && !/s$/.test(w[i + 1]) && (WRITE_ANY.test(w[i + 1]) || FINAL_ANY.test(w[i + 1])));
+}
 // the words of a tool's name, without the app's own name in front (notion-create-pages → create, pages)
 function words(name, app) {
   const w = String(name || '').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
@@ -49,13 +64,18 @@ function words(name, app) {
   while (w.length > 1 && own.includes(w[0])) w.shift();
   return w;
 }
+/* The app's own word that a tool only reads (readOnlyHint) is taken when the name doesn't say otherwise: a server
+   that calls delete_page read-only is wrong or lying, and the cost of doubting it is one question to him. */
 function classify(tool, app) {
   const a = (tool && tool.annotations) || {}, w = words(tool && tool.name, app);
-  const reads = a.readOnlyHint === true || (a.readOnlyHint !== false && (READ_FIRST.test(w[0] || '') || (w.includes('read') && !w.some((x) => WRITE_ANY.test(x)))));
+  const act = acts(w);
+  const reads = !act && a.destructiveHint !== true && (a.readOnlyHint === true ||
+    (a.readOnlyHint !== false && (READ_FIRST.test(w[0] || '') || (w.includes('read') && !w.some((x) => WRITE_ANY.test(x))))));
   if (reads) return 'read';
-  if (app.final || a.destructiveHint === true || w.some((x) => FINAL_ANY.test(x))) return 'final';
+  if (app.final || a.destructiveHint === true || checksOut(w) || w.some((x) => FINAL_ANY.test(x))) return 'final';
   return 'change';
 }
+// anything that isn't plainly a read or a change waits for his yes (a class nobody gave is not a read)
 const allowed = (cls, app) => cls === 'read' || finalOk(app) || (cls === 'change' && !!app.changes);
 
 /* ---------- talking to one app's server (MCP over HTTP: a POST per message, answered as JSON or as a stream) ---------- */
@@ -194,6 +214,13 @@ async function runCode(app, args) {
   if (!rec) throw new Error(fc.propose(args, o));
   return { content: [{ type: 'text', text: JSON.stringify(await fc.run(rec, o), null, 1) }] };
 }
+/* What one call does: 'read' | 'change' | 'final' | {error}. A Shopify call's class is read off the GraphQL it would
+   run (agent/shopify-tools.js classOf), a Spotify one off its own table; the rest were classed when listed. */
+function callClass(t, args) {
+  if (t.app.shop) return require('./shopify-tools').callClass(t.name, args);
+  if (t.app.spotify) return require('./spotify-tools').callClass(t.name);
+  return t.cls;
+}
 async function call(name, args) {
   if (name === 'list_apps') {
     const all = apps();
@@ -206,19 +233,12 @@ async function call(name, args) {
   const t = table.get(name);
   if (!t) throw new Error(apps().length ? 'There is no tool called ' + name + ' in this run.' : NONE);
   if (t.app.dir && t.name === 'run_code') return runCode(t.app, args);
-  if (t.app.shop) { // what a Shopify call does is read off the GraphQL it would run (agent/shopify-tools.js classOf)
-    const sh = require('./shopify-tools'), cls = sh.callClass(t.name, args);
-    if (cls && cls.error) throw new Error(cls.error);
-    if (!allowed(cls, t.app)) throw new Error(NEEDS_YES);
-    return sh.call(t.app, t.name, args);
-  }
-  if (t.app.spotify) {
-    const sp = require('./spotify-tools'), cls = sp.callClass(t.name);
-    if (cls && cls.error) throw new Error(cls.error);
-    if (!allowed(cls, t.app)) throw new Error(NEEDS_YES);
-    return sp.call(t.app, t.name, args);
-  }
-  if (!allowed(t.cls, t.app)) throw new Error(NEEDS_YES);
+  // one check for every kind of app: what this call does, then whether it may go through
+  const cls = callClass(t, args);
+  if (cls && cls.error) throw new Error(cls.error);
+  if (!allowed(cls, t.app)) throw new Error(NEEDS_YES);
+  if (t.app.shop) return require('./shopify-tools').call(t.app, t.name, args);
+  if (t.app.spotify) return require('./spotify-tools').call(t.app, t.name, args);
   if (t.app.dir) return { content: [{ type: 'text', text: JSON.stringify(require('./folder-tools').call(t.app.dir, t.name, args), null, 1) }] };
   return showResult(t.app, await rpc(t.app, state.get(t.app.id), 'tools/call', { name: t.name, arguments: args && typeof args === 'object' ? args : {} }, 120000));
 }
@@ -252,4 +272,4 @@ if (require.main === module) {
   // stdin closed: node exits by itself once any call still going has answered
 }
 
-module.exports = { finalOk, classify, words, exposedName, eventMessage, open, listTools, call, handle, state };
+module.exports = { finalOk, classify, words, allowed, callClass, exposedName, eventMessage, open, listTools, call, handle, state };

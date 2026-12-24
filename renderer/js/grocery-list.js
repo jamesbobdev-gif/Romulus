@@ -41,7 +41,7 @@ const isGroceryTask=function(t){ return taskWs(t)==='agent'&&(GROCERY_WORDS.test
 function applyListUpdate(t,ch,covered){
   if(!ch||typeof ch!=='object')return;
   if(!normList(t.list).length){ const k=groceryTask(); if(k&&k!==t)t.list=normList(k.list); } // a new grocery task starts from his list
-  const list=normList(t.list), today=new Date().toISOString().slice(0,10);
+  const list=normList(t.list), today=dayKey(new Date());
   (Array.isArray(ch.remove)?ch.remove:[]).forEach(function(n){ for(let i=list.length-1;i>=0;i--)if(sameItem(list[i].name,n))list.splice(i,1); });
   (Array.isArray(ch.add)?ch.add:[]).forEach(function(a){
     const it=listItem(a); if(!it||list.some(function(x){ return sameItem(x.name,it.name); }))return;
@@ -67,10 +67,21 @@ function outOfNames(text){
 }
 // where his list lives: the newest grocery task that has one (a new one each order, so done ones count),
 // else the newest open grocery task
-const groceryTask=function(){
-  const g=state.tasks.filter(isGroceryTask).sort(function(a,b){ return (b.created||0)-(a.created||0); });
+function groceryHolder(tasks){
+  const g=(tasks||[]).filter(isGroceryTask).sort(function(a,b){ return (b.created||0)-(a.created||0); });
   return g.find(function(x){ return normList(x.list).length; })||g.find(function(x){ return !x.done; })||null;
-};
+}
+const groceryTask=function(){ return groceryHolder(state.tasks); };
+/* Clear on the Agent tab leaves two finished grocery tasks in place: the one holding his list, and the newest one,
+   which the 2-week order counts from (lastGroceryAsk). Clearing them took his list with them, and with no grocery
+   task left the 2-week order never opened again. Often they are the same task. → {id: true} */
+function groceryKeepOnClear(tasks){
+  const keep={}, holder=groceryHolder(tasks);
+  if(holder)keep[holder.id]=true;
+  const newest=(tasks||[]).filter(isGroceryTask).sort(function(a,b){ return (b.created||0)-(a.created||0); })[0];
+  if(newest)keep[newest.id]=true;
+  return keep;
+}
 // flag them on his grocery task (added if they're new), for the next order. → {task, names}, or null
 function addToGroceries(text){
   const names=outOfNames(text), t=groceryTask();
@@ -529,6 +540,13 @@ function cartStrip(t){
     c.addEventListener('click',toggle);
     c.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); toggle(e); } });
     strip.appendChild(c);
+  });
+  // cards saved without a picture get one by name (cart-pictures.js), and are drawn again when it comes
+  if(typeof cartPicturesFill==='function')cartPicturesFill(t,function(name){
+    if(!strip.isConnected)return;
+    const it=items.find(function(x){ return x.name===name; });
+    strip.querySelectorAll('.cart-card').forEach(function(c){ if(it&&c.dataset.name===name)draw(c,it); });
+    sync();
   });
   const startOff=function(){ return items.filter(function(it){ return it.suggested; }).map(function(it){ return it.name; }); };
   all.addEventListener('click',function(e){ e.stopPropagation(); const lt=liveTask(t); lt.cartOff=startOff(); delete lt.cartPick;

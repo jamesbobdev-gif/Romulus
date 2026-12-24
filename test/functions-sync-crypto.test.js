@@ -95,6 +95,29 @@ test('a side row follows its list, with or without a marker of its own', async (
   assert.strictEqual((await other.read(KEYS[0] + ':prefs')).v2, false);
 });
 
+test('a list made after the switch, with no marker at all, is still found sealed and never written in the clear', async () => {
+  const S = await shared(), db = table(), key = KEYS[1], prefs = key + ':prefs';
+  // a new sync key: the app wrote only the sealed row, nothing under the plain key
+  db.set(node.rowKey(key), node.seal(key, { v: 1, tasks: [{ id: 'a', title: 'Dentist' }], tombstones: [] }));
+  const store = S.makeStore(db);
+  const row = await store.read(key);
+  assert.deepStrictEqual([row.v2, row.doc.tasks[0].title], [true, 'Dentist']);
+  row.doc.tasks.push({ id: 'b', title: 'Buy stamps' });
+  assert.strictEqual(await store.write(key, row.doc, row.updated_at, row.v2), true);
+  assert.strictEqual(db.rows.has(key), false, 'nothing lands in the clear');
+  assert.deepStrictEqual(node.open(key, db.rows.get(node.rowKey(key)).doc).tasks.map((t) => t.id), ['a', 'b']);
+  // its side row follows it, from a cold start too
+  const cold = S.makeStore(db);
+  assert.strictEqual((await cold.read(prefs)).v2, true);
+  assert.strictEqual(await cold.write(prefs, { v: 1, text: '- no olives' }, null, true), true);
+  assert.strictEqual(db.rows.has(prefs), false);
+  // a plain row under the plain key still wins: a list that never moved stays plain
+  const plain = table();
+  plain.set(key, { v: 1, tasks: [], tombstones: [] });
+  plain.set(node.rowKey(key), node.seal(key, { v: 1, tasks: [], tombstones: [] }));
+  assert.strictEqual((await S.makeStore(plain).read(key)).v2, false);
+});
+
 test('a plain document where the sealed list should be is refused, not read or overwritten', async () => {
   const S = await shared(), db = table(), key = KEYS[0];
   db.set(key, { moved: 'v2' });

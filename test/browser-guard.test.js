@@ -23,7 +23,7 @@ const here = 'https://jobs.example.com/apply';
 proxy.learnRefs(['- button "Apply now" [ref=e1]', '- button "Submit application" [ref=e2]', '- button "Upload resume" [ref=e3]',
   '- button "Easy Apply" [ref=e4]', '- button "Submit" [ref=e5]', '- button "Place order" [ref=e6]', '- link "Sign out" [ref=e7]'].join('\n'));
 
-test('Apply opens the form; Submit waits for his yes', () => {
+test('Apply now, Easy Apply and Submit wait for his yes; the resume box does not', () => {
   assert.strictEqual(proxy.lockedOut(call('browser_click', { target: 'e1' })), null);
   assert.strictEqual(proxy.lockedOut(call('browser_click', { target: 'e4' })), null);
   assert.strictEqual(proxy.lockedOut(call('browser_click', { target: 'e3' })), null);
@@ -33,7 +33,9 @@ test('Apply opens the form; Submit waits for his yes', () => {
   assert.match(proxy.buyRefusal(call('browser_click', { target: 'e2' }), here), /Not without a yes: "button Submit application"/);
   assert.match(proxy.buyRefusal(call('browser_click', { target: 'e5' }), here), /Not without a yes/);
   assert.match(proxy.buyRefusal(call('browser_click', { target: 'e6' }), here), /places the order/);
-  assert.strictEqual(proxy.buyRefusal(call('browser_click', { target: 'e1' }), here), null);
+  // some sites send the application on that one tap
+  assert.match(proxy.buyRefusal(call('browser_click', { target: 'e1' }), 'https://jobs.example.com/postings/12'), /Not without a yes/);
+  assert.match(proxy.buyRefusal(call('browser_click', { target: 'e4' }), 'https://jobs.example.com/postings/12'), /Not without a yes/);
   assert.strictEqual(proxy.buyRefusal(call('browser_click', { target: 'e3' }), here), null);
 });
 
@@ -143,7 +145,7 @@ test('a nameless box around the order button meets the same gates as the button'
 });
 
 test('no acting on a page that is this computer or its network, however the browser got there', () => {
-  for (const u of ['http://127.0.0.1:8790/hub/import', 'http://lupa:11434/', 'http://192.168.1.1/admin']) {
+  for (const u of ['http://127.0.0.1:8790/hub/import', 'http://lupa:11434/', 'http://192.168.1.1/admin', 'http://localhost.:9334/json/list', 'http://hub.local./']) {
     assert.match(proxy.privateRefusal(call('browser_click', { target: 'e1' }), u), /may not act/, u);
     assert.match(proxy.privateRefusal(call('browser_type', { ref: 'e8', text: 'x' }), u), /may not act/, u);
     assert.strictEqual(proxy.privateRefusal(call('browser_navigate', { url: 'https://www.walmart.com/' }), u), null); // leaving is fine
@@ -183,4 +185,13 @@ test('buttons that commit him to something wait for his yes, by the page\'s own 
   for (const r of ['c11', 'c12', 'c13', 'c14']) assert.strictEqual(proxy.buyRefusal(call('browser_click', { ref: r }), 'https://shop.example.com/item/1'), null, r);
   // what the model calls the button doesn't change what the page calls it
   assert.match(String(proxy.buyRefusal(call('browser_click', { ref: 'c5', element: 'the search box' }), 'https://shop.example.com/item/1')), /Not without a yes/);
+});
+
+test('a ref seen again on a new page takes that page’s label; a quote in a name does not cut it short', () => {
+  proxy.learnRefs('- link "Home" [ref=e812]');
+  assert.strictEqual(proxy.buyRefusal(call('browser_click', { target: 'e812', element: 'the box' }), here), null);
+  proxy.learnRefs('- generic [ref=e812] [cursor=pointer]: Place order');
+  assert.match(proxy.buyRefusal(call('browser_click', { target: 'e812', element: 'the box' }), here), /places the order/);
+  proxy.learnRefs('- button "\\"Express\\" Place order" [ref=e813]');
+  assert.match(proxy.buyRefusal(call('browser_click', { target: 'e813' }), here), /places the order/);
 });

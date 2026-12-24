@@ -17,8 +17,8 @@ function configFile() {
    and webhook links) are stored encrypted with Windows' own encryption (safeStorage → DPAPI), so
    the file is useless if copied off this account. Everything else stays plain so it can still be
    hand-edited; a secret typed in by hand is picked up as-is and encrypted on the next save. */
-const SECRET_KEYS = new Set(['access_token', 'refresh_token', 'id_token', 'clientSecret', 'appPassword', 'key', 'syncKey',
-  'geminiKey', 'openaiKey', 'anthropicKey', 'openrouterKey', 'xaiKey', 'groqKey', 'cloudflareKey', 'nvidiaKey', 'buyEmailUrl', 'calendarFeeds', 'botToken', 'hookSecret']);
+const SECRET_KEYS = new Set(['access_token', 'refresh_token', 'id_token', 'clientSecret', 'appPassword', 'key', 'syncKey', 'pass',
+  'geminiKey', 'openaiKey', 'anthropicKey', 'openrouterKey', 'xaiKey', 'groqKey', 'cloudflareKey', 'nvidiaKey', 'buyEmailUrl', 'calendarFeeds', 'botToken', 'hookSecret', 'appSecret']);
 const ENC = 'enc:v1:';
 
 /* A computer that runs the local model for every device (localModel.worker, on Linux) runs with nobody at it:

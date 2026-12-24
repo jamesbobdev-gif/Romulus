@@ -1,0 +1,23 @@
+# Romulus as the worker that takes local tasks for every device (agent/worker.js), with no one logged in.
+# A virtual screen (Xvfb) stands in for a display; keys live in config.json, readable only by this user
+# (--password-store=basic: there is no unlocked keyring at boot). Restarts by itself if it stops.
+# ROMULUS_SERVICE=1 tells the app the service brings it back: to install an update it only quits
+# (main/updater.js runByService). Before starting, any copy left running outside the service is closed, since
+# only one copy can run and a stray one would keep this one from starting.
+# Needs xvfb (sudo apt install xvfb) and, to start before anyone logs in, `sudo loginctl enable-linger $USER`.
+# Install: put the AppImage at ~/Applications/Romulus.AppImage, copy this to ~/.config/systemd/user/ and run
+#   systemctl --user daemon-reload && systemctl --user enable --now romulus
+[Unit]
+Description=Romulus worker (local tasks for all devices)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Environment=ROMULUS_SERVICE=1
+ExecStartPre=-/usr/bin/systemctl --user stop app-romulus-*.scope
+ExecStart=/usr/bin/xvfb-run -a -s "-screen 0 1280x800x24" %h/Applications/Romulus.AppImage --no-sandbox --password-store=basic
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=default.target

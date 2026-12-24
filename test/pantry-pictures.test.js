@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { ppSources, ppRecheck } = require('../renderer/js/pantry-pictures');
-const { sameFood } = require('../renderer/js/kitchen');
+const { sameFood } = require('../renderer/js/kitchen-food');
 
 test('ppSources: pantry items without a picture get one from the order they came on', () => {
   const items = [
@@ -35,7 +35,7 @@ test('ppSources: what no order pictures is looked up by name, whatever store the
 
 test('ppAmounts: an item with no amount gets the size on its newest order, times how many he got', () => {
   const { ppAmounts } = require('../renderer/js/pantry-pictures');
-  const { kSized } = require('../renderer/js/kitchen');
+  const { kSized } = require('../renderer/js/kitchen-shop');
   const items = [{ id: 'a', name: 'Pier33 Atlantic Salmon', qty: null }, { id: 'b', name: 'Lean Ground Turkey', qty: null }, { id: 'c', name: 'Eggs', qty: 6 }, { id: 'd', name: 'Onions', qty: null }];
   const tasks = [{ orders: [
     { at: 1, items: [{ name: 'Lean Ground Turkey (16 oz)' }] },
@@ -54,6 +54,18 @@ test('instacartPick: the search result closest to the name, the food itself abov
   assert.strictEqual(instacartPick(page, 'Sweet potatoes'), pic('yam'));
   assert.strictEqual(instacartPick(page, 'Dish soap'), null);
   assert.strictEqual(instacartPick('', 'Yams'), null);
+});
+
+test('browserPicture: an Instacart page read in the browser gives the picture of what the link searched', () => {
+  const { browserPicture } = require('../agent/previews');
+  const img = (file, alt) => '<img src="https://www.instacart.com/image-server/514x514/filters:fill(FFFFFF,true):format(jpg)/d2lnr5mha7bycj.cloudfront.net/product-image/file/large_' + file + '.jpg" alt="' + alt + '">';
+  const read = 'imgs:' + img('breast', 'Example Farms 99% Fat Free Ground Turkey Breast') + img('turkey', 'Example Farms Fresh Ground Turkey');
+  const pic = (f) => 'https://www.instacart.com/image-server/394x394/filters:fill(FFFFFF,true):format(jpg)/d2lnr5mha7bycj.cloudfront.net/product-image/file/large_' + f + '.jpg';
+  assert.strictEqual(browserPicture(read, 'https://www.instacart.com/store/aldi/s?k=Fresh%20Ground%20Turkey'), pic('turkey'));
+  assert.strictEqual(browserPicture(read, 'https://www.instacart.com/products/1-ground-turkey'), pic('breast')); // a product page: the first is the item's
+  assert.strictEqual(browserPicture('imgs:', 'https://www.instacart.com/store/s?k=Yams'), null);
+  assert.strictEqual(browserPicture('https://example.com/a.jpg', 'https://example.com/p'), 'https://example.com/a.jpg'); // any other page's preview picture
+  assert.strictEqual(browserPicture(undefined, 'https://example.com/p'), null);
 });
 
 test('ppSources: a picture that would not load counts as none', () => {

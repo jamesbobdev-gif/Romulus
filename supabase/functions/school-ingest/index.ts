@@ -215,6 +215,7 @@ Deno.serve(async (req) => {
           tag: c.tag, kind: c.kind, notes: null, subs: [], googleEventId: null,
           created: now, updatedAt: now,
         });
+        haveTask.add(c.id); // the same event twice in one read (a repeat's changed day, two feeds) is added once
         added.push({ title: c.title, due: c.due, tag: c.tag, kind: c.kind, feed: c.feed });
       }
       if (dry) break;            // dry run: never write

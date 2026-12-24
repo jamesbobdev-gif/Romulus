@@ -53,7 +53,8 @@ Deno.serve(async (req: Request) => {
   const store = makeStore({
     get: async (key: string) => {
       const res = await fetch(`${BASE}/rest/v1/rpc/sync_get`, { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ p_sync_key: key }) });
-      const rows = res.ok ? await res.json() : [];
+      if (!res.ok) throw new Error(`sync_get ${res.status}`); // not "no list": the feed answers with an error below
+      const rows = await res.json();
       return rows.length && rows[0].updated_at ? { doc: rows[0].doc, updated_at: rows[0].updated_at } : null;
     },
     put: () => Promise.resolve(false),

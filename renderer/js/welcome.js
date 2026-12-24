@@ -1,5 +1,6 @@
 /* First launch, and the Agent tab before anything is connected.
-   - The welcome card (once, ever): what to set up.
+   - No welcome card: a new install opens on Home, and an empty To do list offers examples or an import.
+   - The "turn on sync" line, once there is something to lose.
    - The Agent tab on this computer works without device sync (the agent runs here); what it does need
      is an AI. With none connected its empty state becomes "Pick an AI", and once tasks are waiting a
      nudge says they can't run yet. Sync is offered as "also on your phone".
@@ -18,64 +19,59 @@ function openSettingsAt(groupId,panelId){
   requestAnimationFrame(function(){ const n=p||g; if(n)n.scrollIntoView({block:'start',behavior:'smooth'}); });
 }
 
-/* ── welcome card ── */
-// sync.js calls this once it finds lists already online: a device joining an account skips the card
+/* ── a new install: nothing to answer first ──
+   The app opens on Home, ready for a message. All that is left of the old welcome card is two links under an
+   empty To do list (examples to try things on: demo.js; tasks from another app: task-import.js), until the
+   first task is there. An AI, the phone and calendars are asked for when something needs them, and are listed
+   in Settings → Get set up (setup-list.js). */
+function welcomedYet(){ try{ return !!localStorage.getItem(WELCOME_KEY); }catch(e){ return true; } }
+// a device joining an account gets here too, once its tasks arrive (drawFirstLinks). A new install's own empty
+// list going online is not that: sync used to mark it welcomed on the first round, and the links were gone in seconds
 function markWelcomed(){
-  try{ if(!localStorage.getItem(WELCOME_KEY))localStorage.setItem(WELCOME_KEY,String(Date.now())); }catch(e){}
-  const card=$('welcomeCard'); if(card)card.hidden=true;
+  try{ if(!localStorage.getItem(WELCOME_KEY))localStorage.setItem(WELCOME_KEY,String(Date.now())); }catch(e){ /* storage off: the links show again next time */ }
+  const row=$('welcomeCard'); if(row)row.hidden=true;
 }
-(function(){
-  let seen=true; try{ seen=!!localStorage.getItem(WELCOME_KEY); }catch(e){}
-  const card=$('welcomeCard'); if(!card)return;
-  if(seen)return;
-  if(!isDesktopApp){ // phone: the AI lives on the computer
-    $('welcomeAiBtn').hidden=true; $('welcomeSyncBtn').textContent='Sync with my computer';
-  }
-  card.hidden=false;
-  const done=function(){ try{ localStorage.setItem(WELCOME_KEY,String(Date.now())); }catch(e){} card.hidden=true; };
-  $('welcomeTasksBtn').addEventListener('click',done);
-  $('welcomeDemoBtn').addEventListener('click',done); // demo.js puts the example to-dos on the list
-  // the Agent tab, where "Pick an AI" leads with the free OpenRouter start (or, with an AI already
-  // connected, the example tasks); the full list of AIs is a link away from there
-  $('welcomeAiBtn').addEventListener('click',function(){ done(); switchTab('agent'); window.scrollTo(0,0); });
-  // on the phone this opens the camera straight away for the code the computer shows (pair.js Scan code)
-  $('welcomeSyncBtn').addEventListener('click',function(){
-    done(); openSettingsAt(null,'syncSection');
-    const scan=$('pairScanBtn'); if(!isDesktopApp&&scan&&!scan.hidden)scan.click();
-  });
-  // the Calendars & email picker (connect-accounts.js); a plain browser has no calendar accounts
-  if(!(window.desktop&&window.desktop.calOverview)&&!window.phoneCal)$('welcomeCalBtn').hidden=true;
-  $('welcomeCalBtn').addEventListener('click',function(){ done(); if(window.openConnect)window.openConnect(); else openSettingsAt('calGroup','gcalSection'); });
-})();
+// lists.js render() calls this
+function drawFirstLinks(){
+  const row=$('welcomeCard'); if(!row)return;
+  if(state.tasks.length&&!welcomedYet())markWelcomed();
+  const importing=$('importCard')&&!$('importCard').hidden;
+  row.hidden=welcomedYet()||state.activeTab!=='list'||state.tasks.length>0||!!state.search||importing;
+}
 
 /* ── no sync yet: recommend it ──
-   A new user's tasks live only on this device. Until device sync is on, a bar under the add box (on every
-   tab, Calendar included) says so and opens the sync steps. "Not now" puts it off for a week. It waits while
-   the welcome card is up (that card has its own sync button) and until the saved sync config has loaded. */
+   A new user's tasks live only on this device. Until device sync is on, one line under the add box on To do
+   says so and opens the sync steps. The x puts it off for a week. It waits until there is something to lose
+   (five tasks of their own, or a day since the first start: syncNudgeDue), while the example to-dos are on the
+   list (their own line shows then; one line at a time) and until the saved sync config has loaded. */
 const SYNC_NUDGE_KEY='tasks.syncNudge.later';
 const SYNC_NUDGE_SNOOZE=7*86400000;
+const FIRST_RUN_KEY='tasks.firstRun.v1'; // when this device first ran a version that keeps it
+const SYNC_NUDGE_TASKS=5, SYNC_NUDGE_AFTER=86400000;
+let firstRunAt=0;
+try{ firstRunAt=+localStorage.getItem(FIRST_RUN_KEY)||0; if(!firstRunAt){ firstRunAt=Date.now(); localStorage.setItem(FIRST_RUN_KEY,String(firstRunAt)); } }catch(e){ /* storage off: no first day to wait for */ }
+function syncNudgeDue(count,firstAt,now){ return count>=SYNC_NUDGE_TASKS||now-firstAt>=SYNC_NUDGE_AFTER; }
 let syncNudgeLoaded=!(syncState&&syncState.ready); // desktop: config.json is read async
 if(!syncNudgeLoaded)syncState.ready.then(function(){ syncNudgeLoaded=true; drawSyncNudge(); },function(){ syncNudgeLoaded=true; drawSyncNudge(); });
 function drawSyncNudge(){
   const bar=$('syncNudge'); if(!bar)return;
   let later=0; try{ later=+localStorage.getItem(SYNC_NUDGE_KEY)||0; }catch(e){}
-  const welcoming=$('welcomeCard')&&!$('welcomeCard').hidden;
-  const show=syncNudgeLoaded&&!syncEnabled()&&!welcoming&&Date.now()-later>SYNC_NUDGE_SNOOZE;
+  const onList=state.activeTab==='list';
+  const demo=typeof isDemoTask==='function'&&state.tasks.some(isDemoTask);
+  const show=syncNudgeLoaded&&!syncEnabled()&&onList&&!demo&&syncNudgeDue(state.tasks.length,firstRunAt,Date.now())&&Date.now()-later>SYNC_NUDGE_SNOOZE;
   if(show&&!bar.dataset.drawn){
     bar.dataset.drawn='1';
     $('syncNudgeText').textContent=isDesktopApp
-      ?'Your tasks are only on this computer. Turn on sync to keep a backup and see them on your phone.'
-      :'Your tasks are only on this phone. Turn on sync to keep a backup and see them on your computer.';
+      ?'Your tasks are only on this computer.'
+      :'Your tasks are only on this phone.';
   }
   bar.hidden=!show;
 }
 $('syncNudgeBtn').addEventListener('click',function(){ openSettingsAt(null,'syncSection'); });
 $('syncNudgeLater').addEventListener('click',function(){ try{ localStorage.setItem(SYNC_NUDGE_KEY,String(Date.now())); }catch(e){} drawSyncNudge(); });
-// the welcome card's choices close it: the bar can show from then on
-['welcomeTasksBtn','welcomeAiBtn'].forEach(function(id){ const b=$(id); if(b)b.addEventListener('click',drawSyncNudge); });
 
 /* ── Agent tab: an AI, or not yet ── */
-// wiring.js keeps window.agentAiReady current (any cloud AI switched on and able to run); the local model counts too
+// wiring-ai.js keeps window.agentAiReady current (any cloud AI switched on and able to run); the local model counts too
 function anyAiReady(){
   return !!window.agentAiReady||!!(typeof localStat!=='undefined'&&localStat&&localStat.configured&&localStat.online);
 }
@@ -118,7 +114,7 @@ function drawAgentExamples(show){
 }
 if(isDesktopApp){
   $('agentSetupBtn').addEventListener('click',function(e){ e.preventDefault(); openSettingsAt('agentGroup','aiSection'); });
-  // one click: OpenRouter's sign-in makes a key and switches it on (wiring.js quickConnectAi); the examples show next
+  // one click: OpenRouter's sign-in makes a key and switches it on (wiring-ai.js quickConnectAi); the examples show next
   $('agentQuickBtn').addEventListener('click',async function(){
     const b=this, st=$('agentQuickStatus');
     if(typeof window.quickConnectAi!=='function'){ openSettingsAt('agentGroup','aiSection'); return; }

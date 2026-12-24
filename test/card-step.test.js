@@ -6,7 +6,7 @@ const vm = require('vm');
 
 /* renderer/js/card-step.js: the page globals it uses (state, taskWs, persist, voiceToast) are stubbed here */
 function load(tasks, tombstones) {
-  const ctx = { state: { tasks, tombstones: tombstones || [] }, taskWs: (t) => t.ws || 'personal', saved: 0, said: [], URL };
+  const ctx = { state: { tasks, tombstones: tombstones || [] }, taskWs: (t) => t.ws || 'personal', saved: 0, said: [], URL, hostOf: require('../renderer/js/util').hostOf };
   ctx.persist = () => { ctx.saved++; };
   ctx.voiceToast = (m) => { ctx.said.push(m); };
   vm.createContext(ctx);

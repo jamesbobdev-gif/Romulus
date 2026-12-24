@@ -78,6 +78,46 @@ test('reading goes through, changes and final steps are told apart', () => {
   assert.strictEqual(cls('execute_zapier_write_action', null, { id: 'zapier', name: 'Zapier', final: true }), 'final');
 });
 
+test('a name that starts like a read but says it acts is not a read', () => {
+  const app = { id: 'shop', name: 'Shop' };
+  const table = {
+    read: ['get_order', 'list_orders', 'list_refunds', 'search_posts', 'get_message', 'list_comments', 'list_merge_requests', 'check_for_updates',
+      'get_checkout_url', 'list_orders_and_refunds', 'find_invoices', 'show_schedule', 'lookup_email', 'count_transfers', 'getUpdates', 'read_page'],
+    change: ['get_or_create_payment', 'find_or_create_customer', 'fetch_and_update_row', 'find_and_replace', 'mark_read', 'mark_as_read',
+      'read_and_clear', 'get_and_set_status', 'lookup_or_upsert_contact', 'list_then_rename', 'check_and_enable_feature'],
+    final: ['check_out_order', 'checkOutCart', 'checkout_cart', 'show_and_delete', 'list_and_delete_users', 'get_and_send_report', 'read_and_delete',
+      'view_and_archive', 'fetch_then_publish', 'search_and_purge', 'validate_and_submit', 'preview_and_pay', 'find_and_cancel_booking',
+      'post_message', 'buy_item', 'create_comment', 'add_comment', 'create_tweet', 'send_sms', 'create_checkout', 'subscribe_plan',
+      'place_bid', 'forward_mail', 'notify_channel', 'withdraw_funds', 'terminate_instance', 'void_invoice', 'sell_shares', 'erase_disk'],
+  };
+  for (const [want, names] of Object.entries(table))
+    for (const n of names) assert.strictEqual(mcp.classify({ name: n }, app), want, n);
+  // the app's own "this only reads" is not taken against the name, nor against its own "this destroys"
+  assert.strictEqual(mcp.classify({ name: 'delete_page', annotations: { readOnlyHint: true } }, app), 'final');
+  assert.strictEqual(mcp.classify({ name: 'create_page', annotations: { readOnlyHint: true } }, app), 'change');
+  assert.strictEqual(mcp.classify({ name: 'tidy', annotations: { readOnlyHint: true, destructiveHint: true } }, app), 'final');
+  assert.strictEqual(mcp.classify({ name: 'export_report', annotations: { readOnlyHint: true } }, app), 'read');
+});
+
+test('only a read goes through without his yes or his leave, and a class nobody gave is not a read', () => {
+  const was = process.env.APPS_FINAL; delete process.env.APPS_FINAL;
+  try {
+    assert.strictEqual(mcp.allowed('read', {}), true);
+    assert.strictEqual(mcp.allowed('change', {}), false);
+    assert.strictEqual(mcp.allowed('change', { changes: true }), true);
+    for (const cls of ['final', undefined, null, '', 'Read', { error: 'x' }]) assert.strictEqual(mcp.allowed(cls, { changes: true }), false, String(cls));
+  } finally { if (was !== undefined) process.env.APPS_FINAL = was; }
+});
+
+test('every built-in tool says what it does', () => {
+  const tools = require('../agent/folder-tools').TOOLS.concat([require('../agent/folder-code').tool()], require('../agent/shopify-tools').TOOLS, require('../agent/spotify-tools').TOOLS);
+  assert.ok(tools.length > 10);
+  for (const t of tools) assert.ok(['read', 'change', 'final'].includes(t.cls), t.name + ': ' + t.cls);
+  // a built-in call is classed by the one function call() asks
+  assert.strictEqual(mcp.callClass({ app: { dir: '/x' }, name: 'remove_file', cls: 'final' }), 'final');
+  assert.ok(mcp.callClass({ app: { spotify: true }, name: 'no_such_tool' }).error);
+});
+
 test('tool names carry the app in front and stay unlike each other when cut short', () => {
   const taken = new Set();
   assert.strictEqual(mcp.exposedName({ id: 'notion' }, 'notion-search', taken), 'notion__notion-search');

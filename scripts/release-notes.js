@@ -2,15 +2,19 @@
    commit subjects between version commits ("v1.3.154"). renderer/js/whats-new.js shows them once after an update.
    scripts/release.js runs it right after bumping the version, so the commits since the last version commit become
    the new version's notes and the file goes into the "vX" commit. By hand: node scripts/release-notes.js [version]
-   Commits about the website, releases, builds and tests are left out; "he" and "his" in a subject read "you".
+   Commits about the website, releases, builds, tests and the code itself (a subject that names a file or a function)
+   are left out; "he" and "his" in a subject read "you".
    Each note also gets its details (shown when it is tapped): the whole subject and the commit body's plain sentences,
    leaving out any that name code (files, functions). */
 const fs = require('fs');
 const path = require('path');
 
 const KEEP_VERSIONS = 20;
-const VERSION_RE = /^v?(\d+\.\d+\.\d+)$/;
-const SKIP_RE = /^(Site|Release|Build|CI|Tests?|README|Docs?|npm run release|Merge|Revert|Bump)\b|code moved only|nothing changed\)/i;
+// "v1.3.154", and "Romulus v1.3.175" (a version commit some sessions name after the app)
+const VERSION_RE = /^(?:Romulus\s+)?v?(\d+\.\d+\.\d+)$/;
+const SKIP_RE = /^(Site|Release|Build|CI|Tests?|README|Docs?|Lint|Checks?|Repo checks|Architecture review|npm run release|Merge|Revert|Bump)\b|code moved only|nothing changed\)/i;
+// work on the code that names no file: nothing in it for someone who uses the app
+const INTERNAL_RE = /\b(page scripts?|page code|bridge|baseline|stylesheets?|refactor\w*|hand-written copies)\b/i;
 
 function cap(word, like) { return like[0] === like[0].toUpperCase() ? word[0].toUpperCase() + word.slice(1) : word; }
 const IRREGULAR = { has: 'have', is: 'are', was: 'were', does: 'do', goes: 'go', "doesn't": "don't", "isn't": "aren't", "wasn't": "weren't", "hasn't": "haven't" };
@@ -33,38 +37,38 @@ function youVoice(s) {
     .replace(/\bhis\b/gi, (m) => cap('your', m));
 }
 
-// short notes: at most MAX_NOTES a version, at most MAX_WORDS a note. A note that had to be cut mid-sentence
-// ("warns when health") is used only when the version has nothing whole to say.
+// short notes: at most MAX_NOTES a version, each the subject's first thought in whole words, never cut in the middle.
+// One over LONG_WORDS is used only when the version has nothing shorter to say.
 const MAX_NOTES = 2;
-const MAX_WORDS = 8;
-const DANGLING = /^(a|an|the|and|or|but|so|to|of|in|on|at|for|with|by|from|as|its|your|their|not|no|is|are|that|which|when|then|than|it)$/i;
-// keep the first clause ("Home: X, Y; Z" -> "Home: X"), then the first eight words, without a dangling "and" or "the"
+const LONG_WORDS = 18;
+// a subject that opens with one of these says nothing until after its comma ("when a store refuses, the cards ...")
+const OPENING_RE = /^(when|if|after|before|once|while|asked|with|without|for|on|in|at)\b/i;
+// "Home: X; Y" -> "Home: X". A comma ends the thought too ("Health tab: ask about your health, the week in words"),
+// unless it is inside a list ("Buy, Reserve, Remove and Apply wait") or closes an opening ("When X, Y").
 function shortNote(s) {
-  let t = String(s).replace(/\s*\(.*$/, '').split(/;\s|,\s|\s[-–—]\s/)[0].trim();
-  let words = t.split(/\s+/).filter(Boolean).slice(0, MAX_WORDS);
-  while (words.length > 2 && DANGLING.test(words[words.length - 1].replace(/[^A-Za-z]/g, ''))) words.pop();
-  return words.join(' ').replace(/[,.;:]+$/, '');
-}
-// a note is whole when it is the subject's first clause uncut. A comma ends a clause ("Health tab: ask about your
-// health, the week in words") unless it is a list that goes on ("warns when health, email and notes can go")
-function wholeNote(full, line) {
-  const t = String(full).replace(/\s*\(.*$/, '').trim();
-  const m = t.match(/;\s|,\s|\s[-–—]\s/);
-  const first = (m ? t.slice(0, m.index) : t).trim().replace(/[,.;:]+$/, '');
-  if (line !== first) return false;
-  if (m && m[0][0] === ',') return !/\b(and|or)\b/i.test(t.slice(m.index + 2).split(/;\s|\s[-–—]\s/)[0]);
-  return true;
+  const t = String(s).replace(/\s*\([^)]*\)/g, '').split(/;\s|\s[-–—]\s/)[0].trim().replace(/[,.;:]+$/, '');
+  const comma = t.search(/,\s/);
+  if (comma < 0) return t;
+  const rest = t.slice(comma + 1).trim();
+  const joins = /^(and|but|so)\s/i.test(rest); // "X, and Y does Z": X stands on its own
+  const list = !joins && /\b(and|or)\b/i.test(rest);
+  const opening = OPENING_RE.test(t.replace(/^[^:,]{1,40}:\s+/, ''));
+  return list || opening ? t : t.slice(0, comma).trim();
 }
 
 // the details under a note: the whole subject, then the body's sentences that don't name code; '' when that says no more than the note
 const CODE_RE = /\b[\w./-]+\.(js|mjs|ts|json|sql|md|css|html|java|kt|swift|py|sh|yml)\b|`|\b\w+\(\)|\b[a-z]{2,}[A-Z]\w*|\b[a-z]+_[a-z_]+\b|\bv\d+\.\d+\.\d+|\b(commit|npm|tests?)\b/;
 const MAX_DETAIL = 520;
+const namesCode = (s) => CODE_RE.test(String(s).replace(/\b(macOS|webOS|tvOS|watchOS)\b/g, ''));
+// the lines under a commit message that are about the commit, not the change: "Co-Authored-By: ...", "Claude-Session: https://..."
+const TRAILER_RE = /^([\w-]+:\s.*<[^>]*@|[A-Za-z]+(-[A-Za-z]+)+:\s|.*\bGenerated with\b)/;
+const PRIVATE_LINK_RE = /https?:\/\/(www\.)?claude\.(ai|com)\S*/i;
 function detailText(subject, body, note) {
   const head = youVoice(String(subject).replace(/\s*\([^)]*\)\s*$/, '').trim()).replace(/;\s+(\w)/g, (m, c) => '. ' + c.toUpperCase()).replace(/[,.;:]*$/, '.');
-  const text = String(body || '').split('\n').filter((l) => !/^[\w-]+:\s.*<[^>]*@/.test(l.trim()))
+  const text = String(body || '').split('\n').filter((l) => !TRAILER_RE.test(l.trim()))
     .map((l) => /^\s*[-*]\s/.test(l) ? '\n' + l.replace(/^\s*[-*]\s+/, '') : l).join('\n')
     .split(/\n\s*\n/).map((p) => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean).join(' ');
-  const sentences = text.split(/(?<=[.!?])\s+(?=["(A-Z])/).filter((x) => x && !CODE_RE.test(x)).map(youVoice);
+  const sentences = text.split(/(?<=[.!?])\s+(?=["(A-Z])/).filter((x) => x && !namesCode(x) && !PRIVATE_LINK_RE.test(x)).map(youVoice);
   let out = head.charAt(0).toUpperCase() + head.slice(1);
   for (const x of sentences) { if ((out + ' ' + x).length > MAX_DETAIL) break; out += ' ' + x; }
   return out.replace(/\.$/, '') === String(note).replace(/\.$/, '') ? '' : out;
@@ -76,11 +80,11 @@ function newer(a, b) {
   return false;
 }
 
-// whole notes first, newest first; a cut one only when there is no whole one
+// newest first; a long one only when there is no shorter one
 // details only when one of the notes has more to say, one for each note ('' for none)
 function pickNotes(e) {
-  const whole = e.all.filter((c) => c.whole);
-  const picked = (whole.length ? whole : e.all).slice(0, whole.length ? MAX_NOTES : 1);
+  const short = e.all.filter((c) => c.line.split(/\s+/).length <= LONG_WORDS);
+  const picked = short.length ? short.slice(0, MAX_NOTES) : e.all.slice(0, 1);
   const out = { version: e.version, notes: picked.map((c) => c.line) };
   if (picked.some((c) => c.detail)) out.details = picked.map((c) => c.detail || '');
   return out;
@@ -99,10 +103,10 @@ function notesFromLog(subjects, version) {
     const s = subj.trim();
     const v = s.match(VERSION_RE);
     if (v) { if (cur) out.push(cur); cur = { version: v[1], all: [] }; continue; }
-    if (!cur || !s || SKIP_RE.test(s)) continue;
+    if (!cur || !s || SKIP_RE.test(s) || INTERNAL_RE.test(s) || namesCode(s)) continue;
     const full = youVoice(s);
     const line = shortNote(full);
-    if (line && !cur.all.some((c) => c.line === line)) cur.all.push({ line, detail: detailText(s, body, line), whole: wholeNote(full, line) });
+    if (line && !cur.all.some((c) => c.line === line)) cur.all.push({ line, detail: detailText(s, body, line) });
   }
   if (cur) out.push(cur);
   return out.map(pickNotes).filter((e) => e.notes.length).slice(0, KEEP_VERSIONS);
@@ -134,8 +138,19 @@ function logInVersionOrder(git, keep = KEEP_VERSIONS) {
   return out;
 }
 
+// what a released version said stays as it was, including a note reworded by hand; only the version being released is made new
+function keepReleased(entries, shipped, version) {
+  const old = new Map((shipped || []).map((e) => [e.version, e]));
+  return entries.map((e) => (e.version !== version && old.get(e.version)) || e);
+}
+// the entries in the notes file as it is now; [] when there is none or it can't be read
+function readEntries(text) {
+  const m = String(text || '').match(/window\.ROMULUS_NOTES=([\s\S]*);\s*$/);
+  try { return m ? JSON.parse(m[1]) : []; } catch (e) { return []; }
+}
+
 function fileText(entries) {
-  return '/* Patch notes for "What\'s new" (whats-new.js). Made by scripts/release-notes.js from the commits; don\'t edit by hand. */\n' +
+  return '/* Patch notes for "What\'s new" (whats-new.js). Made by scripts/release-notes.js from the commits; it keeps what released versions say. */\n' +
     'window.ROMULUS_NOTES=' + JSON.stringify(entries, null, 1) + ';\n';
 }
 
@@ -143,11 +158,13 @@ function write(version) {
   const root = path.join(__dirname, '..');
   const v = version || require('../package.json').version;
   const git = (args) => require('child_process').execFileSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true, maxBuffer: 16 * 1024 * 1024 });
-  const entries = notesFromLog(logInVersionOrder(git), v);
-  fs.writeFileSync(path.join(root, 'renderer', 'js', 'release-notes-data.js'), fileText(entries));
+  const file = path.join(root, 'renderer', 'js', 'release-notes-data.js');
+  const shipped = fs.existsSync(file) ? readEntries(fs.readFileSync(file, 'utf8')) : [];
+  const entries = keepReleased(notesFromLog(logInVersionOrder(git), v), shipped, v);
+  fs.writeFileSync(file, fileText(entries));
   console.log('patch notes written: ' + (entries[0] ? entries[0].version + ', ' + entries[0].notes.length + ' notes' : 'none'));
   return entries;
 }
 
 if (require.main === module) write(process.argv[2]);
-module.exports = { notesFromLog, logInVersionOrder, shortNote, youVoice, detailText, fileText, write };
+module.exports = { notesFromLog, logInVersionOrder, shortNote, youVoice, detailText, keepReleased, readEntries, fileText, write };

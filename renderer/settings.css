@@ -1,0 +1,75 @@
+/* The Settings page (js/settings.js, tab-picker.js, calendars.js): its panels and their titles, the inputs, the
+   theme, the tab chips, the on/off switch (used all over the app), and the calendar accounts. */
+.settings-panel{background:var(--surface);border:1px solid var(--hairline);border-radius:12px;padding:18px;margin-bottom:20px;box-shadow:0 1px 3px rgba(20,20,20,.04)}
+.settings-label{font-family:var(--mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--faint);display:block;margin-bottom:12px}
+.settings-collapse>summary{cursor:pointer;list-style:none;user-select:none}
+.settings-collapse>summary::-webkit-details-marker{display:none}
+.settings-collapse>summary::before{content:'▸';display:inline-block;width:12px;transition:transform .15s}
+.settings-collapse[open]>summary::before{transform:rotate(90deg)}
+.settings-collapse:not([open])>summary{margin-bottom:0}
+/* the title of each top-level Settings panel: a heading with a small drawn icon (settings.js picks it from
+   the words), so the sections tell apart at a glance; titles nested inside a panel keep the small caps look */
+#settingsPanel>.settings-panel>.settings-label{font-family:var(--display);font-size:15.5px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink);display:flex;align-items:center;gap:10px}
+#settingsPanel>.settings-collapse>summary.settings-label::before{order:3;margin-left:auto;color:var(--faint);font-size:11px;text-align:center}
+.settings-icon{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.settings-icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* a group panel holds several settings, each under its own small heading, split by a hairline */
+.settings-subhead{font-family:var(--display);font-size:14.5px;font-weight:600;color:var(--ink);margin:0 0 8px}
+.settings-sub:not([hidden])~.settings-sub:not([hidden]){border-top:1px solid var(--hairline);margin-top:18px;padding-top:16px}
+.settings-hint{font-size:13px;color:var(--muted);margin:0 0 14px;line-height:1.6}
+.settings-hint a{color:var(--accent);text-decoration:none;cursor:pointer}
+.settings-hint a:hover{text-decoration:underline}
+.settings-inp{display:block;width:100%;margin-bottom:8px;border:1px solid var(--hairline);border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:12px;background:var(--bg);color:var(--ink);outline:0}
+.settings-inp:focus{border-color:#B9C2F2}
+textarea.theme-css{resize:vertical;min-height:120px;line-height:1.5;white-space:pre}
+.theme-colors{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.theme-colors .tc{display:flex;align-items:center;gap:6px}
+.theme-colors .tc b{color:var(--ink);font-weight:500}
+.theme-swatch{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid var(--hairline);flex:none}
+.theme-saved{display:contents} /* its chips sit in the System / Light / Dark row */
+.theme-saved .chip{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.theme-saved .chip .x{margin-left:2px;opacity:.6}
+.settings-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
+/* Settings is its own page: while it's open, everything else under the header steps aside */
+body.settings-open main>*:not(.top):not(#settingsPanel){display:none!important}
+body.settings-open main{max-width:620px}
+body.settings-open .top-right>*:not(#settingsBtn){display:none!important}
+.settings-head{display:flex;align-items:center;gap:10px;margin:0 0 16px}
+.settings-head h2{margin:0;font-family:var(--display);font-size:20px;font-weight:700;color:var(--ink)}
+.settings-back{border:1px solid var(--hairline);background:var(--surface);color:var(--ink);border-radius:8px;padding:5px 11px;font-family:var(--mono);font-size:11.5px;cursor:pointer}
+.settings-back:hover{border-color:var(--ink)}
+/* on/off switch */
+/* Settings > Tabs (tab-picker.js): a row of chips, lit when the tab shows; drag one to move it */
+.tab-pick-hint{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.tab-pick-list{display:flex;flex-wrap:wrap;gap:6px}
+.tab-pick-chip{font:inherit;font-size:13px;line-height:1.2;padding:6px 12px;border-radius:8px;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--ink);cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:background .15s,border-color .15s,color .15s,transform .12s}
+.tab-pick-chip.is-off{border:1px dashed color-mix(in srgb,var(--muted) 55%,transparent);background:transparent;color:var(--muted)}
+.tab-pick-chip:hover{border-color:var(--ink)}
+.tab-pick-chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tab-pick-chip[aria-disabled="true"]{cursor:default}
+.tab-pick-list.sorting,.tab-pick-list.sorting .tab-pick-chip{cursor:grabbing}
+.tab-pick-chip.dragging{transform:scale(1.06);box-shadow:0 4px 14px rgba(0,0,0,.25);border-style:solid;border-color:var(--ink)}
+.tab-pick-same{margin-top:14px}
+.theme-modes .chip{font-family:inherit;font-size:13px;text-transform:none;letter-spacing:0;padding:6px 12px;border-radius:8px} /* Settings > Theme: plain words, not small capitals */
+#themeSection summary.settings-label{font-family:inherit;font-size:13px;text-transform:none;letter-spacing:0;color:var(--muted);cursor:pointer}
+.tab-order-reset{display:block;border:0;background:transparent;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:12.5px;padding:8px 0 0}
+.switch{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13.5px;color:var(--ink);user-select:none}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.switch .track{flex:none;width:34px;height:20px;border-radius:10px;background:var(--hairline);position:relative;transition:background .15s}
+.switch .track::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .15s}
+.switch input:checked+.track{background:var(--accent)}
+.switch input:checked+.track::after{transform:translateX(14px)}
+.switch input:focus-visible+.track{outline:2px solid var(--accent);outline-offset:2px}
+.gcal-ok{font-family:var(--mono);font-size:11px;color:#2A7A3B;flex:1}
+.cal-acct{border-top:1px solid var(--hairline);padding:12px 0 4px;margin-top:12px}
+.cal-acct-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.cal-acct-head b{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-acct-head>span{flex:1}
+.cal-acct-head .mono{font-size:10.5px;color:var(--muted)}
+.cal-acct-err{font-family:var(--mono);font-size:11px;color:var(--late);margin:2px 0 6px}
+.cal-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:6px 0}
+.cal-name{flex:1;min-width:140px;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-row .switch{font-size:12px;color:var(--muted);gap:7px}
+.cal-opts{margin:0 0 6px 12px;padding-left:10px;border-left:2px solid var(--hairline);display:flex;flex-direction:column;gap:6px}
+.cal-opts label.chk{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center;cursor:pointer}
+.cal-opts .settings-inp{margin:0}

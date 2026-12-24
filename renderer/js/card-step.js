@@ -31,7 +31,7 @@ function cardStepWhat(note){
 function cardStepSite(note,page){
   const m=String(note||'').match(/\b(?:[Tt]ap|[Oo]pen)\s+([A-Z][^↗\n.,:;]{1,30}?)\s*↗/);
   if(m)return m[1].trim();
-  try{ return new URL(String(page||'')).hostname.replace(/^www\./,''); }catch(e){ return ''; }
+  return hostOf(page||'').replace(/^www\./,'');
 }
 /* A sign-in is his step too: the Agent never types a password. When the note tells him to log in somewhere
    ("log in to CSU Blackboard, then reply done", "you are signed out of Walmart"), this gives the site's name, ''

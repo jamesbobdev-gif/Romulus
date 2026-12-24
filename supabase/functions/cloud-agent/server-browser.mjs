@@ -19,7 +19,7 @@ export const SB_SESSION_SECONDS = 360;       // the service ends the browser by 
 export const SB_TOOLS = ['browser_open', 'browser_look', 'browser_click', 'browser_type', 'browser_select', 'browser_back'];
 
 /* The guards' words, the same as the phone's browser uses (PB_BUY, PB_SUBMIT, PB_FINAL, PB_SECRET, PB_SIGN_OUT,
-   PB_CHECKOUT, PB_SENDS_ON_ENTER, PB_PRIVATE in renderer/js/phone-browser.js). */
+   PB_CHECKOUT, PB_SENDS_ON_ENTER, PB_COMMIT, PB_COMMIT_WHOLE, PB_SEARCHES, PB_PRIVATE in renderer/js/phone-browser.js). */
 export const SB_BUY = /\b(place (your |my )?(order|booking|reservation)|order now|reserve now|confirm (your |my |the )?(order|purchase|booking|reservation|payment)|complete (my |your |the )?(reservation|checkout)|submit order|complete (purchase|order|booking)|buy now|buy tickets?|pay now|purchase|book (now|flight|trip|it)|confirm (and |& )?(pay|purchase|booking)|(zahlungspflichtig |jetzt )?bestellen|jetzt kaufen|jetzt bezahlen|realizar (el )?pedido|comprar ahora|pagar ahora|confirmar (el )?pedido|commander|acheter maintenant|payer maintenant|valider (la |ma )?commande)\b/i;
 export const SB_SUBMIT = /\b(submit|(send|finish|complete) (my |your |the |this )?application)\b/i;
 export const SB_FINAL = /\b(send|delete|pay|book|sign ?up|register|enroll|create (my |an |your )?account|(post|add|leave) (a |my |your )?(comment|reply|review)|post|publish|transfer|donate|unsubscribe|yes,? cancel|confirm (the |my )?cancel+ation|finish cancel+ing|cancel\b[^.\n]{0,28}\b(order|subscription|membership|account|booking|reservation|plan|flight|trip|service)|(end|stop|terminate|close|discontinue|turn off|pause)\b[^.\n]{0,24}\b(membership|subscription|plan|account|service|auto-?renew(al)?|billing)|senden|absenden|löschen|bezahlen|buchen|veröffentlichen|überweisen|enviar|eliminar|borrar|pagar|reservar|publicar|transferir|envoyer|supprimer|payer|réserver|publier|virer)\b/i;
@@ -27,15 +27,20 @@ export const SB_SECRET = /\b(pin|card ?number|cvv|cvc|security code|expir(y|atio
 export const SB_SIGN_OUT = /\b(sign|log) ?(out|off)\b|logout|signout|logoff/i;
 export const SB_CHECKOUT = /check-?out|\/buy\b|payment|\/pay\b|place-?order|\/orders?\b|purchase|\/apply\b|application|\/submit\b|\/(cart|bag|basket)\b|\/contact|\/compose\b|reserv|\/booking|\/donate|\/transfer/i;
 export const SB_SENDS_ON_ENTER = /\b(message|comment|reply|chat|post|review|feedback|tweet|write (a|your|something)|what'?s on your mind|say something)\b/i;
+export const SB_COMMIT = /\b(subscribe|(start|begin|try|claim|get)\b[^.\n]{0,20}\bfree trial|place (a |my |your )?bid|bid now|join now|tweet|retweet|repost|withdraw|(accept|make) (the |this |an |my )?offer)\b/i;
+export const SB_COMMIT_WHOLE = /^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp|reserve|buy( it)?( now)?)$/i;
+export const SB_CART = /\/(cart|bag|basket)\b/i; // a cart page: Remove and Apply (a coupon) change only the cart there
+export const SB_APPLY_NOW = /^((easy|quick|instant|fast|express|(1|one)[- ]?(click|tap))[- ]?apply|apply (now|instantly|in (1|one) (click|tap)|with (linkedin|indeed|(my|your) profile)))\b(?! filter)/i; // can send an application in that one tap, on any page
+export const SB_SEARCHES = /\b(search(box)?|find|look ?up|filter|keywords?|zip|postal|postcode|location|city|where|quantity|qty)\b/i;
 export const SB_PRIVATE = ['mail.google.com', 'outlook.office.com', 'outlook.office365.com', 'outlook.live.com', 'outlook.cloud.microsoft', 'mail.yahoo.com', 'mail.proton.me', 'www.icloud.com',
   'calendar.google.com', 'contacts.google.com', 'drive.google.com', 'docs.google.com', 'sheets.google.com', 'slides.google.com', 'keep.google.com', 'photos.google.com', 'pay.google.com', 'passwords.google.com', 'myaccount.google.com', 'myactivity.google.com', 'takeout.google.com', 'onedrive.live.com', 'teams.microsoft.com', 'sharepoint.com', 'office.com', 'microsoft365.com'];
 
 /* ── addresses ── */
-export function sbHost(u) { try { return new URL(String(u)).hostname.toLowerCase().replace(/^www\./, ''); } catch (e) { return ''; } }
+export function sbHost(u) { try { return new URL(String(u)).hostname.toLowerCase().replace(/\.$/, '').replace(/^www\./, ''); } catch (e) { return ''; } }
 export function sbHostIn(url, hosts) { const h = sbHost(url); return !!h && hosts.some(function (a) { a = a.replace(/^www\./, ''); return h === a || h.slice(-a.length - 1) === '.' + a; }); }
 // a computer's own address, a home or office network, and private ranges (the same rule as pbPrivateHost on the phone)
 export function sbPrivateHost(url) {
-  let h; try { h = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, ''); } catch (e) { return true; }
+  let h; try { h = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, ''); } catch (e) { return true; }
   if (!h || h === 'localhost' || /\.(localhost|local|internal|home|lan|arpa|test|invalid)$/.test(h) || (h.indexOf('.') < 0 && h.indexOf(':') < 0)) return true;
   if (/^\d+(\.\d+){3}$/.test(h)) { const p = h.split('.').map(Number), a = p[0], b = p[1]; return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224; }
   if (h.indexOf(':') >= 0) return h === '::1' || h === '::' || /^(fc|fd|fe[89ab])/i.test(h) || /^::ffff:/i.test(h);
@@ -64,8 +69,16 @@ export function sbCheckout(url) { try { return SB_CHECKOUT.test(new URL(String(u
 
 /* ── the guards: no yes anywhere, a scheduled run has nobody to give one ── */
 const SB_WAITS = ' Nobody is at the app during a scheduled run to say yes, so this step is never taken here. Do what reading allows, then say in your note exactly what is left: it waits for them on one of their devices.';
+// what the page itself calls the element, one text at a time (pbNames on the phone)
+function sbNames(c) { return Array.isArray(c && c.names) ? c.names.map(String) : [String(c && c.label || '').trim()]; }
+// pbLastHere on the phone: Remove and Apply where they are the last step
+function sbLastHere(n, here) {
+  let path = ''; try { path = new URL(here).pathname; } catch (e) { /* no address: counts as the last step */ }
+  return !SB_CART.test(path) && (/^remove$/i.test(n) || SB_APPLY_NOW.test(n) || (/^apply$/i.test(n) && sbCheckout(here)));
+}
 /* → why this step isn't taken (words for the AI), or ''.
-   c: {here: the page's address, label: the element's words, secret: a password or card field} */
+   c: {here: the page's address, label: the element's words, names: the same one by one, search: the page marks it a
+       search box, secret: a password or card field} */
 export function sbRefusal(name, a, c) {
   a = a || {}; c = c || {};
   const label = String(c.label || '').trim(), here = String(c.here || ''), said = '"' + label.slice(0, 80) + '"';
@@ -74,8 +87,12 @@ export function sbRefusal(name, a, c) {
   if (name === 'browser_click' && SB_SIGN_OUT.test(label)) return 'Refused: this browser is signed in nowhere, and signing out is never clicked.';
   if (name === 'browser_click' && (SB_BUY.test(label) || SB_SUBMIT.test(label) || SB_FINAL.test(label)))
     return 'Refused: ' + said + ' buys, sends, submits, books, posts, signs up, cancels or deletes.' + SB_WAITS;
+  if (name === 'browser_click' && (SB_COMMIT.test(label) || sbNames(c).some(function (n) { return SB_COMMIT_WHOLE.test(n) || sbLastHere(n, here); })))
+    return 'Refused: ' + said + ' commits them to something (a subscription, a bid, a post, an order, an application, something removed).' + SB_WAITS;
   if (name === 'browser_type' && a.submit && (sbCheckout(here) || SB_BUY.test(label) || SB_SUBMIT.test(label) || SB_SENDS_ON_ENTER.test(label)))
     return 'Refused: pressing Enter here can place an order or send what you typed.' + SB_WAITS;
+  if (name === 'browser_type' && a.submit && !c.search && !SB_SEARCHES.test(sbNames(c).join(' ')))
+    return 'Refused: Enter is only for search boxes here: in any other field it can send or submit what is on the page. Type without submit, then use the page\'s own button.';
   return '';
 }
 
@@ -237,19 +254,25 @@ export function pbPageOutline(){
   window.__romEls=els;
   return JSON.stringify({url:location.href,title:String(document.title||'').slice(0,150),text:lines.join('\n').slice(0,60000),n:els.length});
 }
-/* one marked element as it is right now → JSON {url, label, secret, kind} or 'null' when it is gone */
+/* one marked element as it is right now → JSON {url, label, names, search, secret, kind} or 'null' when it is gone */
 export function pbPageLabel(o){
   var el=(window.__romEls||[])[o.i];
   if(!el||!el.isConnected)return 'null';
   function txt(s){ return String(s==null?'':s).replace(/\s+/g,' ').trim(); }
-  var n=el.getAttribute('aria-label')||'';
+  var n=el.getAttribute('aria-label')||'', by=el.getAttribute('aria-labelledby');
+  if(!n&&by)n=by.split(/\s+/).map(function(id){ var x=el.ownerDocument.getElementById(id); return x?x.textContent:''; }).join(' ');
   if(!n&&el.id){ try{ var l=el.ownerDocument.querySelector('label[for="'+String(el.id).replace(/["\\]/g,'\\$&')+'"]'); if(l)n=l.textContent; }catch(e){} }
   if(!n&&el.closest){ var p=el.closest('label'); if(p)n=p.textContent; }
   var tag=el.tagName, field=tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||el.isContentEditable;
-  var label=txt([n,field?'':el.innerText||el.textContent,tag==='INPUT'&&/^(button|submit|reset)$/i.test(el.type)?el.value:'',el.getAttribute('placeholder'),el.getAttribute('title'),el.getAttribute('name'),el.getAttribute('alt')].join(' ')).slice(0,300);
+  var words=field?'':txt(el.innerText||el.textContent), pic='';
+  if(!field&&!words&&el.querySelector){ var im=el.querySelector('img[alt],[aria-label],[title]'); if(im)pic=im.getAttribute('alt')||im.getAttribute('aria-label')||im.getAttribute('title'); }
+  var names=[n,words,pic,tag==='INPUT'&&/^(button|submit|reset)$/i.test(el.type)?el.value:'',el.getAttribute('placeholder'),el.getAttribute('title'),el.getAttribute('alt')]
+    .map(function(s){ return txt(s).slice(0,300); }).filter(Boolean), own=txt(el.getAttribute('name'));
+  var label=names.concat(own||[]).join(' ').slice(0,300);
   var type=(el.getAttribute('type')||'').toLowerCase(), ac=(el.getAttribute('autocomplete')||'').toLowerCase();
   var secret=type==='password'||/cc-|one-time-code|password/.test(ac);
-  return JSON.stringify({url:location.href,label:label,secret:secret,kind:tag.toLowerCase()});
+  var search=type==='search'||(el.getAttribute('role')||'').toLowerCase()==='searchbox';
+  return JSON.stringify({url:location.href,label:label,names:names.length?names:own?[own]:[],search:search,secret:secret,kind:tag.toLowerCase()});
 }
 export function pbPageClick(o){
   var el=(window.__romEls||[])[o.i];
@@ -343,7 +366,7 @@ export async function sbStep(b, name, a, st) {
     const at = await b.run(pbCall(pbPageLabel, { i: i }));
     if (!at) return 'That element is gone: the page changed. Look again (browser_look) and use a ref from the new page.';
     st.here = at.url;
-    const no = sbRefusal(name, a, { here: at.url, label: at.label, secret: at.secret });
+    const no = sbRefusal(name, a, { here: at.url, label: at.label, names: at.names, search: !!at.search, secret: at.secret });
     if (no) { st.refused = (st.refused || 0) + 1; if (/sign-in/.test(no)) st.secret = sbHost(at.url) || 'a site'; return no; }
     if (name === 'browser_type') { const out = sbCarries(a.text, st.priv, SB_TYPE_MAX); if (out) { st.refused = (st.refused || 0) + 1; return out; } }
     let r;

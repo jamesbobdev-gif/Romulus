@@ -17,8 +17,23 @@ function requeueCutOff(t,host,now){
   t.status='queued'; delete t.claimedBy; delete t.claimedAt; t.updatedAt=now;
   return true;
 }
-$('stamp').textContent=new Date().toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short'});
+function drawStamp(){ $('stamp').textContent=new Date().toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short'}); }
+drawStamp();
 $('stamp').addEventListener('click',function(){ switchTab('calendar'); });
+/* past midnight (left on, or woken from sleep): the date at the top, the open tab's "today", and Hours and the
+   Calendar where they still showed yesterday move to the new day (util.js pageNewDay) */
+let pageDay=dayKey(Date.now());
+function pageDayCheck(){
+  const k=pageNewDay(pageDay,Date.now()); if(!k)return;
+  const was=pageDay; pageDay=k;
+  drawStamp();
+  if(typeof hourUI!=='undefined'&&hourUI.day===was)hourUI.day=k;
+  if(typeof cvState!=='undefined'&&cvState.anchor&&dayKey(cvState.anchor)===was){ cvState.anchor=cvMid(new Date()); cvState.scrolled=''; }
+  if(state.activeTab!=='finance'&&state.activeTab!=='apps')renderActive();
+}
+setInterval(pageDayCheck,60*1000);
+document.addEventListener('visibilitychange',function(){ if(!document.hidden)pageDayCheck(); });
+window.addEventListener('focus',pageDayCheck);
 store.load().then(async function(data){
   // desktop: the sync settings come from config.json (sync.js started reading them; nothing is kept in localStorage)
   if(syncState.ready){ try{ await syncState.ready; }catch(e){} }
@@ -49,7 +64,7 @@ store.load().then(async function(data){
       if(out.ws==='agent'){ out.status=t.status||'queued'; out.note=t.note||null; out.reply=t.reply||null; out.replyImages=Array.isArray(t.replyImages)?t.replyImages:null; out.waitUntil=t.waitUntil||null; if(t.runFrom&&(out.status==='working'||out.status==='queued'))out.runFrom=t.runFrom; out.useInbox=t.useInbox?true:null; out.options=Array.isArray(t.options)?t.options:null; /* "Who should do this one?" is gone (every task is routed): one left waiting on it goes back in line */ if(t.routeAsk&&!t.lane&&out.status==='needs-you'){ out.status='queued'; out.note=null; } if(t.parked&&out.status==='needs-you')out.parked=true;
         if(out.status==='needs-you'&&t.stuck&&typeof t.stuck==='object'){ out.stuck={reason:String(t.stuck.reason||''),fix:String(t.stuck.fix||'')}; if(t.stuck.verify)out.stuck.verify=true; }
         if(out.status==='needs-you'&&t.shot)out.shot=t.shot;
-        if(out.status==='suggested'&&(t.suggest==='look-ahead'||t.suggest==='email'||t.suggest==='bill'||t.suggest==='charge'))out.suggest=t.suggest; // a card on the Human tab (lists.js drawSuggestions)
+        if(out.status==='suggested'&&(t.suggest==='look-ahead'||t.suggest==='email'||t.suggest==='bill'||t.suggest==='charge'))out.suggest=t.suggest; // a card on the Human tab (list-cards.js drawSuggestions)
         // an open order's cards (and his picks on them) stay until it is placed, also while a follow-up about it
         // is queued or running (cart-keep.js): dropping them here lost the pictures after a restart mid-run
         if(!out.done&&Array.isArray(t.cart)&&t.cart.length){ out.cart=t.cart; if(Array.isArray(t.cartOff))out.cartOff=t.cartOff; if(t.cartPick&&typeof t.cartPick==='object')out.cartPick=t.cartPick;

@@ -91,3 +91,12 @@ test('the old ask default becomes auto; a saved v2 choice stays', () => {
   routing.useRouting({ v: 1, rules: [], default: 'local' });
   assert.strictEqual(routing.getRouting().default, 'local');
 });
+
+test('laneOf: a study task he tagged #local stays his own model’s, also while it is off', () => {
+  routing.useRouting(null);
+  routing.noteSituation({ localUp: false });
+  try {
+    assert.strictEqual(routing.laneOf({ title: '#local study for my biology exam on friday', lane: 'local' }), 'local');
+    assert.strictEqual(routing.laneOf({ title: 'study for my biology exam on friday', lane: 'local' }), 'claude');
+  } finally { routing.noteSituation({ localUp: null }); }
+});

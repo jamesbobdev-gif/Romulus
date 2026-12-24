@@ -13,7 +13,7 @@ const CAL_A_DAY_RE = '(sun|mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat)(?:day|n
 const CAL_A_MON_RE = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?';
 
 const calAPad = (n) => String(n).padStart(2, '0');
-const calAKey = (d) => d.getFullYear() + '-' + calAPad(d.getMonth() + 1) + '-' + calAPad(d.getDate());
+const calAKey = (d) => (typeof dayKey === 'function' ? dayKey : require('./util').dayKey)(d);
 const calAAt = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const calAMidnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 function calAClock(d) { const h = d.getHours(), m = d.getMinutes(); return (h % 12 || 12) + (m ? ':' + calAPad(m) : '') + ' ' + (h < 12 ? 'AM' : 'PM'); }
@@ -288,6 +288,7 @@ function calAnswer(question, events, tasks, now, covered) {
     const list = calAIn(ev, sp.from, sp.to, sp.part).filter((e) => !e.allDay && (!kind || /^(?:events?|plans?)$/.test(kind) || calAKindFits(e, kind)) && (!words.length || named(e)));
     const busyMs = list.reduce((s, e) => s + (Math.min(e.end, sp.to) - Math.max(e.start, sp.from)), 0);
     const noun = kind && !/^(?:events?|plans?)$/.test(kind) ? calAOne(kind) : 'event';
+    if (!list.length && words.length) return null; // "how many steps this week": not about the calendar, the AI reads his other things
     if (!list.length) return 'None. Nothing ' + (noun === 'event' ? '' : 'like that ') + 'is on your calendar ' + sp.label + '.';
     return list.length + ' ' + noun + (list.length === 1 ? '' : noun.endsWith('s') ? 'es' : 's') + ' ' + sp.label + ', ' + calAHours(busyMs) + ' in all.\n' +
       calAList(list.slice(0, 12).map((e) => calALine(e, now, sp.to - sp.from > 86400000)));

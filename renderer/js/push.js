@@ -37,7 +37,7 @@ function pushReplyTarget(tasks,r){
   const t=(tasks||[]).find(function(x){ return x.id===r.id; });
   return t&&t.ws==='agent'&&!t.done?t:null;
 }
-// the reply goes on the task the way one typed under it does (lists.js): mid-run it stacks onto what he already sent
+// the reply goes on the task the way one typed under it does (task-panel.js): mid-run it stacks onto what he already sent
 function pushReplyOnto(t,text,say){
   const busy=t.status==='working'||t.status==='queued';
   t.reply=(busy&&t.reply)?t.reply+'\n'+text:text;
@@ -45,6 +45,12 @@ function pushReplyOnto(t,text,say){
   if(t.status!=='working')t.status='queued';
   delete t.askSeen; delete t.parked;
 }
+/* The phone signs up for notifications under its lists' account, and the account comes from the sync key. Pairing
+   again or a key change moves the lists to another account mid-session, and a sign-up that happened only once per
+   start left the phone under the old one, where no computer sends any more (2026-12-16). So the sign-up remembers
+   what it was for (account and server), and is done again whenever that differs. */
+function pushSignUpFor(account,url){ return account&&url?String(account)+'|'+String(url).replace(/\/+$/,''):''; }
+function pushNeedsSignUp(done,now){ return !!now&&now!==done; }
 // is there anything a reply could still come in for? (so an idle account isn't asked every half minute)
 function pushAwaits(tasks,now){
   return (tasks||[]).some(function(t){
@@ -72,11 +78,11 @@ async function pushOpen(keyBytes,env){
   return JSON.parse(new TextDecoder().decode(pt));
 }
 
-if(typeof module!=='undefined'&&module.exports)module.exports={pushLine,pushPayload,pushWants,pushReplyTarget,pushReplyOnto,pushAwaits,pushKeyBytes,pushSeal,pushOpen,PUSH_SALT};
+if(typeof module!=='undefined'&&module.exports)module.exports={pushLine,pushPayload,pushSignUpFor,pushNeedsSignUp,pushWants,pushReplyTarget,pushReplyOnto,pushAwaits,pushKeyBytes,pushSeal,pushOpen,PUSH_SALT};
 
 /* ── the page ── */
 if(typeof document!=='undefined'){
-  const pushState={sendOffUntil:0,takeOff:false,sent:{},registered:false,taking:false};
+  const pushState={sendOffUntil:0,takeOff:false,sent:{},registered:'',taking:false}; // registered: what the phone last signed up for (pushSignUpFor)
   // the lists these notifications belong to: the personal ones (every device of the account has them)
   const pushProfile=function(){
     const c=typeof syncState!=='undefined'&&syncState.cfg, p=c&&(c.personal||c.agent);
@@ -139,13 +145,14 @@ if(typeof document!=='undefined'){
   // the phone: its Firebase token to the server, and to the Android side what a closed app needs
   const pushRegister=async function(){
     const call=pushNative(), p=pushProfile();
-    if(!call||!p||pushState.registered||typeof agentAvailable!=='function'||!agentAvailable())return;
+    if(!call||!p||typeof agentAvailable!=='function'||!agentAvailable())return;
     try{
-      const account=await pushAccount(p);
+      const account=await pushAccount(p), now=pushSignUpFor(account,p.url);
+      if(!pushNeedsSignUp(pushState.registered,now))return; // signed up for these lists already
       const r=await call('register',{key:pushB64(await pushKeyOf(p)),url:p.url.replace(/\/+$/,''),apikey:p.key,account:account});
       if(!r||!r.token)return; // this build has no Firebase project or push entitlement, or Google Play services are missing
       const platform=window.Capacitor&&typeof window.Capacitor.getPlatform==='function'&&window.Capacitor.getPlatform()==='ios'?'ios':'android';
-      if(await syncRpc(p,'push_register',{p_row_key:account,p_token:r.token,p_platform:platform})===true)pushState.registered=true;
+      if(await syncRpc(p,'push_register',{p_row_key:account,p_token:r.token,p_platform:platform})===true)pushState.registered=now;
     }catch(e){}
   };
   // replies the phone couldn't send (no connection when he typed them): put on their tasks here

@@ -1,4 +1,4 @@
-/* Examples to try things on: the welcome card's "Show me with examples" puts a few made-up to-dos on the To do
+/* Examples to try things on: "Show me with examples" under a new install's empty To do list puts a few made-up to-dos on the To do
    list, each one showing a thing the list does (tick off, steps, a repeat with its run, a time, a tag, a goal
    that ticks itself). Nothing needs an account, an AI or sync. A bar above the list says they are examples and
    takes them all away again in one click; their ids start with 'demo-', which is how they are found (and
@@ -13,7 +13,7 @@ const DEMO_ID='demo-';
 function isDemoTask(t){ return !!(t&&typeof t.id==='string'&&(t.id.indexOf(DEMO_ID)===0||t.id.indexOf('r-'+DEMO_ID)===0)); }
 function demoYmd(now,plusDays){
   const d=new Date(now); d.setHours(0,0,0,0); d.setDate(d.getDate()+(plusDays||0));
-  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  return (typeof dayKey==='function'?dayKey:require('./util').dayKey)(d);
 }
 // the example to-dos, dated from today
 function demoTasks(now){
@@ -41,7 +41,7 @@ if(typeof module!=='undefined'&&module.exports){ module.exports={demoTasks:demoT
 /* ── the page ── */
 function demoDraw(){
   const bar=typeof document!=='undefined'&&document.getElementById('demoBar'); if(!bar)return;
-  bar.hidden=!state.tasks.some(isDemoTask);
+  bar.hidden=!(state.activeTab==='list'&&state.tasks.some(isDemoTask)); // To do only: the other tabs keep their room
 }
 if(typeof document!=='undefined')(function(){
   const bar=$('demoBar'); if(!bar)return;
