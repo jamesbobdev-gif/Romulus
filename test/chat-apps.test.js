@@ -285,7 +285,12 @@ test('iMessage: nothing he or anyone wrote goes into the query or the script', a
   assert.strictEqual(calls[0][0], '/usr/bin/sqlite3');
   assert.deepStrictEqual(calls[0][1].slice(0, 2), ['-readonly', '-json']);
   assert.match(calls[0][1][2].replace(/\\/g, '/'), /\/Users\/sam\/Library\/Messages\/chat\.db$/);
-  assert.deepStrictEqual(await api.imSend('+15551234567', 'Booked  for\nTuesday.', { execFile }), ['Booked for Tuesday.']);
+  const sent = [];
+  let known; // what was on the list while the message was going out
+  await api.imSend('+15551234567', 'Booked  for\nTuesday.', sent, { execFile: (...a) => { known = sent.slice(); return execFile(...a); } });
+  assert.deepStrictEqual([known, sent], [['Booked for Tuesday.'], ['Booked for Tuesday.']]);
+  await assert.rejects(api.imSend('+15551234567', 'Not sent', sent, { execFile: (_f, _a, _o, cb) => cb(new Error('exit 1'), '', 'no') }));
+  assert.deepStrictEqual(sent, ['Booked for Tuesday.']);
   assert.strictEqual(calls[1][0], '/usr/bin/osascript');
   // no Full Disk Access reads as that, so Settings can say what to switch on
   const denied = (_f, _a, _o, cb) => cb(new Error('exit 1'), '', 'Error: unable to open database "chat.db": authorization denied');
