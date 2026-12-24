@@ -138,3 +138,92 @@ test('an inbox run on Codex has web search off and the mail server in its config
   assert.ok(a.some((x) => x.startsWith('mcp_servers.mail.command=')));
   assert.ok(!a.some((x) => x.startsWith('mcp_servers.browser.')));
 });
+
+/* his own model first (agent/ai-json.js): the email stays home when it answers */
+const local = { url: 'http://lupa:11434', model: 'm' };
+const ollama = (text, seen) => async (url, o) => {
+  if (seen) seen.push(url);
+  if (/\/api\/version$/.test(url)) return reply({ version: '1' });
+  if (/\/api\/chat$/.test(url)) { if (seen) seen.body = JSON.parse(o.body); return reply({ message: { content: text } }); }
+  return reply({ candidates: [{ content: { parts: [{ text: '{"events":[{"title":"cloud"}]}' }] } }] });
+};
+
+test('a local model that answers keeps the email from every cloud AI', async () => {
+  const urls = [], who = [];
+  const out = await askJson({ ai: { geminiKey: 'g' } }, messages, schema, { fetch: ollama('{"events":[]}', urls), order: ['gemini'], local, onAnswer: (n) => who.push(n) });
+  assert.deepStrictEqual(JSON.parse(out), { events: [] });
+  assert.ok(urls.every((u) => u.startsWith(local.url)));
+  assert.deepStrictEqual(urls.body.format, schema);
+  assert.deepStrictEqual(who, ['Lupa']);
+});
+
+test('a local model that is not there hands over to the cloud, unless email is kept home', async () => {
+  const down = async (url) => { if (url.startsWith(local.url)) throw new Error('fetch failed'); return reply({ candidates: [{ content: { parts: [{ text: '{"events":[]}' }] } }] }); };
+  const cfg = { ai: { geminiKey: 'g' } };
+  assert.strictEqual(await askJson(cfg, messages, schema, { fetch: down, order: ['gemini'], local }), '{"events":[]}');
+  const urls = [];
+  const spy = async (url, o) => { urls.push(url); return down(url, o); };
+  await assert.rejects(askJson(Object.assign({ mailEvents: { localOnly: true } }, cfg), messages, schema, { fetch: spy, order: ['gemini'], local }), /no cloud AI was asked/);
+  await assert.rejects(askJson(cfg, messages, schema, { fetch: spy, order: ['gemini'], local }, { localOnly: true }), /no cloud AI was asked/);
+  assert.ok(urls.every((u) => u.startsWith(local.url)));
+});
+
+test('a local answer that is not JSON goes on to the cloud; a local-only call does not', async () => {
+  const cfg = { ai: { geminiKey: 'g' } };
+  const out = await askJson(cfg, messages, schema, { fetch: ollama('sorry'), order: ['gemini'], local });
+  assert.strictEqual(JSON.parse(out).events[0].title, 'cloud');
+  await assert.rejects(askJson(cfg, messages, schema, { fetch: ollama('sorry'), order: ['gemini'], local }, { localOnly: true }), /no JSON/);
+});
+
+test('local only with no local model: says so and asks nobody', async () => {
+  let asked = 0;
+  const fetch = async () => { asked++; return reply({}); };
+  await assert.rejects(askJson({ ai: { geminiKey: 'g' } }, messages, schema, { fetch, order: ['gemini'], local: null }, { localOnly: true }), /no local model is set up/);
+  assert.strictEqual(asked, 0);
+});
+
+test('localOf: a model that is set up and on', () => {
+  const { localOf } = require('../agent/ai-json');
+  assert.deepStrictEqual(localOf({ localModel: { url: 'http://x:1/', model: 'm' } }), { url: 'http://x:1', model: 'm' });
+  assert.strictEqual(localOf({ localModel: { url: 'http://x:1', model: 'm', enabled: false } }), null);
+  assert.strictEqual(localOf({}), null);
+});
+
+test('a local model on another computer is asked through the relay, before any cloud AI', async () => {
+  const cfg = { ai: { geminiKey: 'g' } }, asked = [];
+  const cloud = async () => { throw new Error('a cloud AI was asked'); };
+  const relay = async () => async (q) => { asked.push(q); return '{"events":[]}'; };
+  assert.strictEqual(await askJson(cfg, messages, schema, { fetch: cloud, order: ['gemini'], local: null, relay }, { localOnly: true }), '{"events":[]}');
+  assert.deepStrictEqual(asked[0].format, schema);
+  // an address that no longer answers: the relay, not the cloud
+  const down = async (url) => { if (url.startsWith(local.url)) throw new Error('fetch failed'); throw new Error('a cloud AI was asked'); };
+  assert.strictEqual(await askJson(cfg, messages, schema, { fetch: down, order: ['gemini'], local, relay }), '{"events":[]}');
+  // the relay failing with email kept home: nobody else is asked
+  await assert.rejects(askJson(cfg, messages, schema, { fetch: cloud, order: ['gemini'], relay: async () => async () => { throw new Error('no answer in 6 minutes'); } }, { localOnly: true }), /no answer in 6 minutes.*no cloud AI was asked/);
+});
+
+test('the relay is not looked for when the model answers at its own address', async () => {
+  let looked = 0;
+  await askJson({}, messages, schema, { fetch: ollama('{"events":[]}'), order: [], local, relay: async () => { looked++; return null; } });
+  assert.strictEqual(looked, 0);
+});
+
+test('a web page a trigger watches is not email: the cloud AIs read it, also with email kept home', async () => {
+  const urls = [];
+  const out = await askJson({ ai: { geminiKey: 'g' }, mailEvents: { localOnly: true } }, messages, schema,
+    { fetch: ollama('{"events":[]}', urls), order: ['gemini'], local, relay: async () => { throw new Error('the relay was asked'); } }, { notMail: true });
+  assert.strictEqual(JSON.parse(out).events[0].title, 'cloud');
+  assert.ok(urls.every((u) => !u.startsWith(local.url)));
+});
+
+test('the local model is given room for a long batch, and one that would be cut off is not sent to it', async () => {
+  const urls = [], cfg = { ai: { geminiKey: 'g' } };
+  await askJson(cfg, messages, schema, { fetch: ollama('{"events":[]}', urls), order: [], local });
+  assert.strictEqual(urls.body.options.num_ctx, 16384);
+  const long = [messages[0], { role: 'user', content: 'x'.repeat(60000) }], sent = [];
+  await assert.rejects(askJson(cfg, long, schema, { fetch: ollama('{"events":[]}', sent), order: ['gemini'], local }, { localOnly: true }), /too long for the local model.*no cloud AI was asked/);
+  assert.ok(!sent.some((u) => /api\/chat/.test(u)));
+  // eight receipts, the most Finance sends in one go (main/finance-mail.js), fit
+  const eight = [messages[0], { role: 'user', content: 'x'.repeat(8 * 2100) }];
+  assert.strictEqual(await askJson(cfg, eight, schema, { fetch: ollama('{"events":[]}'), order: [], local }, { localOnly: true }), '{"events":[]}');
+});

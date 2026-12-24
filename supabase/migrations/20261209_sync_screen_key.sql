@@ -4,6 +4,7 @@
 -- nothing it can read.
 -- Like 20261130_sync_forms_key.sql, this takes the live definition of every function that checks the
 -- side-row names and adds 'screen' after the last name in it. Running it twice changes nothing.
+-- ('asks' is looked for first: a database that got 20261211_sync_asks_key.sql before this one ends in it.)
 -- Paste it all in the SQL editor and press Run. Until then each device keeps its screen time to itself.
 
 do $$
@@ -16,7 +17,7 @@ begin
     if to_regprocedure(f) is null then continue; end if;
     d := pg_get_functiondef(to_regprocedure(f));
     if position('|screen))' in d) > 0 then continue; end if;
-    foreach last in array array['forms', 'review', 'learned', 'settings', 'kitchen', 'macros', 'health', 'devices'] loop
+    foreach last in array array['asks', 'forms', 'review', 'learned', 'settings', 'kitchen', 'macros', 'health', 'devices'] loop
       if position('|' || last || '))' in d) > 0 then
         execute replace(d, '|' || last || '))', '|' || last || '|screen))');
         exit;

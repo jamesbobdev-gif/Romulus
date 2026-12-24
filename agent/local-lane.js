@@ -52,7 +52,7 @@ function workerBeat() {
   if (!worker.isWorker(readConfig())) return Promise.resolve(false);
   const c = localCfg(), l = readConfig().localModel || {}, a = require('./supabase').channel(readConfig());
   syncFiles(); // what its browser downloaded, for his other computers
-  return worker.beat(a, { name: l.name, model: c && c.model, busy: isBusy(), doing: nowDoing(), version: APP_VERSION, stats: runLog.summary(runLog.load(runLogFile())),
+  return worker.beat(a, { name: l.name, model: c && c.model, asks: !!c, busy: isBusy(), doing: nowDoing(), version: APP_VERSION, stats: runLog.summary(runLog.load(runLogFile())),
     actions: readActions(worker.ACTIONS_MAX) }); // what its browser let through, for his other computers' log
 }
 function scheduleLocalRun(raw) {

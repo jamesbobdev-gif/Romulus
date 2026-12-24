@@ -10,7 +10,8 @@
    last week, sender, subject and first words only (agent/look-ahead.js recentMail).
    What never goes to a cloud AI: a question with one of his private words (his own model answers it, or it becomes
    an Agent task), a question about his money (always an Agent task: Finance is read only by the local lane), any
-   private task or private line, in 'split' his health numbers, notes and email, and his health numbers in any mode
+   private task or private line, in 'split' his health numbers, notes and email, his email in any mode while "Keep
+   email on my own computer" is on, and his health numbers in any mode
    until he has allowed it (renderer/js/health-consent.js). */
 const homeAsk = require('../agent/home-ask');
 const homeSources = require('../renderer/js/home-sources');
@@ -45,7 +46,7 @@ async function ask(_e, req) {
     const topics = home.map((s) => s.topic);
     // his yes to an AI having his health numbers (renderer/js/health-consent.js): this computer's copy, or a newer one synced
     const healthOk = mode === 'cloud' && topics.includes('health') && healthMaySend(await agentRow(':macros').catch(() => ''), req.healthAi);
-    const local = homeSources.local(topics, mode, priv, healthOk); // his own model only
+    const local = homeSources.local(topics, mode, priv, healthOk) || (topics.includes('mail') && gmailDates.mailStaysHome()); // his own model only
     const notPrivate = (line) => !routing.privateMatch({ title: line });
     const { tasks, held } = homeAsk.sendable(plain ? [] : req.tasks, local ? null : (t) => !routing.privateMatch({ id: t.id, title: t.title }));
     const sections = homeSources.clean(plain ? [] : req.sections).concat(home).map((s) => (local ? s : homeSources.sift(s, notPrivate)));
