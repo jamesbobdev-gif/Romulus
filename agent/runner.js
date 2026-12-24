@@ -27,7 +27,7 @@ const runLive = require('./run-live');
 const taskTabs = require('./task-tabs');
 const { reconnectTitle, CLAUDE_AUTH_RE } = require('./reconnect');
 const { wantsCalendar, calendarForAgent, loadSkills, wantsNearby, taskLinks, howtos, howtosFor, learnHowto, siteNotesFor, skillText, cartBrief,
-  wantsInbox, agentRow, prefLine, cleanAsk, cleanCart, cleanOrdered, cleanDraft, cleanNotes, claimAgentTasks, missingPictures, picturesByName, dropSharedPictures } = require('./task-context');
+  wantsInbox, agentRow, prefLine, cleanAsk, cleanCart, cleanOrdered, cleanDraft, cleanNotes, claimAgentTasks, missingPictures, picturesByName, dropSharedPictures, briefNote } = require('./task-context');
 const { cleanSeats, cleanShowtimes, cleanTheaters, placeTheaters } = require('./seats');
 const where = require('./where');
 const siteNotes = require('./site-notes');
@@ -156,12 +156,6 @@ const APPS_PART = (names) => '\n\n## His apps\nThis run has tools from the apps 
   '- If the task also needs the web, report what the app says, put the links he\'ll need in `options`, and set it to `needs-you`.\n';
 // its own checklist: the plan shown on the task while it works (agent/run-live.js)
 const PLAN_TOOLS = 'TaskCreate,TaskUpdate';
-// the task's latest note, for a cloud AI's brief: not when the local model wrote it (the same rule as its lines in the
-// conversation below: they can carry what it filled from the Locked profile or read in Finance)
-function briefNote(t) {
-  const last = (Array.isArray(t.history) ? t.history : []).filter((h) => h && h.who === 'claude').slice(-1)[0];
-  return last && last.lane === 'local' ? null : t.note || null;
-}
 function queuedAgentTasks(raw) {
   let data;
   try { data = raw != null ? require('./util').parseDoc(raw) : JSON.parse(readTasks()); } catch (e) { return []; }
@@ -800,4 +794,4 @@ const handlers = {
 // a run (or the memory tidy's own check) is going or about to start
 const isBusy = () => !!(agentProc || agentStarting || agentTimer);
 
-module.exports = { init, handlers, AGENT_GRACE_MS, queuedAgentTasks, scheduleAgentRun, isBusy, briefNote };
+module.exports = { init, handlers, AGENT_GRACE_MS, queuedAgentTasks, scheduleAgentRun, isBusy };

@@ -1,8 +1,8 @@
-/* What a cloud AI's brief carries of a task's latest note (agent/runner.js briefNote): the local model's own note
+/* What a cloud AI's brief carries of a task's latest note (agent/task-context.js briefNote, used by agent/runner.js): the local model's own note
    stays on his computer, like its lines in the conversation. */
 const test = require('node:test');
 const assert = require('node:assert');
-const { briefNote } = require('../agent/runner');
+const { briefNote } = require('../agent/task-context');
 
 test('a note the local model wrote is not passed on to a cloud AI', () => {
   const mine = { who: 'you', text: 'fill the form' };

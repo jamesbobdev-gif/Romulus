@@ -326,5 +326,11 @@ async function claimAgentTasks(tasks, lane = 'claude') {
   return won;
 }
 
-module.exports = { init, handlers, wantsCalendar, calendarForAgent, loadSkills, wantsNearby, siteNoteDirs, taskLinks, howtos, howtoFile, howtosFor, learnHowto,
+// the task's latest note, for a cloud AI's brief (runner.js): not when the local model wrote it (the same rule as its
+// lines in the conversation there: they can carry what it filled from the Locked profile or read in Finance)
+function briefNote(t) {
+  const last = (Array.isArray(t.history) ? t.history : []).filter((h) => h && h.who === 'claude').slice(-1)[0];
+  return last && last.lane === 'local' ? null : t.note || null;
+}
+module.exports = { init, handlers, briefNote, wantsCalendar, calendarForAgent, loadSkills, wantsNearby, siteNoteDirs, taskLinks, howtos, howtoFile, howtosFor, learnHowto,
   siteNotesFor, skillText, cartBrief, wantsInbox, agentRow, prefLine, cleanAsk, cleanCart, cleanOrdered, cleanDraft, cleanNotes, claimAgentTasks, claimLane, missingPictures, picturesByName, dropSharedPictures };
