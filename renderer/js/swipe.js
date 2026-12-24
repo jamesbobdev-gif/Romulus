@@ -20,7 +20,7 @@ function swipeEligible(t){
 function swipeDeck(){
   const today=dayStr(0);
   // overdue first (oldest on top), then due today, then the ones pushed over from yesterday
-  const rank=function(t){ return (t.due&&t.due<today)?0:(t.due===today?1:2); };
+  const rank=function(t){ return (t.due&&(t.dueEnd&&t.dueEnd>t.due?t.dueEnd:t.due)<today)?0:(t.due&&t.due<=today?1:2); }; // a stretch is late after its last day
   return state.tasks.filter(swipeEligible).sort(function(a,b){
     return rank(a)-rank(b)||String(a.due||'9999').localeCompare(String(b.due||'9999'))||String(a.dueTime||'99:99').localeCompare(String(b.dueTime||'99:99'))||(a.created||0)-(b.created||0);
   });
@@ -133,7 +133,7 @@ function cardFor(t){
   const openSubs=(t.subs||[]).filter(function(s){ return !s.done; });
   if(openSubs.length)c.appendChild(el('div','sc-subs',openSubs.slice(0,4).map(function(s){ return '○ '+s.title; }).join('\n')+(openSubs.length>4?'\n+'+(openSubs.length-4)+' more':'')));
   const today0=dayStr(0);
-  if(t.due&&t.due<today0){ const d=dateInfo(t.due).diff; c.appendChild(el('div','mono sc-why','Overdue by '+(-d)+' day'+(-d===1?'':'s'))); }
+  if(t.due&&(t.dueEnd&&t.dueEnd>t.due?t.dueEnd:t.due)<today0){ const d=dateInfo(t.due,null,t.dueEnd).diff; c.appendChild(el('div','mono sc-why','Overdue by '+(-d)+' day'+(-d===1?'':'s'))); }
   else if(t.plan===today0&&t.due!==today0)c.appendChild(el('div','mono sc-why','You pushed this to today'));
   c.querySelector('.sc-subs')&&(c.querySelector('.sc-subs').style.whiteSpace='pre-line');
   return c;

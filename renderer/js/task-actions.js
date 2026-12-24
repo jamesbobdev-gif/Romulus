@@ -402,9 +402,13 @@ async function voiceAdd(smart){
     if(!p.title){ ti.value=before; voiceToast('Heard \u201C'+said+'\u201D but no task in it',true); return; }
     // fill the boxes like you'd typed it, add, then put the sticky date/time back how they were
     const dueEl=$('newDue'), timeEl=$('newTime'), oldDue=dueEl.value, oldTime=timeEl.value;
+    // the end, reminder and repeat picked for the date in the box belong to that date, not to this task
+    const more=['newDueEnd','newEndTime','newRemind','newRepeat'], oldMore=more.map(function(id){ return $(id).value; });
     ti.value=p.title; dueEl.value=p.due||''; timeEl.disabled=!p.due; timeEl.value=p.dueTime||'';
+    more.forEach(function(id){ $(id).value=''; });
     const res=await addTask();
     dueEl.value=oldDue; timeEl.value=oldTime; timeEl.disabled=!oldDue;
+    more.forEach(function(id,i){ $(id).value=oldMore[i]; });
     if(res==='routed')return; // it went to the Health or Kitchen tab, which already said so (tab-route.js)
     if(res==='same'){ voiceToast('You already have that one. Open it, or add it anyway, just under the add box.'); return; }
     voiceToast(cmd.raw?'Sent to the Agent: \u201C'+p.title+'\u201D':'Added \u201C'+p.title+'\u201D to '+VOICE_TAB_NAME[cmd.tab]+(cmd.learned?' (like your past ones)':'')+' \u00B7 '+(p.due?dateInfo(p.due,p.dueTime).text:'no date'));

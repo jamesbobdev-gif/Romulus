@@ -269,7 +269,9 @@ function mailRefusal(msg, here) {
 }
 // Playwright's answer → the line to pass on: marks the run when it shows a mail page, or (block mode) hides it
 function mailFilter(line) {
-  if (!MAIL_MODE || !/mail|outlook|google|icloud|onedrive|proton/i.test(line)) return line;
+  if (!MAIL_MODE) return line;
+  const low = line.toLowerCase();
+  if (!PRIVATE.some((h) => low.includes(h))) return line; // quick look before parsing: none of his private sites is named
   let m = null; try { m = JSON.parse(line); } catch (e) { return line; }
   if (!m || m.id == null || !m.result) return line;
   const hit = shownUrls(resultText(m)).find(isPrivate);
@@ -323,15 +325,18 @@ const refLabels = pageRefs.labels, learnRefs = pageRefs.learn;
 // → a reason to refuse this tool call, or null
 function lockedOut(msg) {
   const lock = lockState();
-  if (!lock || !msg.params) return null;
+  if (!msg.params) return null;
   const name = msg.params.name, a = msg.params.arguments || {};
+  // signing out is never done, in a locked run or any other
+  if ((name === 'browser_navigate' || (name === 'browser_tabs' && a.url)) && SIGN_OUT.test(String(a.url || ''))) return 'Locked: never sign out. The user stays logged in to his sites on this browser.';
+  const signOut = name === 'browser_click' ? (refLabels[a.target || a.ref] || '') + ' ' + String(a.element || '') : '';
+  if (SIGN_OUT.test(signOut)) return 'Locked: "' + signOut.trim() + '" would sign the user out. Never sign out; carry on with the task.';
+  if (!lock) return null;
   if (name === 'browser_navigate' || (name === 'browser_tabs' && a.url)) {
     const exact = linkedHosts.has(hostOf(a.url || ''));
     if (!exact && !hostAllowed(String(a.url || ''), lock.hosts)) return 'This browser is locked to the links in the task (' + (lock.hosts.join(', ') || 'none') + ') and links shown on their pages. ' + a.url + ' is not one of them.';
-    if (SIGN_OUT.test(String(a.url || ''))) return 'Locked: never sign out. The user stays logged in to his sites on this browser.';
   }
-  const label = name === 'browser_click' ? (refLabels[a.target || a.ref] || '') + ' ' + String(a.element || '') : '';
-  if (SIGN_OUT.test(label)) return 'Locked: "' + label.trim() + '" would sign the user out. Never sign out; carry on with the task.';
+  const label = signOut;
   if (lock.approved && !isSpent()) return null;
   if (name === 'browser_click') {
     if (FINAL.test(label)) return 'Locked: "' + label.trim() + '" looks like a final step (submit, send, buy, book…). Stop here and ask the user to reply yes.';
@@ -376,6 +381,9 @@ function buyRefusal(msg, here) {
     return 'Never type a PIN, card number or security code. Stop here: say in your note that checkout is ready and the last step (entering it) is his.';
   if (name === 'browser_fill_form' && (Array.isArray(a.fields) ? a.fields : []).some((f) => SECRET.test(labelOf(f.ref || f.target, f.name))))
     return 'Never fill in a PIN, card number or security code. Stop here: the last step is his.';
+  // the same field, one key at a time
+  if (name === 'browser_press_key' && [...String(a.key || '')].length === 1 && SECRET.test(lastField || ''))
+    return 'Never type a PIN, card number or security code, a key at a time or otherwise. Stop here: the last step (entering it) is his.';
   // Amazon's "Buy Now" can order in one tap, skipping the review page he said yes to: never, yes or not
   if (name === 'browser_click' && /\bbuy now\b/i.test(labelOf(a.target || a.ref, a.element)) && /amazon\./i.test(here || ''))
     return 'Not "Buy Now": it skips the review page. Tap Add to Cart, then go through checkout.';
@@ -639,7 +647,7 @@ function blank(line) {
   for (let i = 0; i < held.length; i += 2) {
     const number = held[i], cvc = held[i + 1];
     if (number) line = line.replace(new RegExp(number.split('').join('[\\s-]?'), 'g'), '•••• •••• •••• ' + number.slice(-4));
-    if (cvc) line = line.replace(new RegExp('((?:cvc|cvv|security code|security number|csc|cid|card code)[^0-9]{0,80}?)' + cvc + '\\b', 'gi'), '$1•••');
+    if (cvc) line = line.replace(new RegExp('((?:cvc|cvv|security code|security number|csc|cid|card code)[^0-9]{0,80}?(?:\\[ref=\\w+\\][^0-9]{0,40}?)?)' + cvc + '\\b', 'gi'), '$1•••');
   }
   return line;
 }

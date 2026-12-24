@@ -161,7 +161,7 @@ async function fill({ browser, state, ask, task, prefs, locked, details }) {
   return {
     text: 'Form mode tried ' + todo.length + ' field(s): ' + said.join(', ') + '.\n' + how + retried +
       (missing.length ? '\nMissing (he needs to give these): ' + missing.join(', ') : '') +
-      '\nCheck the page below: fix only what is wrong or still empty and that you have details for.' + (page ? '\n\nThe page now:\n' + page : ''),
+      '\nCheck the page below: fix only what is wrong or still empty and that you have details for.' + (pageNow ? '\n\nThe page now:\n' + pageNow : ''),
     filled: todo.length, missing,
   };
 }

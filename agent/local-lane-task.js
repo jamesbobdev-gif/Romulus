@@ -51,7 +51,9 @@ function staleMarked(history) {
 }
 // an answer saying something went out, and the buttons that send something
 const SUBMIT_CLAIM = /\b(was|were|has been|have been|is now|got|I)\s+(already\s+|successfully\s+)?(submitted|posted|sent|placed|published|turned in)\b|\bsuccessfully (submitted|posted|sent|placed)\b/i;
-const FINAL_BUTTON = /submit|post|send|apply|place|pay|book|publish|reply|turn in|confirm/i;
+// (the order buttons are the ones the launcher holds for his yes: browser-proxy.js BUY. One it let through
+// that isn't counted here would have a placed order reported as not placed, and a second yes asked for)
+const FINAL_BUTTON = /submit|post|send|apply|place|pay|book|publish|reply|turn in|confirm|buy now|buy tickets?|purchase|order now|reserve now|complete (?:my |your |the )?(?:reservation|checkout|order|booking)|bestellen|jetzt kaufen|realizar (?:el )?pedido|comprar ahora|pagar|commander|acheter maintenant|payer|valider (?:la |ma )?commande/i;
 // his latest reply is a yes to submitting what the mini PC last asked about
 function localApproved(t) {
   // the newest note must be the mini PC's own ask, and only what he wrote after it counts (helpers.answerTo)

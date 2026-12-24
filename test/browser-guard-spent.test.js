@@ -56,3 +56,11 @@ test('a new run (the file removed) takes his new yes', () => {
   fresh.learnRefs(refs);
   assert.strictEqual(fresh.buyRefusal(call('browser_click', { target: 'e6' }), CHECKOUT), null);
 });
+
+test('every private site is hidden from a run that may not read them, whatever words its page has', () => {
+  const proxy = load();
+  const page = (url) => JSON.stringify({ jsonrpc: '2.0', id: 9, result: { content: [{ type: 'text', text: '- Page URL: ' + url + '\n- heading "Team files" [ref=e1]' }] } }) + '\n';
+  for (const u of ['https://contoso.sharepoint.com/sites/team', 'https://teams.microsoft.com/v2/', 'https://www.office.com/launch/word', 'https://drive.google.com/drive/my-drive'])
+    assert.match(proxy.mailFilter(page(u)), /not available in this run/, u);
+  assert.doesNotMatch(proxy.mailFilter(page('https://www.walmart.com/cart')), /not available in this run/);
+});

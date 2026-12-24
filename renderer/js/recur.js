@@ -63,7 +63,7 @@ else {
     const c={id:id,title:t.title,done:false,due:nextDue,dueTime:t.dueTime||null,tag:t.tag||null,ws:taskWs(t),pin:null,
       subs:(t.subs||[]).map(function(s){ return {id:uid(),title:s.title,done:false,due:null}; }),
       googleEventId:null,created:Date.now(),
-      recur:Object.assign({},t.recur,{series:t.recur.series||t.id},recurStreakNext(t.recur,t.due,recurYmd(t.doneAt?new Date(t.doneAt):new Date())))};
+      recur:Object.assign({},t.recur,{series:t.recur.series||t.id},recurStreakNext(t.recur,t.dueEnd&&t.dueEnd>t.due?t.dueEnd:t.due,recurYmd(t.doneAt?new Date(t.doneAt):new Date())))};
     // a stretch keeps its length, and the reminder comes along (date-pop.js)
     if(t.dueEnd){ const a=t.due.split('-').map(Number), b=t.dueEnd.split('-').map(Number), n=nextDue.split('-').map(Number); const span=Math.round((new Date(b[0],b[1]-1,b[2])-new Date(a[0],a[1]-1,a[2]))/864e5); c.dueEnd=recurYmd(new Date(n[0],n[1]-1,n[2]+span)); }
     if(t.dueEndTime)c.dueEndTime=t.dueEndTime;

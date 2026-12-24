@@ -123,3 +123,11 @@ test('an event read for the Calendar tab: all-day ends, invitations, what can be
   assert.strictEqual(viewEvent('d|c', { canWrite: true }, dav, { id: 'e3', title: 'T', start: new Date(), end: new Date() }).canEdit, false);
   assert.strictEqual(viewEvent('a|c', { canWrite: false }, g, { id: 'e4', title: 'T', start: new Date(), end: new Date() }).canEdit, false);
 });
+
+test('"how many" about something that is not on the calendar is left for the AI', () => {
+  assert.strictEqual(ask('How many steps did I average this week?'), null);
+  assert.strictEqual(ask('how many hours did I sleep this week?'), null);
+  assert.match(ask('how many events this week'), /^\d+ events this week/);
+  assert.match(ask('how many meetings on sunday'), /^None\./);
+  assert.match(ask('how many soccer practices this week'), /^1 practice this week/);
+});
