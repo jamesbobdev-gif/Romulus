@@ -224,6 +224,8 @@ function renderScreen(){
     del.addEventListener('click',function(){
       buzz('tap');
       if(!sctUi.confirmClear){ sctUi.confirmClear=true; renderScreen(); return; }
+      // the minutes the computer has counted and not yet handed over were recorded before this too: taken and dropped
+      const d=sctDesk(); if(d)d.screenTimeTake().catch(function(){ /* nothing was waiting, or recording is off */ });
       sctUi.confirmClear=false; state.screen={days:{},kinds:state.screen.kinds,cleared:Date.now()}; sctSave(true); renderScreen();
     });
     set.appendChild(del);
