@@ -12,10 +12,11 @@
    (kitchen-photo.js kpServe). What each idea is missing is worked out here against the pantry.
    They're asked for on their own the first time he opens Meals, sized to his Food plan (health.js); the box above
    them is for a different aim this time, with suggestions dropping down as he types (kitchen-aim.js). */
-// his Food plan while it runs ({kcal, protein, carbs, fat} per day, from the Health tab), or null
+// his Food plan while it runs ({kcal, protein, carbs, fat} per day, from the Health tab), or null. Also null until
+// he has said an AI may have it (health-consent.js): the ideas are not sized to it then, so nothing here says they are
 function kPlan(){
   const p=typeof healthPlan==='function'?healthPlan():null;
-  if(!p)return null;
+  if(!p||!healthAiOk())return null;
   const left=typeof macroPlanDaysLeft==='function'?macroPlanDaysLeft(p,healthYmd(new Date())):null; // null: until he changes it
   return left!=null&&left<=0?null:p;
 }
@@ -77,7 +78,7 @@ async function kAskIdeas(auto){
     const r=!kIdeasLocal()?await kIdeasOnPhone(kitchenUI.aim):await window.desktop.kitchenIdeas({
       pantry:k.items.map(function(i){ return {name:i.name,qty:i.qty,unit:i.unit}; }),
       recipes:k.recipes.map(function(x){ return {name:x.name,liked:x.liked}; }),
-      aim:kitchenUI.aim, plan:kPlan()});
+      aim:kitchenUI.aim, plan:kPlan(), healthAi:healthAiNow()});
     const fit=r&&r.meals?kIdeasCanMake(state.kitchen.items,r.meals):[];
     if(fit.length){ state.kitchen.ideas={at:Date.now(),via:r.via||'',aim:kitchenUI.aim.trim().slice(0,300),meals:kKeepTalked(state.kitchen.ideas,fit)}; persist(); }
     else if(r&&r.quiet)kitchenUI.ideasQuiet=true; // the AI answered without meals: no message, and no more asking on its own

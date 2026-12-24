@@ -447,7 +447,7 @@ function homeMode(){ return typeof window.homeSrcModeNow==='function'?window.hom
    home-sources.js homeSrcLocal), or because only a computer can read his email */
 function homeNeedsHome(said,talk){
   const topics=homeTopics(said,talk);
-  return topics.indexOf('mail')>=0||homeSrcLocal(topics,homeMode(),homePriv(said));
+  return topics.indexOf('mail')>=0||homeSrcLocal(topics,homeMode(),homePriv(said),healthAiOk());
 }
 async function homePhonePack(said,talk,plain){
   const priv=homePriv;
@@ -457,7 +457,7 @@ async function homePhonePack(said,talk,plain){
   if(plain){ let z=''; try{ z=Intl.DateTimeFormat().resolvedOptions().timeZone; }catch(e){} return {question:said,now:new Date(),timeZone:z,tasks:[],events:null,history:talk,plain:true}; } // not about his things: nothing of his goes
   // the other things the question is about, minus any line with a private word (the ones that stay home never get here)
   const g=window.homeSrcGather(homeTopics(said,talk),said);
-  const sections=g.open.concat(homeMode()==='cloud'?g.home:[]).map(function(x){ return homeSrcSift(x,function(l){ return !priv(l); }); });
+  const sections=g.open.concat(homeMode()==='cloud'?g.home.filter(function(x){ return x.topic!=='health'||healthAiOk(); }):[]).map(function(x){ return homeSrcSift(x,function(l){ return !priv(l); }); });
   const s=homeAskSendable(homeQuickTasks(state.tasks,todayStart().getTime()),function(t){ return !priv(t.title); });
   // a week of calendar, or as far as the question reaches ("in December": to the end of December)
   const now=new Date(), ahead=homeAskDaysAhead([said].concat(talk.map(function(h){ return h.q; })),now), events=await homePhoneEvents(ahead+2);
@@ -504,7 +504,7 @@ async function homeCloudAsk(said,talk,entry){
 function homeDeskReq(said,talk,plain){
   if(plain)return {question:said,tasks:[],history:talk,sections:[],homeSections:[],mode:homeMode(),plain:true}; // not about his things: none of them go
   const g=window.homeSrcGather(homeTopics(said,talk),said);
-  return {question:said,tasks:homeQuickTasks(state.tasks,todayStart().getTime()),history:talk,sections:g.open,homeSections:g.home,mode:homeMode()};
+  return {question:said,tasks:homeQuickTasks(state.tasks,todayStart().getTime()),history:talk,sections:g.open,homeSections:g.home,mode:homeMode(),healthAi:healthAiNow()};
 }
 async function homeQuickAsk(said,talk,entry){
   if(window.desktop&&window.desktop.homeAsk)return window.desktop.homeAsk(homeDeskReq(said,talk,entry.plain));

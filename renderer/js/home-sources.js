@@ -37,8 +37,10 @@ function homeSrcTopicsFor(question, earlier) {
 }
 function homeSrcMode(v) { return HOME_SRC_MODES.indexOf(v) >= 0 ? v : 'split'; }
 // must this question stay on his own model? priv: it has one of his private words in it
-function homeSrcLocal(topics, mode, priv) {
+// healthOk: he said an AI may have his health numbers (health-consent.js); without it they stay home in 'cloud' too
+function homeSrcLocal(topics, mode, priv, healthOk) {
   mode = homeSrcMode(mode);
+  if (mode === 'cloud' && !healthOk && (topics || []).indexOf('health') >= 0) return true;
   return mode === 'local' || !!priv || (mode === 'split' && (topics || []).some((t) => HOME_SRC_HOME.indexOf(t) >= 0));
 }
 
@@ -264,10 +266,15 @@ if (typeof document !== 'undefined') {
       .forEach(function (o) { const x = document.createElement('option'); x.value = o[0]; x.textContent = o[1]; sel.appendChild(x); });
     sel.value = window.homeSrcModeNow();
     // the one choice that lets health, email and notes leave his own computers: say so plainly while it is picked
-    const warn = el('p', 'settings-hint', 'Your health, email and notes can now go to a cloud AI.');
+    const warn = el('p', 'settings-hint', '');
     warn.style.color = 'var(--danger, #c0392b)';
-    const showWarn = function () { warn.hidden = sel.value !== 'cloud'; };
-    sel.addEventListener('change', function () { try { localStorage.setItem(HOME_SRC_MODE_KEY, sel.value); } catch (e) {} showWarn(); if (typeof schedulePush === 'function') schedulePush(); });
+    const showWarn = function () {
+      warn.hidden = sel.value !== 'cloud';
+      warn.textContent = healthAiOk() ? 'Your health, email and notes can now go to a cloud AI.'
+        : 'Your email and notes can now go to a cloud AI. Your health numbers can’t: you haven’t allowed that (Health tab, Food plan).';
+    };
+    sel.addEventListener('change', function () { try { localStorage.setItem(HOME_SRC_MODE_KEY, sel.value); } catch (e) {} showWarn(); if (typeof schedulePush === 'function') schedulePush();
+      if (sel.value === 'cloud' && !healthAiOk()) healthAiAsk().then(showWarn); });
     const row = el('div', 'settings-row'); row.appendChild(sel); sec.appendChild(row);
     showWarn(); sec.appendChild(warn);
     sec.appendChild(el('p', 'settings-hint', 'Your own model is the one on your computer or mini PC (Settings, Local model). It is slower, and a question for it waits until that computer is on.'));

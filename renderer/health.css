@@ -114,3 +114,14 @@
 .health-src-when{margin:2px 0 8px}
 .health-src-apps{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .health-src-app{font-size:12px;background:var(--chip);border-radius:999px;padding:4px 10px}
+/* may an AI have his health data (js/health-consent.js): the question, and the switch under the Food plan */
+.day-pop.health-ai-pop{width:min(460px,calc(100vw - 40px));max-height:94vh;padding:16px;outline:0}
+.health-ai-pop p,.health-ai-pop li{font-size:14px;line-height:1.5;color:var(--ink)}
+.health-ai-pop p{margin:0 0 10px}
+.health-ai-pop ul{margin:0 0 10px;padding-left:20px}
+.health-ai-pop li{margin-bottom:6px}
+.health-ai-btns{display:flex;gap:10px;margin-top:14px}
+.health-ai-btns button{flex:1;min-height:44px;border:1px solid var(--ink);border-radius:999px;color:var(--ink)}
+.health-ai-row{margin-top:14px;padding-top:12px;border-top:1px solid var(--hairline)}
+.health-ai-lab{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
+.health-ai-row .settings-hint{margin:6px 0 0}

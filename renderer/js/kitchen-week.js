@@ -76,7 +76,7 @@ function kWeekDraw(box,h){
       const r=await window.desktop.kitchenWeek({
         pantry:h.items.map(function(i){ return {name:i.name,qty:i.qty,unit:i.unit}; }),
         recipes:h.recipes.map(function(x){ return {name:x.name,liked:x.liked}; }),
-        aim:h.aim, plan:h.plan, slots:kWeekSlots()});
+        aim:h.aim, plan:h.plan, healthAi:healthAiNow(), slots:kWeekSlots()});
       if(r&&r.week)kWeekKeep(KWEEK_KEY,{week:r.week,via:r.via||'',at:Date.now(),cook:cook.getTime()});
       else kWeekUI.why=(r&&r.why)||'No plan came back. Try again.';
     }catch(e){ kWeekUI.why='Couldn’t ask your AIs: '+(e&&e.message||e); }
@@ -87,7 +87,7 @@ function kWeekDraw(box,h){
   if(!h.items.length){ box.appendChild(el('div','kit-empty','Add food under Pantry to plan a week of meal prep.')); return; }
   const cookSay=cook.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
   box.appendChild(el('div','kit-hint','One cook on '+cookSay+' for Monday to Sunday, from your whole pantry'+
-    (h.plan?', each day adding up to your Food plan.':'. Set a Food plan on the Health tab and each day adds up to it.')+
+    (h.plan?', each day adding up to your Food plan.':'. Set a Food plan on the Health tab, let your AI use it there, and each day adds up to it.')+
     (kWeekUI.busy?' This takes a minute.':'')));
   if(kWeekUI.why)box.appendChild(el('div','kit-empty',kWeekUI.why));
   }

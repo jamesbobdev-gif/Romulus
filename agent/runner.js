@@ -67,7 +67,7 @@ const sendToRenderer = (ch, p) => ctx.sendToRenderer(ch, p);
 
 const AGENT_GRACE_MS = 3 * 1000;        // let a burst of edits settle first
 const REPLY_GRACE_MS = 1000;            // his answer to a question is sent whole: it starts right away
-const { groceryBrief, groceryChanges, groceryListFor, lastOrderFor, ebtBrief, isGroceryRun, macroBrief, macroChanges, knownOrders, asksPantryFill, emptyPantryClaim, foodBrief, weightBrief } = require('./grocery');
+const { groceryBrief, groceryChanges, groceryListFor, lastOrderFor, ebtBrief, isGroceryRun, healthMaySend, macroBrief, macroChanges, knownOrders, asksPantryFill, emptyPantryClaim, foodBrief, weightBrief } = require('./grocery');
 const mailSend = require('./mail-send');
 const triggers = require('./triggers');
 const AGENT_TIMEOUT_MS = 15 * 60 * 1000; // a stuck run is killed (browser tasks take a while)
@@ -345,7 +345,7 @@ async function runQueuedTasks() {
   // and his weight (Health tab, same row), so a per-pound target is worked out without asking him
   let macros, weight;
   if (tasks.some((t) => isGroceryRun(t, allTasks) || isMealRun(t))) {
-    try { const row = await agentRow(':macros'); macros = macroBrief(row); weight = weightBrief(row); } catch (e) {}
+    try { const row = await agentRow(':macros'); if (healthMaySend(row)) { macros = macroBrief(row); weight = weightBrief(row); } else if (macroBrief(row) || weightBrief(row)) agentLog('weight and Food plan: kept back, he has not allowed an AI to have them'); } catch (e) {}
     if (macros) agentLog('macros: plan handed over');
     if (weight) agentLog('weight: handed over');
   }

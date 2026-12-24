@@ -33,7 +33,10 @@ test('health, email and notes stay on his own model unless he chose otherwise; a
   assert.strictEqual(src.local(['kitchen', 'groceries', 'hours', 'group'], 'split', false), false);
   assert.strictEqual(src.local([], 'split', false), false);
   assert.strictEqual(src.local(['kitchen'], 'local', false), true);
-  assert.strictEqual(src.local(['health'], 'cloud', false), false);
+  assert.strictEqual(src.local(['health'], 'cloud', false, true), false);
+  assert.strictEqual(src.local(['health'], 'cloud', false), true); // 'cloud', but he has not allowed health (health-consent.js)
+  assert.strictEqual(src.local(['mail', 'notes'], 'cloud', false), false);
+  assert.strictEqual(src.local(['health'], 'split', false, true), true); // a yes doesn't widen 'split'
   assert.strictEqual(src.local([], 'cloud', true), true);
   assert.strictEqual(src.local(['health'], 'something else', false), true); // an unknown choice is the careful one
   assert.strictEqual(src.mode('nonsense'), 'split');
