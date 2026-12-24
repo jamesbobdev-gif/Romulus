@@ -11,6 +11,7 @@
    What is kept per watch (config.triggers.prices[task id], this computer only):
      { first, low, last, at, fired, hist: [[ms, price]] }  */
 
+const { hostOf } = require('./util');
 const HIST_MAX = 60;
 
 // "$1,299.99", "1.299,99 €", 12.5 → 1299.99 / 1299.99 / 12.5, or null
@@ -58,7 +59,7 @@ const metaContent = (html, re) => { const m = html.match(re); return m ? m[1] : 
 /* the price a product page states → { price, currency, how } or { blocked: true } or null */
 function readPrice(html, url) {
   const h = String(html || '');
-  const host = (() => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return ''; } })();
+  const host = hostOf(url).replace(/^www\./, '');
   if (/(^|\.)amazon\./.test(host)) { // its offer price sits in the buy box; other a-offscreen prices on the page are other items
     const box = h.match(/id="(?:corePrice_feature_div|corePriceDisplay_desktop_feature_div|apex_desktop|price_inside_buybox)"[\s\S]{0,4000}/);
     const p = box && parsePrice(metaContent(box[0], /<span class="a-offscreen">\s*([^<]+)<\/span>/));

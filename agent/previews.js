@@ -5,6 +5,7 @@ const fs = require('fs');
 const { AGENT_BROWSER_PORT, agentBrowserDir, findNode, ensureAgentBrowser } = require('./agent-browser');
 const { QWEN_BROWSER_LOCAL_PORT, ensureQwenBrowser } = require('./qwen-browser');
 const { isPublicUrl, fetchPublic } = require('./helpers');
+const { hostOf } = require('./util');
 
 let ctx = null; // { readConfig, agentLog, newHiddenWindow }
 function init(c) { ctx = c; }
@@ -91,7 +92,7 @@ async function enrichOption(o, lane) {
     const info = {};
     const image = await pagePreviewImage(url, lane, info).catch(() => null);
     // a Shopify store: the Agent can order it through Shop Pay after his yes (the shopping skill)
-    const shopify = info.shopify || /(^|\.)myshopify\.com$/i.test(new URL(url).hostname);
+    const shopify = info.shopify || /(^|\.)myshopify\.com$/i.test(hostOf(url));
     return Object.assign(base, { url }, image ? { image } : {}, shopify ? { shop: 'shopify' } : {});
   }
   const clean = 'https://www.amazon.com/dp/' + m[1];

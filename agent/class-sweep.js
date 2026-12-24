@@ -16,7 +16,7 @@ const isSweep = (t) => !!t && (t.id === CLASS_SWEEP_ID || t.classSweep === true)
 const KINDS = ['assignment', 'quiz', 'exam', 'project', 'discussion', 'reading', 'other'];
 const MAX_ITEMS = 60, MAX_UNDATED = 15;
 const COURSE = /^\s*([A-Za-z]{2,5})[ -]?(\d{3,4}[A-Za-z]?)\s*$/;
-const { pad2: pad, dayKey: ymd } = require('./util');
+const { pad2: pad, dayKey: ymd, hostOf } = require('./util');
 
 const ADD_ITEM_TOOL = { type: 'function', function: { name: 'add_class_item', description: 'Put one piece of work still to do in a class on his School list. Call it as soon as you read it on the page: your memory only keeps the latest page. One call per assignment, quiz, exam, discussion or reading.', parameters: { type: 'object', properties: {
   course: { type: 'string', description: 'the course code only, like "BIO 101"' },
@@ -60,7 +60,7 @@ function addItem(found, args, now = new Date()) {
   const link = /^https:\/\//i.test(String(args.link || '')) ? String(args.link).slice(0, 500) : null;
   const item = { id, course, title, due: due || null, dueTime: time || null, kind: kindFor(args.kind, title),
     notes: String(args.details || '').replace(/\s+/g, ' ').trim().slice(0, 400) || null, url: link,
-    source: link ? new URL(link).hostname.toLowerCase() : null };
+    source: link ? hostOf(link) || null : null };
   const at = found.findIndex((x) => x.id === id);
   if (at >= 0) { found[at] = item; return 'Updated ' + course + ': ' + title + '. ' + count(found); }
   found.push(item);

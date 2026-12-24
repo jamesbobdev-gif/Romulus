@@ -69,6 +69,17 @@ function chromeArgs(chrome) {
     '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'];
 }
 let browserToolInstall = null;
+/* The launcher and the files it requires, copied out next to the tool. A file here may only require another one on this
+   list (test/launcher-files.test.js): out there nothing else of the app is beside it. The launcher goes last, so it is
+   never there without the others. */
+const LAUNCHER_FILES = ['util.js', 'web-guard.js', 'link-wallet.js', 'browser-proxy.js'];
+function copyLauncher(dir) {
+  for (const name of LAUNCHER_FILES) {
+    const to = path.join(dir, name), src = fs.readFileSync(path.join(__dirname, name), 'utf8');
+    let had = null; try { had = fs.readFileSync(to, 'utf8'); } catch (e) { /* not copied yet */ }
+    if (had !== src) fs.writeFileSync(to, src);
+  }
+}
 // → path of the MCP config to hand Claude, or null (no Chrome/Node, or the install failed: the run goes on without a browser)
 async function prepareAgentBrowser() {
   const dir = agentBrowserDir(), toolDir = path.join(dir, 'tool');
@@ -88,15 +99,8 @@ async function prepareAgentBrowser() {
     await browserToolInstall;
     if (!fs.existsSync(cli)) { agentLog('browser: install failed'); return null; }
   }
+  copyLauncher(dir);
   const proxy = path.join(dir, 'browser-proxy.js');
-  const src = fs.readFileSync(path.join(__dirname, 'browser-proxy.js'), 'utf8');
-  try { if (fs.readFileSync(proxy, 'utf8') !== src) fs.writeFileSync(proxy, src); } catch (e) { fs.writeFileSync(proxy, src); }
-  const guard = path.join(dir, 'web-guard.js');
-  const guardSrc = fs.readFileSync(path.join(__dirname, 'web-guard.js'), 'utf8');
-  try { if (fs.readFileSync(guard, 'utf8') !== guardSrc) fs.writeFileSync(guard, guardSrc); } catch (e) { fs.writeFileSync(guard, guardSrc); }
-  const link = path.join(dir, 'link-wallet.js'); // his Link wallet's side for the launcher (agent/link-wallet.js)
-  const linkSrc = fs.readFileSync(path.join(__dirname, 'link-wallet.js'), 'utf8');
-  try { if (fs.readFileSync(link, 'utf8') !== linkSrc) fs.writeFileSync(link, linkSrc); } catch (e) { fs.writeFileSync(link, linkSrc); }
   const cfgFile = path.join(dir, 'mcp.json');
   fs.writeFileSync(cfgFile, JSON.stringify({ mcpServers: { browser: { command: node,
     args: [proxy, cli, chrome, path.join(dir, 'profile'), String(AGENT_BROWSER_PORT), JSON.stringify(chromeArgs(chrome))] } } }));
@@ -180,10 +184,10 @@ function approvedAddressesFor(t) {
    list: [{id, name}] → ids. An ask that names none of them covers none: the run says which app and asks again. */
 function approvedAppsFor(t, list) {
   const at = answerTo(t), text = [String((at.ask || {}).text || ''), String(at.said || '')].join('\n').toLowerCase();
-  const named = (w) => { w = String(w || '').toLowerCase().trim(); return w.length > 1 && new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(text); };
+  const named = (w) => { w = String(w || '').toLowerCase().trim(); return w.length > 1 && new RegExp('(^|[^a-z0-9])' + escapeRe(w) + '([^a-z0-9]|$)').test(text); };
   return (Array.isArray(list) ? list : []).filter((a) => a && (named(a.name) || named(a.id) || (a.dir && /\b(folder|files?|script)\b/.test(text)))).map((a) => a.id);
 }
-const { hostOf } = require('./util');
+const { hostOf, escapeRe } = require('./util');
 /* The sites his yes was about: where the run stopped to ask (t.page), the cart's or options' links, and links in
    his own replies. Not the links in the AI's ask: a page can put its own address into that note, and his yes would
    then unlock the final step there too. Not the title or the notes either: other features write those from emails
@@ -201,6 +205,7 @@ function approvedHostsFor(t) {
 const STORE_HOSTS = ['instacart.com', 'walmart.com', 'amazon.com', 'aldi.us', 'kroger.com', 'gianteagle.com', 'marcs.com', 'wholefoodsmarket.com',
   'target.com', 'costco.com', 'doordash.com', 'ubereats.com', 'samsclub.com', 'meijer.com', 'shipt.com', 'gopuff.com',
   'bestbuy.com', 'shop.app']; // shop.app: Shop Pay, the checkout Shopify stores share (a store's own site comes from the task's links)
+const isStore = (u) => { const h = hostOf(u); return STORE_HOSTS.some((s) => h === s || h.endsWith('.' + s)); };
 // "Open the Agent’s browser": make sure it's running; the page then shows it in the live view
 async function openAgentBrowser() {
   if (!findChrome()) return { ok: false, error: 'Chrome isn’t installed' };
@@ -246,4 +251,4 @@ async function closeWindowedAgentBrowser() {
 }
 
 module.exports = { init, handlers, AGENT_BROWSER_PORT, BROWSER_DENIED, SHOPS, SHOPS_DENIED, shopAgents, agentBrowserDir, formFilesDir, formFiles, findChrome, findNode, prepareAgentBrowser,
-  mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, hookArg, saidYes, approvedHostsFor, approvedAddressesFor, approvedAppsFor, STORE_HOSTS, actionsLogFile, stepsFile, spentFile, readActions, openAgentBrowser, agentBrowserUp, ensureAgentBrowser, closeStoreTabs, STORE_PAGE, chromeArgs, closeWindowedAgentBrowser };
+  mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, hookArg, saidYes, approvedHostsFor, approvedAddressesFor, approvedAppsFor, copyLauncher, LAUNCHER_FILES, isStore, STORE_HOSTS, actionsLogFile, stepsFile, spentFile, readActions, openAgentBrowser, agentBrowserUp, ensureAgentBrowser, closeStoreTabs, STORE_PAGE, chromeArgs, closeWindowedAgentBrowser };
