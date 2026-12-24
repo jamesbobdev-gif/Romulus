@@ -8,25 +8,16 @@
    any cloud AI connected, how much usage the connected cloud AIs have left) and at what the task needs: the inbox, the open web
    and shopping go to the cloud; writing and forms go to the mini PC; anything else to the cloud (faster).
    With auto on, a rule that names a lane that's down hands the task to the other one instead of waiting.
-   d1 (agent/decider.js, a small decision model on the mini PC) looks at each new task first: it adds to the
-   private words, holds a stray scrap of talk instead of running it, and makes auto's cloud-or-mini-PC pick.
-   Without d1 (mini PC off, model missing) the keyword rules here decide everything, as before. */
-const fs = require('fs');
+   Fixed rules only: the same task always goes the same way, so the "Routed" note says exactly why. */
 const supabase = require('./supabase');
-const decider = require('./decider');
 const { isLegion } = require('./legion');
 const { isCoach } = require('./coach');
 const { isStudy } = require('./study-plan');
 const { isVague } = require('./find-out');
-const learn = require('./route-learn');
 
 let ctx = null; // { readConfig, dataFile, sendToRenderer, scheduleAgentRun, scheduleLocalRun }
-function init(c) {
-  ctx = c; decider.init(c);
-  try { learn.init(require('path').dirname(c.dataFile())); } catch (e) {} // route-stats.json sits next to the task data
-}
+function init(c) { ctx = c; }
 const readConfig = () => ctx.readConfig();
-const dataFile = () => ctx.dataFile();
 const sendToRenderer = (ch, p) => ctx.sendToRenderer(ch, p);
 
 // private words: checked before his rules (only a #claude tag beats them); a match always stays on the mini PC
@@ -67,14 +58,6 @@ function autoRoute(text, t) {
      what's left; when all are out, everything else goes to the local model rather than waiting for the reset */
   const low = situation.cloudOut ? 'auto: every cloud AI is out of usage' : situation.cloudTight
     ? 'auto: the cloud AIs are low on usage (' + Math.round((situation.cloudLeft || 0) * 100) + '% left)' : null;
-  const spare = (lane) => lane === 'local' || !low || cloudHit; // may this pick go to the cloud?
-  // how this type of task has gone on each lane before (agent/route-learn.js): once it's clear, the better one gets it
-  const type = learn.typeOf(t || { title: text });
-  const known = learn.pick(type);
-  if (known && spare(known.lane)) return { lane: known.lane, reason: 'auto: ' + type + ' goes best on ' + (known.lane === 'local' ? 'the local model' : 'Claude') + ' (' + Math.round(known.p * 100) + '% from ' + known.n + ')' };
-  const d1 = t && decider.laneFor(t);
-  // d1's cloud pick means the task needs the web, which is worth what usage is left
-  if (d1) return { lane: d1, reason: d1 === 'local' ? 'auto: d1 says the local model can do this without the web' : 'auto: d1 says this needs the web' };
   if (cloudHit) return { lane: 'claude', reason: 'auto: needs the web or inbox (' + cloudHit + ')' + (low ? ', even with usage low' : '') };
   if (localHit) return { lane: 'local', reason: 'auto: writing/forms suit the local model (' + localHit + ')' };
   if (low) return { lane: 'local', reason: low };
@@ -110,7 +93,6 @@ function privateMatch(t) {
   if (hit) return hit;
   if (/(^|[^0-9])(\d[ -]?){12,18}\d([^0-9]|$)/.test(text)) return 'a card number';
   if (/(^|[^0-9])\d{3}-\d{2}-\d{4}([^0-9]|$)/.test(text)) return 'a social security number';
-  if (decider.looksPrivate(t)) return 'd1 thinks it’s personal (health, money, IDs or grades)';
   return null;
 }
 /* a question about HIS money ("how much did I spend on gas", "my bank balance", "what are my bills"), which
@@ -168,28 +150,8 @@ function routeTask(t) {
 // Lupa answers (it is signed in to his classes); with Lupa off, the cloud AIs do it in the agent browser (agent/skills/study-plan.md)
 const laneOf = (t) => t.financeSeen || isLegion(t) || ((isCoach(t) || (isStudy(t) && up('local'))) && !(t.lane === 'claude' && t.lanePick === 'claude')) ? 'local'
   : t.lane === 'claude' && !/(^|\s)#claude\b/i.test(String(t.title || '')) && privateMatch(t) ? 'local'
-  : t.lane === 'local' && t.lanePick !== 'local' && isStudy(t) && !up('local') && !privateMatch(t) ? 'claude'
+  : t.lane === 'local' && t.lanePick !== 'local' && isStudy(t) && !up('local') && !privateMatch(t) && !/(^|\s)#local\b/i.test(String(t.title || '')) ? 'claude'
   : t.lane === 'claude' || t.lane === 'local' ? t.lane : routeTask(t).lane;
 function isClaudeLane(t) { return laneOf(t) === 'claude'; }
-// the task's type and how likely the lane it went to is to do it well, for the "Routed" note: {type, note}
-function routeInfo(t, lane) { const type = learn.typeOf(t); return { type, note: learn.describe(type, lane) }; }
-// every save: count what finished and what he switched off a lane (agent/route-learn.js)
-function learnFrom(raw) { try { learn.learn(raw != null ? raw : fs.readFileSync(dataFile(), 'utf8')); } catch (e) {} }
 
-/* d1 sees new Agent tasks before they're routed. false = it's still looking (both runs are scheduled again
-   once it's done); true = go ahead (decided, or d1 isn't available and the rules decide alone) */
-let deciding = false;
-function decided(raw) {
-  if (deciding) return false;
-  if (!decider.usable()) return true;
-  let data;
-  try { data = JSON.parse(raw != null ? raw : fs.readFileSync(dataFile(), 'utf8')); } catch (e) { return true; }
-  const fresh = (Array.isArray(data.tasks) ? data.tasks : []).filter((t) => t.ws === 'agent' && !t.done && (t.status || 'queued') === 'queued' &&
-    !t.lane && !t.financeSeen && String(t.title || '').trim() && !decider.get(t));
-  if (!fresh.length) return true;
-  deciding = true;
-  decider.decide(fresh).finally(() => { deciding = false; ctx.scheduleAgentRun(); ctx.scheduleLocalRun(); });
-  return false;
-}
-
-module.exports = { init, decided, handlers, loadRouting, useRouting, getRouting, noteSituation, privateMatch, moneyQuestion, routeTask, laneOf, isClaudeLane, routeInfo, learnFrom, ROUTING_DEFAULT };
+module.exports = { init, handlers, loadRouting, useRouting, getRouting, noteSituation, privateMatch, moneyQuestion, routeTask, laneOf, isClaudeLane, ROUTING_DEFAULT };

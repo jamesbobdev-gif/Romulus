@@ -12,7 +12,7 @@ process.stdin.on('data', (d) => { input += d; });
 function privateUrl(url) {
   let u; try { u = new URL(String(url)); } catch (e) { return true; }
   if (!/^https?:$/.test(u.protocol)) return true;
-  const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
   if (!h || h === 'localhost' || /\.(localhost|local|internal|home|lan|arpa|test|invalid)$/.test(h)) return true;
   if (/^\d+(\.\d+){3}$/.test(h)) {
     const [a, b] = h.split('.').map(Number);

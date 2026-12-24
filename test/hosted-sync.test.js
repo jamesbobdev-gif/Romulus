@@ -29,9 +29,9 @@ test('no side row is left without a marker: the list here covers every row the a
   const list = (s) => s.split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean);
   for (const sfx of list(rows[1])) assert.ok(h.HOSTED_SIDE_ROWS.personal.includes(sfx), 'personal ' + sfx);
   for (const sfx of list(rows[2])) assert.ok(h.HOSTED_SIDE_ROWS.agent.includes(sfx), 'agent ' + sfx);
-  // every row the database takes; ':health' is always sealed (health.js), so it needs none
+  // every row the database takes; ':health' and ':screen' are always sealed (health.js, screen-time-view.js), so they need none
   const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'setup.sql'), 'utf8');
-  for (const name of sql.match(/\(:\(([a-z|-]+)\)\)\?\$/)[1].split('|')) if (name !== 'health') assert.ok(marked.includes(':' + name), 'the database takes :' + name);
+  for (const name of sql.match(/\(:\(([a-z|-]+)\)\)\?\$/)[1].split('|')) if (name !== 'health' && name !== 'screen') assert.ok(marked.includes(':' + name), 'the database takes :' + name);
 });
 
 test('the markers for newer rows are topped up once, tried again a day later if some did not take', () => {
@@ -189,19 +189,23 @@ test('Settings says which plan someone is on', () => {
   assert.equal(h.hostedMyPlanText('own', null).title, 'Your own Supabase');
 });
 
-test('moving to your own project leaves the encrypted-list marker under every plain key there, and stops if a list key is refused', async () => {
-  const sent = [];
-  global.syncRpc = async (p, fn, body) => { sent.push([p.url, fn, body.p_sync_key, JSON.stringify(body.p_doc)]); return true; };
-  await h.hostedSealMarkers({ url: 'https://own.supabase.co', key: 'k' }, 'tk_abc');
-  assert.deepStrictEqual(sent.map((s) => s[2]), h.hostedMarkerKeys('tk_abc'));
-  assert.ok(sent.every((s) => s[0] === 'https://own.supabase.co' && s[1] === 'sync_set' && s[3] === '{"moved":"v2"}'));
-  // a side row an older setup.sql doesn't know may be refused; a list's own key may not
-  global.syncRpc = async (p, fn, body) => body.p_sync_key.indexOf(':') !== -1 ? false : true;
-  await h.hostedSealMarkers({ url: 'u', key: 'k' }, 'tk_abc');
-  global.syncRpc = async (p, fn, body) => body.p_sync_key === 'tk_work_abc' ? false : true;
-  global.syncRefusal = async () => 'the project is full';
-  await assert.rejects(h.hostedSealMarkers({ url: 'u', key: 'k' }, 'tk_abc'), /the project is full/);
-  delete global.syncRpc; delete global.syncRefusal;
+test('a new encrypted setup never sends the plain sync key: no marker goes under it, at the start or later', async () => {
+  // the key is what the content key is made from, so a row named by it would let the database open the lists
+  const fs = require('fs'), path = require('path');
+  assert.doesNotMatch(h.hostedStart.toString(), /syncRpc|sync_set|moved/);
+  let calls = 0;
+  global.syncRpc = async () => { calls++; return true; };
+  global.syncState = { cfg: { personal: { url: 'u', key: 'k', syncKey: 'tk_abc', v2: true } } };
+  global.validProfile = () => true; global.syncCryptoOk = () => true;
+  try { assert.strictEqual(await h.hostedTopUpMarkers(), 0); assert.strictEqual(calls, 0); }
+  finally { delete global.syncRpc; delete global.syncState; delete global.validProfile; delete global.syncCryptoOk; }
+  // Save & sync (settings.js) puts nothing under the plain key either, and a device that holds only the key looks
+  // under the lookup id before it would ever send the key (sync.js)
+  const settings = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'js', 'settings.js'), 'utf8');
+  assert.doesNotMatch(settings, /hostedSealMarkers/);
+  const sync = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'js', 'sync.js'), 'utf8');
+  const pull = sync.slice(sync.indexOf('async function syncPullRow'));
+  assert.ok(pull.indexOf('syncProbeV2(p)') !== -1 && pull.indexOf('syncProbeV2(p)') < pull.indexOf('syncRowKey(p)'), 'the lookup id is asked for first');
 });
 
 test('deleting the account: a 16-digit number, typed back with or without spaces', () => {
@@ -224,6 +228,16 @@ test('deleting the account takes three clicks: the button says which one is next
   assert.match(h.hostedDeleteStepText(1).text, /can’t be undone/);
   assert.match(h.hostedDeleteStepText(2).button, /3 of 3/);
   assert.match(h.hostedDeleteStepText(2).text, /Type the number/);
+});
+
+test('a new list on your own project starts encrypted; one that already holds plain lists is left alone', () => {
+  assert.strictEqual(h.syncNewListPlan([], true, false), 'seal');
+  assert.strictEqual(h.syncNewListPlan([{ doc: null }], true, false), 'seal');
+  assert.strictEqual(h.syncNewListPlan([{ doc: { moved: 'v2' } }], true, false), 'adopt');
+  assert.strictEqual(h.syncNewListPlan([{ doc: { v: 1, tasks: [] } }], true, false), 'leave');
+  // a device that can't encrypt, or a list on a key of its own
+  assert.strictEqual(h.syncNewListPlan([], false, false), 'leave');
+  assert.strictEqual(h.syncNewListPlan([], true, true), 'leave');
 });
 
 test('an older account on the Romulus server encrypts its lists by itself; one on its own project keeps the button', () => {

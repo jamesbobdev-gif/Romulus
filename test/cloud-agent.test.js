@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const c = require('../renderer/js/cloud-agent.js');
+const c = Object.assign({}, require('../renderer/js/cloud-agent.js'), require('../renderer/js/cloud-agent-words.js'));
 
 const task = (o) => Object.assign({ id: 't1', title: 'Find a quiet cafe near the library open Sunday', status: 'queued', history: [] }, o);
 
@@ -116,14 +116,6 @@ test('a computer with no AI and no other computer on the lists does not wait for
   assert.strictEqual(c.cloudAgDue(task({ updatedAt: now, waitUntil: now + 1000 }), now, false, true), false);
 });
 
-test('another computer on the lists is found by kind, leaving out this device and phones', () => {
-  const doc = { devices: { a: { kind: 'computer' }, b: { kind: 'phone' }, c: { kind: 'browser' } } };
-  assert.strictEqual(c.cloudAgOtherComputer(doc, 'a'), false);
-  assert.strictEqual(c.cloudAgOtherComputer(doc, 'b'), true);
-  assert.strictEqual(c.cloudAgOtherComputer({ devices: { a: { kind: 'computer' }, d: { kind: 'computer' } } }, 'a'), true);
-  assert.strictEqual(c.cloudAgOtherComputer(null, 'a'), false);
-});
-
 /* ── scheduled runs: a repeating task kept on the server for when every device is off ── */
 const rep = (o) => task(Object.assign({ repeat: { every: 'day', at: '08:00', day: null }, nextRun: 1800000000000, done: true, status: 'done' }, o));
 
@@ -222,4 +214,17 @@ test('what the computers learned goes with a cloud task: the same picks a comput
   // nothing learned, or nothing that fits: nothing sent
   assert.strictEqual(c.cloudAgLearned(null, t, []), '');
   assert.strictEqual(c.cloudAgLearned(doc, { title: 'Plan a birthday dinner' }, []), '');
+});
+
+test('Romulus cloud can’t buy: "ordered" in answer to his yes is corrected', () => {
+  const said = { id: 't1', status: 'done', note: 'Ordered the refurbished AirPods Pro 1 for $99.00.', options: [{ label: 'x' }] };
+  const fixed = c.cloudAgNotOrdered(task({ reply: 'yes' }), said);
+  assert.strictEqual(fixed.status, 'needs-you');
+  assert.match(fixed.note, /^This was not ordered\./);
+  assert.deepStrictEqual(fixed.options, []);
+  // no yes from him: it is talking about an order, not claiming to place one
+  assert.strictEqual(c.cloudAgNotOrdered(task({ reply: 'which laptop is bought most?' }), said), said);
+  const ask = { id: 't1', status: 'needs-you', note: 'I can’t place orders. Open the link and buy it there.' };
+  assert.strictEqual(c.cloudAgNotOrdered(task({ reply: 'yes' }), ask), ask);
+  assert.strictEqual(c.cloudAgNotOrdered(task({ reply: 'yes' }), null), null);
 });

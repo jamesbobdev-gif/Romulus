@@ -10,6 +10,14 @@ test('isWorker reads localModel.worker', () => {
   assert.strictEqual(worker.isWorker({ localModel: { worker: true } }), true);
 });
 
+test('isWorker: only with the model on this computer', () => {
+  for (const url of ['http://localhost:11434', 'http://127.0.0.1:11434', 'http://[::1]:11434', 'localhost:11434', 'http://lupa.localhost:11434'])
+    assert.strictEqual(worker.isWorker({ localModel: { worker: true, url } }), true, url);
+  for (const url of ['http://192.168.1.50:11434', 'http://100.70.1.2:11434', 'http://example-box.local:11434', 'https://ollama.example.com'])
+    assert.strictEqual(worker.isWorker({ localModel: { worker: true, url } }), false, url);
+  assert.strictEqual(worker.standsIn({ localModel: { worker: true, url: 'http://192.168.1.50:11434' } }), false);
+});
+
 test('a heartbeat counts while it is fresh, and not once three are missed', () => {
   const now = 1_000_000_000;
   const doc = worker.heartbeat({ name: 'Lupa', model: 'holo4', busy: true }, now - 60 * 1000);
@@ -31,6 +39,14 @@ test('a worker quiet for a few minutes is returning, not gone; what it is doing 
   const r = worker.returningWorker(doc, now + worker.FRESH_MS + 1);
   assert.strictEqual(r.quiet, true); assert.strictEqual(r.name, 'Lupa');
   assert.strictEqual(worker.returningWorker(doc, now + worker.GRACE_MS + 1), null); // too long: it's off
+});
+
+test('quietSince: when a worker that stopped was last heard, 0 while it is fresh or never was', () => {
+  const now = 1_000_000_000;
+  const doc = worker.heartbeat({ name: 'Lupa', model: 'holo4' }, now);
+  assert.strictEqual(worker.quietSince(doc, now), 0);
+  assert.strictEqual(worker.quietSince(doc, now + worker.FRESH_MS + 1), now);
+  assert.strictEqual(worker.quietSince(null, now), 0);
 });
 
 test('share: the worker takes all but money questions, which it answers after a wait', () => {
@@ -157,4 +173,14 @@ test('standsIn: only the worker, unless turned off', () => {
   assert.strictEqual(worker.standsIn({}), false);
   assert.strictEqual(worker.standsIn({ localModel: { worker: true } }), true);
   assert.strictEqual(worker.standsIn({ localModel: { worker: true, cloudStandIn: false } }), false);
+});
+
+test('a worker someone is using takes cloud tasks right away; Lupa (Linux) still waits', () => {
+  assert.strictEqual(worker.inUse(10, 'win32'), true);
+  assert.strictEqual(worker.inUse(worker.IN_USE_S + 1, 'win32'), false);
+  assert.strictEqual(worker.inUse(0, 'linux'), false);
+  assert.strictEqual(worker.inUse(NaN, 'darwin'), false);
+  const now = 1_800_000_000_000, t = { id: 'a', updatedAt: now - 5000 };
+  assert.deepStrictEqual(worker.standIn([t], { now, waitMs: 0 }).ready, [t]);
+  assert.deepStrictEqual(worker.standIn([t], { now }).ready, []);
 });

@@ -51,6 +51,7 @@
     balance: /balance/i,
     category: /^category/i,
   };
+  const DESC_NAMED = /description|payee|merchant|^name$/i;
   function findColumns(header) {
     const at = {};
     header.forEach((h, i) => {
@@ -61,6 +62,9 @@
         if (COLS[k].test(w) && !(k === 'credit' && /card/i.test(w)) && !(k === 'desc' && /date/i.test(w))) { at[k] = i; break; }
       }
     });
+    // a "Details" column beside a "Description" one holds the kind of row (Chase: DEBIT, CREDIT), not who was paid
+    const named = header.findIndex((h) => DESC_NAMED.test(txt(h, 80)) && !/date/i.test(txt(h, 80)));
+    if (named >= 0 && at.desc != null && !DESC_NAMED.test(txt(header[at.desc], 80))) at.desc = named;
     return at;
   }
   function parseAmount(v) {
@@ -264,7 +268,7 @@
       if (!key) return { ok: false, error: 'locked' };
       stillHere();
       const k = String(payee || '').slice(0, 80).trim();
-      if (!k || (kind != null && ['fixed', 'variable', 'skip', 'income'].indexOf(kind) === -1)) return { ok: false, error: 'bad kind' };
+      if (!k || (kind != null && !window.FinSync.kindOk(k, kind))) return { ok: false, error: 'bad kind' };
       const kinds = Object.assign({}, vault.kinds);
       if (kind == null) delete kinds[k]; else kinds[k] = kind;
       vault.kinds = kinds; await save();

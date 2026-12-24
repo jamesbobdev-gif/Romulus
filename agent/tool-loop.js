@@ -80,6 +80,7 @@ async function startBrowser(cfgFile, denied, { startMs = 60000 } = {}) {
      api.step(withTools, ms) → {error: <the provider's failure object>} | {calls: [{id, name, args}], text, tokens}
      api.feed(calls, outputs) adds the tool results
    → {text, tokens, steps, log} or the step's error object (with steps, log) */
+const STEP_MS = 180000; // one request with no answer for this long is given up on, and the next AI gets the task
 async function runLoop(api, browser, { timeoutMs = 600000, maxSteps = MAX_STEPS, onProc } = {}) {
   const deadline = Date.now() + timeoutMs, log = [];
   let steps = 0, tokens = 0, stopped = false;
@@ -90,7 +91,7 @@ async function runLoop(api, browser, { timeoutMs = 600000, maxSteps = MAX_STEPS,
     // out of steps, or under two minutes left: one last request without tools
     const last = steps >= maxSteps || left < 120000;
     if (left <= 5000) return { why: 'ran out of time using the browser', steps, log: log.join('\n') };
-    const r = await api.step(!last, Math.min(left, 600000));
+    const r = await api.step(!last, Math.min(left, STEP_MS));
     if (r.error) return Object.assign(r.error, { steps, log: [...log, r.error.log || ''].join('\n') });
     tokens += r.tokens || 0;
     if (!r.calls || !r.calls.length || last) return { text: r.text || '', tokens, steps, model: r.model, log: log.join('\n') };

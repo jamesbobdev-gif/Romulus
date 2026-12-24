@@ -44,7 +44,7 @@ Answer each section with the text in [store-release.md → Policy answers](../st
 - **Content rating**: fill the questionnaire (category: Utility / Productivity). Expect Everyone / PEGI 3.
 - **Target audience**: 18 and over only.
 - **Data safety**: as written in store-release.md.
-- **Government app**: No. **Financial features**: none of the listed ones. **Health**: No.
+- **Government app**: No. **Financial features**: none of the listed ones. **Health**: Yes, as written in store-release.md.
 - **Foreground service permissions**: Microphone, for "Hey Romulus". Play asks for a short screen recording:
   turn on Hey Romulus in Settings, show the notification, say "Hey Romulus", show the app opening to listen.
 

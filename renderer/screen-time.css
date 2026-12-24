@@ -1,0 +1,51 @@
+/* The Screen time tab (renderer/js/screen-time-view.js): cards down the page, the day's strip of quarter hours,
+   the week's bars, the kinds and the programs. A kind's color comes from screen-time.js (SCT_COLORS), set inline. */
+#screenView{display:flex;flex-direction:column;gap:12px;padding-bottom:28px}
+.sct-card{background:var(--surface);border:1px solid var(--hairline);border-radius:16px;padding:14px 16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.sct-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.sct-k{font-size:12.5px;color:var(--muted);font-weight:600}
+.sct-v{font-size:26px;font-weight:650;letter-spacing:-.02em;margin:2px 0 3px}
+.sct-sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+.sct-nav{display:flex;align-items:center;gap:6px;flex:none}
+.sct-nav .cal-nav:disabled{opacity:.35;cursor:default}
+.sct-label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin-bottom:8px}
+.sct-strip{display:flex;gap:1px;height:30px;margin-top:14px;border-radius:7px;overflow:hidden;background:var(--chip)}
+.sct-strip i{flex:1;min-width:0;display:block}
+.sct-ticks{display:grid;grid-template-columns:repeat(4,1fr);font-size:10.5px;color:var(--faint);margin-top:4px}
+.sct-week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:14px}
+.sct-bar{border:0;background:transparent;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--faint);font-size:10.5px}
+.sct-bar:disabled{cursor:default;opacity:.45}
+.sct-bar-plot{display:flex;align-items:flex-end;width:100%;height:54px;border-radius:7px;background:var(--chip);overflow:hidden}
+.sct-bar-plot i{display:block;width:100%;background:var(--faint);border-radius:7px 7px 0 0}
+.sct-bar.on{color:var(--ink);font-weight:700}
+.sct-bar.on .sct-bar-plot i{background:var(--accent)}
+.sct-row{display:grid;grid-template-columns:10px minmax(0,1.1fr) minmax(0,1.6fr) auto;align-items:center;gap:10px;padding:6px 0;font-size:13.5px}
+.sct-row+.sct-row{border-top:1px solid var(--hairline)}
+.sct-row.thing{grid-template-columns:10px minmax(0,1fr) auto auto}
+.sct-dot{width:10px;height:10px;border-radius:50%;display:block}
+.sct-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sct-track{height:8px;border-radius:999px;background:var(--chip);overflow:hidden;display:block}
+.sct-track i{display:block;height:100%;border-radius:999px}
+.sct-amt{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12.5px;white-space:nowrap;text-align:right;min-width:64px}
+.sct-kind{font:inherit;font-size:12px;color:var(--muted);background:var(--chip);border:1px solid var(--hairline);border-radius:999px;padding:3px 8px;max-width:170px;cursor:pointer}
+.sct-kind-fixed{font-size:12px;color:var(--faint)}
+.sct-note{font-size:12.5px;color:var(--muted);line-height:1.45;margin:8px 0 0}
+.sct-switch{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer}
+.sct-switch input{margin-top:3px;width:16px;height:16px;accent-color:var(--accent);flex:none}
+.sct-switch-text{display:flex;flex-direction:column;gap:2px;font-size:13.5px}
+.sct-switch-text span{font-size:12.5px;color:var(--muted);line-height:1.45}
+.sct-state{display:flex;align-items:center;gap:8px;font-size:13px;margin:8px 0 0}
+.sct-live{width:9px;height:9px;border-radius:50%;background:#DC2626;display:block;flex:none}
+.sct-state.paused .sct-live{background:var(--faint)}
+.sct-state .ghost{color:var(--accent);font-weight:600;font-size:12.5px}
+.sct-del{margin-top:10px;color:#C0392B;font-size:12.5px;padding-left:0}
+.sct-card>.btn-accent{margin:8px 0 0}
+@media(max-width:520px){
+  .sct-card{padding:12px}
+  .sct-v{font-size:22px}
+  .sct-row{grid-template-columns:10px minmax(0,1fr) minmax(0,1fr) auto}
+  .sct-kind{max-width:120px}
+}
+
+/* the Year in review's last screen: fireworks behind the summary (year-review-story.js yrsFire) */
+.yrs-fire{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}

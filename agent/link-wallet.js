@@ -268,6 +268,11 @@ async function refreshLimits() {
   const d = r.data || {};
   limits = { at: Date.now(), data: d.agent_wallet_spend_limits || null, email: String(d.email || (d.user && d.user.email) || '').slice(0, 120), verify: d.agent_wallet_verification_requirement || null };
 }
+// one look at a time; a run waits a few seconds for it at most, and it finishes behind the run
+let limitsBusy = null;
+const limitsOnce = () => (limitsBusy = limitsBusy || refreshLimits().catch((e) => { log('limits: ' + e.message); limits.at = Date.now(); }).finally(() => { limitsBusy = null; }));
+const soon = (p, ms) => (ms ? Promise.race([p, new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); })]) : p);
+const RUN_WAIT_MS = 3000;
 let address = { at: 0, data: null };
 async function defaultAddress() { // his Link shipping address, for checkouts
   if (Date.now() - address.at < LIMITS_FRESH_MS) return address.data;
@@ -280,13 +285,13 @@ async function defaultAddress() { // his Link shipping address, for checkouts
 const oneLineAddress = (a) => a ? [a.name, a.line_1, a.line_2, [a.locality, a.administrative_area].filter(Boolean).join(', '), a.postal_code, a.country_code].filter(Boolean).join(', ') : '';
 /* {node, installed, connected, scope, pending: {url, phrase} while a sign-in waits, test, limits, email}.
    poll: a sign-in is waiting, so ask Link's tool (which finishes it once he has approved in the Link app). */
-async function status({ poll } = {}) {
+async function status({ poll, maxMs } = {}) {
   const node = nodeExe();
   const { cli, auth } = paths();
   const installed = fs.existsSync(cli);
   let a = readAuth(auth);
   if (poll && installed && node && !a.connected && a.pending) { await cliRun()(['auth', 'status']); a = readAuth(auth); }
-  if (a.connected && installed && node && Date.now() - limits.at > LIMITS_FRESH_MS) await refreshLimits().catch((e) => { log('limits: ' + e.message); limits.at = Date.now(); });
+  if (a.connected && installed && node && Date.now() - limits.at > LIMITS_FRESH_MS) await soon(limitsOnce(), maxMs);
   return { node: !!node, installed, connected: a.connected, scope: a.scope || '', pending: a.connected ? null : a.pending, test: !!settings().test,
     limits: a.connected ? limits.data : null, email: a.connected ? limits.email : '', verify: a.connected ? limits.verify : null };
 }
@@ -329,10 +334,10 @@ function promptPart({ test, limits: lim, address: addr }) {
 }
 // for a run with the agent browser: where the launcher finds Link, and the AI's instructions; null when not connected
 async function forRun() {
-  const s = await status();
+  const s = await status({ maxMs: RUN_WAIT_MS });
   if (!s.node || !s.installed || !s.connected) return null;
   const { cli, auth, pending } = paths();
-  const addr = await defaultAddress().catch(() => null);
+  const addr = await soon(defaultAddress().catch(() => null), RUN_WAIT_MS) || address.data;
   return { cli, auth, pending, test: s.test, part: promptPart({ test: s.test, limits: s.limits, address: addr }) };
 }
 const LINK_SITE = /^https:\/\/([a-z0-9-]+\.)*(link\.com|stripe\.com)(\/|$)/i;

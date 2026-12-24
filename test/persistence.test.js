@@ -71,3 +71,18 @@ test('wipesTasks: only a full list turning into nothing with no deletions', () =
   assert.ok(!persistence.wipesTasks(JSON.stringify({ tasks: [] }), JSON.stringify({ tasks: [], tombstones: [] })));
   assert.ok(!persistence.wipesTasks('not json', JSON.stringify({ tasks: [] })));
 });
+
+test('save: a file something else damaged is not copied over the last good copy', async () => {
+  const doc = (n) => ({ v: 1, tasks: Array.from({ length: n }, (_, i) => ({ id: 's' + i })), tombstones: [] });
+  assert.strictEqual(await save(doc(1)), true);
+  assert.strictEqual(await save(doc(2)), true); // the file is as the app left it: it goes to .bak without being read
+  assert.strictEqual(JSON.parse(fs.readFileSync(file + '.bak', 'utf8')).tasks.length, 1);
+  fs.writeFileSync(file, '{"v":1,"tasks":[{"id":'); // cut off by something else
+  assert.strictEqual(await save(doc(3)), true);
+  assert.strictEqual(JSON.parse(fs.readFileSync(file + '.bak', 'utf8')).tasks.length, 1, 'the .bak is still the last good copy');
+  assert.strictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).tasks.length, 3);
+  // a full file written by something else (calendar sync writes event ids) still stops an empty save
+  fs.writeFileSync(file, JSON.stringify(doc(4)));
+  assert.strictEqual(await save({ v: 1, tasks: [], tombstones: [] }), false);
+  assert.strictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).tasks.length, 4);
+});

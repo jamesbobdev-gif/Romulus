@@ -21,7 +21,12 @@ const MONEY_WAIT_MS = 5 * 60 * 1000;
    His other computers keep routing to it and hold its tasks instead of trying an address it no longer has */
 const GRACE_MS = 15 * 60 * 1000;
 
-const isWorker = (cfg) => !!((cfg && cfg.localModel) || {}).worker;
+/* the worker talks to its own Ollama, so its model address is this computer. A worker switch next to an
+   address somewhere else (another computer's, say a PC that once pointed at Lupa) is a mistake: that computer
+   would take every device's local tasks and fail each one as "not reachable". So it doesn't count. */
+const LOCAL_HOSTS = /^(localhost|127(\.\d{1,3}){3}|\[?::1\]?|0\.0\.0\.0|.+\.localhost)$/i;
+const localAddress = (url) => !url || LOCAL_HOSTS.test(require('./util').hostOf(/^\w+:\/\//.test(String(url)) ? url : 'http://' + url));
+const isWorker = (cfg) => { const l = ((cfg && cfg.localModel) || {}); return !!l.worker && localAddress(l.url); };
 // a heartbeat doc → the worker it describes while it's fresh, else null (pure, for tests)
 function freshWorker(doc, now = Date.now(), within = FRESH_MS) {
   if (!doc || typeof doc !== 'object' || !doc.at) return null;
@@ -73,13 +78,10 @@ function mergeActions(local, doc) {
 let beatErr = ''; // why the last heartbeat didn't go out ('' when it did), for the log
 async function beat(a, info) {
   if (!a) { beatErr = 'sync isn’t set up on this computer'; return false; }
-  for (let i = 0; i < 2; i++) {
-    try {
-      const row = await supabase.readRow(a, SUFFIX);
-      if (await supabase.writeRow(a, SUFFIX, heartbeat(info), row ? row.updated_at : null)) { beatErr = ''; return true; }
-      beatErr = 'the row changed while it was being written';
-    } catch (e) { beatErr = String((e && e.message) || e); return false; }
-  }
+  try {
+    if ((await supabase.editRow(a, SUFFIX, () => heartbeat(info), { tries: 2 })).done) { beatErr = ''; return true; }
+    beatErr = 'the row changed while it was being written';
+  } catch (e) { beatErr = String((e && e.message) || e); }
   return false;
 }
 const lastBeatError = () => beatErr;
@@ -119,6 +121,8 @@ function stateNotice(was, doc, now = Date.now()) {
   if (was === 'quiet' && is === 'up') return { is, title: name + ' is back', body: 'It’s taking local tasks again.' };
   return { is, title: null, body: null };
 }
+// when a worker that has gone quiet was last heard: its heartbeat's time, or 0 when it's fresh or there never was one (pure, for tests)
+const quietSince = (doc, now = Date.now()) => (workerState(doc, now) === 'quiet' ? Number(doc.at) || 0 : 0);
 const lastDoc = () => seen.doc;
 const forget = () => { seen = { at: 0, doc: null }; };
 // the next present() reads the row again instead of answering from the last minute's copy (which it keeps meanwhile)
@@ -152,6 +156,12 @@ function standIn(tasks, { isMail = () => false, now = Date.now(), waitMs = STAND
   }
   return { ready, wait };
 }
+/* Someone is using this computer (a key or the mouse in the last few minutes): it isn't sitting alone in a
+   corner, it's the computer he's at, so it takes cloud tasks right away like any other computer instead of
+   waiting STANDIN_MS for one to turn up. Only on Windows and Mac: the local model's own computer is Linux,
+   often with no screen, where the idle time can't be trusted. idleSec = powerMonitor.getSystemIdleTime() */
+const IN_USE_S = 5 * 60;
+const inUse = (idleSec, platform = process.platform) => platform !== 'linux' && Number.isFinite(idleSec) && idleSec >= 0 && idleSec < IN_USE_S;
 const standsIn = (cfg) => isWorker(cfg) && ((cfg && cfg.localModel) || {}).cloudStandIn !== false;
 
-module.exports = { SUFFIX, BEAT_MS, FRESH_MS, GRACE_MS, MONEY_WAIT_MS, STANDIN_MS, standIn, standsIn, isWorker, freshWorker, returningWorker, heartbeat, beat, lastBeatError, nextBeatIn, BEAT_RETRY_MS, present, lastSeen, forget, lookAgain, share, workerState, stateNotice, lastDoc, actionsForBeat, mergeActions, ACTIONS_MAX };
+module.exports = { localAddress, SUFFIX, BEAT_MS, FRESH_MS, GRACE_MS, MONEY_WAIT_MS, STANDIN_MS, IN_USE_S, standIn, standsIn, inUse, isWorker, freshWorker, returningWorker, quietSince, heartbeat, beat, lastBeatError, nextBeatIn, BEAT_RETRY_MS, present, lastSeen, forget, lookAgain, share, workerState, stateNotice, lastDoc, actionsForBeat, mergeActions, ACTIONS_MAX };

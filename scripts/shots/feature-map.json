@@ -1,0 +1,27 @@
+{
+  "about": "The feature map for `npm run shots` (scripts/shots.js): every tab on the page and the screens that are not tabs, how to get to each, and one thing that must be showing there. kind tab: the run clicks #button and waits for the page's activeTab to be tab. kind screen: the run does the open steps, takes the picture, then the close steps. see: a selector that must be showing with the example data; seeEmpty: the same for a new install (--empty), when the example's rows are not there. Steps are the lines scripts/shots/README.md describes; a step here that must work at phone size too uses js to press a button the narrow layout hides (the gear, a row's arrow). test/shots.test.js fails when the page has a tab this file does not list.",
+  "features": [
+    { "id": "home", "kind": "tab", "name": "Home", "button": "tabHome", "tab": "home", "see": "#homeView #homeInput" },
+    { "id": "list", "kind": "tab", "name": "To do", "button": "tabList", "tab": "list", "see": "#openList li.task .title", "seeEmpty": "#newTitle" },
+    { "id": "agent", "kind": "tab", "name": "Agent", "button": "tabAgent", "tab": "agent", "see": "#openList li.task .chip.st", "seeEmpty": "#newTitle" },
+    { "id": "school", "kind": "tab", "name": "School", "button": "tabSchool", "tab": "school", "see": "#openList li.task .chip.tag", "seeEmpty": "#newTitle" },
+    { "id": "work", "kind": "tab", "name": "Work", "button": "tabWork", "tab": "work", "see": "#openList li.task .title", "seeEmpty": "#newTitle" },
+    { "id": "calendar", "kind": "tab", "name": "Calendar", "button": "tabCal", "tab": "calendar", "see": "#cvBody .cv-head.today" },
+    { "id": "notes", "kind": "tab", "name": "Notes", "button": "tabIdeas", "tab": "ideas", "see": "#ideaGroups .idea-card", "seeEmpty": "#ideaSearch" },
+    { "id": "hours", "kind": "tab", "name": "Hours", "button": "tabHours", "tab": "hours", "see": "#hoursBars .hours-day-btn.today" },
+    { "id": "kitchen", "kind": "tab", "name": "Kitchen", "button": "tabKitchen", "tab": "kitchen", "see": "#kitchenView .kit-item-name", "seeEmpty": "#kitchenView .kit-tabs" },
+    { "id": "finance", "kind": "tab", "name": "Finance", "button": "tabFinance", "tab": "finance", "see": "#financeView .fin-setup" },
+    { "id": "health", "kind": "tab", "name": "Health", "button": "tabHealth", "tab": "health", "see": "#healthView .health-ring", "seeEmpty": "#healthView > *" },
+    { "id": "screen-time", "kind": "tab", "name": "Screen time", "button": "tabScreen", "tab": "screen", "see": "#screenView .sct-week" },
+    { "id": "group", "kind": "tab", "name": "Group", "button": "tabFamily", "tab": "family", "see": "#familyView .fam-sec" },
+    { "id": "apps", "kind": "tab", "name": "Apps", "button": "tabApps", "tab": "apps", "see": "#appsList .apps-row" },
+    { "id": "settings", "kind": "screen", "name": "Settings", "open": ["js document.getElementById('settingsBtn').click()"], "see": "#settingsPanel #settingsBack", "close": ["js document.getElementById('settingsBack').click()"] },
+    { "id": "open-task", "kind": "screen", "name": "A to-do opened for its steps", "open": ["js switchTab('list')", "js document.querySelector('#openList li.task button.expand').click()"], "see": "#openList li.task.expanded", "close": ["js state.expanded.clear(); render()"], "seeEmpty": "#newTitle", "openEmpty": ["js switchTab('list')"] },
+    { "id": "command-bar", "kind": "screen", "name": "Command bar (Ctrl+K)", "open": ["key Control+k", "type .cmd-input dentist"], "see": ".cmd-box .cmd-list > *", "close": ["key Escape"] },
+    { "id": "plan-day", "kind": "screen", "name": "Plan your day", "open": ["js openSwipe()"], "see": "#swipeOverlay", "close": ["js closeSwipe()"], "seeEmpty": "#newTitle", "openEmpty": ["js switchTab('list')"] }
+  ],
+  "setup": [
+    { "do": "js localStorage.setItem(SWIPE_DAY_KEY, dayStr(0))", "why": "Plan your day opens over everything once a day. Marked as seen today, so it only shows in its own picture (plan-day)." }
+  ],
+  "ignore": []
+}

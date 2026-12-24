@@ -1,6 +1,6 @@
 /* First launch, and the Agent tab before anything is connected.
    - No welcome card: a new install opens on Home, and an empty To do list offers examples or an import.
-   - The "turn on sync" bar, once there is something to lose.
+   - The "turn on sync" line, once there is something to lose.
    - The Agent tab on this computer works without device sync (the agent runs here); what it does need
      is an AI. With none connected its empty state becomes "Pick an AI", and once tasks are waiting a
      nudge says they can't run yet. Sync is offered as "also on your phone".
@@ -14,6 +14,7 @@ function openSettingsAt(groupId,panelId){
   setSettingsOpen(true);
   const g=groupId&&$(groupId); if(g&&'open' in g)g.open=true;
   const p=panelId&&$(panelId);
+  if(window.agentProfileFor)window.agentProfileFor(p||g); // the Agent's own settings are on his profile (agent-profile.js)
   for(let d=p&&p.closest('details');d;d=d.parentElement&&d.parentElement.closest('details'))d.open=true; // the panel and every fold it sits in
   requestAnimationFrame(function(){ const n=p||g; if(n)n.scrollIntoView({block:'start',behavior:'smooth'}); });
 }
@@ -27,10 +28,10 @@ function welcomedYet(){ try{ return !!localStorage.getItem(WELCOME_KEY); }catch(
 // a device joining an account gets here too, once its tasks arrive (drawFirstLinks). A new install's own empty
 // list going online is not that: sync used to mark it welcomed on the first round, and the links were gone in seconds
 function markWelcomed(){
-  try{ if(!localStorage.getItem(WELCOME_KEY))localStorage.setItem(WELCOME_KEY,String(Date.now())); }catch(e){}
+  try{ if(!localStorage.getItem(WELCOME_KEY))localStorage.setItem(WELCOME_KEY,String(Date.now())); }catch(e){ /* storage off: the links show again next time */ }
   const row=$('welcomeCard'); if(row)row.hidden=true;
 }
-// lists.js render() gets here through drawSyncNudge
+// lists.js render() calls this
 function drawFirstLinks(){
   const row=$('welcomeCard'); if(!row)return;
   if(state.tasks.length&&!welcomedYet())markWelcomed();
@@ -39,30 +40,30 @@ function drawFirstLinks(){
 }
 
 /* ── no sync yet: recommend it ──
-   A new user's tasks live only on this device. Until device sync is on, a bar under the add box (on every
-   tab, Calendar included) says so and opens the sync steps. "Not now" puts it off for a week. It waits until
-   there is something to lose (five tasks of their own, or a day since the first start: syncNudgeDue) and until
-   the saved sync config has loaded. */
+   A new user's tasks live only on this device. Until device sync is on, one line under the add box on To do
+   says so and opens the sync steps. The x puts it off for a week. It waits until there is something to lose
+   (five tasks of their own, or a day since the first start: syncNudgeDue), while the example to-dos are on the
+   list (their own line shows then; one line at a time) and until the saved sync config has loaded. */
 const SYNC_NUDGE_KEY='tasks.syncNudge.later';
 const SYNC_NUDGE_SNOOZE=7*86400000;
 const FIRST_RUN_KEY='tasks.firstRun.v1'; // when this device first ran a version that keeps it
 const SYNC_NUDGE_TASKS=5, SYNC_NUDGE_AFTER=86400000;
 let firstRunAt=0;
-try{ firstRunAt=+localStorage.getItem(FIRST_RUN_KEY)||0; if(!firstRunAt){ firstRunAt=Date.now(); localStorage.setItem(FIRST_RUN_KEY,String(firstRunAt)); } }catch(e){}
+try{ firstRunAt=+localStorage.getItem(FIRST_RUN_KEY)||0; if(!firstRunAt){ firstRunAt=Date.now(); localStorage.setItem(FIRST_RUN_KEY,String(firstRunAt)); } }catch(e){ /* storage off: no first day to wait for */ }
 function syncNudgeDue(count,firstAt,now){ return count>=SYNC_NUDGE_TASKS||now-firstAt>=SYNC_NUDGE_AFTER; }
 let syncNudgeLoaded=!(syncState&&syncState.ready); // desktop: config.json is read async
 if(!syncNudgeLoaded)syncState.ready.then(function(){ syncNudgeLoaded=true; drawSyncNudge(); },function(){ syncNudgeLoaded=true; drawSyncNudge(); });
 function drawSyncNudge(){
-  drawFirstLinks();
   const bar=$('syncNudge'); if(!bar)return;
   let later=0; try{ later=+localStorage.getItem(SYNC_NUDGE_KEY)||0; }catch(e){}
-  const own=state.tasks.filter(function(t){ return typeof isDemoTask!=='function'||!isDemoTask(t); }).length; // demo.js: examples aren't theirs
-  const show=syncNudgeLoaded&&!syncEnabled()&&syncNudgeDue(own,firstRunAt,Date.now())&&Date.now()-later>SYNC_NUDGE_SNOOZE;
+  const onList=state.activeTab==='list';
+  const demo=typeof isDemoTask==='function'&&state.tasks.some(isDemoTask);
+  const show=syncNudgeLoaded&&!syncEnabled()&&onList&&!demo&&syncNudgeDue(state.tasks.length,firstRunAt,Date.now())&&Date.now()-later>SYNC_NUDGE_SNOOZE;
   if(show&&!bar.dataset.drawn){
     bar.dataset.drawn='1';
     $('syncNudgeText').textContent=isDesktopApp
-      ?'Your tasks are only on this computer. Turn on sync to keep a backup and see them on your phone.'
-      :'Your tasks are only on this phone. Turn on sync to keep a backup and see them on your computer.';
+      ?'Your tasks are only on this computer.'
+      :'Your tasks are only on this phone.';
   }
   bar.hidden=!show;
 }
@@ -70,7 +71,7 @@ $('syncNudgeBtn').addEventListener('click',function(){ openSettingsAt(null,'sync
 $('syncNudgeLater').addEventListener('click',function(){ try{ localStorage.setItem(SYNC_NUDGE_KEY,String(Date.now())); }catch(e){} drawSyncNudge(); });
 
 /* ── Agent tab: an AI, or not yet ── */
-// wiring.js keeps window.agentAiReady current (any cloud AI switched on and able to run); the local model counts too
+// wiring-ai.js keeps window.agentAiReady current (any cloud AI switched on and able to run); the local model counts too
 function anyAiReady(){
   return !!window.agentAiReady||!!(typeof localStat!=='undefined'&&localStat&&localStat.configured&&localStat.online);
 }
@@ -113,7 +114,7 @@ function drawAgentExamples(show){
 }
 if(isDesktopApp){
   $('agentSetupBtn').addEventListener('click',function(e){ e.preventDefault(); openSettingsAt('agentGroup','aiSection'); });
-  // one click: OpenRouter's sign-in makes a key and switches it on (wiring.js quickConnectAi); the examples show next
+  // one click: OpenRouter's sign-in makes a key and switches it on (wiring-ai.js quickConnectAi); the examples show next
   $('agentQuickBtn').addEventListener('click',async function(){
     const b=this, st=$('agentQuickStatus');
     if(typeof window.quickConnectAi!=='function'){ openSettingsAt('agentGroup','aiSection'); return; }

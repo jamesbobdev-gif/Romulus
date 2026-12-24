@@ -1,7 +1,6 @@
 /* Settings that are the same on every device: the look (light / dark / custom, the custom CSS, saved themes),
    which tabs show, the Kitchen week plan and recent aims, the EBT switch and its low-balance alert amount, how
-   the Finance tab was left looking, the hints and banners he has put away, and the Romulus cloud always / never
-   answer. Each used to live in one device's localStorage, so a phone and a computer drifted apart.
+   the Finance tab was left looking, and the hints and banners he has put away. Each used to live in one device's localStorage, so a phone and a computer drifted apart.
    They travel in their own row next to the personal list (<personal key>:settings,
    supabase/migrations/20261127_sync_settings_key.sql), sealed like the list when the lists are encrypted, as
    {v:1, s:{<localStorage key>: {v: the saved text or null, at: when it was last changed}}}.
@@ -12,16 +11,20 @@
    A reply to the Agent he has started and not sent (core.js replyDrafts) rides along too, one name per task
    ('draft:<task id>'), so half a reply typed on the phone is in the box on the computer, and goes everywhere
    once it is sent. A sent or cleared one is forgotten after a month.
+   The Home conversation rides along as well ('home.thread.v1'), joined message by message by home-sync.js
+   instead of newest-wins, so what was sent from two devices is all there.
    Keys and sign-ins are not here and never will be (main/store.js).
    The top part has no DOM in it, so test/shared-settings.test.js can load it in Node. */
 'use strict';
 
-const SHARED_KEYS=['tasks.themeMode.v1','tasks.theme.v1','tasks.themes.v1','tabsOff','tabsTouched',
-  'kitchen.week.v1','kitchen.week.slots.v1','kitchen.aims.v1','ebt.on','tasks.cloudAgent',
+const SHARED_KEYS=['tasks.themeMode.v1','tasks.theme.v1','tasks.themes.v1','tabsOff','tabsTouched','tabsOrder',
+  'kitchen.week.v1','kitchen.week.slots.v1','kitchen.aims.v1','ebt.on',
+  // not here: 'tasks.cloudAgent' and 'home.askMode.v1'. Which AI may read what he writes is chosen on each device:
+  // a synced row (anyone who holds the sync key can write one) must not be able to send his messages to a cloud AI
   // the EBT low-balance alert amount, and how he left the Finance tab looking (chart range, stock sort, the mix
   // and statement shown): choices, not money. Each is read when its card is drawn, so nothing has to redraw
   'ebt.low','finStockRange','finStockSort','finMixView','finStmt'];
-const SHARED_TAB_KEYS=['tabsOff','tabsTouched']; // left out on a device set to keep its own tabs
+const SHARED_TAB_KEYS=['tabsOff','tabsTouched','tabsOrder']; // left out on a device set to keep its own tabs
 const SHARED_SFX=':settings';
 
 /* stamps: {key: {at, seen}}: when this device last saw the key change, and the text it held then (null = not set).
@@ -121,7 +124,7 @@ if(typeof module!=='undefined'&&module.exports){
         applyThemeMode(themeModeSaved());
         ['drawThemeModes','drawThemeColors','drawThemeSaved'].forEach(function(f){ if(typeof window[f]==='function')window[f](); });
       }
-      if(has(/^tabs/)){ applyTabsOff(); drawTabPicker(); }
+      if(has(/^tabs/)){ applyTabsOrder(); applyTabsOff(); drawTabPicker(); }
       if(has(/^kitchen\./)&&state.activeTab==='kitchen'&&typeof renderKitchen==='function')renderKitchen();
       // a hint or banner put away on another device goes from this screen too
       if(has(/^review\.seen\./)&&typeof reviewBannerCheck==='function')reviewBannerCheck();
@@ -154,33 +157,35 @@ if(typeof module!=='undefined'&&module.exports){
     const p=sharedProfile(); if(!p||sharedState.unsupported)return false;
     let changed=false;
     try{
-      for(let attempt=0;attempt<4;attempt++){
-        const row=await syncPullRow(p);
+      await syncRowEdit(p,function(rowDoc){ // the one sync loop (sync.js)
         const keys=sharedKeys(), values={};
         keys.forEach(function(k){ try{ values[k]=localStorage.getItem(k); }catch(e){ values[k]=null; } });
         // unsent replies to the Agent (core.js replyDrafts), one name each
         const drafts=typeof replyDrafts==='object'&&replyDrafts?replyDrafts:{};
-        const old=sharedDraftForget(sharedStampsLoad(),row.doc,Date.now());
+        const old=sharedDraftForget(sharedStampsLoad(),rowDoc,Date.now());
         const draftKeys=sharedDraftKeys(drafts,old.stamps,old.doc);
         draftKeys.forEach(function(k){ const v=drafts[k.slice(SHARED_DRAFT.length)]; values[k]=v?String(v):null; });
         const all=keys.concat(draftKeys);
         const r=sharedMerge(sharedNote(old.stamps,values,all,Date.now()),old.doc,all);
         if(old.changed)r.changedRemote=true;
+        // the Home conversation rides along under its own name, joined message by message (home-sync.js, home.js)
+        const homeUp=typeof homeThreadSync==='function'?homeThreadSync(r.doc):null;
+        if(homeUp){ r.doc=homeUp; r.changedRemote=true; }
         const got=Object.keys(r.set).filter(function(k){ return k.indexOf(SHARED_DRAFT)!==0; });
         got.forEach(function(k){ try{ if(r.set[k]==null)localStorage.removeItem(k); else localStorage.setItem(k,r.set[k]); }catch(e){} });
         const gotDrafts=Object.keys(r.set).filter(function(k){ return k.indexOf(SHARED_DRAFT)===0; });
         if(gotDrafts.length)sharedDraftsApply(gotDrafts,r.set);
         try{ localStorage.setItem(SHARED_STAMPS_KEY,JSON.stringify(r.stamps)); }catch(e){}
         if(got.length){ changed=true; sharedApply(got); }
-        if(!r.changedRemote)break;
-        if(await syncPushCas(p,r.doc,row.updatedAt))break;
-        if(attempt===0){ // refused outright: a database without the ':settings' key yet
-          try{ const u=await syncRpc(p,'sync_usage',{p_sync_key:await syncRowKey(p)}); if(Array.isArray(u)&&u.length===0){ sharedState.unsupported=true; break; } }catch(e){}
-        }
-      }
+        return r.changedRemote?r.doc:null;
+      },{onRefused:async function(row,attempt){ // refused outright: a database without the ':settings' key yet
+        if(attempt!==0||!await syncRowMissing(p))return false;
+        sharedState.unsupported=true; return true;
+      }});
       sharedState.err=null;
     }catch(e){ sharedState.err=String((e&&e.message)||e); }
     return changed;
   }
   window.sharedSync=sharedSync;
+  window.sharedProfile=sharedProfile; // sync.js liveTargets: this row's live channel
 }

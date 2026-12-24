@@ -200,6 +200,9 @@
     <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
     <uses-permission android:name="android.permission.health.READ_DISTANCE" />
     <uses-permission android:name="android.permission.health.READ_NUTRITION" />
+    <!-- Screen time (ScreenTimePlugin.java): which app was in front and when, from the phone's own usage list;
+         he switches it on himself under the phone's "usage access" settings -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
         <!-- the apps that write to Health Connect, so HealthPlugin.kt can name the ones feeding each number -->
@@ -208,6 +211,11 @@
         </intent>
         <intent>
             <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <!-- the apps on his home screen, so Screen time can show an app's name instead of its package -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
 </manifest>

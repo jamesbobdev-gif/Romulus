@@ -431,7 +431,7 @@ async function callTool(name: string, a: any): Promise<string> {
           t.dueTime = checkTime(a.due_time);
           if (t.dueTime && !t.due) throw new UserError("due_time needs a due date");
         }
-        if ("tag" in a) t.tag = a.tag ? String(a.tag).trim() : null;
+        if ("tag" in a) t.tag = a.tag ? String(a.tag).trim().slice(0, 80) : null;
         if (("status" in a || "note" in a) && list !== "agent") {
           throw new UserError("status and note only exist on the agent list");
         }
@@ -440,7 +440,7 @@ async function callTool(name: string, a: any): Promise<string> {
           t.status = a.status;
           t.done = a.status === "done";
         }
-        if ("note" in a) t.note = a.note ? String(a.note) : null;
+        if ("note" in a) t.note = a.note ? String(a.note).slice(0, 4000) : null;
         if ("done" in a) {
           t.done = !!a.done;
           // mirrors the app: ticking an agent task closes it, reopening re-queues it
@@ -449,6 +449,8 @@ async function callTool(name: string, a: any): Promise<string> {
             else if (t.status === "done") t.status = "queued";
           }
         }
+        // deleted means gone for good: a repeating Agent task would open itself again at its next time
+        if (name === "delete_task" && list === "agent") { t.repeat = null; t.nextRun = null; t.repeatDue = false; }
         t.subs = Array.isArray(t.subs) ? t.subs : [];
         for (const sid of Array.isArray(a.complete_subtasks) ? a.complete_subtasks : []) {
           const k = String(sid).toLowerCase();

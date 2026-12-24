@@ -4,6 +4,7 @@
      {kind:'calendar', what:'dentist', before: 24}                 this many hours before a matching event
      {kind:'page',     url:'https://…', what:'the price is under $40'}  a web page says so (checked now and then)
      {kind:'date',     on:'2026-11-14', what:'has the refund posted?'}  that day comes (a case's check-back)
+     {kind:'price',    url:'https://…', what:'AirPods Pro', below?: 180}  its price drops (agent/price-watch.js)
    An email trigger may also carry by:'YYYY-MM-DD': no such email by then starts it anyway ("no reply yet").
    A run can arm one itself (its `followUp`, see followUp below): those carry auto:true and are cleared
    once they fire, so a case only keeps watching while its runs keep asking to.
@@ -16,7 +17,7 @@ const STOP = new Set(('a an the my me i you your our for of on in at to from up 
   'is are be it this that what which who with please can could should would will just also some any all when if ' +
   'email mail message arrives arrive comes come gets get new next before after event appointment page says ' +
   'under over below above than less more price').split(' '));
-const KINDS = ['mail', 'calendar', 'page', 'date'];
+const KINDS = ['mail', 'calendar', 'page', 'date', 'price'];
 const PAGE_EVERY_MS = 6 * 60 * 60 * 1000;   // a page is fetched this often
 const PAGE_CHARS = 6000;                     // what the model gets of it
 const MAIL_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
@@ -46,9 +47,11 @@ function clean(tr) {
   if (!tr || !KINDS.includes(tr.kind)) return null;
   const what = String(tr.what || '').replace(/\s+/g, ' ').trim().slice(0, 200);
   const out = { kind: tr.kind, what, since: Number(tr.since) || 0 };
-  if (tr.kind === 'page') {
+  if (tr.kind === 'page' || tr.kind === 'price') {
     out.url = safeUrl(tr.url);
-    if (!out.url || !what) return null;
+    if (!out.url || (!what && tr.kind === 'page')) return null; // a price watch needs only its page
+    const below = Math.round(Number(tr.below) * 100) / 100;
+    if (tr.kind === 'price' && below > 0 && below < 1e7) out.below = below;
   } else if (!what) return null;
   if (tr.kind === 'calendar') out.before = Math.min(MAX_BEFORE_H, Math.max(0, Number(tr.before) || 0));
   if (tr.kind === 'date') { if (!isDay(tr.on)) return null; out.on = tr.on; }
@@ -70,6 +73,12 @@ function followUp(f, now = Date.now()) {
   const why = String(f.why || '').replace(/\s+/g, ' ').trim().slice(0, 200);
   if (mail && words(mail).length) return { kind: 'mail', what: mail, since: now, by: f.on, auto: true };
   return why ? { kind: 'date', what: why, since: now, on: f.on, auto: true } : null;
+}
+/* A run's `watchPrice` ("tell me when it drops under $40"): {url, item, below?} → the price trigger it arms on
+   that task. It keeps watching after it fires, until he turns it off or ticks the task off. */
+function watchPrice(w, now = Date.now()) {
+  if (!w || typeof w !== 'object' || Array.isArray(w)) return null;
+  return clean({ kind: 'price', url: w.url, what: w.item, below: w.below, since: now });
 }
 // http(s) to a public host only: never this computer, the mini PC or anything else on his network
 function safeUrl(u) {
@@ -230,8 +239,9 @@ function describe(tr) {
   if (c.kind === 'mail') return 'when an email arrives: ' + c.what + (c.by ? ' (or on ' + dayText(c.by) + ' if none has)' : '');
   if (c.kind === 'calendar') return (c.before ? c.before + ' h before' : 'at') + ' a calendar event: ' + c.what;
   if (c.kind === 'date') return 'on ' + dayText(c.on) + ': ' + c.what;
+  if (c.kind === 'price') return 'when the price drops' + (c.below ? ' to $' + c.below.toFixed(2) + ' or less' : '') + ' on ' + c.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60) + (c.what ? ': ' + c.what : '');
   return 'when ' + c.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60) + ' says: ' + c.what;
 }
 
-module.exports = { KINDS, PAGE_EVERY_MS, MAX_FOLLOW_DAYS, words, enough, clean, safeUrl, armed, followUp, mailCandidates, MAIL_SCHEMA, mailPrompt, mailInput, cleanMail,
+module.exports = { KINDS, PAGE_EVERY_MS, MAX_FOLLOW_DAYS, words, enough, clean, safeUrl, armed, followUp, watchPrice, mailCandidates, MAIL_SCHEMA, mailPrompt, mailInput, cleanMail,
   calendarHits, calendarSpanMs, dateHits, pageDue, stripHtml, PAGE_SCHEMA, pagePrompt, pageInput, cleanPage, describe };

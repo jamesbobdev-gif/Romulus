@@ -52,7 +52,7 @@ async function linkEmailCall(body){
   return out;
 }
 
-/* A pick (lists.js): with a confirmed address, send it from here. Without one, say where to add it. */
+/* A pick (task-options.js): with a confirmed address, send it from here. Without one, say where to add it. */
 function linkEmailPick(t){
   const b=t&&t.buyEmail; if(!b||!b.url)return;
   if(!linkEmailProfile())return; // own Supabase or no sync: the desktop's own path, if it has one

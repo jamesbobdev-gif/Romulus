@@ -17,7 +17,7 @@ const buyFailed = new Set(); // keys that failed this session (don't retry every
 const buySending = new Set(); // keys being sent right now (a second save meanwhile must not send it again)
 
 async function processBuyEmails(raw) {
-  let saved; try { saved = JSON.parse(raw); } catch (e) { return; }
+  let saved; try { saved = require('../agent/util').parseDoc(raw); } catch (e) { return; } // read only: the save's other readers share it
   const tasks = Array.isArray(saved.tasks) ? saved.tasks : [];
   // a pick sent by the app itself to the address its account confirmed (renderer/js/link-email.js) is left alone
   const pending = tasks.filter((t) => t && t.ws === 'agent' && t.buyEmail && t.buyEmail.url && t.buyEmail.via !== 'hosted');

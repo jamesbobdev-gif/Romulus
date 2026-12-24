@@ -1,6 +1,6 @@
 /* Which school site each of his classes is on. He takes classes at two schools, one on Blackboard and one
    on D2L, and the local model used to guess, so it went looking for a D2L class on Blackboard. The School
-   list already knows: a calendar item remembers the feed it came from (t.site, renderer/js/wiring.js), and
+   list already knows: a calendar item remembers the feed it came from (t.site, renderer/js/wiring-school.js), and
    D2L items carry their link. Each class goes to the site most of its items came from, and the model is
    told plainly where each one is. No Electron here, so it can be tested on its own. */
 

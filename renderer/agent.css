@@ -1,0 +1,251 @@
+/* The Agent on a task (js/task-panel.js draws most of it; list-cards.js, task-options.js, agent-live-view.js,
+   busy-line.js, markdown.js, cloud-agent.js, standing.js, goals.js, popups.js): where the local model stopped and
+   the live view of its browser, the yes cards, which AI runs it, the busy line, a markdown answer, its options
+   and their photos, the conversation, its plan. */
+.stuck{display:grid;gap:4px;white-space:normal}
+.stuck-fix{color:var(--muted)}
+/* "What it did" on the left, Retry on the right */
+.note-foot{display:flex;align-items:flex-start;gap:10px;margin-top:8px;white-space:normal}
+.note-foot .conv-thoughts{margin-top:0;flex:1;min-width:0}
+.note-foot .agent-retry{margin:0 0 0 auto;padding:3px 10px;font-size:12px}
+.stuck-note{margin-top:8px;color:var(--muted);font-size:12.5px}
+.stuck-shot{margin-top:8px}
+.stuck-shot img{display:block;max-width:100%;max-height:260px;border:1px solid var(--hairline);border-radius:6px;cursor:zoom-in}
+/* the local model's browser on top of the Agent tab when it stopped on a task; its picture only while the live one isn't showing */
+.lupa-stuck{margin:12px 0 4px;padding:10px 12px;border:1px solid var(--hairline);border-radius:10px;background:var(--surface)}
+.lupa-stuck-head{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-size:13px}
+.lupa-stuck-title{background:none;border:0;padding:0;font:inherit;font-weight:600;color:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer;text-align:left;min-width:0;overflow-wrap:anywhere}
+.lupa-stuck-next{margin-left:auto;padding:2px 8px;font-size:12px}
+.lupa-stuck-why{margin-top:4px;color:var(--muted);font-size:12.5px}
+.lupa-stuck-shot img{max-height:420px}
+.lupa-stuck-live:has(.live-view:not([hidden]))~.lupa-stuck-shot{display:none}
+/* on Home it shares the column with the chat: a couple of small lines, the browser only when he asks for it (⤢ makes it big) */
+/* suggestions at the top of Home (lists.js drawSuggestions): they share the column with the chat, so a long stack scrolls on its own */
+.home-suggest{flex:none;max-height:40vh;overflow-y:auto;margin:0 0 8px;scrollbar-width:thin}
+.md-link.md-task{cursor:pointer}
+.home-stuck{flex:none;align-self:flex-start;width:min(480px,100%);box-sizing:border-box;border-radius:14px;margin:0 0 8px;padding:6px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}
+.home-stuck>*{flex:1 1 100%;min-width:0}
+.home-stuck .lupa-stuck-head{font-size:12.5px}
+.home-stuck .lupa-stuck-why{margin-top:1px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-stuck .yes-btns,.home-stuck .lupa-stuck-live:not(:has(.live-view)){flex:none;margin-top:5px}
+.home-stuck .yes-btns .btn-accent,.home-stuck .agent-watch{margin-top:0;padding:3px 10px;font-size:12px}
+.home-stuck .live-embed .live-stage{aspect-ratio:auto;height:min(20vh,170px)}
+.home-stuck .lupa-stuck-shot img{max-height:72px}
+.howto{border-top:1px solid var(--hairline)}
+.howto:first-child{border-top:0}
+.howto-head{display:flex;align-items:center;gap:10px;padding:5px 0;cursor:pointer}
+.howto-task{flex:1;min-width:0;font-size:13px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.howto-date{font-family:var(--mono);font-size:10px;color:var(--faint);flex-shrink:0}
+.howto-body{padding:0 0 8px}
+.howto-meta{font-family:var(--mono);font-size:10px;color:var(--faint)}
+.howto-text{font-size:12.5px;color:var(--muted);line-height:1.5}
+.lane-slider{position:relative;display:inline-grid;grid-template-columns:repeat(var(--n,5),1fr);max-width:100%;margin:10px 0 12px;padding:3px;border-radius:999px;background:var(--chip);border:1px solid var(--hairline)}
+.lane-slider::before{content:'';position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / var(--n,5));transform:translateX(calc(var(--i,0) * 100%));border-radius:999px;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12);transition:transform .22s cubic-bezier(.3,.7,.4,1),opacity .15s}
+.lane-slider.none::before{opacity:0}
+.lane-slider .lane-word{position:relative;z-index:1;border:0;background:none;padding:5px 8px;min-width:0;white-space:nowrap;border-radius:999px;color:var(--muted);cursor:pointer;font-family:var(--sans,inherit);font-size:12px;font-weight:500;transition:color .15s}
+.lane-slider .lane-word.on{color:var(--ink);cursor:default}
+.lane-slider .lane-cloud,.lane-slider .lane-cloud.on{display:inline-flex;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+.lane-slider .lane-pick{appearance:none;-webkit-appearance:none;border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;text-align:center;cursor:pointer;outline:none}
+/* every dropdown's open list follows the theme (Chromium paints it white with the select's light ink otherwise) */
+.lane-slider .lane-caret{font-size:10px;opacity:.7;pointer-events:none}
+.lane-slider .lane-cloud:focus-within{color:var(--ink)}
+.lane-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.lane-keep{background:none;border:1px solid var(--hairline);border-radius:999px;padding:6px 12px;font-family:var(--sans,inherit);font-size:12px;font-weight:500;color:var(--ink);cursor:pointer}
+.lane-keep:hover{border-color:var(--ink)}
+.lane-ask{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-4px 0 12px;padding:9px 12px;border:1px solid var(--hairline);border-radius:10px;background:var(--surface);font-size:12.5px;line-height:1.4}
+.lane-ask span{flex:1 1 220px}
+.lane-ask .btn-accent{margin-left:0}
+.lane-ask .btn-ghost{background:none;border:1px solid var(--hairline);border-radius:8px;padding:7px 13px;font-family:var(--display);font-weight:600;font-size:12.5px;color:var(--ink);cursor:pointer}
+.agent-retry{display:block;margin-top:10px;background:none;border:1px solid var(--hairline);border-radius:8px;padding:6px 13px;font-family:var(--display);font-weight:600;font-size:12.5px;color:var(--ink);cursor:pointer}
+.agent-retry:hover{border-color:var(--ink)}
+.agent-watch{display:inline-block;margin-top:10px;background:none;border:1px solid var(--accent);border-radius:8px;padding:6px 13px;font-family:var(--display);font-weight:600;font-size:12.5px;color:var(--accent);cursor:pointer}
+.agent-watch:hover{background:var(--accent-fill);color:#fff}
+/* live view of the agent browser: a big panel over the app */
+.live-view:focus-visible{box-shadow:0 20px 60px rgba(0,0,0,.28),0 0 0 2px var(--accent)}
+.live-bar{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--hairline)}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
+.live-dot.on{background:#C03B2B;animation:tabpulse 1.4s ease-in-out infinite}
+.live-where{flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.live-tabs{max-width:200px;font-size:12px;padding:4px 6px;border:1px solid var(--hairline);border-radius:6px;background:var(--surface);color:var(--ink)}
+.live-tabs option.live-tab-now{font-weight:700;color:var(--accent)}
+.live-bar .btn-ghost{background:none;border:1px solid var(--hairline);border-radius:8px;font-family:var(--display);font-weight:600;color:var(--ink);cursor:pointer;font-size:12px;padding:5px 10px;white-space:nowrap}
+.live-bar .btn-ghost:hover{border-color:var(--ink)}
+.live-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#1b1b1b;overflow:hidden}
+.live-img{max-width:100%;max-height:100%;object-fit:contain;cursor:default;user-select:none}
+.live-msg{color:#ddd;font-size:14px;text-align:center;line-height:1.8;padding:20px}
+.live-msg .btn-accent{margin-top:8px}
+.live-hint{font-size:11.5px;color:var(--muted);padding:6px 12px;border-top:1px solid var(--hairline)}
+@media(max-width:520px){.live-view{inset:0;border-radius:0}}
+.live-view[hidden]{display:none}
+/* in a working task's card: the page at its own shape, no shadow, no hint */
+.live-view.live-embed{position:relative;inset:auto;z-index:auto;margin:10px 0 0;box-shadow:none;border-radius:10px}
+.live-embed .live-stage{flex:none;aspect-ratio:16/10}
+.live-embed .live-hint{display:none}
+.live-embed .live-img{cursor:pointer}
+.live-bar .live-bigger{opacity:1;color:var(--muted);font-size:15px;line-height:1}
+.live-bar .live-bigger:hover{color:var(--ink)}
+/* grocery list (grocery-list.js) and the one-tap yes */
+.yes-prompts{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0 0 12px} /* minmax: a long no-wrap title can't widen the card past the list */
+.yes-card{background:var(--surface);border:1px solid var(--hairline);border-left:3px solid var(--accent);border-radius:10px;padding:10px 12px;cursor:pointer}
+.yes-card:hover,.yes-card:focus-visible{border-color:var(--muted);border-left-color:var(--accent);outline:0}
+.suggest-card{cursor:default;border-left-color:var(--muted)}
+.suggest-card:hover{border-color:var(--hairline);border-left-color:var(--muted)}
+.yes-head{display:flex;align-items:baseline;gap:8px;min-width:0}
+.yes-who{flex:none;font-family:var(--mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.yes-title{min-width:0;font-size:14px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yes-ctx{margin:5px 0 0;font-size:12.5px;line-height:1.4;color:var(--muted)}
+.ask-card{cursor:default}
+.ask-card .yes-title{cursor:pointer}
+.ask-card .yes-title:hover,.ask-card .yes-title:focus-visible{text-decoration:underline;outline:0}
+.ask-card .ask-box{margin-top:8px}
+.yes-btns{display:flex;gap:8px;margin-top:9px}
+.yes-btns .btn-accent{margin-left:0;padding:7px 18px}
+.yes-btns .btn-ghost{background:none;border:1px solid var(--hairline);border-radius:8px;padding:7px 16px;font-family:var(--display);font-weight:600;font-size:12.5px;color:var(--ink);cursor:pointer}
+.lane-slider .lane-word:not(.on):hover{color:var(--ink)}
+.conv-toggle .conv-spin{margin:0 0 0 8px;color:var(--accent)}
+.conv-msg.conv-typing{color:var(--muted);font-style:italic}
+.lane-slider .lane-word.on .spin{color:var(--accent)}
+/* the one "it's going" line in an Agent task's status card (busy-line.js): a turning star, what it's doing in a
+   shimmer, and the time it's been at it */
+.busy-line{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:14px;font-weight:600;line-height:1.35;white-space:normal}
+.busy-star{flex:none;width:15px;height:15px;stroke:var(--accent);stroke-width:2.4;stroke-linecap:round;animation:busyStar 2.4s ease-in-out infinite}
+.chip .busy-star{width:10px;height:10px;margin-right:4px;vertical-align:-1px;stroke-width:2.8}
+@keyframes busyStar{0%{transform:rotate(0) scale(.8)}50%{transform:rotate(90deg) scale(1.08)}100%{transform:rotate(180deg) scale(.8)}}
+.busy-verb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--accent);
+  background:linear-gradient(90deg,var(--accent) 0%,var(--accent) 38%,color-mix(in srgb,var(--accent) 30%,var(--surface)) 50%,var(--accent) 62%,var(--accent) 100%);
+  background-size:250% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:busyShimmer 2.2s linear infinite}
+.busy-verb.swap{animation:busyShimmer 2.2s linear infinite,busySwap .35s ease-out}
+@keyframes busyShimmer{from{background-position:100% 0}to{background-position:-150% 0}}
+@keyframes busySwap{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+/* the same line under a folded-up task row, lined up with the title */
+.busy-line.mini{margin:-8px 0 0;padding:0 4px 11px 31px;font-size:13px;font-weight:500}
+.busy-line.mini.after-grip{padding-left:55px}
+.busy-line.mini .busy-star{width:12px;height:12px}
+.busy-meta{flex:none;font-family:var(--mono);font-size:11px;font-weight:400;color:var(--faint);font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.busy-star{animation-duration:6s}.busy-verb,.busy-verb.swap{animation:none;-webkit-text-fill-color:var(--accent)}}
+.agent-busy.running{box-shadow:inset 3px 0 0 var(--accent)}
+.agent-busy.running b{color:var(--accent)}
+.cloud-offer{margin-top:10px;padding-top:9px;border-top:1px solid var(--hairline);white-space:normal}
+.cloud-offer p{margin:4px 0 8px;color:var(--muted)}
+.cloud-offer-row{display:flex;flex-wrap:wrap;gap:6px}
+.cloud-sched-row{flex-wrap:wrap}
+.cloud-sched-row label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.cloud-sched-row .next{flex-basis:100%;white-space:normal}
+.agent-note{font-size:13px;line-height:1.55;color:var(--ink);background:var(--chip);border-radius:8px;padding:9px 11px;margin:0 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+/* a markdown answer (markdown.js): headings, lists, links and tables as real text */
+.md{white-space:normal}
+.md>:first-child{margin-top:0}.md>:last-child{margin-bottom:0}
+.md p{margin:0 0 8px}
+.md .md-h{font-weight:650;color:var(--ink);margin:12px 0 4px;line-height:1.3}
+.md .md-h1{font-size:16px}.md .md-h2{font-size:14.5px}.md .md-h3{font-size:13.5px}
+.md strong{font-weight:650}
+.md code{font-family:var(--mono);font-size:12px;background:var(--surface);border-radius:4px;padding:0 4px}
+.md .md-list{margin:0 0 8px;padding-left:20px}
+.md .md-list li{margin:2px 0}
+.md .md-quote{border-left:2px solid var(--hairline);padding-left:10px;color:var(--muted);margin:0 0 8px}
+.md .md-hr{border:0;border-top:1px solid var(--hairline);margin:10px 0}
+.md .md-link{color:var(--accent);text-decoration:none;cursor:pointer;overflow-wrap:anywhere}
+.md .md-link:hover{text-decoration:underline}
+.md .md-table{overflow-x:auto;margin:0 0 8px}
+.md table{border-collapse:collapse;font-size:12.5px}
+.md th,.md td{border:1px solid var(--hairline);padding:4px 8px;text-align:left;vertical-align:top}
+.md th{font-weight:600;background:var(--surface)}
+/* option carousel: top 3 visible, scroll sideways (or the arrows) for the rest */
+.opts-wrap{position:relative;margin:0 0 12px}
+.agent-opts{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 20px)/3);gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;overscroll-behavior-x:contain;scrollbar-width:none;padding-bottom:2px}
+.agent-opts::-webkit-scrollbar{display:none}
+.agent-opts>.agent-opt{scroll-snap-align:start}
+@media (max-width:520px){.agent-opts{grid-auto-columns:calc((100% - 10px)/2.2)}}
+.opts-nav{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:6px}
+.opts-arrow{width:26px;height:26px;border-radius:50%;border:1px solid var(--hairline);background:var(--surface);color:var(--ink);font-size:15px;line-height:1;cursor:pointer;padding:0}
+.opts-arrow:hover:not(:disabled){border-color:var(--ink)}
+.opts-arrow:disabled{opacity:.35;cursor:default}
+.opts-count{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.agent-opt{background:var(--surface);border:1px solid var(--hairline);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.agent-opt.picked{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.agent-opt img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:6px}
+.agent-opt img.wide{object-fit:cover}
+.agent-opt .opt-nopic{width:100%;aspect-ratio:1;border-radius:6px;background:var(--hairline);color:var(--muted);display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;font-family:var(--display);font-size:15px;font-weight:600;text-align:center;overflow-wrap:anywhere}
+.agent-opt .opt-label{font-size:13px;font-weight:600;line-height:1.3}
+.agent-opt .opt-desc{font-size:12px;color:var(--muted);line-height:1.4;flex:1}
+.agent-opt .opt-meta{font-family:var(--mono);font-size:10.5px;color:var(--ink)}
+.agent-opt .opt-btns{display:flex;flex-wrap:wrap;gap:6px}
+.agent-opt .opt-btns button{flex:1;font-family:var(--display);font-size:11.5px;font-weight:600;border-radius:7px;padding:6px 4px;cursor:pointer}
+.opt-open{background:transparent;border:1px solid var(--hairline);color:var(--ink);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opt-open:hover{border-color:var(--ink)}
+.agent-opt .opt-btns .opt-share{flex:0 0 auto;display:flex;align-items:center;justify-content:center;padding:6px 7px;background:transparent;border:1px solid var(--hairline);color:var(--ink)}
+.agent-opt .opt-btns .opt-share:hover{border-color:var(--ink)}
+.lb-share{margin-left:6px}
+.agent-opt .opt-btns .opt-pick{flex:1 0 100%}
+.opt-pick{background:var(--accent-fill);border:0;color:#fff}
+.opt-pick:hover{background:var(--accent-dim)}
+.how-to{font-family:var(--display);font-size:13.5px;line-height:1.55;resize:vertical;margin:0 0 12px}
+.conv-imgs{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+.conv-imgs img{width:64px;height:64px;object-fit:cover;border-radius:6px;cursor:zoom-in;background:#fff}
+.agent-reply{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin:0 0 12px}
+.agent-reply textarea{margin:0;font-family:var(--display);font-size:13.5px;resize:vertical}
+.conv-toggle{display:block;border:0;background:transparent;padding:2px 0;margin:0 0 8px;cursor:pointer;font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.conv-toggle:hover{color:var(--ink)}
+.conv{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;max-height:360px;overflow-y:auto;padding-right:2px}
+.conv-msg{max-width:85%;border-radius:10px;padding:7px 10px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.conv-msg.claude{align-self:flex-start;background:var(--chip);color:var(--ink)}
+.conv-msg.you{align-self:flex-end;background:#E8EDFB;color:var(--ink)}
+.conv-msg.sys{align-self:center;background:transparent;color:var(--faint);font-size:11.5px;padding:2px 6px}
+.conv-who{font-family:var(--mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);margin-bottom:2px}
+.conv-opts{margin-top:4px;font-size:12px;color:var(--muted)}
+.conv-pref-btns{display:flex;gap:6px;margin-top:6px}
+.conv-pref-btns button{font-size:11px;padding:2px 10px}
+.repeat-row{align-items:center}
+.repeat-row .lbl{font-family:var(--mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--faint)}
+.repeat-row .next{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.log-kind{font-family:var(--mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);flex-shrink:0;width:52px}
+.log-kind.action{color:#1E6B3A}.log-kind.you{color:var(--accent)}.log-kind.runner{color:#8A5A00}
+.goal-plan .goal-step{margin:3px 0}.goal-plan .goal-needs,.goal-plan .goal-total,.goal-plan .goal-hint{font-family:var(--mono);font-size:10.5px;color:var(--muted)}.goal-plan .goal-total{margin-top:6px}.goal-plan .goal-hint{margin-left:8px}
+.trigger-row{flex-wrap:wrap}.trigger-row .what{flex:1 1 180px;min-width:0}.trigger-row .url{flex:1 1 100%;min-width:0}.trigger-row .hours{width:62px}
+/* your reply: no fill, a blue edge, set in from the left, with a gap above, so it never reads as part of the model's message */
+.agent-note.agent-mine{background:transparent;border:1px solid var(--hairline);border-left:3px solid var(--accent);margin:16px 0 12px 24px}
+.agent-note.agent-mine b{color:var(--accent)}
+.agent-note b{font-family:var(--mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--faint);font-weight:500;display:block;margin-bottom:3px}
+.agent-examples{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:520px;margin:20px auto 40px}
+/* tuck up under the "No tasks yet" line only when it shows; without it (phone, unconnected) it would ride up into the bar above */
+.empty:not([hidden])+.agent-examples{margin-top:-36px}
+.agent-examples[hidden]{display:none}
+.agent-examples-head{width:100%;text-align:center;color:var(--faint);font-size:12px}
+.agent-example{font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--hairline);border-radius:999px;padding:7px 13px;cursor:pointer;transition:border-color .15s}
+.agent-example:hover{border-color:var(--accent);color:var(--accent)}
+.agent-plan{list-style:none;margin:10px 0 0;padding:10px 12px;border:1px solid var(--hairline);border-radius:10px;font-size:13px;line-height:1.5} /* Claude's checklist while it works */
+.agent-plan li{display:flex;gap:8px;align-items:baseline;padding:2px 0}
+.agent-plan .plan-mark{flex:none;width:14px;text-align:center;color:var(--faint)}
+.agent-plan .plan-done{color:var(--muted);text-decoration:line-through}
+.agent-plan .plan-now{color:var(--ink);font-weight:600}
+.agent-plan .plan-now .plan-mark{color:var(--accent);animation:plan-pulse 1.2s ease-in-out infinite}
+@keyframes plan-pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.agent-plan .plan-now .plan-mark{animation:none}}
+.agent-live{margin:10px 0 0;padding:10px 12px;max-height:260px;overflow:auto;border:1px solid var(--hairline);border-radius:10px;color:var(--muted);font-family:inherit;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere} /* what it's doing / did, in the checklist's look */
+/* its chain of thought while it works, one box: the checklist, then what it's doing under it (lists.js) */
+.agent-steps{margin:10px 0 0;padding:10px 12px;border:1px solid var(--hairline);border-radius:10px}
+.agent-steps .agent-plan{margin:0;padding:0;border:0;border-radius:0}
+.agent-steps .agent-live{margin:0;padding:0;border:0;border-radius:0;max-height:200px}
+.agent-steps .agent-plan+.agent-live{margin-top:8px;padding-top:8px;border-top:1px solid var(--hairline)}
+.lane-switch{display:block;margin:8px 0 0;padding:6px 10px;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;border:1px solid var(--hairline);border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}
+.lane-switch:hover{color:var(--ink);border-color:#CFCFC9}
+/* ── day detail popup ── */
+/* ── option photo, enlarged ── */
+.agent-opt img{cursor:zoom-in}
+.lightbox{position:fixed;inset:0;background:rgba(15,15,15,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:60px 16px 24px;z-index:60;cursor:zoom-out}
+.lb-stage{position:relative;overflow:hidden;border-radius:12px;background:#fff;touch-action:none;cursor:zoom-in;line-height:0;max-width:min(92vw,900px)}
+.lb-stage.zoomed{cursor:grab}
+.lb-stage.dragging{cursor:grabbing}
+.lb-stage img{display:block;max-width:min(92vw,900px);max-height:70vh;object-fit:contain;transform-origin:0 0;user-select:none;-webkit-user-drag:none;will-change:transform}
+.lb-hint{font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:#fff;opacity:.55;text-transform:uppercase}
+.lb-cap{color:#fff;text-align:center;max-width:620px;cursor:default}
+.lb-cap .t{font-weight:600;font-size:16px;line-height:1.35}
+.lb-cap .d{font-size:13px;opacity:.85;margin-top:4px;line-height:1.45}
+.lb-cap .m{font-family:var(--mono);font-size:12px;opacity:.85;margin-top:6px}
+.lb-cap .c{font-family:var(--mono);font-size:10.5px;opacity:.6;margin-top:6px;letter-spacing:.06em}
+.lb-open{margin-top:10px;background:#fff;color:var(--ink);border:0;border-radius:8px;padding:8px 14px;font-family:var(--display);font-weight:600;font-size:13px;cursor:pointer}
+.lb-nav,.lb-close{position:fixed;border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:50%;cursor:pointer;display:grid;place-items:center}
+.lb-nav{top:50%;transform:translateY(-50%);width:46px;height:46px;font-size:26px}
+.lb-nav:hover,.lb-close:hover{background:rgba(255,255,255,.28)}
+.lb-prev{left:14px}.lb-next{right:14px}
+.lb-close{top:14px;right:14px;width:38px;height:38px;font-size:18px}

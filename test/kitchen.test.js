@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const k = require('../renderer/js/kitchen');
+// the Kitchen tab's logic, from the files it is split into
+const k = Object.assign({}, require('../renderer/js/kitchen-food'), require('../renderer/js/kitchen-data'), require('../renderer/js/kitchen-meals'), require('../renderer/js/kitchen-shop'));
 
 let n = 0;
 const id = () => 'id' + (++n);
@@ -27,6 +28,16 @@ test('the same food under different names, but not a different food', () => {
   assert.ok(k.sameFood('ground beef', 'beef'));
   assert.ok(!k.sameFood('rice vinegar', 'rice'));
   assert.ok(!k.sameFood('milk', 'milk chocolate'));
+  assert.ok(k.sameFood('Tomatoes', 'tomatoes on the vine'));
+  assert.ok(k.sameFood('tuna', 'Tuna in water'));
+  assert.ok(!k.sameFood('vine', 'tomatoes on the vine'));
+  assert.ok(!k.sameFood('tomato', 'tuna in tomato sauce'));
+});
+
+test('food put in the pantry is no longer "ran out" on the grocery list', () => {
+  const list = [{ name: 'Tomatoes, fresh (about 2 lb)', out: true }, { name: 'Chicken breast, boneless skinless', out: true }, { name: 'Apples', out: false }];
+  assert.strictEqual(k.kBackIn(list, ['tomatoes on the vine', 'apples']), 1);
+  assert.deepStrictEqual(list.map((x) => x.out), [false, true, false]);
 });
 
 test('units convert within weight or volume only', () => {
@@ -197,7 +208,7 @@ test('a phone photo ask syncs, moves only forward, and is read by one other comp
 });
 
 test('kPantryLines: the Add box takes one food per comma, as its hint shows', () => {
-  const k = require('../renderer/js/kitchen.js');
+  const k = require('../renderer/js/kitchen-food.js');
   const got = k.kPantryLines('2.39 lb tomatoes, 12 kiwis, 2 bag avocados, 10.2 lb bananas, salmon, orange peppers, 4.29 lb chicken breast, 1 pack chicken breast, 2 ground turkey, 10.11 lb yams, spring mix, hummus, russet potatoes, raspberries, baby spinach');
   assert.strictEqual(got.length, 15);
   assert.deepStrictEqual(got[0], { name: 'tomatoes', qty: 2.39, unit: 'lb' });
@@ -209,7 +220,7 @@ test('kPantryLines: the Add box takes one food per comma, as its hint shows', ()
 });
 
 test('a phone can send a typed meal to a computer with no picture', () => {
-  const k = require('../renderer/js/kitchen');
+  const k = require('../renderer/js/kitchen-data');
   const r = k.normKitchen({ items: [], asks: [
     { id: 's1', mode: 'meal', said: '  chicken and rice ', from: 'phone', at: 1, updatedAt: 1 },
     { id: 's2', mode: 'food', said: 'eggs', from: 'phone', at: 1, updatedAt: 1 },
@@ -426,4 +437,16 @@ test('a dish the Agent is buying for is saved as a recipe once, and never over h
   assert.strictEqual(kt.recipes.find((r) => r.name === 'Chili').ingredients.length, 1);
   assert.strictEqual(k.saveAgentRecipe(kt, { name: 'Soup', ingredients: [] }, 6, id), null);
   assert.strictEqual(k.saveAgentRecipe(kt, null, 6, id), null);
+});
+
+test('an amount written with a thousands comma is read whole, and the ingredient is kept', () => {
+  assert.deepStrictEqual(k.parseIngredient('1,000 g flour'), { name: 'flour', qty: 1000, unit: 'g' });
+  assert.deepStrictEqual(k.parseIngredient('2 eggs, beaten'), { name: 'eggs', qty: 2, unit: '' });
+});
+
+test('a food is looked up in the pantry by its exact name before a looser match', () => {
+  const items = [{ name: 'Almond milk', qty: 1, unit: 'qt' }, { name: 'Milk', qty: 1, unit: 'gal' }];
+  assert.strictEqual(k.pantryFind(items, 'milk').name, 'Milk');
+  assert.strictEqual(k.pantryFind(items.slice(0, 1), 'milk').name, 'Almond milk');
+  assert.strictEqual(k.pantryFind(items, 'rice'), null);
 });

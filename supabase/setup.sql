@@ -77,6 +77,127 @@ language sql immutable
 set search_path = public
 as $$ select 'sync:' || encode(sha256(convert_to(p_sync_key, 'UTF8')), 'hex') $$;
 
+-- ───────────── device passes (supabase/migrations/20261210_sync_device_passes.sql) ─────────────
+-- Each device sends a pass of its own with every request (the "x-romulus-pass" header; only its SHA-256 is kept
+-- here). Settings → Devices → Remove cancels one device's pass, so that device is refused and the sync key stays.
+-- An account asks for passes from its first Remove on; until then a device needs only the key, as before.
+alter table public.sync_accounts add column if not exists passes_on boolean not null default false;
+
+create table if not exists public.sync_passes (
+  account     text not null references public.sync_accounts(account) on delete cascade,
+  id          text not null,                       -- 16 hex characters, not secret: the device list names it
+  secret_hash text not null,                       -- SHA-256 of the secret; the secret itself never rests here
+  created_at  timestamptz not null default now(),
+  revoked_at  timestamptz,
+  primary key (account, id)
+);
+alter table public.sync_passes enable row level security;
+revoke all on table public.sync_passes from anon, authenticated;
+
+-- the id of the live pass this request carries for the account, or null
+create or replace function public.sync_pass_mine(p_account text)
+returns text
+language plpgsql stable security definer
+set search_path = public
+as $$
+declare h json; raw text;
+begin
+  begin h := nullif(current_setting('request.headers', true), '')::json; exception when others then h := null; end;
+  raw := h->>'x-romulus-pass';
+  if raw is null or raw !~ '^[0-9a-f]{16}\.[A-Za-z0-9_-]{32,64}$' then return null; end if;
+  return (select p.id from public.sync_passes p
+           where p.account = p_account and p.id = split_part(raw, '.', 1) and p.revoked_at is null
+             and p.secret_hash = encode(sha256(convert_to(split_part(raw, '.', 2), 'UTF8')), 'hex'));
+end $$;
+
+-- may this request read or write under this key? Always, until the account's first Remove.
+create or replace function public.sync_pass_ok(p_sync_key text)
+returns boolean
+language plpgsql stable security definer
+set search_path = public
+as $$
+declare a text := public.sync_account_of(p_sync_key); who text;
+begin
+  if not exists (select 1 from public.sync_accounts x where x.account = a and x.passes_on) then return true; end if;
+  if nullif(current_setting('request.headers', true), '') is null then return true; end if; -- not through the API
+  begin who := nullif(current_setting('request.jwt.claims', true), '')::json->>'role'; exception when others then who := null; end;
+  if who = 'service_role' then return true; end if;
+  return public.sync_pass_mine(a) is not null;
+end $$;
+
+-- the same question for a function written in plain SQL, which can't refuse in words itself: true, or the refusal
+create or replace function public.sync_pass_need(p_sync_key text)
+returns boolean
+language plpgsql stable security definer
+set search_path = public
+as $$
+begin
+  if not public.sync_pass_ok(p_sync_key) then raise exception 'device_removed' using hint = 'this device was taken off sync'; end if;
+  return true;
+end $$;
+
+-- 'ok' (this request's pass is live), 'open' (no pass, and none is asked for yet: make one), 'off' (passes are
+-- on and this device has none: it was removed, or never paired on this version), 'none' (no such account yet)
+create or replace function public.sync_pass_state(p_sync_key text)
+returns text
+language plpgsql stable security definer
+set search_path = public
+as $$
+declare a text := public.sync_account_of(p_sync_key); acc public.sync_accounts;
+begin
+  if p_sync_key is null or not (p_sync_key ~ '^tk_[A-Za-z0-9_-]{13,}$') then return null; end if;
+  select * into acc from public.sync_accounts where account = a;
+  if not found then return 'none'; end if;
+  if public.sync_pass_mine(a) is not null then return 'ok'; end if;
+  return case when acc.passes_on then 'off' else 'open' end;
+end $$;
+
+-- a new pass for the account. Before the first Remove anyone who holds the key may make one (that is how the
+-- devices already syncing get theirs); after it, only a device that has a live pass.
+create or replace function public.sync_pass_add(p_sync_key text, p_id text, p_hash text)
+returns text
+language plpgsql security definer
+set search_path = public
+as $$
+declare a text := public.sync_account_of(p_sync_key); acc public.sync_accounts;
+begin
+  if p_sync_key is null or not (p_sync_key ~ '^tk_[A-Za-z0-9_-]{13,}$')
+     or p_id is null or p_id !~ '^[0-9a-f]{16}$' or p_hash is null or p_hash !~ '^[0-9a-f]{64}$' then return 'bad'; end if;
+  select * into acc from public.sync_accounts where account = a for update;
+  if not found then return 'none'; end if;
+  if acc.passes_on and public.sync_pass_mine(a) is null then return 'off'; end if;
+  delete from public.sync_passes where account = a and revoked_at < now() - interval '30 days';
+  if (select count(*) from public.sync_passes where account = a and revoked_at is null) >= 40 then return 'full'; end if;
+  insert into public.sync_passes (account, id, secret_hash) values (a, p_id, p_hash) on conflict (account, id) do nothing;
+  return case when found then 'ok' else 'bad' end;
+end $$;
+
+-- Remove: every pass of the account that is not in p_keep is cancelled, and passes are asked for from now on.
+-- The caller's own pass has to be live and in the list. → how many were cancelled, or -1 when refused.
+create or replace function public.sync_pass_keep(p_sync_key text, p_keep text[])
+returns int
+language plpgsql security definer
+set search_path = public
+as $$
+declare a text := public.sync_account_of(p_sync_key); mine text; n int;
+begin
+  if p_sync_key is null or not (p_sync_key ~ '^tk_[A-Za-z0-9_-]{13,}$') or p_keep is null then return -1; end if;
+  perform 1 from public.sync_accounts where account = a for update;
+  if not found then return -1; end if;
+  mine := public.sync_pass_mine(a);
+  if mine is null or not (mine = any(p_keep)) then return -1; end if;
+  update public.sync_passes set revoked_at = now() where account = a and revoked_at is null and not (id = any(p_keep));
+  get diagnostics n = row_count;
+  update public.sync_accounts set passes_on = true where account = a;
+  return n;
+end $$;
+
+revoke all on function public.sync_pass_mine(text), public.sync_pass_ok(text), public.sync_pass_need(text), public.sync_pass_state(text),
+  public.sync_pass_add(text, text, text), public.sync_pass_keep(text, text[]) from public;
+revoke execute on function public.sync_pass_mine(text), public.sync_pass_ok(text), public.sync_pass_need(text) from anon, authenticated;
+grant execute on function public.sync_pass_state(text), public.sync_pass_add(text, text, text),
+  public.sync_pass_keep(text, text[]) to anon, authenticated, service_role;
+
 -- one row always: doc and updated_at are null when the list doesn't exist yet. p_since = when the caller
 -- last pulled: a row unchanged since then comes back without its document (unchanged = true), so a poll
 -- of an unchanged list costs ~100 bytes, not the whole list (supabase/migrations/20261029_sync_get_since.sql)
@@ -90,7 +211,8 @@ as $$
          public.sync_topic_of(p_sync_key),
          (p_since is not null and s.updated_at = p_since)
   from (select 1) x left join public.tasks_sync s on s.sync_key = p_sync_key
-  where p_sync_key ~ '^tk_[A-Za-z0-9_-]{13,}(:[a-z-]+)?$'; -- the side rows too (:files-gone has a hyphen)
+  where public.sync_pass_need(p_sync_key) -- a device taken off sync is refused (device passes, above)
+    and p_sync_key ~ '^tk_[A-Za-z0-9_-]{13,}(:[a-z-]+)?$'; -- the side rows too (:files-gone has a hyphen)
 $$;
 
 -- End-to-end encrypted sync (renderer/js/sync-crypto.js): a device that moves its lists to v2 leaves {"moved":"v2"}
@@ -172,6 +294,7 @@ declare
   cnt int;
   why text;
 begin
+  if not public.sync_pass_ok(p_sync_key) then return 'removed'; end if; -- this device was taken off sync (device passes)
   select * into s from public.sync_settings where id;
   select * into acc from public.sync_accounts where account = a for update;
   if not found then
@@ -240,7 +363,7 @@ set search_path = public
 as $$
 declare n int;
 begin
-  if p_sync_key is null or p_sync_key !~ '^tk_[A-Za-z0-9_-]{13,}(:(prefs|locked|routing|standing|ideas|hours|worker|updates|finance|files|files-gone|devices|health|macros|kitchen|settings|learned|review|forms))?$' then return false; end if;
+  if p_sync_key is null or p_sync_key !~ '^tk_[A-Za-z0-9_-]{13,}(:(prefs|locked|routing|standing|ideas|hours|worker|updates|finance|files|files-gone|devices|health|macros|kitchen|settings|learned|review|forms|screen))?$' then return false; end if;
   if p_doc is null or pg_column_size(p_doc) > 4 * 1024 * 1024 then return false; end if;
   if public.sync_is_moved(p_sync_key) and coalesce(p_doc->>'moved', '') <> 'v2' then return false; end if;
   if public.sync_guard(p_sync_key, p_doc) is not null then return false; end if;
@@ -260,7 +383,7 @@ language plpgsql security definer
 set search_path = public
 as $$
 begin
-  if p_sync_key is null or p_sync_key !~ '^tk_[A-Za-z0-9_-]{13,}(:(prefs|locked|routing|standing|ideas|hours|worker|updates|finance|files|files-gone|devices|health|macros|kitchen|settings|learned|review|forms))?$' then return false; end if;
+  if p_sync_key is null or p_sync_key !~ '^tk_[A-Za-z0-9_-]{13,}(:(prefs|locked|routing|standing|ideas|hours|worker|updates|finance|files|files-gone|devices|health|macros|kitchen|settings|learned|review|forms|screen))?$' then return false; end if;
   if p_doc is null or pg_column_size(p_doc) > 4 * 1024 * 1024 then return false; end if;
   if public.sync_is_moved(p_sync_key) and coalesce(p_doc->>'moved', '') <> 'v2' then return false; end if;
   if public.sync_guard(p_sync_key, p_doc) is not null then return false; end if;
@@ -277,7 +400,7 @@ set search_path = public
 as $$
 declare s public.sync_settings; acc public.sync_accounts; ip text; cnt int;
 begin
-  if p_sync_key is null or p_sync_key !~ '^tk_[A-Za-z0-9_-]{13,}(:(prefs|locked|routing|standing|ideas|hours|worker|updates|finance|files|files-gone|devices|health|macros|kitchen|settings|learned|review|forms))?$' then return; end if;
+  if p_sync_key is null or p_sync_key !~ '^tk_[A-Za-z0-9_-]{13,}(:(prefs|locked|routing|standing|ideas|hours|worker|updates|finance|files|files-gone|devices|health|macros|kitchen|settings|learned|review|forms|screen))?$' then return; end if;
   select * into s from public.sync_settings where id;
   select * into acc from public.sync_accounts where account = public.sync_account_of(p_sync_key);
   if found then
@@ -648,6 +771,118 @@ revoke execute on function public.sync_pair_allow(text, int) from anon, authenti
 grant execute on function public.sync_pair_put(text, text, text), public.sync_pair_take(text),
   public.sync_pair_state(text, text), public.sync_pair_cancel(text, text) to anon, authenticated, service_role;
 
+-- The 6-digit pairing code (renderer/js/pair.js): the digits only name a slot two devices meet in. The new device
+-- leaves a public key there, the first one asks its user, then leaves the sync settings sealed to that key.
+create table if not exists public.sync_pair6 (
+  id         text primary key,                     -- SHA-256 of 'romulus-pair6:' and the six digits
+  watch_hash text not null,                        -- SHA-256 of a secret only the device that shows the code has
+  pub        text,                                 -- the asking device's public key (a JWK)
+  claim_hash text,                                 -- SHA-256 of a secret only the asking device has
+  sealed     text,                                 -- the sync settings, sealed to pub
+  created_at timestamptz not null default now(),
+  taken_at   timestamptz
+);
+alter table public.sync_pair6 enable row level security;
+revoke all on table public.sync_pair6 from anon, authenticated;
+
+-- the device that shows the code. → null (open), 'taken' (those digits are in use: pick others), 'rate', 'busy', 'bad'
+create or replace function public.sync_pair6_open(p_id text, p_watch text)
+returns text
+language plpgsql security definer
+set search_path = public
+as $$
+begin
+  if p_id is null or p_id !~ '^[0-9a-f]{64}$' or p_watch is null or p_watch !~ '^[0-9a-f]{64}$' then return 'bad'; end if;
+  if not public.sync_pair_allow('put', 20) then return 'rate'; end if;
+  delete from public.sync_pair6 where created_at < now() - interval '10 minutes';
+  if (select count(*) from public.sync_pair6) >= 5000 then return 'busy'; end if;
+  insert into public.sync_pair6 (id, watch_hash) values (p_id, encode(sha256(convert_to(p_watch, 'UTF8')), 'hex'))
+    on conflict (id) do nothing;
+  return case when found then null else 'taken' end;
+end $$;
+
+-- the device the digits were typed on leaves its public key. One request a slot. → 'ok', 'none', 'rate', 'bad'
+create or replace function public.sync_pair6_join(p_id text, p_pub text, p_claim text)
+returns text
+language plpgsql security definer
+set search_path = public
+as $$
+begin
+  if p_id is null or p_id !~ '^[0-9a-f]{64}$' or p_claim is null or p_claim !~ '^[0-9a-f]{64}$'
+     or p_pub is null or length(p_pub) > 600 then return 'bad'; end if;
+  if not public.sync_pair_allow('take', 30) then return 'rate'; end if;
+  update public.sync_pair6 set pub = p_pub, claim_hash = encode(sha256(convert_to(p_claim, 'UTF8')), 'hex')
+   where id = p_id and pub is null and taken_at is null and created_at > now() - interval '10 minutes';
+  return case when found then 'ok' else 'none' end;
+end $$;
+
+-- what the device that shows the code sees: {state: gone | expired | waiting | asked (with pub) | given | taken}
+create or replace function public.sync_pair6_state(p_id text, p_watch text)
+returns jsonb
+language plpgsql stable security definer
+set search_path = public
+as $$
+declare r public.sync_pair6;
+begin
+  select * into r from public.sync_pair6
+   where id = p_id and watch_hash = encode(sha256(convert_to(coalesce(p_watch, ''), 'UTF8')), 'hex');
+  if not found then return jsonb_build_object('state', 'gone'); end if;
+  if r.taken_at is not null then return jsonb_build_object('state', 'taken'); end if;
+  if r.created_at <= now() - interval '10 minutes' then return jsonb_build_object('state', 'expired'); end if;
+  if r.sealed is not null then return jsonb_build_object('state', 'given'); end if;
+  if r.pub is not null then return jsonb_build_object('state', 'asked', 'pub', r.pub); end if;
+  return jsonb_build_object('state', 'waiting');
+end $$;
+
+-- after a yes on the device that shows the code: the settings, sealed to the asking device's key
+create or replace function public.sync_pair6_give(p_id text, p_watch text, p_sealed text)
+returns boolean
+language plpgsql security definer
+set search_path = public
+as $$
+begin
+  if p_sealed is null or length(p_sealed) > 8192 then return false; end if;
+  update public.sync_pair6 set sealed = p_sealed
+   where id = p_id and watch_hash = encode(sha256(convert_to(coalesce(p_watch, ''), 'UTF8')), 'hex')
+     and pub is not null and sealed is null and taken_at is null and created_at > now() - interval '10 minutes';
+  return found;
+end $$;
+
+-- the asking device collects them, once: {state: gone | waiting | ready (with sealed)}
+create or replace function public.sync_pair6_fetch(p_id text, p_claim text)
+returns jsonb
+language plpgsql security definer
+set search_path = public
+as $$
+declare r public.sync_pair6;
+begin
+  select * into r from public.sync_pair6
+   where id = p_id and claim_hash = encode(sha256(convert_to(coalesce(p_claim, ''), 'UTF8')), 'hex') for update;
+  if not found or r.taken_at is not null or r.created_at <= now() - interval '10 minutes' then return jsonb_build_object('state', 'gone'); end if;
+  if r.sealed is null then return jsonb_build_object('state', 'waiting'); end if;
+  update public.sync_pair6 set sealed = null, taken_at = now() where id = p_id;
+  return jsonb_build_object('state', 'ready', 'sealed', r.sealed);
+end $$;
+
+-- the device that shows the code withdraws it, or says no to a request
+create or replace function public.sync_pair6_cancel(p_id text, p_watch text)
+returns boolean
+language plpgsql security definer
+set search_path = public
+as $$
+begin
+  delete from public.sync_pair6
+   where id = p_id and watch_hash = encode(sha256(convert_to(coalesce(p_watch, ''), 'UTF8')), 'hex');
+  return found;
+end $$;
+
+revoke all on function public.sync_pair6_open(text, text), public.sync_pair6_join(text, text, text),
+  public.sync_pair6_state(text, text), public.sync_pair6_give(text, text, text), public.sync_pair6_fetch(text, text),
+  public.sync_pair6_cancel(text, text) from public;
+grant execute on function public.sync_pair6_open(text, text), public.sync_pair6_join(text, text, text),
+  public.sync_pair6_state(text, text), public.sync_pair6_give(text, text, text), public.sync_pair6_fetch(text, text),
+  public.sync_pair6_cancel(text, text) to anon, authenticated, service_role;
+
 -- ── phone notifications (migrations/20261125_push.sql) ──
 -- Each phone's Firebase token and the replies typed into a notification, per account. The words are sealed on
 -- the device, so only ciphertext is kept here. Sent by supabase/functions/push.
@@ -683,6 +918,7 @@ alter table public.push_sent enable row level security;
 create or replace function public.push_limits()
 returns table(tokens_per_account int, sends_per_account int, replies_waiting int, env_chars int)
 language sql immutable
+set search_path = ''
 as $$ select 8, 300, 40, 8000 $$;
 
 -- the account a row key belongs to, only when it has synced here (null otherwise)
@@ -702,6 +938,7 @@ end $$;
 create or replace function public.push_env_ok(p_env jsonb)
 returns boolean
 language sql immutable
+set search_path = ''
 as $$
   select p_env is not null and jsonb_typeof(p_env) = 'object'
      and jsonb_typeof(p_env->'iv') = 'string' and jsonb_typeof(p_env->'ct') = 'string'
@@ -805,3 +1042,111 @@ revoke all on function public.push_limits(), public.push_account(text), public.p
 grant execute on function public.push_register(text, text, text), public.push_unregister(text, text),
   public.push_reply_put(text, jsonb), public.push_reply_take(text) to anon, authenticated, service_role;
 grant execute on function public.push_send_tokens(text), public.push_token_gone(text) to service_role;
+
+-- ── WhatsApp messages on their way to his computer (migrations/20261201_whatsapp.sql) ──
+-- his messages arrive at the whatsapp function, which seals each one to his computer's public key
+create table if not exists public.wa_hooks (
+  hook        text primary key check (hook ~ '^[A-Za-z0-9_-]{20,64}$'),
+  account     text not null unique references public.sync_accounts(account) on delete cascade,
+  verify_hash text not null,
+  take_hash   text not null,
+  pubkey      text not null,
+  created_at  timestamptz not null default now()
+);
+alter table public.wa_hooks enable row level security;
+
+create table if not exists public.wa_inbox (
+  id         bigint generated always as identity primary key,
+  hook       text not null references public.wa_hooks(hook) on delete cascade,
+  env        jsonb not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists wa_inbox_hook on public.wa_inbox(hook);
+alter table public.wa_inbox enable row level security;
+
+-- the limits, in one place: messages waiting per address, a sealed message's size in characters
+create or replace function public.wa_limits()
+returns table(waiting int, env_chars int)
+language sql immutable
+set search_path = ''
+as $$ select 100, 12000 $$;
+
+-- this computer takes the account's WhatsApp messages from now on. One address per account: registering
+-- again replaces it (and drops what was waiting for the old one).
+create or replace function public.wa_register(p_row_key text, p_hook text, p_verify_hash text, p_take_hash text, p_pubkey text)
+returns boolean
+language plpgsql security definer
+set search_path = public
+as $$
+declare a text := public.push_account(p_row_key);
+begin
+  if a is null or p_hook is null or p_hook !~ '^[A-Za-z0-9_-]{20,64}$' then return false; end if;
+  if p_verify_hash !~ '^[0-9a-f]{64}$' or p_take_hash !~ '^[0-9a-f]{64}$' then return false; end if;
+  if p_pubkey is null or p_pubkey !~ '^[A-Za-z0-9+/=]{80,100}$' then return false; end if;
+  if exists (select 1 from public.wa_hooks where hook = p_hook and account <> a) then return false; end if;
+  delete from public.wa_hooks where account = a and hook <> p_hook;
+  insert into public.wa_hooks (hook, account, verify_hash, take_hash, pubkey)
+    values (p_hook, a, p_verify_hash, p_take_hash, p_pubkey)
+    on conflict (hook) do update set verify_hash = excluded.verify_hash, take_hash = excluded.take_hash, pubkey = excluded.pubkey;
+  return true;
+end $$;
+
+-- WhatsApp disconnected on the computer
+create or replace function public.wa_unregister(p_row_key text)
+returns boolean
+language plpgsql security definer
+set search_path = public
+as $$
+declare a text := public.push_account(p_row_key);
+begin
+  if a is null then return false; end if;
+  delete from public.wa_hooks where account = a;
+  return found;
+end $$;
+
+-- the computer takes its waiting messages, oldest first, showing the take token it made
+create or replace function public.wa_take(p_hook text, p_take text)
+returns setof jsonb
+language plpgsql security definer
+set search_path = public
+as $$
+begin
+  if p_hook is null or p_take is null or not exists (
+    select 1 from public.wa_hooks where hook = p_hook and take_hash = encode(sha256(convert_to(p_take, 'UTF8')), 'hex')
+  ) then return; end if;
+  return query
+    with gone as (delete from public.wa_inbox where hook = p_hook returning id, env)
+    select env from gone order by id;
+end $$;
+
+-- the whatsapp function: what it needs to check Meta's hello and to seal a message (service role only)
+create or replace function public.wa_hook(p_hook text)
+returns table(verify_hash text, pubkey text)
+language sql stable security definer
+set search_path = public
+as $$ select verify_hash, pubkey from public.wa_hooks where hook = p_hook $$;
+
+-- the whatsapp function: one sealed message in. False when the address is gone, the message is malformed or
+-- too many are already waiting (service role only)
+create or replace function public.wa_put(p_hook text, p_env jsonb)
+returns boolean
+language plpgsql security definer
+set search_path = public
+as $$
+begin
+  if not exists (select 1 from public.wa_hooks where hook = p_hook) then return false; end if;
+  if p_env is null or jsonb_typeof(p_env) <> 'object' or jsonb_typeof(p_env->'epk') <> 'string'
+     or jsonb_typeof(p_env->'iv') <> 'string' or jsonb_typeof(p_env->'ct') <> 'string'
+     or length(p_env::text) > (select env_chars from public.wa_limits()) then return false; end if;
+  delete from public.wa_inbox where created_at < now() - interval '3 days';
+  if (select count(*) from public.wa_inbox where hook = p_hook) >= (select waiting from public.wa_limits()) then return false; end if;
+  insert into public.wa_inbox (hook, env) values (p_hook, p_env);
+  return true;
+end $$;
+
+revoke all on table public.wa_hooks, public.wa_inbox from public, anon, authenticated;
+revoke all on function public.wa_limits(), public.wa_register(text, text, text, text, text), public.wa_unregister(text),
+  public.wa_take(text, text), public.wa_hook(text), public.wa_put(text, jsonb) from public, anon, authenticated;
+grant execute on function public.wa_register(text, text, text, text, text), public.wa_unregister(text),
+  public.wa_take(text, text) to anon, authenticated, service_role;
+grant execute on function public.wa_hook(text), public.wa_put(text, jsonb) to service_role;

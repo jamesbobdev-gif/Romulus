@@ -25,3 +25,9 @@ test('a bad address or no model is refused', () => {
   assert.throws(() => mergeLocalModel({}, { url: 'http://a b', model: 'm' }), /address/);
   assert.throws(() => mergeLocalModel({}, { url: 'localhost', model: '' }), /model/);
 });
+
+test('a plain-HTTP address on another machine is flagged, unless it is this computer or inside Tailscale', () => {
+  const { plainHttpRisk } = require('../agent/local-lane');
+  for (const u of ['http://192.168.1.50:11434', 'http://minipc:11434', 'http://10.0.0.7', 'http://100.128.0.1:11434', 'http://100.63.0.1:11434']) assert.strictEqual(plainHttpRisk(u), true, u);
+  for (const u of ['http://localhost:11434', 'http://127.0.0.1:11434', 'http://100.101.5.9:11434', 'http://box.tail1234.ts.net:11434', 'https://ollama.example.com', '', null]) assert.strictEqual(plainHttpRisk(u), false, String(u));
+});

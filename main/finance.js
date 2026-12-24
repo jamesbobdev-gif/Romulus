@@ -28,7 +28,7 @@
    - Live stock prices (main/finance-stocks.js) come from Yahoo Finance's public chart data: only ticker
      symbols are sent, never shares, amounts or account names.
    - the local model, his own model on the mini PC, can read it (forAgent) for a money question while it's
-     unlocked here: agent/local-lane.js gives that tool only to the local model, in runs with no web, browser or cloud
+     unlocked here: agent/local-lane-task.js gives that tool only to the local model, in runs with no web, browser or cloud
      helpers, and such a task is never handed to Claude or the other cloud AIs (agent/routing.js). */
 const fs = require('fs');
 const path = require('path');
@@ -476,9 +476,9 @@ async function billsNowInTurn() {
   return { due, paid };
 }
 
-/* ── the local model (agent/local-lane.js my_finances): his own model reading it, as plain text ── */
+/* ── the local model (agent/local-lane-task.js my_finances): his own model reading it, as plain text ── */
 const money = (n) => (n < 0 ? '-$' : '$') + Math.abs(Number(n) || 0).toFixed(2);
-const day = (sec) => (sec ? new Date(sec * 1000).toISOString().slice(0, 10) : 'pending');
+const day = (sec) => (sec ? require('../agent/util').dayKey(sec * 1000) : 'pending');
 const isUnlocked = () => !!key;
 /* args: {what: 'overview' | 'transactions' | 'statement', query?, from?, to? (YYYY-MM-DD)} → text for the model.
    Read-only; nothing in it is saved anywhere else. */
@@ -675,12 +675,13 @@ const handlers = {
       receipts: vault.receipts || [], mail: { last: m.last || 0, error: m.error || null, off: !!m.off, busy: mailBusy } };
   },
   // his correction for a payee on the cost charts: fixed, variable, not spending ('skip'), or back to the guess (null);
-  // for money in, the key is 'in:' + payee and the kind 'income' or 'skip' (finance-statements.js)
+  // for money in, the key is 'in:' + payee and the kind 'income' or 'skip' (finance-statements.js);
+  // 'cat:' + payee keeps the category he picked, 'budget:month' his monthly budget (finance-spend.js; finance-sync.js kindOk checks them)
   'finance:setKind': async (_e, payee, kind) => {
     if (!key) return { ok: false, error: 'locked' };
     stillHere();
     const k = txt(payee, 80).trim();
-    if (!k || (kind != null && !['fixed', 'variable', 'skip', 'income'].includes(kind))) return { ok: false, error: 'bad kind' };
+    if (!k || (kind != null && !finSync.kindOk(k, kind))) return { ok: false, error: 'bad kind' };
     const kinds = Object.assign({}, vault.kinds);
     if (kind == null) delete kinds[k]; else kinds[k] = kind;
     if (Object.keys(kinds).length > 2000) return { ok: false, error: 'too many' };

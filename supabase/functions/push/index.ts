@@ -1,8 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-// Sends one notification to an account's phones through Firebase Cloud Messaging, when the Agent needs the
-// person or has finished (renderer/js/push.js calls this from the computer that ran the task).
+// Sends one notification to an account's phones, when the Agent needs the person or has finished
+// (renderer/js/push.js calls this from the computer that ran the task): Android phones through Firebase Cloud
+// Messaging, iPhones straight through Apple's push service (APNs).
 //
 // The body is { account, env }. `account` is one of the account's row keys (the lookup id its lists sync under,
 // which only its devices know); `env` is { iv, ct }: the task's title and note, sealed on the sending device
@@ -14,8 +15,11 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 // (supabase/migrations/20261125_push.sql), not through here.
 //
 // Needs the Firebase service account (Firebase console, Project settings, Service accounts, Generate new
-// private key) as the whole JSON file in the app_secrets table under the name fcm_service_account. Without it
-// this answers 503 and the app carries on without notifications.
+// private key) as the whole JSON file in the app_secrets table under the name fcm_service_account. iPhones need
+// an APNs key (developer.apple.com, Keys, + with Apple Push Notifications service) in app_secrets under the
+// name apns_key, as {"team_id": "...", "key_id": "...", "private_key": "<the .p8 file's text>"}; on an iPhone
+// the RomulusPush extension opens the sealed words before the notification shows. A phone whose key is
+// missing is skipped; with neither, this answers 503 and the app carries on without notifications.
 // Deploy with JWT verification off (the app's publishable key isn't a JWT): the row key is the check, and
 // push_send_tokens caps how many an account can send a day.
 
@@ -89,6 +93,65 @@ async function sendOne(a: Account, bearer: string, token: string, env: { iv: str
   return res.status === 404 || code === "UNREGISTERED" ? "gone" : false;
 }
 
+/* ── iPhones: Apple's push service ── */
+type Apns = { team_id: string; key_id: string; private_key: string; bundle_id: string };
+let apns: Apns | null = null;
+async function apnsKey(): Promise<Apns | null> {
+  if (apns) return apns;
+  const { data } = await db.from("app_secrets").select("value").eq("name", "apns_key").maybeSingle();
+  try {
+    const a = JSON.parse((data && data.value) || "");
+    apns = a && a.team_id && a.key_id && a.private_key ? { ...a, bundle_id: a.bundle_id || "com.jartro.tasks" } : null;
+  } catch (_e) { apns = null; }
+  return apns;
+}
+
+// Apple's token: a JWT signed with the .p8 key (ES256), good for an hour; made again after 50 minutes
+let apnsJwt: { token: string; until: number } | null = null;
+async function apnsBearer(a: Apns): Promise<string> {
+  if (apnsJwt && apnsJwt.until > Date.now()) return apnsJwt.token;
+  const pem = a.private_key.replace(/-----[A-Z ]+-----/g, "").replace(/\s+/g, "");
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const head = b64url(JSON.stringify({ alg: "ES256", kid: a.key_id }));
+  const claim = b64url(JSON.stringify({ iss: a.team_id, iat: Math.floor(Date.now() / 1000) }));
+  // WebCrypto's ECDSA signature is already r||s, the form a JWT wants
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(head + "." + claim)));
+  apnsJwt = { token: head + "." + claim + "." + b64url(sig), until: Date.now() + 50 * 60000 };
+  return apnsJwt.token;
+}
+
+// one iPhone: an alert the RomulusPush extension rewrites (mutable-content) once it has opened {iv, ct}.
+// App Store and TestFlight builds use the production service; a build run from Xcode uses the sandbox, so a
+// token production doesn't know is tried there before it counts as gone.
+async function sendApple(a: Apns, token: string, env: { iv: string; ct: string }): Promise<boolean | "gone"> {
+  if (!/^[0-9a-f]{64,200}$/i.test(token)) return "gone";
+  const body = JSON.stringify({
+    aps: { alert: { title: "Romulus", body: "The Agent has an answer." }, "mutable-content": 1, category: "AGENT_ANSWER", sound: "default" },
+    iv: env.iv, ct: env.ct,
+  });
+  let bad = false;
+  for (const host of ["api.push.apple.com", "api.sandbox.push.apple.com"]) {
+    const res = await fetch(`https://${host}/3/device/${token}`, {
+      method: "POST",
+      headers: {
+        authorization: `bearer ${await apnsBearer(a)}`, "apns-topic": a.bundle_id, "apns-push-type": "alert",
+        "apns-priority": "10", "content-type": "application/json",
+      },
+      body,
+    }).catch(() => null);
+    if (!res) return false;
+    if (res.ok) return true;
+    const out = await res.json().catch(() => null);
+    const reason = (out && out.reason) || "";
+    if (res.status === 410 || reason === "Unregistered") return "gone";
+    if (res.status === 403 && reason === "ExpiredProviderToken") apnsJwt = null;
+    if (reason !== "BadDeviceToken") return false;
+    bad = true;
+  }
+  return bad ? "gone" : false;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: CORS });
@@ -101,17 +164,21 @@ Deno.serve(async (req) => {
   // a data message holds 4 KB in all
   if (env.iv.length > 40 || env.ct.length > 3400) return json({ error: "too_long" }, 400);
 
-  const a = await serviceAccount();
-  if (!a) return json({ error: "not_ready" }, 503);
+  const a = await serviceAccount(), apple = await apnsKey();
+  if (!a && !apple) return json({ error: "not_ready" }, 503);
   const { data, error } = await db.rpc("push_send_tokens", { p_row_key: rowKey });
   if (error) return json({ error: "server" }, 500);
   const tokens: string[] = (data || []).map((r: unknown) => String(r));
   if (!tokens.length) return json({ ok: true, sent: 0 }); // no phone registered, or today's share is used up
-  const bearer = await accessToken(a);
-  if (!bearer) return json({ error: "not_ready" }, 503);
+  // which are iPhones (push_tokens.platform; the service role reads the closed table)
+  const { data: rows } = await db.from("push_tokens").select("token, platform").in("token", tokens);
+  const ios = new Set((rows || []).filter((r: { platform: string }) => r.platform === "ios").map((r: { token: string }) => r.token));
+  const bearer = a && tokens.some((t) => !ios.has(t)) ? await accessToken(a) : null;
   let sent = 0;
   for (const token of tokens) {
-    const r = await sendOne(a, bearer, token, env);
+    let r: boolean | "gone" = false;
+    if (ios.has(token)) { if (apple) r = await sendApple(apple, token, env); }
+    else if (a && bearer) r = await sendOne(a, bearer, token, env);
     if (r === true) sent++;
     else if (r === "gone") await db.rpc("push_token_gone", { p_token: token });
   }

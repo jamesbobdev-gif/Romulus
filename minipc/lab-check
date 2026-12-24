@@ -1,0 +1,10 @@
+#!/bin/sh
+# Read-only health check of the home lab, meant to be run from the phone (Termius snippet: lab-check).
+# Changes nothing. Written 2026-12-16 for the home lab plan, Phase 3.
+echo "== $(hostname) up $(uptime -p | sed "s/^up //"), load $(cut -d" " -f1-3 /proc/loadavg)"
+echo "disk / free: $(df -h / | awk "NR==2{print \$4\" of \"\$2}")   memory free: $(free -h | awk "/^Mem/{print \$7\" of \"\$2}")"
+printf "ollama: "; curl -s -m 5 http://127.0.0.1:11434/api/version >/dev/null && echo "up, loaded: $(curl -s -m 5 http://127.0.0.1:11434/api/ps | grep -o "\"name\":\"[^\"]*\"" | cut -d\" -f4 | tr "\n" " ")" || echo DOWN
+echo "romulus worker: $(systemctl --user is-active romulus.service), restarts $(systemctl --user show romulus.service -p NRestarts --value), copies $(pgrep -fc "/tmp/.mount_Romulu.*/romulus --no-sandbox --password-store=basic\$")"
+echo "  last log: $(grep -vE "stand-in|keyring|screen helper" ~/.config/Romulus/agent-runner.log | tail -n 1 | cut -c1-110)"
+echo "ollama on tailnet: $(systemctl --user is-active ollama-tailnet.service)"
+echo "== tailnet"; tailscale status 2>/dev/null | awk '{s=""; for(i=5;i<=NF;i++) s=s" "$i; printf "  %-18s %-8s %s\n", $2, $4, (s ~ /offline/) ? "OFFLINE" : "online"}'

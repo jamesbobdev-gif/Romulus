@@ -31,6 +31,8 @@ test('only an answer the page put on an open Agent task sends a notification', (
   assert.ok(!push.pushWants(agentTask({ ws: 'personal' }), u), 'not an Agent task');
   assert.ok(!push.pushWants(agentTask({ done: true }), u), 'checked off');
   assert.ok(!push.pushWants(agentTask({ parked: true }), u), 'set aside');
+  assert.ok(!push.pushWants(agentTask({ orderLook: 'instacart', status: 'done', note: 'No new orders.' }), { status: 'done', note: 'No new orders.' }), 'a look at his orders says nothing');
+  assert.ok(push.pushWants(agentTask({ orderLook: 'instacart' }), u), 'unless it needs him');
   assert.ok(!push.pushWants(agentTask({ status: 'queued' }), u), 'handed on or queued again');
   assert.ok(!push.pushWants(agentTask(), { handoff: 'crashed' }), 'passed to the next AI');
   assert.ok(!push.pushWants(agentTask({ note: 'an older answer' }), u), 'the page dropped this answer');
@@ -116,4 +118,14 @@ test('the database part is in the migration and in setup.sql, and the page uses 
   assert.ok(fn.includes('"push_send_tokens"') && fn.includes('"push_token_gone"'));
   // only the functions a device calls are open to the app's key
   assert.ok(/grant execute on function public\.push_send_tokens\(text\), public\.push_token_gone\(text\) to service_role;/.test(mig));
+});
+
+test('the phone signs up again for notifications when pairing moves its lists to another account', () => {
+  const before = push.pushSignUpFor('tk_old', 'https://x.supabase.co/');
+  const after = push.pushSignUpFor('tk_new', 'https://x.supabase.co');
+  assert.strictEqual(push.pushNeedsSignUp('', before), true); // first start
+  assert.strictEqual(push.pushNeedsSignUp(before, push.pushSignUpFor('tk_old', 'https://x.supabase.co')), false); // same lists
+  assert.strictEqual(push.pushNeedsSignUp(before, after), true); // paired again: a new account
+  assert.strictEqual(push.pushNeedsSignUp(before, push.pushSignUpFor('tk_old', 'https://y.supabase.co')), true); // another server
+  assert.strictEqual(push.pushNeedsSignUp(before, push.pushSignUpFor('', 'https://x.supabase.co')), false); // no lists: nothing to do
 });

@@ -45,9 +45,11 @@ test('pickJson finds the object in a chatty answer', () => {
   assert.strictEqual(pickJson('no json here'), null);
 });
 
-// the mail tools' accounts file, as the runner writes it
+// the mail tools' accounts file, as the runner writes it, in a folder of this run's own (two runs at once must not share it)
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mail-any-ai-'));
+test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 function mailboxes(list, final) {
-  const f = path.join(os.tmpdir(), 'mail-mcp-test-accounts.json');
+  const f = path.join(dir, 'accounts.json');
   fs.writeFileSync(f, JSON.stringify(list));
   process.env.MAIL_ACCOUNTS_FILE = f; process.env.MAIL_FINAL = final ? '1' : '0';
 }
