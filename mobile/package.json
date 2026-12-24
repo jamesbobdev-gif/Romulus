@@ -11,7 +11,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "@capacitor/android": "^8.7.1",
+    "@capacitor/android": "^9.2.0",
     "@capacitor/cli": "^8.7.1",
     "@capacitor/core": "^8.7.1",
     "@capacitor/haptics": "^8.0.2",
