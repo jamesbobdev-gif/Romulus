@@ -1,6 +1,17 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; it keeps what released versions say. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.181",
+  "notes": [
+   "Privacy policy: matches what the app and server do today",
+   "Agent browser: the yes checks go by the page's own snapshot"
+  ],
+  "details": [
+   "Privacy policy: matches what the app and server do today. Health, screen time, reported replies, notifications, chat apps, IP hashes, file encryption and what deleting an account removes.",
+   ""
+  ]
+ },
+ {
   "version": "1.3.180",
   "notes": [
    "Agent: Buy and Reserve wait for your yes"
@@ -178,17 +189,6 @@ window.ROMULUS_NOTES=[
   ],
   "details": [
    "Home: answer a message now, give it to the Agent, or ask which. Remembers the pick. Your pick is kept per kind of message so it is not asked again. The date and time are answered with no AI."
-  ]
- },
- {
-  "version": "1.3.160",
-  "notes": [
-   "Calendar tab like Notion Calendar",
-   "Security: Electron 45.6.0"
-  ],
-  "details": [
-   "Calendar tab like Notion Calendar. Instant calendar answers on Home. The Calendar tab shows day, week (3 days on a phone) and month, with every connected calendar's events beside dated tasks, coloured by calendar. Drag to make an event (typed words like \"lunch tomorrow 1pm\" set the time), drag to move, pull the bottom edge to resize, click for details with a Join button, edit, delete, or make a task. Sidebar: small month and calendar switches. Keys T, D, W, M, J, K, N, Esc.",
-   "Security: Electron 45.6.0, tar 8 for the phone build tools, fixed search_path on four helpers. Electron 45.3.4 -> 45.6.0 (Chromium security fixes in the 45 line). mobile/: tar 8.0.5 override, as the desktop already has; clears the critical and high advisories under @capacitor/cli."
   ]
  }
 ];
