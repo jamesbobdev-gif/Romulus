@@ -163,15 +163,15 @@ function paDraw(){
   sec.appendChild(el('h3','settings-subhead',desk?'Use these on your phone':'AI on this phone'));
   if(paPlugin){
     sec.appendChild(el('p','settings-hint',paState.steps.length
-      ?'This phone asks '+window.phoneAi.names().join(', then ')+' itself, for Kitchen photos. The keys stay on this phone and aren’t synced.'
-      :'Scan the code from your computer (Settings, Agent, Use these on your phone) so this phone can read Kitchen photos itself. Without it, a computer with Romulus open reads them.'));
+      ?'This phone asks '+window.phoneAi.names().join(', then ')+' itself, for Kitchen photos. The keys stay on this phone.'
+      :'Scan the code from your computer (Settings, Agent, Use these on your phone) so this phone can read Kitchen photos itself.'));
     const row=el('div','settings-row');
     const scan=el('button','ghost mono',paState.steps.length?'Scan again':'Scan the code'); scan.addEventListener('click',paScan);
     row.appendChild(scan);
     if(paState.steps.length){ const f=el('button','ghost mono','Forget them'); f.addEventListener('click',paForget); row.appendChild(f); }
     sec.appendChild(row);
   } else {
-    sec.appendChild(el('p','settings-hint','Scan the code with your phone so it can read Kitchen photos on its own. Only show it to your own phone.'));
+    sec.appendChild(el('p','settings-hint','Scan with your phone so it can read Kitchen photos. Only show it to your own phone.'));
     const list=el('div'), box=el('div','fin-qr'); box.hidden=true;
     const btn=el('button','ghost mono','Show the code');
     window.desktop.aiPhoneChoices().then(function(cs){

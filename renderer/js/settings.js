@@ -16,6 +16,14 @@ function syncFillForm(){
   const rb=$('syncRotateBtn'); if(rb)rb.hidden=!(syncState.cfg&&validProfile(syncState.cfg.personal));
   const ob=$('syncOneKeyBtn'); if(ob)ob.hidden=!(validProfile(p)&&syncOwnKeyLists(c).length);
   const eb=$('syncV2Btn'); if(eb)eb.hidden=!(validProfile(p)&&!p.v2); // gone once the lists are encrypted
+  const sn=$('syncShortNote');
+  if(sn){ // a key from before keys had to be long (syncKeyShort in sync.js)
+    const own=validProfile(p)?['work','agent','school'].filter(function(ws){ return validProfile(c[ws])&&!c[ws].derived&&syncKeyShort(c[ws].syncKey); }):[];
+    const mine=validProfile(p)&&syncKeyShort(p.syncKey);
+    sn.hidden=!(mine||own.length);
+    sn.textContent=mine?'Your sync key is short enough to be guessed. Press Rotate sync key to move your lists to a long random one; the devices listed under Devices follow by themselves.'
+      :'The key of your '+own.map(function(ws){ return ws[0].toUpperCase()+ws.slice(1); }).join(', ')+' list is short enough to be guessed. Press Use one key for every list to move it under your sync key.';
+  }
   if(typeof devicesDraw==='function')devicesDraw();
   syncShowFirstSteps();
 }
@@ -90,6 +98,7 @@ const SETTINGS_OPEN_KEY='tasks.settingsOpen';
             return !box.contains(y)&&y.dataset.disconnected===what; })[0];
           if(!t)return;
         }
+        if(window.agentProfileFor)window.agentProfileFor(t); // one of the Agent's: his profile opens on that part
         for(let d=t.closest('details');d;d=d.parentElement&&d.parentElement.closest('details'))d.open=true;
         t.scrollIntoView({block:'center'});
         t.classList.remove('settings-flash'); void t.offsetWidth; t.classList.add('settings-flash');
@@ -107,9 +116,11 @@ const SETTINGS_OPEN_KEY='tasks.settingsOpen';
 function setSettingsOpen(open){
   const p=$('settingsPanel'); if(p.hidden===!open)return;
   p.hidden=!open;
+  if(open&&window.closeApps)window.closeApps(); // the Apps page steps aside (apps.js)
   if(open)drawHowtos(); // new ones since it was last open
   document.body.classList.toggle('settings-open',open);
   $('settingsBtn').classList.toggle('active',open);
+  if(!open&&window.agentProfileClosed)window.agentProfileClosed(); // the Agent's profile is this page too (agent-profile.js)
   if(open){
     syncFillForm();
     try{ $('themeCss').value=localStorage.getItem(THEME_KEY)||''; }catch(e){}
@@ -118,17 +129,20 @@ function setSettingsOpen(open){
     if(gcalRefreshFn)gcalRefreshFn();
     if(typeof drawSetupList==='function')drawSetupList();
     if(typeof window.cloudAgDraw==='function')window.cloudAgDraw(); // Romulus cloud's choice and this month's use (cloud-agent.js)
+    if(typeof window.homeSrcDraw==='function')window.homeSrcDraw(); // which AI may read what Home answers from (home-sources.js)
     prefsLoad();
   }
   window.scrollTo(0,0);
 }
 $('settingsBtn').addEventListener('click',function(){ setSettingsOpen($('settingsPanel').hidden); });
-$('settingsBack').addEventListener('click',function(){ setSettingsOpen(false); });
+// inside one part of the Agent's profile, Back and Esc return to its list first (agent-profile.js)
+function settingsStepBack(){ if(window.agentProfileBack&&window.agentProfileBack())return; setSettingsOpen(false); }
+$('settingsBack').addEventListener('click',settingsStepBack);
 // while it's open, the list's shortcuts (/, Ctrl+F, arrows, Space, Delete) stay off the hidden tasks
 document.addEventListener('keydown',function(e){
   if($('settingsPanel').hidden)return;
   const a=document.activeElement, inField=a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT');
-  if(e.key==='Escape'&&!inField){ e.preventDefault(); e.stopImmediatePropagation(); setSettingsOpen(false); return; }
+  if(e.key==='Escape'&&!inField){ e.preventDefault(); e.stopImmediatePropagation(); settingsStepBack(); return; }
   if(!inField||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'))e.stopImmediatePropagation();
 },true);
 /* Claude's preference notes: their own row next to the agent channel, so task
@@ -488,7 +502,7 @@ function syncShowFirstSteps(){
   if(window.desktop&&window.desktop.syncQr)$('syncQrBtn').hidden=first;
   let note=$('syncNoServerNote');
   if(!note){
-    note=el('p','settings-hint','This build has no Romulus server, so your first device needs a Supabase project of its own. Already syncing on another device? Press Copy sync code there and paste it into the first box below.');
+    note=el('p','settings-hint','This build has no Romulus server, so your first device needs its own Supabase project. Already syncing elsewhere? Press Copy sync code there and paste it into the first box below.');
     note.id='syncNoServerNote'; note.style.margin='0 0 8px';
     $('syncFirstSteps').prepend(note);
   }
@@ -499,21 +513,36 @@ $('syncSection').addEventListener('toggle',function(){ if(this.open)syncShowFirs
 // one code carries the whole form to another device (the anon key box hides its text, so it can't be copied on its own)
 const SYNC_CODE_PREFIX='tasks-sync:';
 const SYNC_CODE_FIELDS=[['u','syncUrl'],['k','syncAnonKey'],['s','syncKey'],['w','syncKeyW'],['a','syncKeyA'],['c','syncKeyS'],['f','syncKeyF']];
-$('syncCopyBtn').addEventListener('click',function(){
-  const o={}; SYNC_CODE_FIELDS.forEach(function(x){ const v=$(x[1]).value.trim(); if(v)o[x[0]]=v; });
-  if(!o.u||!o.k||!o.s){ setSyncStatus('fill in the three fields first',true); return; }
-  const code=SYNC_CODE_PREFIX+btoa(JSON.stringify(o));
+$('syncCopyBtn').addEventListener('click',async function(){
+  const code=await syncCodeForDevice();
+  if(!code){ setSyncStatus('fill in the three fields first',true); return; }
   const done=function(){ setSyncStatus('sync code copied: paste it into the first box on the other device'); };
   const oldCopy=function(){ const ta=document.createElement('textarea'); ta.value=code; ta.style.cssText='position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(e){} ta.remove(); if(ok)done(); else setSyncStatus('couldn’t copy',true); };
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(code).then(done,oldCopy); else oldCopy();
 });
 function syncCodeNow(){
+  // sync is on: the code is the settings this device syncs with (pairCodeFromCfg in pair.js), whatever the boxes
+  // hold. The boxes count only before anything is saved.
+  const saved=typeof pairCodeFromCfg==='function'?pairCodeFromCfg(syncState.cfg,SYNC_CODE_PREFIX):null;
+  if(saved)return saved;
   const o={}; SYNC_CODE_FIELDS.forEach(function(x){ const v=$(x[1]).value.trim(); if(v)o[x[0]]=v; });
   return o.u&&o.k&&o.s?SYNC_CODE_PREFIX+btoa(JSON.stringify(o)):null;
 }
+/* The sync code for another device to use: with a pass of its own in it (devices.js), made here, when the form
+   holds the key this device syncs with and the server has passes. Otherwise the plain code. */
+async function syncCodeForDevice(){
+  const code=syncCodeNow(); if(!code)return null;
+  const p=syncState.cfg&&syncState.cfg.personal;
+  if(!validProfile(p)||typeof syncPassMint!=='function')return code; // nothing saved yet: the boxes' code, with no pass
+  const pass=await syncPassMint();
+  return pass?pairCodeWithPass(code,SYNC_CODE_PREFIX,pass):code;
+}
+let syncPendingPass=null; // the pass a sync code brought for this device, until Save & sync keeps it: {key, pass}
 function fillFromSyncCode(t){
   let o; try{ o=JSON.parse(atob(t.slice(SYNC_CODE_PREFIX.length))); }catch(err){ setSyncStatus('that sync code is cut off: try again',true); return false; }
   SYNC_CODE_FIELDS.forEach(function(f){ $(f[1]).value=o[f[0]]||''; });
+  const pass=typeof pairCodePass==='function'?pairCodePass(t,SYNC_CODE_PREFIX):'';
+  syncPendingPass=pass&&o.s?{key:String(o.s).trim(),pass:pass}:null;
   return true;
 }
 /* phone pairing by QR: the computer draws the sync code (main/device-sync.js sync:qr), the phone scans it
@@ -524,7 +553,7 @@ if(window.desktop&&window.desktop.syncQr){
   qb.hidden=false;
   qb.addEventListener('click',async function(){
     if(!box.hidden){ hideQr(); return; }
-    const code=syncCodeNow(); if(!code){ setSyncStatus('fill in the three fields first',true); return; }
+    const code=await syncCodeForDevice(); if(!code){ setSyncStatus('fill in the three fields first',true); return; }
     const r=await window.desktop.syncQr(code).catch(function(e){ return {ok:false,error:e.message}; });
     if(!r.ok){ setSyncStatus('couldn’t draw the code: '+r.error,true); return; }
     box.innerHTML=r.svg; box.hidden=false; qb.textContent='Hide the code';
@@ -571,6 +600,10 @@ $('syncSaveBtn').addEventListener('click',function(){
   // the lists share the project; a key typed for one is its own, blank = made from the sync key
   const raw={personal:{url:url,key:key,syncKey:sk}};
   const cur=syncState.cfg&&syncState.cfg.personal; if(cur&&cur.v2&&cur.syncKey===sk)raw.personal.v2=true; // the same key stays end-to-end encrypted
+  // this device's pass (devices.js): the one a pairing code just brought, else the one it already has for this key
+  const pend=syncPendingPass; syncPendingPass=null;
+  if(pend&&pend.key===sk)raw.personal.pass=pend.pass;
+  else if(cur&&cur.pass&&cur.syncKey===sk&&cur.url===url)raw.personal.pass=cur.pass;
   const own=[['work','syncKeyW'],['agent','syncKeyA'],['school','syncKeyS']];
   for(const x of own){ const v=$(x[1]).value.trim(); if(!v)continue; if(v===sk){ setSyncStatus('a list’s own key must differ from the sync key',true); return; } if(!SYNC_KEY_SHAPE.test(v)){ setSyncStatus('a list’s key starts with tk_ and has only letters, digits, - and _',true); return; } raw[x[0]]={url:url,key:key,syncKey:v}; }
   if(raw.agent&&!/^tk_agent_/.test(raw.agent.syncKey)){ setSyncStatus('an Agent key has to start with tk_agent_',true); return; }
@@ -592,11 +625,18 @@ $('syncSaveBtn').addEventListener('click',function(){
       if(bad){ setSyncStatus(bad,true); return; }
     }
     // leaving the Romulus server, where the lists are end-to-end encrypted: they stay encrypted in the new project
-    // too. The markers go first, so a device paired there later finds the encrypted lists, never plain ones.
-    if(leaving&&leaving.v2&&typeof hostedSealMarkers==='function'&&syncCryptoOk()){
-      try{ await hostedSealMarkers({url:url,key:key},sk); }
-      catch(e){ setSyncStatus('couldn’t set up encryption in that project: '+e.message,true); return; }
-      raw.personal.v2=true;
+    // too. Nothing goes under the plain key (that would put the key in that database): a device given the key later
+    // finds the encrypted lists by their lookup id (syncProbeV2 in sync.js).
+    if(leaving&&leaving.v2&&syncCryptoOk())raw.personal.v2=true;
+    // a project of one's own with nothing under this key yet starts end-to-end encrypted (syncNewListPlan)
+    // Encrypted lists already under this key's lookup id are followed without the plain key being sent at all; it is
+    // sent only to see whether older, readable lists are there, and nothing is written under it.
+    if(!raw.personal.v2&&!(hosted&&hostedIs(url))&&typeof syncNewListPlan==='function'&&syncCryptoOk()&&!(raw.work||raw.agent||raw.school)){
+      try{
+        const there=await syncRpc({url:url,key:key,pass:raw.personal.pass||''},'sync_get',{p_sync_key:await syncV2RowKey(sk)});
+        const plan=there&&there[0]&&syncIsSealed(there[0].doc)?'adopt':syncNewListPlan(await syncRpc({url:url,key:key,pass:raw.personal.pass||''},'sync_get',{p_sync_key:sk}),true,false);
+        if(plan!=='leave')raw.personal.v2=true;
+      }catch(e){} // the project couldn't be asked: the lists sync as before, and the button stays
     }
     clearInterval(syncState.pollTimer); clearTimeout(syncState.pushTimer);
     for(let i=0;i<40&&syncState.busy;i++)await new Promise(function(r){ setTimeout(r,250); }); // let a sync already running finish
@@ -636,7 +676,7 @@ $('syncOffBtn').addEventListener('click',function(){
    sync code sent somewhere it shouldn't have gone, a phone lost). Order: copy every row and read each copy
    back, only then switch this device, only then blank the old rows, so a failure half-way changes nothing.
    Lists with a key of their own (not made from the sync key) are not touched. */
-const SYNC_SIDE_ROWS={personal:[':ideas',':hours',':updates',':finance',':kitchen'],agent:[':prefs',':locked',':routing',':standing',':worker',':files',':files-gone',':macros'],work:[],school:[]};
+const SYNC_SIDE_ROWS={personal:[':ideas',':hours',':updates',':finance',':kitchen',':settings',':review'],agent:[':prefs',':locked',':routing',':standing',':worker',':files',':files-gone',':macros',':learned',':forms'],work:[],school:[]};
 const SYNC_TOMBSTONE={v:1,tasks:[],tombstones:[],rotated:true}; // what an old device finds under the old key
 function syncRotateMoves(c,newKey){ // every row that follows the personal key: old profile → new profile
   const out=[];
@@ -647,6 +687,14 @@ function syncRotateMoves(c,newKey){ // every row that follows the personal key: 
       const v2=!!prof.v2; // an encrypted list stays encrypted, under the new key's lookup id and content key
       out.push({ws:ws,sfx:sfx,oldBase:prof.syncKey,newBase:nk,from:{url:prof.url,key:prof.key,syncKey:prof.syncKey+sfx,v2:v2},to:{url:prof.url,key:prof.key,syncKey:nk+sfx,v2:v2}});
     });
+    // the health totals (health.js) sit sealed under the personal key whatever the lists are, so they are not in
+    // the list above: they move too, and the old copy is blanked like the rest, so a device taken off sync
+    // can't go on reading it
+    if(ws==='personal'&&typeof healthProfileOf==='function'&&typeof syncCryptoOk==='function'&&syncCryptoOk()){
+      out.push({ws:ws,sfx:':health',oldBase:prof.syncKey,newBase:nk,from:healthProfileOf(prof,true),to:healthProfileOf({url:prof.url,key:prof.key,syncKey:nk},true)});
+      // the Screen time record sits sealed the same way (screen-time-view.js)
+      out.push({ws:ws,sfx:':screen',oldBase:prof.syncKey,newBase:nk,from:{url:prof.url,key:prof.key,syncKey:prof.syncKey+':screen',v2:true},to:{url:prof.url,key:prof.key,syncKey:nk+':screen',v2:true}});
+    }
   });
   return out;
 }
@@ -661,14 +709,20 @@ async function syncCopyRows(moves){ // each row copied to its new key and read b
     if(stableJson(back)!==stableJson(doc))throw new Error('the copy of '+m.ws+m.sfx+' did not read back');
   }
 }
-// opts.remove: a device id from Settings → Devices (devices.js) that doesn't get the new key; opts.confirmed: asked already
+// opts.remove: a device id, or a list of them, from Settings → Devices (devices.js) that don't get the new key;
+// opts.confirmed: asked already
 async function syncRotateKey(opts){
   opts=opts&&opts.confirmed?opts:{}; // the button's click hands in an event
+  // one at a time: a second key change started while the first still ran made a second new key from a half-moved
+  // one, and his devices ended up on different keys
+  if(syncState.rotating){ setSyncStatus('the sync key is already being changed: wait for it to finish',true); return; }
   const c=syncState.cfg, p=c&&c.personal;
   if(!validProfile(p)){ setSyncStatus('save the sync settings first',true); return; }
+  const gone=devicesRemoveIds(opts.remove);
   const moving=['Personal (with Notes and Hours)'].concat(['work','agent','school'].filter(function(ws){ return validProfile(c[ws])&&c[ws].derived; }).map(function(ws){ return ws==='agent'?'Agent (with what Claude knows about you, the Locked profile and the routing rules)':ws[0].toUpperCase()+ws.slice(1); }));
   if(!opts.confirmed&&!confirm('Make a new sync key?\n\nThese lists move to keys made from the new one: '+moving.join(', ')+'. The old rows are blanked.\n\nThe devices listed under Devices move to the new key by themselves the next time they sync. A device not listed there (an older version) stops syncing until you pair it again. Lists with a key of their own are left alone.'))return;
   const newKey=newSyncKey();
+  syncState.rotating=true; if(typeof devicesDraw==='function')devicesDraw(); // the Remove buttons wait too
   const rotateBtn=$('syncRotateBtn'); if(rotateBtn)rotateBtn.disabled=true;
   // nothing may upload to the old keys while the rows move
   clearInterval(syncState.pollTimer); clearTimeout(syncState.pushTimer);
@@ -691,25 +745,25 @@ async function syncRotateKey(opts){
     await syncCfgPersist(syncState.cfg);
     // 2b. the hand-off under the old key, and the device list without the removed one under the new key
     // no device list (a database without the ':devices' row yet): nobody can be handed the new key
-    let pairAgain=devDoc&&devDoc.devices?[]:['your other devices'], removedName=null;
+    let pairAgain=devDoc&&devDoc.devices?[]:['your other devices'], removedNames=[];
     if(devDoc&&devDoc.devices&&!devDoc.rotated){
       const me=deviceId(), meNow=await deviceMe();
-      const keep=Object.keys(devDoc.devices).filter(function(id){ return id!==me&&id!==opts.remove; });
+      const keep=Object.keys(devDoc.devices).filter(function(id){ return id!==me&&gone.indexOf(id)<0; });
       try{
         const h=await devicesHandoff(devDoc,keep,JSON.stringify(raw));
         pairAgain=h.left;
-        await syncPushDoc(oldDevices,{v:1,devices:devDoc.devices,rotated:{at:Date.now(),by:{id:me,name:meNow.name},removed:opts.remove||null,handoff:h.handoff}});
-        const kept={}; Object.keys(devDoc.devices).forEach(function(id){ if(id!==opts.remove)kept[id]=devDoc.devices[id]; });
+        await syncPushDoc(oldDevices,{v:1,devices:devDoc.devices,rotated:{at:Date.now(),by:{id:me,name:meNow.name},removed:gone.length>1?gone:gone[0]||null,handoff:h.handoff}});
+        const kept={}; Object.keys(devDoc.devices).forEach(function(id){ if(gone.indexOf(id)<0)kept[id]=devDoc.devices[id]; });
         const next=devicesWithMe({v:1,devices:kept},me,meNow,Date.now());
         await syncPushDoc(newDevices,next);
         devState.doc=next;
-        if(opts.remove&&devDoc.devices[opts.remove])removedName=devDoc.devices[opts.remove].name||'That device';
+        removedNames=gone.filter(function(id){ return devDoc.devices[id]; }).map(function(id){ return devDoc.devices[id].name||'That device'; });
       }catch(e){ pairAgain=['every other device (the hand-off wasn’t saved: '+e.message+')']; }
     }
     // 3. the old rows are blanked (an old device then shows an empty list, never live data)
     let left=0;
     for(const m of moves){ try{ await syncPushDoc(m.from,m.sfx?Object.assign({text:''},SYNC_TOMBSTONE):SYNC_TOMBSTONE); }catch(e){ left++; } }
-    const said=(removedName?removedName+' is off sync. ':'')+'New sync key saved'+(pairAgain.length?'; pair these again with Add a device: '+pairAgain.join(', '):': your other devices follow by themselves')+(left?' ('+left+' old rows could not be blanked; try again later)':'')+'.';
+    const said=(removedNames.length?devicesNames(removedNames)+(removedNames.length>1?' are':' is')+' off sync. ':'')+'New sync key saved'+(pairAgain.length?'; pair these again with Add a device: '+pairAgain.join(', '):': your other devices follow by themselves')+(left?' ('+left+' old rows could not be blanked; try again later)':'')+'.';
     devState.notice={text:said,until:Date.now()+3*60000};
     syncFillForm();
     setSyncStatus(said);
@@ -717,6 +771,7 @@ async function syncRotateKey(opts){
     setSyncStatus('rotation stopped before switching keys: '+e.message+' (this device is unchanged)',true);
   }
   if(rotateBtn)rotateBtn.disabled=false;
+  syncState.rotating=false; if(typeof devicesDraw==='function')devicesDraw();
   startSyncLoop();
 }
 /* One key for every list: a setup from before the Work, Agent and School keys were made from the sync key
@@ -768,8 +823,9 @@ async function syncUseOneKey(){
    ids, each read back; then this device switches; then the old rows get {moved:'v2'}, which tells a newer
    device to follow (syncAdoptV2 in sync.js). The database refuses plain writes onto a moved row
    (supabase/migrations/20261031_sync_moved_v2.sql), so an older build can't put the lists back in the clear.
-   Not offered in Settings yet: the Android widget, the claude.ai connector and the server-side writers
-   (school feeds, the work calendar) can't read sealed rows yet. */
+   The Android widgets open sealed rows themselves (SyncStore.java). The functions that hold a list's sync key on
+   the project (the claude.ai connector, the School feed, the Work calendar) open and seal them too
+   (supabase/functions/_shared/sync-crypto.mjs), once the project runs this version of them. */
 const SYNC_MOVED={moved:'v2'};
 function syncV2Moves(c){
   const out=[];
@@ -792,6 +848,8 @@ async function syncMoveToV2(){
   try{
     for(let i=0;i<40&&syncState.busy;i++)await new Promise(function(r){ setTimeout(r,250); });
     await syncNow(); // this device's latest edits reach the old rows first
+    // another device encrypted them meanwhile and that sync followed it (syncAdoptV2): nothing left to move
+    if(syncState.cfg&&syncState.cfg.personal&&syncState.cfg.personal.v2&&!syncV2Moves(syncState.cfg).length){ setSyncStatus('your lists are end-to-end encrypted'); startSyncLoop(); return true; }
     clearTimeout(syncState.pushTimer); liveStop();
     const moves=syncV2Moves(c);
     await syncCopyRows(moves);
@@ -821,13 +879,15 @@ async function syncMoveToV2(){
   b.title='Make a new sync key and move every list over to it; the devices listed under Devices follow by themselves';
   $('syncGenBtn').insertAdjacentElement('afterend',b);
   b.addEventListener('click',syncRotateKey);
+  const n=el('p','settings-hint',''); n.id='syncShortNote'; n.hidden=true; n.style.cssText='margin:8px 0 0;color:var(--late)'; // filled by syncFillForm
+  $('syncGenBtn').parentElement.insertAdjacentElement('afterend',n);
 })();
 (function(){ // end-to-end encryption (syncMoveToV2): shows while the lists are still plain in the project
   const b=document.createElement('button'); b.id='syncV2Btn'; b.className='ghost mono'; b.textContent='Encrypt my lists end to end'; b.hidden=true;
   b.title='Re-upload every list encrypted on this device, so the sync project holds only ciphertext';
   $('syncGenBtn').insertAdjacentElement('afterend',b);
   b.addEventListener('click',async function(){
-    if(!confirm('Encrypt your lists end to end?\n\nEvery list, with what goes next to it (Notes, Hours, what the Agent knows about you, the Locked profile, routing rules, standing permissions, update answers, the Finance share box, the worker’s files), is uploaded again encrypted on this device under ids that give nothing away, and the old rows are replaced by a marker. From then on the project, its backups and whoever runs it hold only ciphertext.\n\nYour other devices follow on their next sync if they run Romulus 1.0.10 or newer; older ones show a sync error until they update. The claude.ai connector, the Work calendar feed and the School feed on the project can no longer read the lists and stop working. There is no way back from Settings.'))return;
+    if(!confirm('Encrypt your lists end to end?\n\nEvery list, with what goes next to it (Notes, Hours, what the Agent knows about you, the Locked profile, routing rules, standing permissions, update answers, the Finance share box, the worker’s files), is uploaded again encrypted on this device under ids that give nothing away, and the old rows are replaced by a marker. From then on the project, its backups and whoever runs it hold only ciphertext.\n\nYour other devices follow on their next sync if they run Romulus 1.0.10 or newer; older ones show a sync error until they update. If your project runs the claude.ai connector, the Work calendar feed or the School feed, update those functions to this version first: older copies can no longer read the lists and stop working. They open the lists with the sync keys you gave them, so those lists stay only as private as the place those keys are kept. There is no way back from Settings.'))return;
     b.disabled=true;
     try{ await syncMoveToV2(); }finally{ b.disabled=false; syncFillForm(); }
   });

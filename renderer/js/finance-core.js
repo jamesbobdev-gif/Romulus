@@ -74,7 +74,7 @@
     let r;
     try { r = await doFetch(base + '/accounts?version=2&pending=1&start-date=' + start, { headers: { Authorization: auth }, redirect: 'error', signal: timeout(90000) }); }
     catch (e) { throw new Error('Couldn’t reach SimpleFIN. Are you online?'); }
-    if (r.status === 403) throw new Error('SimpleFIN turned this connection off (or it was disabled on bridge.simplefin.org). Forget it and connect again with a new token.');
+    if (r.status === 403) throw new Error('SimpleFIN turned this connection off. Forget it and connect again with a new token.');
     if (r.status === 402) throw new Error('SimpleFIN says the subscription needs paying.');
     if (!r.ok) throw new Error('SimpleFIN had a problem (HTTP ' + r.status + '). Try again later.');
     const body = await r.json().catch(() => null);

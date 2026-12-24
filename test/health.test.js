@@ -253,6 +253,11 @@ test('the week, workouts, food and training goals come from the readings alone',
   };
   const today = '2026-11-09';
   assert.deepStrictEqual(H.healthLatest(days, 'weightKg', today, 30), { day: '2026-11-08', value: 82 });
+  // the top of the tab: today once the phone sent it, else its newest day this past week, else nothing
+  assert.strictEqual(H.healthShownDay(days, today), '2026-11-09');
+  assert.strictEqual(H.healthShownDay(days, '2026-11-10'), '2026-11-09');
+  assert.strictEqual(H.healthShownDay(days, '2026-11-20'), '');
+  assert.strictEqual(H.healthShownDay({}, today), '');
   assert.deepStrictEqual(H.healthSeries(days, 'steps', today, 7).map((x) => x.value), [6000, 9000, 10000]);
   assert.deepStrictEqual(H.healthWorkouts(days, today, 14).map((w) => w.day + ' ' + w.type), ['2026-11-09 run', '2026-11-08 run', '2026-11-06 strength', '2026-11-03 run', '2026-10-30 run']);
   const wk = H.healthWeekSum(days, today);
@@ -260,6 +265,11 @@ test('the week, workouts, food and training goals come from the readings alone',
   const said = H.healthWeekSay(days, today);
   assert.ok(said.includes('4 workouts (3 more than the week before)'), said.join(' | '));
   assert.ok(said.some((s) => /^Ran 11\.1 mi \(8\.6 mi more/.test(s)), said.join(' | '));
+  // the same week as rows for the tab: a label, the number, and the change
+  const rows = H.healthWeekRows(days, today);
+  assert.deepStrictEqual(rows.find((r) => r.label === 'Workouts'), { label: 'Workouts', value: '4', delta: '+3' });
+  assert.deepStrictEqual(rows.find((r) => r.label === 'Running'), { label: 'Running', value: '11.1 mi', delta: '+8.6 mi' });
+  assert.strictEqual(rows.find((r) => r.label === 'Steps a day').value, '8,333');
   assert.strictEqual(H.healthFoodSay(days[today], { protein: 170, kcal: 2100 }), 'Protein 142 / 170 g · Calories 1,850 / 2,100');
   assert.strictEqual(H.healthFoodSay({}, { protein: 170 }), '');
   // training goals measured from the phone

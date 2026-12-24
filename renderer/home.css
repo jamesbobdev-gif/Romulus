@@ -1,0 +1,211 @@
+/* ── Home (home.js): a message thread, each message a task card, everything open beside it ── */
+/* --accent-ring, --accent-glow and --accent-soft come with a look that sets them; without one they are mixed from the accent */
+body.home-mode #syncNudge{display:none} /* Home's first message offers sync itself */
+.home-view{margin-top:4px}
+.home-thread{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+.home-from{font-size:14.5px;line-height:1.5;max-width:480px}
+.home-from .mono{display:block;margin-bottom:3px;color:var(--muted)}
+.home-setup{display:flex;flex-wrap:wrap;gap:6px 16px;margin:-2px 0 6px}
+.home-me{align-self:flex-end;max-width:85%;background:var(--ink);color:var(--bg);border-radius:16px 16px 4px 16px;padding:8px 14px;font-size:14.5px;line-height:1.4;overflow-wrap:anywhere}
+.home-card{align-self:flex-start;width:min(480px,100%);background:var(--surface);border:1px solid var(--hairline);border-radius:12px;padding:11px 14px;font-size:14.5px}
+.home-card.need{border-color:var(--accent-ring,color-mix(in srgb,var(--accent) 40%,var(--hairline)));box-shadow:0 0 0 4px var(--accent-glow,color-mix(in srgb,var(--accent) 12%,transparent))}
+.home-card-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.home-check{flex:none;width:18px;height:18px;padding:0;border:1.5px solid var(--faint);border-radius:50%;background:transparent;color:var(--bg);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.home-check:hover{border-color:var(--ink)}
+.home-check.on{background:var(--ink);border-color:var(--ink)}
+.home-title{flex:1;min-width:120px;font-weight:600;cursor:pointer;overflow-wrap:anywhere}
+.home-card.done .home-title,.home-r.done .home-r-title{color:var(--muted);text-decoration:line-through;font-weight:400}
+.home-who{color:var(--accent);border-color:var(--accent-ring,color-mix(in srgb,var(--accent) 40%,var(--hairline)));background:var(--accent-soft,color-mix(in srgb,var(--accent) 10%,var(--surface)))}
+.chip.st.late{color:var(--late);border-color:var(--late-line)}
+.home-sub{color:var(--muted);font-size:13px;line-height:1.5;margin:6px 0 0 28px;overflow-wrap:anywhere}
+.home-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:9px 0 1px 28px}
+.home-acts .btn-accent{margin-left:0;padding:6px 14px}
+.home-cart{margin:10px 0 2px}
+.home-cart .cart-strip{max-height:none}
+.home-ghost{border:1.5px solid var(--accent);color:var(--ink);border-radius:8px;padding:4.5px 13px;font-family:var(--display);font-weight:600;font-size:12.5px}
+.home-link{background:none;border:0;padding:0;color:var(--muted);font-family:var(--display);font-size:12.5px;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.home-link:hover{color:var(--ink)}
+.home-earlier{align-self:center}
+.home-try{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}
+.home-try-chip{background:transparent;border:1px solid var(--hairline);border-radius:999px;padding:5px 12px;font-family:var(--display);font-size:12.5px;color:var(--ink);cursor:pointer;text-align:left}
+.home-try-chip.agent{border-color:var(--accent-ring,color-mix(in srgb,var(--accent) 40%,var(--hairline)));color:var(--accent)}
+.home-try-chip:hover{background:var(--chip)}
+.home-box{display:flex;align-items:center;gap:10px;background:var(--surface);border:1.5px solid var(--accent-ring,color-mix(in srgb,var(--accent) 40%,var(--hairline)));border-radius:24px;padding:6px 6px 6px 18px;transition:box-shadow .15s}
+.home-box:focus-within{box-shadow:0 0 0 4px var(--accent-glow,color-mix(in srgb,var(--accent) 12%,transparent))}
+#homeInput{flex:1;min-width:0;border:0;outline:0;background:transparent;font-family:var(--display);font-size:15.5px;font-weight:500;color:var(--ink);padding:7px 0}
+.home-send{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:var(--accent-fill);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.home-send:hover{background:var(--accent-dim)}
+.home-mic{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.home-mic:hover{color:var(--ink);background:var(--chip)}
+.home-mic.on{background:var(--accent-soft,color-mix(in srgb,var(--accent) 10%,var(--surface)));color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow,color-mix(in srgb,var(--accent) 12%,transparent))}
+.home-wave,.home-mic-word{display:none}
+.home-newtopic{display:block;margin:8px 0 0 18px}
+.home-answer{max-width:min(620px,100%)}
+.home-answer-text{overflow-wrap:anywhere;white-space:pre-wrap}
+.home-answer-text>div{white-space:normal}
+.home-answer-text p{margin:0 0 8px}
+.home-answer-text p:last-child{margin-bottom:0}
+.home-pantry{width:min(620px,100%);box-sizing:border-box}
+.home-pantry-sec{margin:10px 0 6px;font-size:12px;color:var(--muted);font-weight:600}
+.home-pantry-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:8px}
+.home-pantry-sec+.home-pantry-grid{margin-top:0}
+.home-pantry-tile{display:flex;flex-direction:column;gap:3px;background:var(--surface);border:1px solid var(--hairline);border-radius:12px;padding:6px;cursor:pointer;color:var(--ink);text-align:left;font:inherit}
+.home-pantry-tile:hover{border-color:var(--accent)}
+.home-pantry-pic{height:72px;border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:22px;color:var(--faint);overflow:hidden}
+.home-pantry-pic img{max-width:100%;max-height:100%;object-fit:contain}
+.home-pantry-name{font-size:12px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.home-pantry-amt{font-size:11px;color:var(--muted)}
+.home-thinking{color:var(--muted);font-size:13px;font-style:italic}
+/* Romulus thinking (home.js homeThinking): the turning star, a shimmering word, three dots rising in turn */
+.home-think{display:flex;align-items:center;gap:7px;margin:2px 0 0 2px;font-size:13.5px;font-style:normal;font-weight:600;animation:homeThinkIn .25s ease-out}
+.home-think .busy-star{width:14px;height:14px}
+.home-dots{display:inline-flex;gap:3px;margin-left:-2px}
+.home-dots i{width:4px;height:4px;border-radius:50%;background:var(--accent);opacity:.35;animation:homeDot 1.2s ease-in-out infinite}
+.home-dots i:nth-child(2){animation-delay:.15s}.home-dots i:nth-child(3){animation-delay:.3s}
+@keyframes homeDot{0%,60%,100%{transform:none;opacity:.35}30%{transform:translateY(-4px);opacity:1}}
+@keyframes homeThinkIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+/* a message's menu (home-menu.js): the message lifts out over a blurred page, reactions above it, the list under it */
+@media (pointer:coarse){.home-msg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
+.home-msg.home-sel{-webkit-user-select:text;user-select:text}
+.home-react{align-self:flex-start;display:grid;place-items:center;min-width:30px;height:26px;margin-top:-6px;padding:0 7px;border:1px solid var(--hairline);border-radius:13px;background:var(--surface);color:var(--accent);font-size:12.5px;font-weight:700;cursor:pointer}
+.home-react.me{align-self:flex-end}
+.home-react svg{width:14px;height:14px}
+.home-mm{position:fixed;inset:0;z-index:1200;background:color-mix(in srgb,var(--bg) 62%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);touch-action:none;overscroll-behavior:contain;animation:homeMmIn .14s ease-out}
+@keyframes homeMmIn{from{opacity:0}to{opacity:1}}
+.home-mm-col{position:absolute;display:flex;flex-direction:column;align-items:flex-start;gap:8px;box-sizing:border-box;max-height:calc(100vh - 24px)}
+.home-mm.me .home-mm-col{align-items:flex-end}
+.home-mm-reacts{display:flex;gap:2px;padding:5px 8px;border:1px solid var(--hairline);border-radius:26px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.home-mm-react{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--ink);font-size:15px;font-weight:700;cursor:pointer}
+.home-mm-react:hover{background:var(--hairline)}
+.home-mm-react.on{background:var(--accent);color:var(--bg)}
+.home-mm-msg{flex:0 1 auto;min-height:44px;max-height:42vh;overflow:hidden;pointer-events:none;transform:none!important}
+.home-mm-msg .home-reply-btn{display:none!important}
+.home-mm-msg.home-from{max-width:min(620px,100%);box-sizing:border-box;padding:10px 14px;border:1px solid var(--hairline);border-radius:16px;background:var(--surface)}
+.home-mm-list{flex:none;display:flex;flex-direction:column;min-width:230px;padding:5px;border:1px solid var(--hairline);border-radius:14px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.home-mm-item{padding:11px 14px;border:0;border-radius:9px;background:none;color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer}
+.home-mm-item:hover{background:var(--hairline)}
+@media (prefers-reduced-motion:reduce){.home-mm{animation:none}}
+/* reply to one message (home.js homeReplySet): drag it to the right on a phone, the arrow beside it on a computer */
+.home-thread [data-rid]{position:relative;touch-action:pan-y;transition:transform .18s ease-out}
+.home-thread [data-rid].home-pull{transition:none}
+.home-thread [data-rid]::before{content:"";position:absolute;left:-44px;top:50%;width:32px;height:32px;margin-top:-16px;border-radius:50%;pointer-events:none;opacity:var(--pull,0);transform:scale(calc(.6 + .4*var(--pull,0)));background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M6.5 3.5l-4 4 4 4M3 7.5h6.5a4 4 0 0 1 4 4v1' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
+.home-reply-btn{position:absolute;top:-4px;right:0;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:var(--chip);color:var(--muted);cursor:pointer;display:none;align-items:center;justify-content:center}
+.home-me .home-reply-btn{top:50%;margin-top:-13px;right:auto;left:-34px}
+.home-reply-btn:hover{color:var(--ink)}
+@media (hover:hover){.home-thread [data-rid]:hover>.home-reply-btn,.home-reply-btn:focus-visible{display:inline-flex}}
+.home-re{font-size:12px;line-height:1.35;opacity:.7;border-left:2px solid currentColor;padding-left:7px;margin:1px 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-reply{display:flex;align-items:center;gap:9px;margin:0 4px 8px;padding:6px 6px 6px 11px;border-left:3px solid var(--accent);border-radius:8px;background:var(--surface);font-size:13px}
+.home-reply[hidden]{display:none}
+.home-reply .mono{flex:none;color:var(--muted)}
+.home-reply-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-reply-x{flex:none;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:18px;line-height:1;cursor:pointer}
+.home-reply-x:hover{color:var(--ink);background:var(--chip)}
+/* a computer: Romulus's messages are bubbles, and the pointer over a message shows React, Reply, More and its time
+   beside it (home-menu.js homeTools); a long message has no room beside it, so the bar sits on its top edge (.top) */
+.home-tools{display:none}
+.home-day{align-self:center;margin:8px 0 2px;font-size:12.5px;color:var(--muted)}
+.home-tip{position:fixed;z-index:1200;display:flex;flex-direction:column;min-width:160px;padding:5px;border:1px solid var(--hairline);border-radius:12px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.home-tip-reacts{flex-direction:row;gap:2px;min-width:0;padding:4px 6px;border-radius:24px}
+.home-tip-reacts .home-mm-react{width:36px;height:36px}
+.home-tip-item{display:flex;align-items:center;gap:10px;padding:8px 12px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.home-tip-item:hover{background:var(--chip)}
+.home-tip-item svg{flex:none;color:var(--muted)}
+.home-tip-item span:only-child{margin-left:27px}
+@media(min-width:521px){
+  .home-from{align-self:flex-start;box-sizing:border-box;padding:9px 14px;border-radius:18px;background:var(--chip)}
+  .home-from>.mono{display:none}
+  .home-from+.home-from{margin-top:-6px;border-top-left-radius:6px}
+  .home-from:has(+.home-from){border-bottom-left-radius:6px}
+}
+@media (hover:hover) and (min-width:521px){
+  .home-msg{position:relative}
+  .home-msg>.home-reply-btn{display:none!important}
+  .home-tools{display:flex;align-items:center;gap:12px;position:absolute;z-index:2;top:50%;left:100%;transform:translateY(-50%);padding-left:12px;white-space:nowrap;font-weight:400;opacity:0;pointer-events:none;transition:opacity .1s;-webkit-user-select:none;user-select:none}
+  .home-me>.home-tools{left:auto;right:100%;padding:0 12px 0 0;flex-direction:row-reverse}
+  .home-msg:hover>.home-tools,.home-tools.open,.home-tools:focus-within{opacity:1;pointer-events:auto}
+  .home-tools-set{display:flex;gap:2px;padding:3px;border:1px solid var(--hairline);border-radius:10px;background:var(--surface)}
+  .home-tool{display:grid;place-items:center;width:30px;height:28px;padding:0;border:0;border-radius:7px;background:none;color:var(--muted);cursor:pointer}
+  .home-tool:hover{background:var(--chip);color:var(--ink)}
+  .home-time{font-size:12.5px;color:var(--muted)}
+  .home-tools.top,.home-me>.home-tools.top{top:auto;bottom:100%;left:auto;right:8px;transform:none;flex-direction:row-reverse;gap:8px;margin-bottom:-12px;padding:0 0 0 10px;border:1px solid var(--hairline);border-radius:10px;background:var(--surface);box-shadow:0 4px 14px rgba(0,0,0,.12)}
+  .home-tools.top .home-tools-set{border:0;background:none}
+  .home-mm-msg .home-tools{display:none}
+}
+/* Chat / Tasks at the top of Home (home-made.js): a small switch like the Apps page's, hidden on a wide window */
+.home-bar{display:none}
+body.home-mode .home-bar{display:flex;justify-content:center;margin:0 0 10px}
+.home-seg{display:flex;background:var(--chip);border-radius:10px;padding:3px}
+.home-seg button{border:1px solid transparent;background:transparent;color:var(--muted);font-family:var(--display);font-size:14px;padding:6px 16px;border-radius:8px;cursor:pointer}
+.home-seg button.on{background:var(--surface);border-color:var(--hairline);color:var(--ink);font-weight:600}
+@media(max-width:520px){ body.home-mode .home-bar{position:sticky;top:0;z-index:6;background:var(--bg);margin:0;padding:10px 0 8px} }
+.home-bar-btn{background:none;border:1px solid var(--hairline);border-radius:999px;padding:5px 13px;color:var(--ink);font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;cursor:pointer}
+@media(max-width:520px){ /* a phone: Home opens as a chat that fills the screen, like a Messages thread; a swipe left shows
+    the lists and tabs (body.home-dash, set by homePane in home.js), a swipe right comes back */
+  body.home-mode:not(.home-dash):not(.settings-open):not(.review-open):not(.apps-open) main>.top,
+  body.home-mode:not(.home-dash):not(.settings-open):not(.review-open):not(.apps-open) main>#counts,
+  body.home-mode:not(.home-dash):not(.settings-open):not(.review-open):not(.apps-open) main>.rule,
+  body.home-mode:not(.home-dash) .home-rail{display:none}
+  body.home-mode:not(.home-dash) .home-view{margin-top:0}
+  body.home-anim.home-mode:not(.home-dash) .home-thread{animation:homeIn .18s ease-out} /* not the whole view: a moving parent would carry the fixed message box with it */
+  /* no bar above the chat: the lists are a swipe left or a tab away, the chat a swipe right or the Home tab */
+  body.home-mode:not(.home-dash) .home-thread{padding-bottom:230px}
+  body.home-mode:not(.home-dash) .home-foot{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:8px 16px calc(84px + env(safe-area-inset-bottom));background:var(--bg)} /* the tab bar floats under the message box */
+  body.home-mode:not(.home-dash):has(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):focus,textarea:focus,[contenteditable]:focus) .home-foot{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  /* the message box on a phone: one tall rounded bar like the tab bar under it. Empty, it ends in a Talk button;
+     with words in it, Send takes Talk's place */
+  .home-box{gap:8px;min-height:58px;border:1px solid var(--hairline);border-radius:29px;padding:8px 8px 8px 20px;box-shadow:0 6px 22px rgba(0,0,0,.16)}
+  .home-box:focus-within{box-shadow:0 6px 22px rgba(0,0,0,.16);border-color:var(--faint)}
+  #homeInput{font-size:17px;font-weight:400}
+  .home-send{width:40px;height:40px;background:var(--ink);color:var(--bg)}
+  .home-send:hover{background:var(--ink)}
+  .home-mic,.home-mic:hover{width:auto;height:40px;gap:7px;padding:0 16px 0 13px;border-radius:999px;background:var(--ink);color:var(--bg);font-family:var(--display);font-size:15px;font-weight:600}
+  .home-mic.on{background:var(--chip);color:var(--ink);box-shadow:none}
+  .home-mic-ico{display:none}
+  .home-wave{display:block}
+  .home-mic-word{display:inline}
+  #homeInput:placeholder-shown~.home-mic:not([hidden])~.home-send{display:none}
+  #homeInput:not(:placeholder-shown)~.home-mic:not(.on){display:none}
+  body.home-mode:not(.home-dash) .home-try{flex-wrap:nowrap;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}
+  body.home-mode:not(.home-dash) .home-try-chip{flex:none}
+  body.home-mode:not(.home-dash) .home-newtopic{margin-top:6px}
+  body.home-dash .home-main{display:none}
+  body.home-dash .home-rail{margin-top:0}
+  /* home-anim (homeAnim in home.js): only when Home changes over on its own. Under a slide from tab-slide.js this
+     nudge would make the page a touch wider than the screen for a moment, and the phone drops the slide for that */
+  body.home-anim.home-dash .home-rail{animation:homeIn .18s ease-out}
+}
+@keyframes homeIn{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+.home-rail{margin-top:30px}
+.home-rh{display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px double var(--hairline);padding-bottom:6px;margin:20px 0 2px}
+.home-rh:first-child{margin-top:0}
+.home-rh .home-accent{color:var(--accent)}
+.home-r{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--hairline);font-size:13.5px;cursor:pointer}
+.home-r:hover .home-r-title{text-decoration:underline;text-underline-offset:2px}
+.home-r .home-check{width:15px;height:15px}
+.home-r-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home-more{display:block;margin-top:8px}
+.home-empty{color:var(--muted);font-size:13px}
+@media(min-width:521px){ /* a computer: the same chat as the phone's, sized to the window. The thread scrolls on its own with the
+    newest message just over the box, the box stays at the bottom, and the lists are behind the Lists button (body.home-dash) */
+  body.home-mode:not(.settings-open):not(.review-open):not(.apps-open) main{height:100vh;box-sizing:border-box;display:flex;flex-direction:column;padding-bottom:18px}
+  body.home-mode:not(.settings-open):not(.review-open):not(.apps-open) main>*{flex:none}
+  body.home-mode:not(.settings-open):not(.review-open):not(.apps-open) main>.home-view{flex:1;min-height:0;margin-top:0;display:flex;flex-direction:column}
+  .home-main{flex:1;min-height:0;display:flex;flex-direction:column}
+  .home-thread{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;margin:0;padding:24px 8px 14px 0;scrollbar-width:thin;scrollbar-color:var(--hairline) transparent}
+  .home-thread>:first-child{margin-top:auto} /* a short thread sits at the bottom, by the box */
+  .home-foot{flex:none}
+  .home-try{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .home-try-chip{flex:none}
+  .home-rail{flex:1;min-height:0;overflow-y:auto;margin-top:0;scrollbar-width:thin;scrollbar-color:var(--hairline) transparent}
+}
+@media(min-width:521px) and (max-width:999px){
+  body.home-mode:not(.home-dash) .home-rail{display:none}
+  body.home-dash .home-main{display:none}
+}
+@media(min-width:1000px){ /* a wide window: the chat and the lists side by side */
+  main{max-width:960px}
+  body.settings-open main,body.review-open main{max-width:620px}
+  body.home-mode:not(.settings-open):not(.review-open):not(.apps-open) main>.home-view{display:grid;grid-template-columns:minmax(0,1fr) 280px;grid-template-rows:minmax(0,1fr);gap:36px}
+  body.home-mode .home-bar{display:none} /* the lists sit beside the chat already, so Chat / Tasks has nothing to switch */
+  .home-rail{align-self:start;max-height:100%;box-sizing:border-box;background:var(--surface);border:1px solid var(--hairline);border-radius:12px;padding:16px 16px 12px}
+}

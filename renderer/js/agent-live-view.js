@@ -7,13 +7,14 @@
    once the browser has a real page up; ⤢ makes it big. */
 let liveView=null; // { box, img, ws, page, pages, meta, nextId, timer, touchedAt, host, forId, big }
 const liveHidden={}; // task id → he closed its embedded view: a button brings it back
+const liveAsked={}; // task id → on Home, he asked to see the local model's browser (it starts folded there)
 
 function liveViewAvailable(){ return !!(window.desktop&&window.desktop.livePages); }
 // Watch on a task: that task's own tabs only (agent/task-tabs.js), as its run left them. page: where the
 // run ended, reopened only if its tab is gone
 function watchButton(t){
   const b=el('button','btn-ghost agent-watch','◉ Watch');
-  b.title='Watch this task’s browser here, and click or type to take over';
+  b.title='Watch its browser, or click and type to take over';
   b.addEventListener('click',async function(e){
     e.stopPropagation();
     let id=null;
@@ -36,7 +37,10 @@ let lupaStuckAt=0; // which one, when several are waiting
 // do (a password, an MFA code, a robot check: agent/signin-watch.js wallKind) first. "Done, try again" when he has
 const isVerify=function(t){ return !!(t.stuck&&t.stuck.verify); };
 function drawLupaStuck(show,human){
-  const box=$('lupaStuck'); if(!box)return;
+  // on Home it sits above the chat (homeStuck), on the Agent and To do tabs above the list: one of the two at a time
+  const home=state.activeTab==='home', box=$(home?'homeStuck':'lupaStuck'), other=$(home?'lupaStuck':'homeStuck');
+  if(other){ other.textContent=''; other.hidden=true; }
+  if(!box)return;
   const waiting=!show?[]:state.tasks.filter(function(t){ return taskWs(t)==='agent'&&!t.done&&t.status==='needs-you'&&t.lane==='local'&&!t.parked; })
     .sort(function(a,b){ return (isVerify(b)?1:0)-(isVerify(a)?1:0)||((b.stuck||b.shot)?1:0)-((a.stuck||a.shot)?1:0)||getSortKey(a)-getSortKey(b); }); // his step first, then stopped in the browser
   box.textContent='';
@@ -58,7 +62,7 @@ function drawLupaStuck(show,human){
   if(why)box.appendChild(el('div','lupa-stuck-why',why));
   if(human){
     const row=el('div','yes-btns');
-    const go=el('button','btn-accent','Done, try again'); go.title='You sorted it out in its browser: the local model picks the task up again from what the page shows now';
+    const go=el('button','btn-accent','Done, try again'); go.title='The local model picks the task up again from this page';
     go.addEventListener('click',function(){ const lt=liveTask(t); if(!lt.reply)lt.reply=isVerify(t)?'I did the verification in your browser. Carry on.':'I fixed it in your browser: look at the page again and carry on.'; retryAgent(lt); });
     row.appendChild(go);
     box.appendChild(row);
@@ -69,9 +73,10 @@ function drawLupaStuck(show,human){
   if(inCard)box.appendChild(el('div','lupa-stuck-why','Its browser is open in the task below.'));
   else if(liveViewAvailable()&&!busyHere){
     const slot=el('div','live-slot lupa-stuck-live'); box.appendChild(slot);
-    if(liveHidden[key]){
+    if(liveHidden[key]||(home&&!liveAsked[key])){ // on Home it stays one small line until he asks for the browser
+      if(liveView&&liveView.src==='lupa'&&!liveView.big)closeLiveView();
       const b=el('button','btn-ghost agent-watch','◉ Show the browser');
-      b.addEventListener('click',function(){ delete liveHidden[key]; render(); });
+      b.addEventListener('click',function(){ delete liveHidden[key]; liveAsked[key]=true; render(); });
       slot.appendChild(b);
     } else openLiveView(slot,key,null,'lupa');
   } else if(liveView&&liveView.src==='lupa')closeLiveView();
@@ -83,7 +88,7 @@ function lupaEmbed(panel,t){
   const key='lupa:'+t.id, slot=el('div','live-slot lupa-card-live'); panel.appendChild(slot);
   if(liveHidden[key]){
     const b=el('button','btn-ghost agent-watch','◉ Show its browser');
-    b.title='The local model’s browser, live: click and type in it yourself';
+    b.title='The local model’s browser, live';
     b.addEventListener('click',function(e){ e.stopPropagation(); delete liveHidden[key]; render(); });
     slot.appendChild(b); return;
   }
@@ -121,7 +126,7 @@ function openLiveView(host,forId,want,src){
   const img=el('img','live-img'); img.alt=''; img.draggable=false; stage.appendChild(img);
   const msg=el('div','live-msg'); stage.appendChild(msg);
   box.appendChild(stage);
-  box.appendChild(el('div','live-hint','Click, scroll and type here to use it yourself. The Agent keeps going when you’re done.'));
+  box.appendChild(el('div','live-hint','Click and type here to use it yourself. The Agent carries on when you’re done.'));
   // what has keyboard focus: a hidden box, so text that comes without key presses (emoji picker,
   // voice typing, IME) arrives as input and is typed into the page too
   const keys=el('textarea','live-keys'); keys.setAttribute('aria-label','Type into the agent browser'); keys.tabIndex=-1; box.appendChild(keys);
@@ -185,12 +190,15 @@ async function livePoll(){
   // down: forget the page too, so the next poll that finds it up connects again
   if(!r.up&&v.src==='lupa'){ v.dot.className='live-dot'; v.where.textContent='Can’t reach the local model’s browser'; v.tabs.hidden=true; if(v.ws){ try{ v.ws.onclose=null; v.ws.close(); }catch(e){} } v.ws=null; v.page=null;
     if(v.relay&&r.connecting)liveShow('Connecting to the mini PC…');
-    else if(v.relay&&r.quiet)liveShow('The mini PC isn’t answering. Is it on and online, with Romulus running?');
+    else if(v.relay&&r.quiet)liveShow('The mini PC isn’t answering. Is it on, with Romulus running?');
     else if(v.relay)liveShow('The mini PC’s browser isn’t running.',true);
-    else liveShow('Can’t open the mini PC’s browser from here. It needs a direct line to the mini PC (SSH), or Romulus on the mini PC taking local tasks.',true);
+    else if(typeof liveRelay!=='undefined'&&liveRelay.quietAt()){ // it was there and stopped saying so: off, asleep or off the internet. Nothing here can start it
+      v.where.textContent='The mini PC is offline';
+      liveShow('The mini PC hasn’t been online since '+new Date(liveRelay.quietAt()).toLocaleString([],{weekday:'long',hour:'numeric',minute:'2-digit'})+'. Turn it on, or check its internet. Its browser shows here by itself once it’s back.'); }
+    else liveShow('Can’t open the mini PC’s browser from here. It needs Romulus on the mini PC taking local tasks.',true);
     return; }
   if(!r.up){ v.dot.className='live-dot'; v.where.textContent='Agent browser isn’t open'; v.tabs.hidden=true; if(v.ws){ try{ v.ws.onclose=null; v.ws.close(); }catch(e){} } v.ws=null; v.page=null;
-    liveShow('The Agent’s browser isn’t running. It starts by itself when the Agent needs the web.',true); return; }
+    liveShow('The Agent’s browser isn’t running. It starts when the Agent needs the web.',true); return; }
   const first=Object.keys(v.seen).length===0;
   const fresh=r.pages.filter(function(p){ return !v.seen[p.id]; });
   r.pages.forEach(function(p){ v.seen[p.id]=true; });
@@ -242,7 +250,7 @@ function liveConnect(page,front){
   if(ws.again){ let asks=0; const t=setInterval(function(){
     if(liveView!==v||v.ws!==ws||v.meta){ clearInterval(t); return; }
     if(++asks<=3){ ws.again(); return; }
-    clearInterval(t); liveShow('No picture from the mini PC. It may be busy or still on an older version; pick the tab again to retry.');
+    clearInterval(t); liveShow('No picture from the mini PC. Pick the tab again to retry.');
   },5000); }
   ws.onopen=function(){
     if(front)liveSend('Page.bringToFront'); // a tab in the back doesn't draw

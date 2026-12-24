@@ -3,6 +3,7 @@
    to the window through sendToRenderer / showWindow handed out in main.js. */
 const { app, BrowserWindow, shell } = require('electron');
 const path = require('path');
+const { isMailLink } = require('../agent/util');
 
 let mainWindow = null;
 let isQuitting = false;
@@ -62,12 +63,21 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       // the page runs in Chromium's OS-level sandbox; preload.js only needs contextBridge + ipcRenderer
-      sandbox: true
+      sandbox: true,
+      // In the tray the page still takes in the Agent's answers, syncs and keeps its live channels up.
+      // Chromium slows a hidden page's timers to one a minute after five minutes; not this one.
+      backgroundThrottling: false
     }
   });
+  // With that off the page never hears it was hidden or shown, so say "shown" by hand: what the page does
+  // when he comes back to it (the day's plan, a fresh look at sync) still happens.
+  mainWindow.on('show', () => {
+    const wc = mainWindow.webContents;
+    if (!wc.isLoading()) wc.executeJavaScript("document.dispatchEvent(new Event('visibilitychange'))").catch(() => {});
+  });
   // The window only ever shows the app itself: no navigating away, no pop-ups.
-  // Web links go to the real browser instead.
-  const toBrowser = (url) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url).catch(() => {}); };
+  // Web links go to the real browser instead, and the Contact line's address to the mail app.
+  const toBrowser = (url) => { if (/^https?:\/\//i.test(url) || isMailLink(url)) shell.openExternal(url).catch(() => {}); };
   mainWindow.webContents.setWindowOpenHandler(({ url }) => { toBrowser(url); return { action: 'deny' }; });
   mainWindow.webContents.on('will-navigate', (e, url) => {
     if (isAppPage(url)) return;
@@ -82,6 +92,13 @@ function createWindow() {
   // leaves a blank window forever — retry until it sticks.
   loadApp().catch(() => setTimeout(loadApp, 1500));
   mainWindow.webContents.on('did-fail-load', () => setTimeout(loadApp, 1500));
+  // The page takes in the Agent's answers and syncs them, also while the window sits in the tray. If it
+  // dies there (a crash, out of memory) nobody would see it: load it again.
+  mainWindow.webContents.on('render-process-gone', (_e, d) => {
+    if (isQuitting || (d && d.reason === 'clean-exit')) return;
+    console.error('the page stopped (' + (d && d.reason) + '): loading it again');
+    setTimeout(() => { if (mainWindow && !mainWindow.isDestroyed()) loadApp().catch(() => {}); }, 1500);
+  });
   // a fresh page starts off Finance: drop the capture block it may have left (it sets it again if it opens there)
   mainWindow.webContents.on('did-start-loading', () => protect(false));
   if (OWN_TITLE_BAR) mainWindow.webContents.on('did-finish-load', titleBarFollowsPage);
@@ -122,7 +139,7 @@ function titleBarFollowsPage() {
   const wc = mainWindow.webContents, run = ++titleRun;
   // the strip can't be clicked through, and the window buttons sit on its right: pop-ups that reach the top start below it
   wc.insertCSS(`#winDrag{position:fixed;top:0;left:0;right:0;height:${TITLE_H}px;-webkit-app-region:drag}
-    .lb-close{top:${TITLE_H + 14}px} .live-view{top:${TITLE_H + 8}px}`).catch(() => {});
+    html body .lb-close{top:${TITLE_H + 14}px} html body .live-view:not(.live-embed){top:${TITLE_H + 8}px} html body .swipe{padding-top:${TITLE_H + 10}px}`).catch(() => {});
   const follow = () => wc.executeJavaScript(TITLE_COLORS).then((c) => {
     if (run !== titleRun || !mainWindow || mainWindow.isDestroyed()) return;
     if (c && c.color && c.symbolColor) { try { mainWindow.setTitleBarOverlay({ ...c, height: TITLE_H }); } catch (e) {} }

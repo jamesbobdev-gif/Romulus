@@ -1,6 +1,6 @@
 # Publishes site/ (the download page) to GitHub Pages whenever it changes on main, or by hand from the
 # Actions tab. One-time setup in the repository: Settings → Pages → Source: "GitHub Actions". The page
-# then lives at https://jamesbobdev-gif.github.io/Romulus/ and reads the latest release from the releases
+# then lives at https://getromulus.app/ and reads the latest release from the releases
 # repository (package.json → build.publish) in the visitor's browser, so a new release needs no edit here.
 #
 # Supply chain: every action is pinned to a commit SHA (version in the trailing comment; Dependabot keeps

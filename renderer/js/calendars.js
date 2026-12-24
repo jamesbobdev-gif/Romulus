@@ -85,7 +85,7 @@ if(calApi){
       box.appendChild(el);
     });
     $('calSyncRow').hidden=!calData.accounts.length;
-    if(calData.phone)$('gcalSection').querySelector('.settings-hint').textContent='Where does your calendar live? Pick one and follow the steps. Email and putting your tasks on a calendar are set up in the desktop app.';
+    if(calData.phone)$('gcalSection').querySelector('.settings-hint').textContent='Email and tasks on a calendar are set up in the desktop app.';
     $('mailEventsBox').hidden=!calData.accounts.some(function(a){ return a.provider==='google'; });
     if(window.mailRefresh)window.mailRefresh();
   };
@@ -146,7 +146,7 @@ if(calApi){
 
   /* Dates from Gmail: main checks the mailbox (free when nothing's new) and asks his AIs
      (in his order) about new mail that mentions a date. Each found date is a suggestion on the Human tab with its own id
-     (lists.js drawSuggestions): Accept puts it on his list, Deny drops it. Added once: one he denied or
+     (list-cards.js drawSuggestions): Accept puts it on his list, Deny drops it. Added once: one he denied or
      deleted isn't brought back, and one already on a list (same day, same name) isn't doubled. */
   if(window.desktop&&window.desktop.mailCheck){
     const mailSay=function(st,r){

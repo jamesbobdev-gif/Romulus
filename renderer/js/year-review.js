@@ -1,8 +1,10 @@
 /* Year in review: the numbers behind the look back at a whole year (year-review-view.js draws them).
    Tasks: what he checked off (when: t.doneAt, set by setDone since 2026-11; older ones fall back to the last
    change, which for a done task is about when it was ticked), plus the ones he cleared away, kept in a small
-   log (reviewLogCleared) so "clear" doesn't wipe them from the year. Agent: the answers in each Agent task's
-   conversation, by who wrote them. Hours: the Hours tab's entries. Money: the Finance tab's own income
+   log (reviewLogCleared) so "clear" doesn't wipe them from the year; the log is joined across his devices
+   (reviewLogMerge; year-review-view.js syncs it), so a task cleared on the phone counts on the computer. Agent: the answers in each Agent task's
+   conversation, by who wrote them. Hours: the Hours tab's entries. Screen time: the Screen time tab's record
+   (screenYear in screen-time.js). Money: the Finance tab's own income
    statement (finance-statements.js) over the year's months, so transfers, card payments and brokerage moves
    don't count and refunds come off spending, exactly as on the tab; net worth at each end of the year is
    worked back from today's balances. Months before the oldest transaction kept have no money data.
@@ -13,6 +15,7 @@
 
 const YR_STMT=typeof module!=='undefined'&&module.exports?require('./finance-statements'):{incomeStatement:incomeStatement,stmtBalanceAt:stmtBalanceAt,stmtIsInvest:stmtIsInvest};
 const YR_COSTKEY=typeof module!=='undefined'&&module.exports?require('./finance-costs').costKey:costKey;
+const YR_SCREEN=typeof module!=='undefined'&&module.exports?require('./screen-time'):{sctSample:sctSample}; // the Screen time tab's made-up year
 const YR_DAY=86400000;
 const YR_MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const YR_LISTS=['personal','work','school','agent'];
@@ -47,10 +50,36 @@ function reviewLogAdd(log,tasks,now){
   return (log||[]).concat((tasks||[]).filter(function(t){ return t&&t.done&&!have[t.id]; }).map(reviewLogEntry))
     .filter(function(e){ return new Date(e.at).getFullYear()>=keepFrom; });
 }
+/* the logs of two devices as one: each cleared task once, oldest first, nothing from before last year. Where
+   both have the same task, the copy with more Agent answers is kept (the row's, when they are level, so every
+   device settles on the same one). → {log, changedLocal, changedRemote} */
+function reviewLogMerge(local,remote,now){
+  const keepFrom=new Date(now||Date.now()).getFullYear()-1, by={};
+  const when=function(e){ return new Date(e.at).getTime(); };
+  const clean=function(e){
+    if(!e||typeof e!=='object'||e.id==null||String(e.id).length>80)return null;
+    if(!(new Date(e.at).getFullYear()>=keepFrom))return null;
+    const o={id:e.id,at:e.at,ws:yrWs(e),tag:e.tag?String(e.tag).slice(0,60):null,title:String(e.title||'').slice(0,120)};
+    if(e.due)o.due=String(e.due).slice(0,10);
+    const runs=(Array.isArray(e.runs)?e.runs:[]).filter(function(r){ return Array.isArray(r)&&r[0]; }).map(function(r){ return [r[0],String(r[1]||'claude').slice(0,30)]; });
+    if(runs.length)o.runs=runs;
+    return o;
+  };
+  const theirs=Array.isArray(remote)?remote:[], mine=Array.isArray(local)?local:[];
+  theirs.concat(mine).forEach(function(e){
+    const c=clean(e); if(!c)return;
+    const had=by[c.id];
+    if(!had||(c.runs||[]).length>(had.runs||[]).length)by[c.id]=c;
+  });
+  const log=Object.keys(by).map(function(k){ return by[k]; }).sort(function(a,b){ return when(a)-when(b)||String(a.id).localeCompare(String(b.id)); });
+  const s=JSON.stringify(log);
+  return {log:log,changedLocal:s!==JSON.stringify(mine),changedRemote:s!==JSON.stringify(theirs)};
+}
 // an Agent task's answers: [[at, who]] — who is 'local' (his own model) or the cloud that wrote it
 function yrRuns(t){
-  if(!Array.isArray(t.history))return [];
-  return t.history.filter(function(h){ return h&&h.who==='claude'&&h.at; }).map(function(h){ return [h.at,h.lane==='local'?'local':h.via||'claude']; });
+  const kept=Array.isArray(t.runs)?t.runs:[]; // a compressed task keeps them here (history-trim.js compressApply)
+  if(!Array.isArray(t.history))return kept;
+  return kept.concat(t.history.filter(function(h){ return h&&h.who==='claude'&&h.at; }).map(function(h){ return [h.at,h.lane==='local'?'local':h.via||'claude']; }));
 }
 // tasks still in the list and cleared ones from the log, one each
 function yrAll(tasks,log){
@@ -61,14 +90,15 @@ function yrAll(tasks,log){
 }
 
 /* → { total, byList {personal, work, school, agent}, byMonth [12], byWeekday [7] (Sunday first), busiestMonth,
-       bestDay {day, count}, streak {days, from, to}, activeDays, topTags [{name, count}], lastYear, dated } */
+       bestDay {day, count}, streak {days, from, to}, activeDays, topTags [{name, count}], lastYear, dated,
+       byHour [24], peakHour (-1 with nothing done) } */
 function tasksYear(tasks,log,year){
   const all=yrAll(tasks,log);
   const done=all.filter(function(t){ return t.done&&yrIn(t.at,year); });
-  const byList={personal:0,work:0,school:0,agent:0}, byMonth=new Array(12).fill(0), byWeekday=new Array(7).fill(0), days={}, tags={};
+  const byList={personal:0,work:0,school:0,agent:0}, byMonth=new Array(12).fill(0), byWeekday=new Array(7).fill(0), byHour=new Array(24).fill(0), days={}, tags={};
   done.forEach(function(t){
     const d=new Date(t.at);
-    byList[t.ws]++; byMonth[d.getMonth()]++; byWeekday[d.getDay()]++;
+    byList[t.ws]++; byMonth[d.getMonth()]++; byWeekday[d.getDay()]++; byHour[d.getHours()]++;
     const k=yrDayKey(t.at); days[k]=(days[k]||0)+1;
     if(t.tag)tags[t.tag]=(tags[t.tag]||0)+1;
   });
@@ -84,7 +114,7 @@ function tasksYear(tasks,log,year){
   const dated=new Array(12).fill(0);
   all.forEach(function(t){ if(t.due&&!t.suggested&&+t.due.slice(0,4)===year)dated[+t.due.slice(5,7)-1]++; });
   return {total:done.length,byList:byList,byMonth:byMonth,byWeekday:byWeekday,busiestMonth:yrMaxAt(byMonth),bestDay:bestDay,streak:streak,
-    activeDays:keys.length,topTags:yrTop(tags,5),lastYear:all.filter(function(t){ return t.done&&yrIn(t.at,year-1); }).length,
+    activeDays:keys.length,byHour:byHour,peakHour:yrMaxAt(byHour),topTags:yrTop(tags,5),lastYear:all.filter(function(t){ return t.done&&yrIn(t.at,year-1); }).length,
     dated:{total:dated.reduce(function(s,v){ return s+v; },0),byMonth:dated,busiestMonth:yrMaxAt(dated)}};
 }
 
@@ -103,6 +133,21 @@ function agentYear(tasks,log,year){
   });
   return {answers:answers,tasks:touched,finished:all.filter(function(t){ return t.done&&yrIn(t.at,year); }).length,
     byWho:yrTop(byWho,8),local:local,byMonth:byMonth,busiestMonth:yrMaxAt(byMonth),longest:longest&&longest.count>1?longest:null};
+}
+
+/* The year as one name, for the story's reveal (year-review-story.js): the first of these that fits, else the
+   steady one. t, a: tasksYear and agentYear. → null with nothing done, else { key, name, line } */
+function yearPersona(t,a){
+  if(!t||!t.total)return null;
+  const share=function(from,to){ let n=0; for(let h=from;h!==to;h=(h+1)%24)n+=t.byHour[h]; return n/t.total; };
+  const perDay=t.total/Math.max(1,t.activeDays);
+  if(a&&a.answers>=20&&a.answers>=t.total*0.5)return {key:'delegator',name:'The Delegator',line:'You handed the Agent the legwork and kept the decisions.'};
+  if(t.streak.days>=14)return {key:'streak',name:'The Streak Keeper',line:t.streak.days+' days in a row without a miss. You show up.'};
+  if(share(21,5)>=0.35)return {key:'owl',name:'The Night Owl',line:'Most of your year got done after dark.'};
+  if(share(5,9)>=0.35)return {key:'early',name:'The Early Bird',line:'Done before most people have started.'};
+  if((t.byWeekday[0]+t.byWeekday[6])/t.total>=0.4)return {key:'weekend',name:'The Weekend Warrior',line:'Saturdays and Sundays carried your year.'};
+  if(t.bestDay&&t.bestDay.count>=5&&t.bestDay.count>=perDay*4)return {key:'sprinter',name:'The Sprinter',line:'Quiet stretches, then '+t.bestDay.count+' things in a single day.'};
+  return {key:'steady',name:'The Steady Hand',line:'A few things at a time, all year long.'};
 }
 
 /* the Hours tab: → { total, byKind {school, work}, byMonth [12], busiestMonth, days } */
@@ -169,7 +214,7 @@ function moneyYear(accounts,kinds,year,now){
     places:places,bills:bills,purchases:purchases,biggest:biggest,worth:worth};
 }
 
-/* a whole made-up year (for `year`, up to `now` when it's this year): tasks, cleared log, hours, bank accounts.
+/* a whole made-up year (for `year`, up to `now` when it's this year): tasks, cleared log, hours, bank accounts, screen time.
    Same seed, same year: always the same numbers. Nothing here is his. */
 function reviewSample(year,now){
   let seed=year*7919;
@@ -232,7 +277,7 @@ function reviewSample(year,now){
     {id:'sc',name:'Everyday Checking',org:'Sample Bank',currency:'USD',balance:4820.15,transactions:chk},
     {id:'sv',name:'Rewards Visa',org:'Sample Bank',currency:'USD',balance:-612.4,transactions:card},
     {id:'sb',name:'Individual Brokerage',org:'Sample Invest',currency:'USD',balance:15340,holdings:[{symbol:'VTI'}],transactions:brk}];
-  return {tasks:tasks,log:log,hours:entries,accounts:accounts,kinds:{}};
+  return {tasks:tasks,log:log,hours:entries,accounts:accounts,kinds:{},screen:YR_SCREEN.sctSample(year,now)};
 }
 
-if(typeof module!=='undefined'&&module.exports){ module.exports={reviewYearFor:reviewYearFor,tasksYear:tasksYear,agentYear:agentYear,hoursYear:hoursYear,moneyYear:moneyYear,reviewLogAdd:reviewLogAdd,reviewLogEntry:reviewLogEntry,reviewSample:reviewSample}; }
+if(typeof module!=='undefined'&&module.exports){ module.exports={reviewYearFor:reviewYearFor,tasksYear:tasksYear,yearPersona:yearPersona,agentYear:agentYear,hoursYear:hoursYear,moneyYear:moneyYear,reviewLogAdd:reviewLogAdd,reviewLogEntry:reviewLogEntry,reviewLogMerge:reviewLogMerge,reviewSample:reviewSample}; }

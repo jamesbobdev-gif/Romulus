@@ -24,13 +24,34 @@ let offered = null; // a version that's out and waiting for his yes
 let downloading = null; // the version downloading now
 let ready = null; // the version waiting to install
 
-// install only when nobody is using the computer and the agent isn't mid-task
-function shouldInstallNow({ idleSec, busy }) {
-  return idleSec >= IDLE_ENOUGH_SEC && !busy;
+/* A sleeping laptop wakes for a few seconds now and then (a nudged mouse, the charger). To the app that moment
+   looks like hours of idle, so the install used to start in it, and the installer was then frozen half-way when
+   the computer went back to sleep. It finished only after he opened the lid, and closed the app each time he
+   opened it until it was done (2026-12-14). So the computer must also have been awake a while: a clock looked at
+   every half minute tells how long, since a gap between two looks is time it spent asleep. */
+const AWAKE_LOOK_MS = 30 * 1000;
+const AWAKE_ENOUGH_MS = 5 * 60 * 1000;
+// how long the computer has been awake: { from: awake since, last: the last look, now } → ms
+function awakeFor({ from, last, now }) {
+  if (now - last > 3 * AWAKE_LOOK_MS) return 0; // it slept since the last look: awake only just now
+  return Math.max(0, now - from);
+}
+
+// install only when nobody is using the computer, the agent isn't mid-task, and it isn't about to fall asleep again
+function shouldInstallNow({ idleSec, busy, awakeMs }) {
+  return idleSec >= IDLE_ENOUGH_SEC && !busy && (awakeMs == null || awakeMs >= AWAKE_ENOUGH_MS);
+}
+
+/* A computer that runs the local model for every device (localModel.worker, on Linux: the same test as
+   main/store.js) has nobody at it to press Update, and the yes from another device only arrives through
+   sync. When its sync is broken, the fix for that is in the very update it is waiting to be told about,
+   so it stays on the old version for good. It updates by itself, whatever Settings says. */
+function unattended(cfg, platform) {
+  return (platform || process.platform) === 'linux' && !!((cfg && cfg.localModel) || {}).worker;
 }
 
 // 'ask' (the default) or 'auto'
-function mode(cfg) { return cfg && cfg.updates === 'auto' ? 'auto' : 'ask'; }
+function mode(cfg, platform) { return cfg && (cfg.updates === 'auto' || unattended(cfg, platform)) ? 'auto' : 'ask'; }
 
 // 1.0.10 is newer than 1.0.9 (the same as renderer/js/update-sync.js)
 function versionNewer(candidate, current) {
@@ -69,11 +90,36 @@ function tell() {
 
 function updater() { return require('electron-updater').autoUpdater; }
 
+/* Linux (AppImage). electron-updater installs by deleting the app's file and then moving the new one to where it
+   was, and it does that as the app quits. A quit that is cut short between the two (systemd stopping the mini
+   PC's service takes the screen away with it) leaves no app at all, and the service then fails to start for good
+   (2026-11-28). So here the new file goes in as soon as it has downloaded: copied next to the old one, checked,
+   then renamed over it, which is one step, so there is always an app at that path. The copy that is running
+   carries on from the file it opened; "installing" is only a restart, and any restart at all brings up the new
+   version. The file keeps its name, also when that name has the old version number in it.
+   placeAppImage → { ok } or { ok: false, error } (the old file is untouched then). */
+function ownsInstall() { return process.platform === 'linux' && !!process.env.APPIMAGE; }
+function placeAppImage(src, dest, sha512) {
+  const fs = require('fs'), tmp = dest + '.new';
+  try {
+    fs.copyFileSync(src, tmp);
+    const sum = require('crypto').createHash('sha512').update(fs.readFileSync(tmp)).digest('base64');
+    if (sha512 && sum !== sha512) throw new Error('the downloaded file does not match its checksum');
+    fs.chmodSync(tmp, 0o755);
+    fs.renameSync(tmp, dest);
+    return { ok: true };
+  } catch (e) {
+    try { fs.unlinkSync(tmp); } catch (e2) {}
+    return { ok: false, error: (e && e.message) || String(e) };
+  }
+}
+let placed = false; // the new version is already the app's file: a restart is all that's left
+
 function start() {
   if (!ctx.isPackaged) return; // dev runs update by hand
   const autoUpdater = updater();
   autoUpdater.autoDownload = false; // downloads after his yes, or right away in automatic mode
-  autoUpdater.autoInstallOnAppQuit = true; // only matters once something has downloaded
+  autoUpdater.autoInstallOnAppQuit = !ownsInstall(); // only matters once something has downloaded (an AppImage: placeAppImage, above)
   autoUpdater.logger = { info: () => {}, warn: () => {}, debug: () => {}, error: () => {} }; // errors arrive once, below
   autoUpdater.on('update-available', (info) => {
     if (ready || downloading) return;
@@ -93,12 +139,29 @@ function start() {
   });
   autoUpdater.on('update-downloaded', (info) => {
     if (ready) return;
+    if (ownsInstall()) {
+      const f = (info.files || []).find((x) => /\.AppImage$/i.test(String(x.url || '')));
+      const r = placeAppImage(info.downloadedFile, process.env.APPIMAGE, f && f.sha512);
+      if (!r.ok) { // the old version stays as it was; the next check tries again
+        ctx.agentLog('update: ' + info.version + ' downloaded but could not be put in place: ' + r.error);
+        downloading = null; tell();
+        return;
+      }
+      placed = true;
+    }
     ready = info.version;
     downloading = null; offered = null;
-    ctx.agentLog('update: ' + info.version + ' ready; installs on quit or when the computer is idle');
+    ctx.agentLog('update: ' + info.version + (placed ? ' in place; starts on the next restart, or when the computer is idle' : ' ready; installs on quit or when the computer is idle'));
     tell();
+    let awakeFrom = Date.now(), lastLook = Date.now();
     setInterval(() => {
-      if (shouldInstallNow({ idleSec: ctx.powerMonitor.getSystemIdleTime(), busy: ctx.busy() })) installNow();
+      const now = Date.now();
+      if (!awakeFor({ from: awakeFrom, last: lastLook, now })) awakeFrom = now;
+      lastLook = now;
+    }, AWAKE_LOOK_MS);
+    setInterval(() => {
+      const awakeMs = awakeFor({ from: awakeFrom, last: lastLook, now: Date.now() });
+      if (shouldInstallNow({ idleSec: ctx.powerMonitor.getSystemIdleTime(), busy: ctx.busy(), awakeMs })) installNow();
     }, IDLE_CHECK_MS);
   });
   autoUpdater.on('error', (e) => {
@@ -113,10 +176,15 @@ function start() {
 let started = false;
 // early access (a paid plan, Settings → Device sync): versions published as pre-releases are offered too
 function earlyAccess(cfg) { return !!(cfg && cfg.earlyAccess); }
+/* Pre-releases are looked at only by a released version. A version with a tag of its own (a build made on his
+   computer, "1.3.32-local.1") makes the update library look for releases on a channel of that name ("local"),
+   find none, and stop with "No published versions on GitHub", every time, for good. Such a build takes the
+   newest full release instead. */
+function wantsPrerelease(cfg, version) { return earlyAccess(cfg) && !/-/.test(String(version || '')); }
 function checkNow() {
   if (!started) return;
   const u = updater();
-  u.allowPrerelease = earlyAccess(ctx.readConfig());
+  u.allowPrerelease = wantsPrerelease(ctx.readConfig(), u.currentVersion && u.currentVersion.version);
   u.checkForUpdates().catch(() => {}); // offline: try again next time
 }
 
@@ -166,9 +234,28 @@ function skip() {
   return state();
 }
 
+/* Run as a service (minipc/romulus.service sets ROMULUS_SERVICE=1), the service starts the app again by itself
+   once it quits. Opening a copy here as well made two: the one opened here took the app's only place, outside the
+   service and without its screen, and went quiet, while the service's copy found the place taken, quit, and was
+   started again every 15 seconds for hours, so local tasks sat waiting (2026-12-16). A service's copy only quits. */
+function runByService(env) { return !!(env && env.ROMULUS_SERVICE); }
+
 function installNow() {
   if (!ready) return;
   ctx.agentLog('update: installing ' + ready);
+  if (placed) {
+    // the new file is the app already: open it and close this one, or as a service only close it
+    const { app } = require('electron');
+    if (runByService(process.env)) ctx.agentLog('update: closing; the service starts ' + ready);
+    else {
+      try {
+        require('child_process').spawn(process.env.APPIMAGE, process.argv.slice(1), { detached: true, stdio: 'ignore',
+          env: Object.assign({}, process.env, { APPIMAGE_SILENT_INSTALL: 'true' }) }).unref();
+      } catch (e) { ctx.agentLog('update: could not reopen: ' + e.message); }
+    }
+    app.quit();
+    return;
+  }
   // silent install, then the new version opens on its own
   updater().quitAndInstall(true, true);
 }
@@ -197,4 +284,4 @@ const handlers = {
   },
 };
 
-module.exports = { init, start, installNow, shouldInstallNow, mode, onAvailable, versionNewer, shared, handlers };
+module.exports = { init, start, wantsPrerelease, installNow, placeAppImage, runByService, shouldInstallNow, awakeFor, mode, unattended, onAvailable, versionNewer, shared, handlers };

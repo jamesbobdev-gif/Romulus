@@ -10,6 +10,7 @@ const fs = require('fs');
 const calendars = require('../agent/calendars');
 const mailEvents = require('../agent/mail-events');
 const mailSend = require('../agent/mail-send');
+const callReply = require('../agent/call-reply');
 const agentBrowser = require('../agent/agent-browser');
 const aiJsonAsk = require('../agent/ai-json');
 const aiConnections = require('../agent/ai-connections');
@@ -113,9 +114,32 @@ handle('mail:send', async (_e, req) => {
         from: acct.email || acct.provider, to: email.to.concat(email.cc || []).join(', '), subject: email.subject }) + '\n');
     } catch (e) {}
     agentLog('mail: sent "' + email.subject.slice(0, 60) + '" to ' + email.to.length + ' + ' + ((email.cc || []).length) + ' from ' + (acct.email || acct.provider));
-    return { ok: true, from: acct.email || null, to: email.to, cc: email.cc || [], id: out.id };
+    return { ok: true, from: acct.email || null, acct: acct.id, to: email.to, cc: email.cc || [], id: out.id, threadId: out.threadId || null };
   } catch (e) {
     agentLog('mail send failed: ' + e.message);
+    return { error: String(e.message || e).slice(0, 200) };
+  }
+});
+/* Has Gemini written back about a call he asked it to make (agent/call-reply.js)? Reads the account the
+   request went out from, and only that. req: {acct, threadId, sentId, at, subject, seen, only} */
+handle('mail:call-reply', async (_e, req) => {
+  const w = req || {};
+  const acct = calendars.mailToolAccounts().find((a) => a.provider === 'google' && a.id === w.acct);
+  // this computer doesn't hold the account (another of his does), or it may send but not read
+  if (!acct) return (readConfig().calAccounts || []).some((a) => a.id === w.acct) ? { cantRead: true } : { skipped: 'not here' };
+  try {
+    const token = await calendars.tokenFor(acct.id);
+    const api = async (sub) => {
+      const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/' + sub, { headers: { Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(20000) });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error((data && data.error && data.error.message) || 'Gmail HTTP ' + res.status);
+      return data;
+    };
+    const r = await callReply.check(w, { gmail: api, me: acct.email, only: !!w.only });
+    if (r.replies.length) agentLog('call: ' + r.replies.length + ' message(s) back from Gemini');
+    return r;
+  } catch (e) {
+    agentLog('call reply check failed: ' + e.message);
     return { error: String(e.message || e).slice(0, 200) };
   }
 });

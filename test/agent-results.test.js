@@ -231,3 +231,52 @@ test('an answer that leaves him picks or a draft is not finished, whatever the A
   load([n]).cb.results([{ id: 'n', status: 'done', note: 'Your bill is paid through December.' }]);
   assert.strictEqual(n.status, 'done');
 });
+
+test('a repeat that is due is queued here; the local model\'s own computer steps in once it is a few minutes late', () => {
+  const run = (worker, lateMs) => {
+    const t = { id: 'r', ws: 'agent', status: 'done', done: true, repeat: { every: 'day', at: '08:00' }, nextRun: Date.now() - lateMs, history: [] };
+    const { ctx } = load([t]);
+    ctx.window.localWorkerHere = worker;
+    ctx.nextRepeatAt = () => Date.now() + 86400000; ctx.repeatText = () => 'every day';
+    ctx.runDueRepeats();
+    return t;
+  };
+  assert.strictEqual(run(false, 1000).status, 'queued'); // his computer: on time
+  assert.strictEqual(run(true, 1000).status, 'done'); // the mini PC: his computer gets the first go
+  const t = run(true, 4 * 60 * 1000); // nobody did: the mini PC queues it
+  assert.strictEqual(t.status, 'queued');
+  assert.strictEqual(t.done, false);
+  assert.ok(t.nextRun > Date.now());
+});
+
+test('a note it was asked to keep is filed in his Notes, and the conversation says where', () => {
+  const t = { id: 'n', ws: 'agent', status: 'working', history: [] };
+  const { cb, ctx } = load([t]);
+  let n = 0, saved = 0; ctx.uid = () => 'id' + (++n); ctx.persist = () => { saved++; };
+  const ideas = ctx.state.ideas = { inbox: { name: 'Unsorted', color: 'plain', order: -1, updatedAt: 0 },
+    groups: [{ id: 'g1', name: 'Company valuation', color: 'yellow', order: 0, updatedAt: 1 }],
+    cards: [{ id: 'c1', text: 'Reading list', group: '', order: 0, updatedAt: 1 }], tombstones: [] };
+  cb.results([{ id: 'n', status: 'done', note: 'Found it.', notes: [{ under: 'company valuation', title: 'Investment X-Ray', text: 'Line one\nLine two' }] }]);
+  const card = ideas.cards.find((c) => c.text === 'Investment X-Ray');
+  assert.strictEqual(card.group, 'g1');
+  assert.strictEqual(card.sections[0].body, 'Line one\nLine two');
+  assert.ok(t.history.some((h) => h.who === 'sys' && h.text === 'Saved to your notes under Company valuation: Investment X-Ray'));
+  assert.strictEqual(saved, 1);
+  // the same note again (a second run) is kept once
+  assert.strictEqual(ctx.fileAgentNote(ideas, { under: 'Company valuation', title: 'Investment X-Ray', text: 'Line one\nLine two' }, 5, ctx.uid).had, true);
+  assert.strictEqual(ideas.cards.length, 2);
+  // under one of his notes: it goes on the end of that note
+  assert.strictEqual(ctx.fileAgentNote(ideas, { under: 'reading list', title: '$100M Offers', text: '' }, 6, ctx.uid).where, 'Reading list');
+  assert.strictEqual(ideas.cards[0].sections[0].body, '$100M Offers');
+  // a name he has nowhere: a new group; no name: Unsorted
+  ctx.fileAgentNote(ideas, { under: 'Business', title: 'A', text: '' }, 7, ctx.uid);
+  const g = ideas.groups.find((x) => x.name === 'Business');
+  assert.ok(g && ideas.cards.some((c) => c.text === 'A' && c.group === g.id));
+  ctx.fileAgentNote(ideas, { under: '', title: 'B', text: '' }, 8, ctx.uid);
+  assert.ok(ideas.cards.some((c) => c.text === 'B' && c.group === '' && c.order === 1));
+  // an answer with no notes touches nothing
+  const t2 = { id: 'm', ws: 'agent', status: 'working', history: [] };
+  const r2 = load([t2]); r2.ctx.state.ideas = { inbox: { order: -1 }, groups: [], cards: [], tombstones: [] };
+  r2.cb.results([{ id: 'm', status: 'done', note: 'Added it to your notes.', notes: null }]);
+  assert.strictEqual(r2.ctx.state.ideas.cards.length, 0);
+});

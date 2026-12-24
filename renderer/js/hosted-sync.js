@@ -10,7 +10,11 @@
 'use strict';
 
 const HOSTED_OFF_KEY='tasks.syncHostedOff'; // he turned sync off or chose his own project: no auto start again
-const HOSTED_SIDE_ROWS={personal:[':ideas',':hours',':kitchen',':devices'],agent:[':prefs',':locked',':routing',':standing'],work:[],school:[]};
+// every side row a list has (SYNC_SIDE_ROWS in settings.js, plus ':devices'; ':health' is sealed whatever the lists
+// are). test/hosted-sync.test.js fails when a row is added there or in supabase/setup.sql and not here.
+const HOSTED_SIDE_ROWS={personal:[':ideas',':hours',':kitchen',':devices',':updates',':finance',':settings',':review'],
+  agent:[':prefs',':locked',':routing',':standing',':worker',':files',':files-gone',':macros',':learned',':forms'],work:[],school:[]};
+const HOSTED_MARKED_KEY='tasks.sealMarked'; // which rows this device has already made sure are marked
 function hostedServer(){ const p=typeof window!=='undefined'&&window.ROMULUS_PAIR; return p&&p.url&&p.key?p:null; }
 function hostedTrim(u){ return String(u||'').trim().replace(/\/+$/,''); }
 // a build from an app store (window.ROMULUS_STORE, set per Android flavor): the stores want their own billing for
@@ -36,27 +40,82 @@ async function hostedAccountId(rowKey){
   return Array.from(new Uint8Array(h),function(b){ return b.toString(16).padStart(2,'0'); }).join('');
 }
 
-/* A fresh encrypted setup on the Romulus project. {moved:'v2'} goes under every plain key first: a device
-   paired later (or an older build) that looks there switches to the encrypted lists (syncAdoptV2) and the
-   database refuses anything but that marker under those keys, so the lists never go up in the clear. */
-/* {moved:'v2'} under every plain key of these lists on project p ({url,key}): a device paired later (or an older
-   build) that looks there switches to the encrypted lists (syncAdoptV2), and the database refuses anything but
-   that marker under those keys. Used for a fresh start here, and when the lists move to a project of one's own
-   (settings.js), so moving never turns the encryption off. */
-async function hostedSealMarkers(p,sk){
-  for(const k of hostedMarkerKeys(sk)){
-    // a side row the database doesn't know yet (an older setup.sql) can't be written in the clear either: only a list's own key has to take it
-    if((await syncRpc(p,'sync_set',{p_sync_key:k,p_doc:{moved:'v2'}}))!==true&&k.indexOf(':')===-1){
-      const why=await syncRefusal(Object.assign({syncKey:k,v2:false},p));
-      throw new Error(why||'the sync server said no');
-    }
+/* A fresh encrypted setup sends the server nothing made of the sync key but its lookup ids. It used to leave
+   {moved:'v2'} under every plain key as well, for a device that held the key but not the "encrypted" setting; that
+   put the key itself in the database, and the key is what the content key is made from, so whoever could read the
+   database could open the lists. A device in that spot now looks under the lookup id first (syncProbeV2 in sync.js)
+   and follows what it finds, so the plain key never has to leave the device. */
+/* A list set up on a project of one's own (Settings, Save & sync) starts end-to-end encrypted too, when nothing
+   is under its key yet: there is no older device, connector or feed reading it that could stop working. A key
+   that already holds plain lists keeps the button, and so does a setup with a list on a key of its own.
+   rows = what sync_get gave for the plain key. → 'seal' (put the markers, then encrypted) | 'adopt' (another
+   device already encrypted it) | 'leave' (pure, for tests) */
+function syncNewListPlan(rows,cryptoOk,ownKeys){
+  if(!cryptoOk||ownKeys)return 'leave';
+  const doc=rows&&rows[0]&&rows[0].doc;
+  if(!doc)return 'seal';
+  return doc.moved==='v2'?'adopt':'leave';
+}
+/* Encrypted lists that were set up before a side row existed have no marker under that row's plain key, so a
+   device that held the key but not the "encrypted" setting could put that one row up readable. This marks the
+   rows added since, once per device and list of rows (tried again at most once a day until every one took: an
+   older database refuses a row it doesn't know). Never for lists that aren't encrypted. → how many it marked */
+function hostedMarkerTodo(done,now){ // pure, for tests: done = what localStorage holds
+  let d={}; try{ d=JSON.parse(done||'{}')||{}; }catch(e){ d={}; }
+  const sig=JSON.stringify(HOSTED_SIDE_ROWS);
+  if(d.sig===sig&&d.all)return false;
+  if(d.sig===sig&&d.at&&now-d.at<24*3600*1000)return false;
+  return true;
+}
+const HOSTED_NO_PLAIN_MARKERS=true;
+async function hostedTopUpMarkers(){
+  // no longer done: a marker's row key is the plain sync key, which must not reach the server (see hostedStart).
+  // A device without the "encrypted" setting finds the encrypted lists by their lookup id instead (syncProbeV2).
+  if(HOSTED_NO_PLAIN_MARKERS)return 0;
+  const p=syncState.cfg&&syncState.cfg.personal;
+  if(!p||!validProfile(p)||!p.v2||!syncCryptoOk())return 0;
+  let done=null; try{ done=localStorage.getItem(HOSTED_MARKED_KEY); }catch(e){}
+  if(!hostedMarkerTodo(done,Date.now()))return 0;
+  let ok=0, all=true;
+  for(const k of hostedMarkerKeys(p.syncKey)){
+    if(k.indexOf(':')===-1)continue; // a list's own key was marked when the lists were encrypted
+    try{ if((await syncRpc({url:p.url,key:p.key},'sync_set',{p_sync_key:k,p_doc:{moved:'v2'}}))===true)ok++; else all=false; }catch(e){ all=false; }
   }
+  try{ localStorage.setItem(HOSTED_MARKED_KEY,JSON.stringify({sig:JSON.stringify(HOSTED_SIDE_ROWS),all:all,at:Date.now()})); }catch(e){}
+  return ok;
+}
+/* An account older than encryption still keeps its lists readable in the project, behind a button in Device sync
+   that most people never find. On the Romulus server nothing is left that can't read sealed lists (its functions
+   open them, every build since 1.0.10 follows the marker), so there the app presses the button itself: after a
+   sync that went through, once, and again no sooner than six hours after a try that stopped. A list kept on
+   someone's own Supabase project keeps the button: that project's connector and feeds may be older copies that
+   would stop working. → whether this device should encrypt its lists now (pure, for tests) */
+const HOSTED_AUTOSEAL_KEY='tasks.autoSealTried'; // when this device last tried, in ms
+const HOSTED_AUTOSEAL_WAIT=6*3600*1000;
+function hostedAutoSealDue(cfg,isHosted,cryptoOk,lastTry,now){
+  const ok=function(p){ return !!(p&&p.url&&p.key&&p.syncKey); };
+  const p=cfg&&cfg.personal;
+  if(!cryptoOk||!ok(p)||p.v2)return false;
+  // every list it would move, each on the Romulus server
+  if(!['personal','work','agent','school'].every(function(ws){ return !ok(cfg[ws])||isHosted(cfg[ws].url); }))return false;
+  lastTry=Number(lastTry)||0;
+  return !(lastTry&&now-lastTry<HOSTED_AUTOSEAL_WAIT);
+}
+let hostedAutoSealing=false;
+async function hostedAutoSeal(){
+  if(hostedAutoSealing||typeof syncMoveToV2!=='function')return false;
+  let last=0; try{ last=localStorage.getItem(HOSTED_AUTOSEAL_KEY); }catch(e){}
+  if(!hostedAutoSealDue(syncState.cfg,hostedIs,syncCryptoOk(),last,Date.now()))return false;
+  hostedAutoSealing=true;
+  try{ localStorage.setItem(HOSTED_AUTOSEAL_KEY,String(Date.now())); }catch(e){}
+  try{ return await syncMoveToV2(); } // says what it did, or why it stopped, in the sync status line
+  catch(e){ return false; }
+  finally{ hostedAutoSealing=false; if(typeof syncFillForm==='function')syncFillForm(); }
 }
 async function hostedStart(){
   const h=hostedServer();
   if(!h||!syncCryptoOk())return false;
-  const sk=newSyncKey();
-  await hostedSealMarkers({url:h.url,key:h.key},sk);
+  const sk=newSyncKey(); // never sent: the server only ever sees the lookup ids made from it
   syncState.cfg=normalizeSyncCfg({personal:{url:h.url,key:h.key,syncKey:sk,v2:true}});
   await syncCfgPersist(syncState.cfg);
   hostedSetOptOut(false);
@@ -81,8 +140,8 @@ function hostedPrices(h){
 }
 function hostedPlanPitch(h){
   const days=Math.max(0,Math.floor(Number(h&&h.trialDays)||0)), pr=hostedPrices(h);
-  let pitch='The Group plan: share lists and send each other to-dos with up to 4 more people, and each of them gets the paid space too. Everyone keeps their own private lists. You also get 30 days of history, new versions early, and 600 MB for photos and files instead of 50 MB.';
-  if(pr.personal)pitch+=' Just you? The Personal plan is $'+pr.personal+' a month, with the same space and history.';
+  let pitch='The Group plan: share lists and send each other to-dos with up to 4 more people. Everyone gets 30 days of history and 600 MB.';
+  if(pr.personal)pitch+=' Just you? The Personal plan is $'+pr.personal+' a month.';
   const out=days?{
     button:'Try the Group plan free for '+days+' days',
     year:'Pay yearly: 2 months free',
@@ -102,7 +161,7 @@ function hostedPlanText(u,hasPay){
   const paid=!!u.paid_until;
   const full=u.refused==='full'||(quota>0&&used>=quota*0.9);
   let line='Using '+hostedMb(used)+' of '+hostedMb(quota)+(paid?', paid until '+new Date(u.paid_until).toLocaleDateString(undefined,{month:'short',day:'numeric'})+'.':' free.');
-  if(full&&!paid)line+=' Your lists have nearly outgrown the free space. '+(hasPay?'Keep syncing here with a plan ('+hostedMb(u.paid_quota_bytes)+'), or move':'Move')+' to a Supabase project of your own: free up to 500 MB, or Pro at $25 a month.';
+  if(full&&!paid)line+=' The free space is nearly full. '+(hasPay?'Keep syncing with a plan ('+hostedMb(u.paid_quota_bytes)+'), or move':'Move')+' to your own Supabase: free up to 500 MB, or Pro at $25 a month.';
   return {line:line,full:full&&!paid};
 }
 
@@ -215,7 +274,7 @@ async function hostedDeleteBody(cfg,rowKeyOf,sealedKeyOf){
    can't happen by a slip. A fresh 16-digit number each time; typed with or without spaces. */
 function hostedDeleteCode(rand){
   const b=new Uint32Array(16);
-  if(rand)rand(b); else (globalThis.crypto||require('crypto').webcrypto).getRandomValues(b);
+  if(rand)rand(b); else crypto.getRandomValues(b);
   let s=''; for(let i=0;i<16;i++)s+=String(b[i]%10);
   if(s[0]==='0')s='7'+s.slice(1); // reads as a number, not a code with a leading zero someone drops
   return s;
@@ -538,4 +597,4 @@ if(typeof document!=='undefined'&&document.getElementById('hostedBox')){
   if(hostedServer())SYNC_REFUSED.full='sync paused: your free online space is full. Your lists are safe on this device. Settings → Device sync has the options.';
 }
 
-if(typeof module!=='undefined')module.exports={hostedJustPaid,hostedMyPlanText,hostedMarkerKeys,hostedSealMarkers,hostedPlanPitch,hostedPlanText,hostedRestorePlan,hostedDayLabel,hostedIs,hostedMb,hostedInStore,hostedCanPay,hostedDeleteBody,hostedDeleteCode,hostedDeleteCodeShown,hostedDeleteCodeMatches,hostedDeleteStepText};
+if(typeof module!=='undefined')module.exports={syncNewListPlan,hostedAutoSealDue,HOSTED_AUTOSEAL_WAIT,hostedJustPaid,hostedMyPlanText,hostedMarkerKeys,hostedStart,hostedTopUpMarkers,hostedMarkerTodo,HOSTED_SIDE_ROWS,hostedPlanPitch,hostedPlanText,hostedRestorePlan,hostedDayLabel,hostedIs,hostedMb,hostedInStore,hostedCanPay,hostedDeleteBody,hostedDeleteCode,hostedDeleteCodeShown,hostedDeleteCodeMatches,hostedDeleteStepText};

@@ -33,6 +33,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FinanceVaultPlugin.class); // Finance: fingerprint lock, pairing scan, bank/price requests
         registerPlugin(HealthPlugin.class); // Health Connect: daily steps, workouts and sleep (read only)
         registerPlugin(AiKeysPlugin.class); // his AI keys from the computer's QR code, for Kitchen photos
+        registerPlugin(PushPlugin.class); // the Agent's notifications, and replies typed in them
+        registerPlugin(TickPlugin.class); // the short ticks and clicks (buzz() in core.js)
+        registerPlugin(ScreenTimePlugin.class); // Screen time: which app was in front and when (usage access)
+        registerPlugin(AgentBrowserPlugin.class); // Romulus's browser: Agent tasks that need clicking around, with no computer on
         super.onCreate(savedInstanceState);
         handle(getIntent());
     }

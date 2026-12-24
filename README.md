@@ -2,7 +2,7 @@
 
 **Romulus killed Remus. This should kill your need for Meta Muse.**
 
-Romulus is a free, open-source to-do list app with an AI agent built in, for Windows, macOS, Linux and Android. **[Download it free](https://jamesbobdev-gif.github.io/Romulus/)**.
+Romulus is a free, open-source to-do list app with an AI agent built in, for Windows, macOS, Linux and Android. **[Download it free](https://getromulus.app/)**.
 
 **A to-do list with an agent in it.** Write a task the way you'd tell a person ("find the cheapest flight to Denver the weekend of the 14th", "order the groceries", "apply to these three internships", "draft a reply to the landlord"), hand it to the Agent, and it goes and does it: searches the web, reads pages, fills forms, compares prices, builds the cart, drafts the email. It comes back only when it needs a decision, and it **never buys, sends, submits or books anything until you reply "yes"** to the exact thing it described.
 
@@ -10,14 +10,16 @@ Romulus is a free, open-source to-do list app with an AI agent built in, for Win
 
 **Your money, without the subscription.** The Finance tab does what people pay Rocket Money, Monarch or Copilot for: every account in one place, recurring bills and subscriptions found automatically (and flagged when one stops), net worth over time, an income statement and balance sheet, receipts pulled from your inbox, live stock prices. The bank connection is read-only and costs about $15 a year; the data sits in an encrypted vault on your computer (and, if you scan a QR code, on your phone behind your fingerprint), not on anyone's server, and no cloud AI can read it.
 
-Plus a School list that pulls due dates from course calendars, a Kitchen tab whose pantry fills itself from what the Agent orders, a Health tab that ticks goals off from your phone's health data, a Notes board, an Hours log, Google and Microsoft calendars, and an Android app that stays in sync.
+Plus a Home tab where you message Romulus as a conversation, by typing or by voice, a School list that pulls due dates from course calendars, a Kitchen tab whose pantry fills itself from what the Agent orders, a Health tab that ticks goals off from your phone's health data, a Notes board, an Hours log, Google and Microsoft calendars, and an Android app that stays in sync.
 
-<p align="center"><img src="docs/images/demo.gif" width="560" alt="A 40-second walkthrough: a grocery order typed on the Agent tab, the Agent building the cart and waiting for a yes, the order placed, then the Finance tab with accounts, net worth, subscriptions and stocks"></p>
+<p align="center"><img src="docs/images/demo.gif" width="800" alt="A one-minute walkthrough: a to-do sent as a message on Home, then Romulus offering the 2-week grocery order on its own, its cart with a picture of each item, an idea added, the yes and the Agent placing the order; instant answers about tomorrow’s calendar and what is in the fridge; then the Calendar tab’s week, the Kitchen pantry and the Finance tab with accounts, net worth and stocks"></p>
 <p align="center"><sub>Made-up demo data. <code>npm run demo</code> records this (scripts/demo).</sub></p>
 
 ## Install
 
-**Download page:** [jamesbobdev-gif.github.io/Romulus](https://jamesbobdev-gif.github.io/Romulus/) picks the installer for your platform and shows the current version.
+**Download page:** [getromulus.app](https://getromulus.app/) picks the installer for your platform and shows the current version.
+
+**Not the ROMULUS malware.** A malware platform also called ROMULUS was reported in October 2026. It is a separate operation with no connection to this app. Get Romulus only from getromulus.app or the releases page below.
 
 **Windows:** download `Romulus-Setup-<version>.exe` from the [latest release](https://github.com/jamesbobdev-gif/romulus-releases/releases/latest) and run it. The installer isn't code-signed yet, so Windows warns: **More info → Run anyway**. Installed copies update themselves.
 
@@ -31,11 +33,18 @@ Then read **[docs/SETUP.md](docs/SETUP.md)**: connecting an AI (every option, wi
 
 ## What's in the box
 
+<p align="center"><img src="docs/images/home.png" width="400" alt="The Home tab: a to-do sent as a message, and the grocery order Romulus built with a picture of each item, waiting for a yes"></p>
 <p align="center"><img src="docs/images/human.png" width="400" alt="The To do tab: a list of to-dos with due dates, times, tags and a weekly repeat"> <img src="docs/images/agent.png" width="400" alt="The Agent tab: tasks waiting, working and needing an answer, one opened to the Agent's question about which Denver flight to book"></p>
+<p align="center"><img src="docs/images/kitchen.png" width="400" alt="The Kitchen tab: the pantry, grouped into fridge and cupboard, with a picture of each food and how much is left"> <img src="docs/images/finance.png" width="400" alt="The Finance tab: spending this month, bills coming up, recent transactions and account balances"></p>
+<p align="center"><img src="docs/images/health.png" width="400" alt="The Health tab: today's steps, exercise and sleep from the phone, and goals ticked off from them"> <img src="docs/images/notes.png" width="400" alt="The Notes tab: a board of note cards in colored groups"></p>
+<p align="center"><img src="docs/images/calendar.png" width="400" alt="The Calendar tab: a week of events from two calendars, with the to-dos due each day"> <img src="docs/images/hours.png" width="400" alt="The Hours tab: the week's school and work hours, a bar per day, and each day's entries"></p>
+<p align="center"><img src="docs/images/school.png" width="400" alt="The School tab: assignments with their class and due date"> <img src="docs/images/work.png" width="400" alt="The Work tab: a second list of to-dos with due dates and tags"></p>
+<p align="center"><img src="docs/images/group.png" width="400" alt="The Group tab: shared Groceries and House lists showing who added each line, a box to send someone a to-do, and the to-dos sent"></p>
 <p align="center"><sub>Made-up demo data. <code>npm run demo:shots</code> takes these (scripts/demo).</sub></p>
 
 | | |
 |---|---|
+| **Home** | Where the app opens: message Romulus as a conversation, typed or spoken. Each message becomes a to-do of yours or a task for the Agent, and its answer is written out in the thread. On a phone the chat fills the screen. |
 | **To do** | Your own to-dos: due dates, times, tags, subtasks, repeats (with a streak for the ones ticked off on time), drag to reorder, search. |
 | **Agent** | Tasks the AI does. Live view of what it's doing, its questions, its results, the conversation. A pill on each task picks which AI. |
 | **School** | Assignments, with due dates pulled from Blackboard or D2L calendar links; the class is the tag. One still open two days after its deadline comes off the list. |
@@ -46,13 +55,13 @@ Then read **[docs/SETUP.md](docs/SETUP.md)**: connecting an AI (every option, wi
 | **Health** | Goals ticked off from your phone's health data (Health Connect on Android, Apple Health on iPhone): "Walk 8,000 steps", "Sleep 7 hours". Today's numbers, and a Food plan of daily calories and macros that the Agent builds grocery orders to meet. The numbers are sealed before they sync and are never shown to an AI. |
 | **Group** | On the Group plan: a list you keep with up to four others, and to-dos you send each other. |
 
-**Settings → Tabs** switches off the ones you don't use (a phone can show fewer than the computer). **Settings → Backup file** saves every list, note, hour, health total and the pantry to one file you keep, and restores from it by merging, so a restore never loses newer work.
+**Settings → Tabs** switches off the ones you don't use (a phone can show fewer than the computer); a fresh install starts with Home, To do, Agent and Notes. The look, your other settings and the order of your AIs are the same on every device. **Settings → Backup file** saves every list, note, hour, health total and the pantry to one file you keep, and restores from it by merging, so a restore never loses newer work.
 
-What the Agent can do today: research and writing; shopping on Amazon and Walmart (groceries included) with the cart built and held for your yes, a grocery order adding up to your Food plan and filling the Kitchen pantry once it's placed; any other store through a Link wallet, which hands the Agent's browser a one-time card for the amount you approve in the Link app (the AI never sees the number); flights, tickets and bookings with a seat map you can override; forms and job applications filled from a **Locked** profile only your local model may read; email with any AI you connect, in Gmail or Outlook (it drafts, labels and archives on its own, and sends or trashes after your yes); a morning look-ahead over your calendar and inbox; tasks that start on their own when an email arrives, a calendar event is near or a web page changes; goals planned first and then run as a chain of steps; deep research (`#legion`) that your local model splits into pieces so no single cloud AI sees the whole question; steps you've allowed once and for all so it stops asking; memory of what you've said and what worked on each site; routing on auto that weighs the usage left on each cloud AI you've connected; its own headless browser you can watch and take over.
+What the Agent can do today: research and writing; shopping on Amazon and Walmart (groceries included) with the cart built and held for your yes, a grocery order adding up to your Food plan and filling the Kitchen pantry once it's placed; any other store through a Link wallet, which hands the Agent's browser a one-time card for the amount you approve in the Link app (the AI never sees the number); flights, tickets and bookings with a seat map you can override; forms and job applications filled from a **Locked** profile only your local model may read; email with any AI you connect, in Gmail or Outlook (it drafts, labels and archives on its own, and sends or trashes after your yes); a phone call to a US business, written up for Google's Gemini, which places the call and waits on hold once you press Send; a study plan written from what the class site says is on the exam; a morning look-ahead over your calendar and inbox; tasks that start on their own when an email arrives, a calendar event is near or a web page changes; goals planned first and then run as a chain of steps; deep research (`#legion`) that your local model splits into pieces so no single cloud AI sees the whole question; steps you've allowed once and for all so it stops asking; memory of what you've said and what worked on each site; routing on auto that weighs the usage left on each cloud AI you've connected; its own headless browser you can watch and take over. When it needs you or finishes, an Android phone gets a notification you can answer in place. With every computer off, a phone can hand one task to Romulus cloud, which asks Claude on the server within a monthly allowance; on a paid plan a repeating task can run there too. Finance, the Locked profile and private tasks are never sent to it.
 
 ## Privacy, in short
 
-Everything you connect stays on the computer where you connected it. Keys, tokens and sync keys are encrypted with the operating system's own encryption and never synced. The sync key, which is the password to your lists, is kept only there on the computer and in app storage excluded from backups on the phone, and can be rotated from Settings. The Locked profile is encrypted on your device before it is uploaded. The Locked profile and Finance are never given to a cloud AI. Sync goes through a Supabase project *you* own, and the sync table is closed to anyone without the list's key; one button in Settings encrypts every list end to end, so the project holds only ciphertext. There is no telemetry. Details in [SECURITY.md](SECURITY.md).
+Everything you connect stays on the computer where you connected it. Keys, tokens and sync keys are encrypted with the operating system's own encryption and never synced. The sync key, which is the password to your lists, is kept only there on the computer and in app storage excluded from backups on the phone, and can be rotated from Settings. The Locked profile is encrypted on your device before it is uploaded. The Locked profile and Finance are never given to a cloud AI. Sync goes through the Romulus server or a Supabase project *you* own, and the sync table is closed to anyone without the list's key. On the Romulus server every list is encrypted end to end on your device, so it holds only ciphertext; on your own project one button in Settings does the same. Photos, screenshots and the files the local model downloads are encrypted on the device before they go up. There is no telemetry. Details in [SECURITY.md](SECURITY.md); the questions to ask before trusting an agent with this much, answered one by one, are in [docs/TRUST.md](docs/TRUST.md).
 
 ---
 
@@ -70,7 +79,7 @@ npm run dist     # installer into dist/
 - `main/` is the desktop plumbing: window and tray, saving tasks, config and encrypted secrets (`store.js`), calendar sync and accounts, Gmail dates, the morning look-ahead, Finance, downloads.
 - `agent/` is the Agent: routing between lanes, the Claude runner, the other cloud AIs (`providers.js`), the local-model lane and its tools and browser, AI connections (`ai-connections.js`, `claude-auth.js`, `openrouter-connect.js`), the usage-limit hold, the weekly memory tidy, skills and site notes.
 - `preload.js` is the bridge between the two.
-- `renderer/` is the UI. `index.html` holds the markup, `styles.css` the look, `js/*.js` the page scripts. Plain scripts, no bundler: they share one global scope and load in the order `index.html` lists them, ending with `init.js`. Declare a top-level name in one file only.
+- `renderer/` is the UI. `index.html` holds the markup, `styles.css` and a stylesheet for each feature beside it (`finance.css`, `home.css`...) the look, `js/*.js` the page scripts. Plain scripts, no bundler: they share one global scope and load in the order `index.html` lists them, ending with `init.js`. Declare a top-level name in one file only.
 - `mobile/` wraps the same UI in Capacitor for Android. `supabase/` holds the sync project's SQL (`setup.sql` is the one-paste version) and edge functions. `minipc/` has scripts for running the local model on a second machine, which takes local tasks for every device through sync ([docs/second-machine.md](docs/second-machine.md)).
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the ground rules; the one that matters most is that the Agent's "ask before anything final" stays enforced in code.
@@ -114,11 +123,11 @@ Needs `JAVA_HOME` (JDK 21) and `ANDROID_HOME`. The APK lands in `mobile/android/
 
 ### Phone app (iPhone)
 
-The same web UI in Capacitor's iOS project, `mobile/ios`. On a Mac with Xcode: `cd mobile && node prepare-www.js --store appstore && npx cap sync ios && npx cap open ios`, then run it on a phone from Xcode. Releases are built and uploaded to App Store Connect by the tag workflow, no Mac needed. The Health tab reads Apple Health there (Health Connect on Android). The other Android-only native parts (widgets, calendar sign-in, the Finance vault, voice, the wake word) aren't on iPhone yet; the page does without them. [docs/store-release.md](docs/store-release.md) has the App Store steps.
+The same web UI in Capacitor's iOS project, `mobile/ios`. On a Mac with Xcode: `cd mobile && node prepare-www.js --store appstore && npx cap sync ios && npx cap open ios`, then run it on a phone from Xcode. Releases are built and uploaded to App Store Connect by the tag workflow, no Mac needed. The Health tab reads Apple Health there (Health Connect on Android). Voice, "Hey Romulus" (while the app is open), calendar sign-in, the Face ID Finance vault, share links and the five home-screen widgets have Swift versions too; only sharing into Romulus from other apps is Android-only. [docs/store-release.md](docs/store-release.md) has the App Store steps.
 
 ### Where your data lives
 
-Tasks are in `tasks.json` in the app's user-data folder (`%APPDATA%\Romulus` on Windows, `~/Library/Application Support/Romulus` on macOS, `~/.config/Romulus` on Linux; copies before 1.0.3 used a `Tasks` folder, moved on first start). Back up that one file, or use **Settings → Backup file**, which saves the lists, notes, hours, health totals and the pantry to one file you keep (never Finance, keys or connected accounts) and restores from it by merging. Config and keys are in `config.json` next to it, secrets encrypted.
+Tasks are in `tasks.json` in the app's user-data folder (`%APPDATA%\Romulus` on Windows, `~/Library/Application Support/Romulus` on macOS, `~/.config/Romulus` on Linux; copies before 1.0.3 used a `Tasks` folder, moved on first start). The file is encrypted under a key tied to your account on that computer, so a copy of it opens nowhere else: to back up, use **Settings → Backup file**, which saves the lists, notes, hours, health totals and the pantry to one file you keep (never Finance, keys or connected accounts) and restores from it by merging. Config and keys are in `config.json` next to it, secrets encrypted the same way.
 
 ### Desktop behaviour
 

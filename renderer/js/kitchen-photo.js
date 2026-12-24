@@ -99,6 +99,7 @@ function kpFoodAdd(){
     names.push(p.name+(p.qty!=null?', '+p.qty+(p.unit?' '+p.unit:''):''));
   });
   const added=stockPantry(state.kitchen,names,Date.now(),uid);
+  if(typeof kitchenBackIn==='function')kitchenBackIn(added);
   // a picture of just one food: that is the item's picture too, kept like one he took of it (kitchen.js kSetOwnPic)
   const ask=f.askId&&(state.kitchen.asks||[]).find(function(a){ return a.id===f.askId; });
   const shot=f.items.length===1&&added.length===1?(ask&&ask.url)||(!f.askId&&kpUI.foodFile)||null:null;
@@ -133,24 +134,24 @@ function kpDraw(mode,box,under){
   if(!box)return; box.innerHTML='';
   if(!kpAvailable())return;
   if(mode==='shop'){
-    const pick=kpPickBtn('shop','Photo','Add from a photo: a handwritten list, an empty package, a recipe or a screenshot. Lupa reads it if it’s set up, otherwise your AI connections');
+    const pick=kpPickBtn('shop','Photo','Add from a photo: a list, a package, a recipe or a screenshot');
     box.appendChild(pick);
     under=under||box;
     kpDrawWaiting('shop',under);
     if(kpUI.why&&kpUI.busy===''&&!kpUI.shop&&kpUI.whyFor==='shop')under.appendChild(el('div','kit-empty',kpUI.why));
     const f=kpUI.shop; if(!f)return;
-    kpDrawChecklist(under,f,'Found in the picture','Untick anything you don’t want, and fix an amount if it’s off.','already on the list','Add to shopping list',kpShopAdd,function(){ kpDone('shop'); persist(); kpRedraw(); });
+    kpDrawChecklist(under,f,'Found in the picture','Untick what you don’t want.','already on the list','Add to shopping list',kpShopAdd,function(){ kpDone('shop'); persist(); kpRedraw(); });
     return;
   }
   if(mode==='food'){
-    const plus=kpPickBtn('food','+','Add from a photo or receipt: a picture of groceries you’re putting away, or of the receipt. Lupa reads it if it’s set up, otherwise your AI connections');
+    const plus=kpPickBtn('food','+','Add from a photo of groceries or a receipt');
     const pb=plus.querySelector('button'); pb.className='ghost kp-plus'; pb.setAttribute('aria-label','Add from a photo or receipt');
     if(kpUI.busy==='food')pb.textContent='…';
     box.appendChild(plus);
     kpDrawWaiting('food',box);
     if(kpUI.why&&kpUI.busy===''&&!kpUI.food&&kpUI.whyFor==='food')box.appendChild(el('div','kit-empty',kpUI.why));
     const f=kpUI.food; if(!f)return;
-    kpDrawChecklist(box,f,'Found in the picture','Untick anything you don’t want added, and fix an amount if it’s off.','adds to what you have','Add to pantry',kpFoodAdd,function(){ kpDone('food'); persist(); kpRedraw(); });
+    kpDrawChecklist(box,f,'Found in the picture','Untick what you don’t want added.','adds to what you have','Add to pantry',kpFoodAdd,function(){ kpDone('food'); persist(); kpRedraw(); });
     return;
   }
 }
@@ -253,7 +254,7 @@ async function kpServe(){
     }
     else if(a.mode==='ideas'){ // the phone's Suggest meals: this computer's pantry is the same synced one
       r=window.desktop.kitchenIdeas?await window.desktop.kitchenIdeas({pantry:kpPantryList(),
-        recipes:state.kitchen.recipes.map(function(x){ return {name:x.name,liked:x.liked}; }),aim:a.said}):{why:'Romulus on that computer needs an update first.'};
+        recipes:state.kitchen.recipes.map(function(x){ return {name:x.name,liked:x.liked}; }),aim:a.said,healthAi:healthAiNow()}):{why:'Romulus on that computer needs an update first.'};
       if(r&&!r.why&&!r.quiet&&!(r.meals&&r.meals.length))r={why:'No ideas came back.'};
       else if(r&&!r.why&&!r.quiet){ const fit=kIdeasCanMake(state.kitchen.items,r.meals); r=fit.length?Object.assign({},r,{meals:fit}):{why:'Every idea needed something you don’t have.'}; }
     }
@@ -262,7 +263,12 @@ async function kpServe(){
     else{
       const res=await fetch(a.url);
       if(!res.ok)r={why:'The picture couldn’t be downloaded ('+res.status+').'};
-      else r=await window.desktop.kitchenPhoto({mode:a.mode,image:await kpShrink(await res.blob()),pantry:kpPantryList()});
+      else{
+        // the phone encrypted it before it went up (att-seal.js): opened here with the agent key
+        let pic=await res.blob();
+        if(attSealed(a.url))pic=new Blob([await attOpenBytes(attachProfile().syncKey,new Uint8Array(await pic.arrayBuffer()))],{type:'image/jpeg'});
+        r=await window.desktop.kitchenPhoto({mode:a.mode,image:await kpShrink(pic),pantry:kpPantryList()});
+      }
     }
     const cur=(state.kitchen.asks||[]).find(function(x){ return x.id===a.id; }); // still there, and not moved on elsewhere
     if(cur&&cur.state==='reading'){

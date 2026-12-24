@@ -12,6 +12,7 @@ test('the ask carries his pantry, aim, preferences, liked recipes and usual groc
   assert.match(t, /What he usually buys\nEggs, Kiwis/);
   assert.match(t, /foods you avoid: Gluten/);
   assert.match(prompt(), /never use a food he avoids/);
+  assert.match(prompt(), /appliance .* he doesn't use or have \(a microwave/); // how he cooks counts too
 });
 
 test('his Food plan goes in with one meal\'s share of it', () => {
@@ -72,12 +73,13 @@ test('the computer asks for room for whole recipes, and the cloud when Lupa answ
   const kitchenAi = require('../main/kitchen-ai');
   let seen = null;
   kitchenAi.init({ dataFile: () => 'no-such-file.json', agentLog: () => {},
-    readPicture: async (q, img, maxTokens, usable) => { seen = { maxTokens, usable }; return { text: six, via: 'Claude' }; } });
+    readPicture: async (q, img, maxTokens, usable, opts) => { seen = { maxTokens, usable, opts }; return { text: six, via: 'Claude' }; } });
   const r = await kitchenAi.handlers['kitchen:ideas'](null, { pantry: [{ name: 'Rice' }] });
   assert.strictEqual(r.meals.length, 6);
   assert.ok(seen.maxTokens >= 6000);
   assert.strictEqual(seen.usable('Sorry, I can\'t help with that.'), false);
   assert.strictEqual(seen.usable(six), true);
+  assert.strictEqual(seen.opts.cloudFirst, true); // his own AI order, Lupa last
 });
 
 const { followPrompt, followInput, parseFollow } = require('../agent/meal-ideas');
@@ -90,6 +92,7 @@ test('a follow-up carries the meal, what he asked before, his pantry and what he
   assert.match(t, /- Spinach/);
   assert.match(t, /## What he says now\nadd spinach$/);
   assert.match(followPrompt(), /"meal" is null/);
+  assert.match(followPrompt(), /appliance .* he doesn't use or have/);
 });
 
 test('a follow-up answer: a reply alone, a reply with the meal rewritten, or plain words', () => {

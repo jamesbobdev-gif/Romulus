@@ -3,6 +3,8 @@
 const fs = require('fs');
 
 let ctx = null; // { dataFile, readConfig, writeConfig, showWindow, quit, agentLog, icon }
+// the tasks file's text: it is encrypted on disk (main/tasks-file.js), so main.js hands the reader in
+const readTasks = () => (ctx.readTasks ? ctx.readTasks() : readTasks());
 function init(c) { ctx = c; }
 
 let tray = null;
@@ -24,6 +26,7 @@ function buildMenu() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open Tasks', click: ctx.showWindow },
     ...(ctx.openOverlay ? [{ label: 'Ask about my screen', click: ctx.openOverlay }] : []),
+    ...(ctx.screenTime && ctx.screenTime.on() ? [{ label: 'Pause screen time', type: 'checkbox', checked: ctx.screenTime.paused(), click: (item) => ctx.screenTime.setPaused(item.checked) }] : []),
     ...(update ? [{ label: update.label, click: update.click }] : []),
     {
       label: 'Start when I log in',
@@ -42,6 +45,9 @@ const handlers = {
   'app:login-get': () => { const { app } = require('electron'); return { can: app.isPackaged && process.platform !== 'linux', on: app.isPackaged ? app.getLoginItemSettings().openAtLogin : false }; },
   'app:login-set': (_e, on) => { const { app } = require('electron'); if (!app.isPackaged || process.platform === 'linux') return { ok: false }; app.setLoginItemSettings({ openAtLogin: !!on }); if (tray) buildMenu(); return { ok: true }; }
 };
+
+// Screen time was switched on, off or paused (main/screen-time.js): the menu's own line follows
+function refreshMenu() { if (tray) buildMenu(); }
 
 function setUpdate(u) {
   update = u;
@@ -69,7 +75,7 @@ function refreshTrayStatus(raw) {
   if (!tray) return;
   let data;
   try {
-    data = raw != null ? JSON.parse(raw) : JSON.parse(fs.readFileSync(ctx.dataFile(), 'utf8'));
+    data = raw != null ? require('../agent/util').parseDoc(raw) : JSON.parse(readTasks());
   } catch (e) { return; }
   tray.setToolTip(trayTip(Array.isArray(data.tasks) ? data.tasks : []));
 }
@@ -97,4 +103,4 @@ function hiddenToTray() {
   } catch (e) {}
 }
 
-module.exports = { init, handlers, createTray, refreshTrayStatus, trayTip, setUpdate, hintDue, hiddenToTray };
+module.exports = { init, handlers, createTray, refreshTrayStatus, trayTip, setUpdate, refreshMenu, hintDue, hiddenToTray };

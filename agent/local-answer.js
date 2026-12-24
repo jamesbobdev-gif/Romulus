@@ -51,6 +51,7 @@ const ANSWER_SCHEMA = { type: 'object', properties: {
   stuck: { type: ['object', 'null'], properties: { reason: { type: 'string' }, fix: { type: 'string' } } },
   howto: { type: ['string', 'null'] },
   draft: { type: ['object', 'null'], properties: { text: { type: 'string' }, where: { type: 'string' } } },
+  notes: { type: ['object', 'null'], properties: { under: { type: 'string' }, title: { type: 'string' }, text: { type: 'string' } } },
   email: { type: ['object', 'null'], properties: { to: { type: 'array', items: { type: 'string' } }, cc: { type: 'array', items: { type: 'string' } }, subject: { type: 'string' }, body: { type: 'string' } } },
 }, required: ['status', 'note'] };
 const ASK_FOR_JSON = 'Now give that as the JSON answer only: {"status":"done" or "needs-you","note":"<the answer you just wrote, in full>","options":[],"site_tips":[]}';
@@ -59,6 +60,29 @@ const words = (s) => String(s || '').trim().split(/\s+/).filter(Boolean).length;
 function keepDraft(answer, draft) {
   if (answer && words(draft) >= 8 && words(answer.note) < words(draft) / 2) answer.note = String(draft).trim();
   return answer;
+}
+
+/* A note that says nothing about what happened: empty, or only "Done." / "Task completed." / "All finished".
+   Holo4 ended a research deliverable with a bare "Done." and he had no way to tell whether it was sent. */
+const FILLER = new Set(['done', 'finished', 'complete', 'completed', 'success', 'successful', 'successfully', 'ok', 'okay', 'all', 'task', 'the', 'is', 'its', 'it', 'now', 'this', 'that', 'was', 'has', 'been', 'here', 'yes']);
+function bareNote(note) {
+  const w = String(note || '').toLowerCase().replace(/[^a-z\s]/g, '').split(/\s+/).filter(Boolean);
+  return w.length <= 5 && w.every((x) => FILLER.has(x));
+}
+const ASK_WHAT_DONE = 'Your note doesn\'t say what you ended up doing. Answer again with the JSON, and in the note tell him plainly: ' +
+  'what you made or changed, where it is (the page, file or link), whether anything was submitted, posted or sent in this run ' +
+  '(only if a page showed it), and what is left for him to do. If you did nothing, say that and why.';
+/* What goes in the note when it still won't say: the facts the run itself recorded.
+   did = { sites: [hosts it reached], submitted: a final button went through, typed: { where } | null } */
+function whatItDid(did) {
+  const d = did || {}, sites = (d.sites || []).filter(Boolean).slice(0, 4);
+  const parts = [];
+  if (sites.length) parts.push('went to ' + sites.join(', '));
+  if (d.typed) parts.push('typed text into ' + (d.typed.where ? '“' + String(d.typed.where).slice(0, 80) + '”' : 'a page'));
+  parts.push(d.submitted ? 'pressed a final button (Submit, Post or Send)' : 'did not submit, post or send anything');
+  const how = !sites.length && !d.typed && !d.submitted ? 'it did not open any page or submit anything' : 'it ' + parts.join(', ');
+  return 'It finished without saying what it did. From the run itself: ' + how + '. ' +
+    (d.submitted ? 'Check the page to make sure it went through.' : 'So nothing has been turned in from this run. Reply to have it go on, or switch it to Claude.');
 }
 
 /* Options written into the note ("1. **Soundcore Space Q45** - $129.99 … https://…") but none in
@@ -153,4 +177,4 @@ function textToolCalls(content, names) {
   return { calls, text: text.trim() };
 }
 
-module.exports = { readAnswer, textToolCalls, fitContext, escapeInStrings, ANSWER_SCHEMA, ASK_FOR_JSON, keepDraft, linkSeen, optionsFromText };
+module.exports = { readAnswer, textToolCalls, fitContext, escapeInStrings, ANSWER_SCHEMA, ASK_FOR_JSON, keepDraft, linkSeen, optionsFromText, bareNote, ASK_WHAT_DONE, whatItDid };

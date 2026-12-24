@@ -155,7 +155,7 @@ function start({ dir, tasks, send, node }) {
   function forward(raw) {
     if (raw != null) lastRaw = raw;
     if (!isOpen || lastRaw == null) return;
-    let data; try { data = JSON.parse(lastRaw); } catch (e) { return; }
+    let data; try { data = require('./util').parseDoc(lastRaw); } catch (e) { return; }
     for (const t of Array.isArray(data.tasks) ? data.tasks : []) {
       if (!ids.includes(t.id) || t.done) continue;
       const from = Number(t.runFrom) || runStart;

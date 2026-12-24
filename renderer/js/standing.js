@@ -1,7 +1,7 @@
 /* Standing permissions (agent/standing.js): steps the Agent may do without asking again, kept in the
    ':standing' row next to the agent list (synced like the preferences). A run proposes one (`allow`) when
    his reply says "always" / "don't ask again"; it shows in the conversation with an Allow button (allowBox,
-   from lists.js) and is saved only then. Settings → The Agent → Doesn't ask again lists them, with × and
+   from task-panel.js) and is saved only then. Settings → The Agent → Doesn't ask again lists them, with × and
    a box to add one by hand. The hard floor lives in the prompt and the browser lock: buying, sending,
    submitting and booking always wait for a yes, and such a line is refused here too.
    One of the page scripts in renderer/js: they share one global scope and load in the order index.html lists them. */
@@ -16,13 +16,14 @@ const standingJoin=function(lines){ return lines.map(function(l){ return '- '+l;
 // change the row with compare-and-swap, so a line added elsewhere meanwhile isn't lost. fn(lines) → lines
 async function standingEdit(fn){
   const p=standingProfile(); if(!p)throw new Error('sync isn’t set up');
-  for(let attempt=0;attempt<4;attempt++){
-    const row=await syncPullRow(p);
-    const lines=standingParse(row.doc&&row.doc.text);
+  let out=null;
+  const r=await syncRowEdit(p,function(doc){ // the one sync loop (sync.js)
+    const lines=standingParse(doc&&doc.text);
     const next=fn(lines.slice());
-    if(standingJoin(next)===standingJoin(lines))return lines;
-    if(await syncPushCas(p,{v:1,text:standingJoin(next)},row.updatedAt))return next;
-  }
+    if(standingJoin(next)===standingJoin(lines)){ out=lines; return null; }
+    out=next; return {v:1,text:standingJoin(next)};
+  });
+  if(r.done)return out;
   throw new Error('changed elsewhere, try again');
 }
 function standingAdd(line){
@@ -36,7 +37,7 @@ function standingRemove(line){ return standingEdit(function(lines){ return lines
 function allowBox(t,h){
   const box=el('div','conv-opts');
   box.appendChild(el('div',null,'• '+h.allow));
-  if(h.allowKept)box.appendChild(el('div',null,'Allowed from now on. (Undo it in Settings → The Agent → Doesn’t ask again.)'));
+  if(h.allowKept)box.appendChild(el('div',null,'Allowed from now on. Undo it in Settings → Agent.'));
   else if(h.allowDropped)box.appendChild(el('div',null,'Not allowed: it keeps asking.'));
   else{
     const row=el('div','conv-pref-btns');

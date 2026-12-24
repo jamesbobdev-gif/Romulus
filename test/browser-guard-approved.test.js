@@ -69,3 +69,15 @@ test('his yes is spent by the step it was for: a second order waits for a fresh 
   proxy.resetSpent();
   assert.strictEqual(proxy.buyRefusal(call('browser_click', { target: 'e6' }), 'https://www.walmart.com/checkout'), null);
 });
+
+test('with no lock file: signing out is still never done, and a secret field takes no keys one at a time', () => {
+  const p = proxy, c = (name, args) => ({ id: 1, params: { name, arguments: args } });
+  p.learnRefs('- link "Sign out" [ref=s901]\n- textbox "Card number" [ref=s902]\n- searchbox "Search" [ref=s903]');
+  assert.match(p.lockedOut(c('browser_click', { target: 's901' })), /Never sign out/);
+  assert.match(p.lockedOut(c('browser_navigate', { url: 'https://shop.example.com/account/logout' })), /never sign out/);
+  assert.strictEqual(p.lockedOut(c('browser_navigate', { url: 'https://shop.example.com/cart' })), null);
+  p.noteAction(c('browser_click', { target: 's902' }), 'https://shop.example.com/checkout');
+  assert.match(p.buyRefusal(c('browser_press_key', { key: '4' }), 'https://shop.example.com/checkout'), /Never type a PIN, card number/);
+  p.noteAction(c('browser_click', { target: 's903' }), 'https://shop.example.com/');
+  assert.strictEqual(p.buyRefusal(c('browser_press_key', { key: '4' }), 'https://shop.example.com/'), null);
+});

@@ -14,6 +14,7 @@ const speak = require('./main/speak');
 const buyEmails = require('./main/buy-emails');
 const feeds = require('./main/feeds');
 const persistence = require('./main/persistence');
+const tasksFile = require('./main/tasks-file');
 const gcalSync = require('./main/gcal-sync');
 const deviceSync = require('./main/device-sync');
 const calendarAccounts = require('./main/calendar-accounts');
@@ -24,6 +25,7 @@ const agentLogMod = require('./main/agent-log');
 const usage = require('./agent/usage-limit');
 const routingMod = require('./agent/routing');
 const ai = require('./agent/ai-connections');
+const apps = require('./agent/apps'); // the Apps page: Notion, Todoist, Zapier… for the Agent
 const agentBrowser = require('./agent/agent-browser');
 const linkWallet = require('./agent/link-wallet');
 const taskContext = require('./agent/task-context');
@@ -38,7 +40,9 @@ const liveView = require('./agent/live-view');
 const finance = require('./main/finance');
 const downloads = require('./main/downloads');
 const updater = require('./main/updater');
+const appFiles = require('./main/app-files'); // the app's own files swapped while it runs: restart (agent runs wait)
 const overlay = require('./main/overlay');
+const screenTime = require('./main/screen-time'); // the Screen time tab's record of the window in front
 
 // Match the installer's shortcut ID so Windows shows our icon on the taskbar
 if (process.platform === 'win32') app.setAppUserModelId('com.jartro.tasks');
@@ -58,10 +62,14 @@ const ctx = {
   documents: () => app.getPath('documents'),
   isPackaged: app.isPackaged,
   dataFile: store.dataFile, readConfig, writeConfig, agentLog: store.agentLog,
+  // the tasks file is encrypted on disk: everything reads and writes its text through these
+  readTasks: () => tasksFile.read(store.dataFile()), writeTasks: (text) => tasksFile.write(store.dataFile(), text),
   sendToRenderer: win.sendToRenderer, showWindow, newHiddenWindow: win.newHiddenWindow,
   reloadWindow: win.reloadWindow, version: app.getVersion(),
   quit: win.quit, icon: win.ICON, refreshTrayStatus,
   openExternal: (u) => shell.openExternal(u),
+  // the system's own folder window (the Apps page → Folder on this computer) → the folder's path, or null
+  pickFolder: async (title) => { const r = await require('electron').dialog.showOpenDialog({ title, properties: ['openDirectory'] }); return r.canceled || !r.filePaths || !r.filePaths[0] ? null : r.filePaths[0]; },
   powerSaveBlocker, powerMonitor,
   scheduleAgentRun: (raw) => runner.scheduleAgentRun(raw),
   scheduleLocalRun: (raw) => localLane.scheduleLocalRun(raw),
@@ -74,15 +82,20 @@ const ctx = {
   // The local model’s money questions (agent/local-lane.js): read-only, only while Finance is unlocked here
   finance: { forAgent: (a) => finance.forAgent(a), unlocked: () => finance.isUnlocked(),
     ebtNow: () => finance.ebtNow() }, // the EBT wallet's settings, for grocery runs (agent/grocery.js ebtBrief), locked or not
-  readPicture: (q, image, maxTokens) => overlay.readPicture(q, image, maxTokens), // an EBT receipt photo (main/finance.js finance:ebtReceipt): Lupa first, then the cloud
+  readPicture: (q, image, maxTokens, usable, opts) => overlay.readPicture(q, image, maxTokens, usable, opts), // an EBT receipt photo (main/finance.js finance:ebtReceipt): Lupa first, then the cloud; Kitchen: the cloud first
   // the updater waits for these before restarting into a new version
   busy: () => runner.isBusy() || localLane.isBusy() || memoryTidy.isTidying(),
+  // the app's files changed under it, or its instructions came out garbled: no agent runs until it restarts (main/app-files.js)
+  appFilesStale: () => appFiles.stale(), appFilesDamaged: (why) => appFiles.damaged(why),
   onUpdate: (u) => trayMod.setUpdate(u),
   sendToWindow: win.sendToRenderer,
   openOverlay: () => overlay.toggle(), // the screen helper (main/overlay.js), from the tray
+  // Screen time (main/screen-time.js): the tray shows "Pause screen time" while it is recording
+  screenTime: { on: () => screenTime.isOn(), paused: () => screenTime.isPaused(), setPaused: (v) => screenTime.setPaused(v) },
+  refreshTrayMenu: () => trayMod.refreshMenu(),
 };
 const modules = [trayMod, speak, feeds, persistence, gcalSync, buyEmails, deviceSync, calendarAccounts, gmailDates, lookAheadMod, triggersMod, agentLogMod,
-  usage, routingMod, ai, agentBrowser, linkWallet, taskContext, qwenBrowser, previews, runner, memoryTidy, localTools, localLane, ollamaSetup, liveView, finance, downloads, updater, overlay];
+  usage, routingMod, ai, apps, agentBrowser, linkWallet, taskContext, qwenBrowser, previews, runner, memoryTidy, localTools, localLane, ollamaSetup, liveView, finance, downloads, updater, appFiles, overlay, screenTime];
 const allHandlers = {};
 for (const m of modules) {
   m.init(ctx);
@@ -93,12 +106,20 @@ for (const [channel, fn] of Object.entries(allHandlers)) ipcMain.handle(channel,
 const kitchenAi = require('./main/kitchen-ai');
 kitchenAi.init(ctx);
 for (const [channel, fn] of Object.entries(kitchenAi.handlers)) ipcMain.handle(channel, fn);
+// Home's quick answers about his own day (main/home-ask.js)
+const homeAskMain = require('./main/home-ask');
+homeAskMain.init(ctx);
+for (const [channel, fn] of Object.entries(homeAskMain.handlers)) ipcMain.handle(channel, fn);
+// Settings: message Romulus from Telegram, Discord, Slack, WhatsApp or iMessage (main/chat-apps.js)
+const chatApps = require('./main/chat-apps');
+chatApps.init(ctx);
+for (const [channel, fn] of Object.entries(chatApps.handlers)) ipcMain.handle(channel, fn);
 // Settings: the QR code that copies his AI keys to the phone (main/phone-ai-code.js)
 const phoneAiCode = require('./main/phone-ai-code');
 phoneAiCode.init(ctx);
 for (const [channel, fn] of Object.entries(phoneAiCode.handlers)) ipcMain.handle(channel, fn);
 const { holdForUsage } = usage;
-const { loadRouting, learnFrom } = routingMod;
+const { loadRouting } = routingMod;
 const { scheduleAgentRun, queuedAgentTasks } = runner;
 const { scheduleLocalRun } = localLane;
 let situationNow = null;
@@ -138,6 +159,9 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     // every secret in config.json opened (and any still in plain text encrypted) before anything reads them
     await store.load();
+    // the key to the tasks file opened (or made), and a plain file from an older version encrypted
+    const sealedAs = await tasksFile.loadKey(store, store.dataFile());
+    if (sealedAs !== 'sealed') agentLog('tasks file: ' + (sealedAs === 'locked' ? 'its key could not be opened, so it is not being read or written' : 'no OS encryption on this computer, so it stays a plain file'));
     // Setting up another computer: drop seed-config.json (sync links, runner off) into its user-data
     // folder (%APPDATA%/tasks) before first launch. It fills in a fresh install that has no sync yet, so
     // every list shows up without setup; it never overrides. It is never bundled into the installer —
@@ -170,6 +194,7 @@ if (!gotLock) {
     trayMod.createTray();
     win.onHiddenToTray(trayMod.hiddenToTray); // Windows: the first time, a notice says the icon is under the ^ by the clock
     updater.start();
+    appFiles.start();
     overlay.start(); // the screen helper's shortcut (Ctrl+Shift+Space, or the next free one)
     refreshTrayStatus();
     setInterval(() => refreshTrayStatus(), 60 * 60 * 1000);
@@ -178,7 +203,7 @@ if (!gotLock) {
     if (savedHold && savedHold > Date.now()) { holdForUsage(queuedAgentTasks().map((t) => t.id), savedHold - 60 * 1000); }
     setTimeout(() => scheduleAgentRun(), 15 * 1000);
     // his routing rules (edited in Settings, synced): load now, refresh now and then
-    loadRouting().then(() => { scheduleAgentRun(); scheduleLocalRun(); learnFrom(); });
+    loadRouting().then(() => { scheduleAgentRun(); scheduleLocalRun(); });
     setInterval(() => loadRouting(), 5 * 60 * 1000);
     // what auto routing knows: is the mini PC answering, is a cloud AI connected, is Claude near its limit
     refreshSituation();
@@ -206,11 +231,67 @@ if (!gotLock) {
     // weekly memory tidy: looked at a few minutes after start and every 6 hours; it runs only when due and idle
     setTimeout(() => maybeTidyMemory().catch(() => {}), 5 * 60 * 1000);
     setInterval(() => maybeTidyMemory().catch(() => {}), 6 * 60 * 60 * 1000);
+    // idle compression: his own model summarizes long finished Agent tasks while nothing else runs (agent/task-compress.js)
+    const taskCompress = require('./agent/task-compress');
+    taskCompress.init({ readConfig, readTasks: ctx.readTasks, agentLog, sendToRenderer: win.sendToRenderer,
+      think: (prompt, opts) => localLane.localThink(prompt, opts),
+      // the whole conversation stays on this computer, sealed like the tasks file
+      archive: (id, history) => tasksFile.write(path.join(app.getPath('userData'), 'compressed', String(id).replace(/[^A-Za-z0-9_-]/g, '_') + '.json'), JSON.stringify(history)),
+      privateTask: (t) => memoryTidy.privateTask(t),
+      idle: () => (readConfig().agentRunner || {}).enabled !== false && !require('./agent/worker').isWorker(readConfig()) &&
+        !runner.isBusy() && !localLane.isBusy() && !memoryTidy.isTidying() && !queuedAgentTasks().length });
+    setTimeout(() => taskCompress.maybeCompress().catch(() => {}), 10 * 60 * 1000);
+    setInterval(() => taskCompress.maybeCompress().catch(() => {}), 30 * 60 * 1000);
     // agent photos and screenshots older than 30 days come out of the public bucket: asked once a day
     const sb = require('./agent/supabase');
     const cleanAttachments = () => sb.cleanupAttachments(sb.channel(readConfig())).then((n) => { if (n) agentLog('attachments cleanup: removed ' + n + ' old file(s)'); });
     setTimeout(cleanAttachments, 10 * 60 * 1000);
     setInterval(cleanAttachments, 24 * 60 * 60 * 1000);
+    // what the Agent learned (how-tos, site tips, the class log, which lane does what well) is shared between his
+    // computers (agent/learned-sync.js): shortly after start, then every ten minutes. The log says what came in,
+    // and why it didn't work, once per reason
+    const learnedSync = require('./agent/learned-sync');
+    let learnedErr = '';
+    const shareLearned = async () => {
+      const ud = app.getPath('userData');
+      const r = await learnedSync.sync({ a: sb.channel(readConfig()), supabase: sb, howtos: taskContext.howtos,
+        files: { howtos: taskContext.howtoFile(), tipsDir: taskContext.siteNoteDirs()[1], classLog: path.join(ud, 'class-log.json'), state: path.join(ud, 'learned-sync.json') } });
+      if (r.ok && r.got.length) agentLog('learned on another computer, now here too: ' + r.got.join(', '));
+      if (!r.ok && r.error !== learnedErr && !/isn’t set up/.test(r.error)) agentLog('sharing what the Agent learned: ' + r.error);
+      learnedErr = r.ok ? '' : r.error;
+    };
+    setTimeout(() => shareLearned().catch(() => {}), 90 * 1000);
+    setInterval(() => shareLearned().catch(() => {}), 10 * 60 * 1000);
+    // his files for forms (the resume a job site asks for) on every one of his computers, sealed on the way
+    // (agent/form-files-sync.js): shortly after start, every ten minutes, and right after he adds or removes one
+    const formFilesSync = require('./agent/form-files-sync');
+    let formsErr = '';
+    const shareForms = async () => {
+      const ud = app.getPath('userData');
+      const r = await formFilesSync.sync({ a: sb.channel(readConfig()), supabase: sb, dir: require('./agent/agent-files').dirFor(ud),
+        state: path.join(ud, 'form-files-sync.json'), log: agentLog });
+      if (r.ok && r.got.length) agentLog('files for forms: ' + r.got.join(', ') + ' arrived from another computer');
+      if (r.ok && r.sent.length) agentLog('files for forms: ' + r.sent.join(', ') + ' is on sync for his other computers');
+      if (r.ok && r.removed.length) agentLog('files for forms: ' + r.removed.join(', ') + ' was removed on another computer, and here now');
+      if (!r.ok && r.error !== formsErr && !/isn’t set up/.test(r.error)) agentLog('files for forms: ' + r.error);
+      formsErr = r.ok ? '' : r.error;
+    };
+    ctx.formFilesChanged = () => setTimeout(() => shareForms().catch(() => {}), 2000);
+    setTimeout(() => shareForms().catch(() => {}), 2 * 60 * 1000);
+    setInterval(() => shareForms().catch(() => {}), 10 * 60 * 1000);
+    // his choices under AI connections (the order, the models, the switches; never a key or a sign-in) are the same on
+    // every one of his computers (agent/ai-choices-sync.js): after start, every ten minutes, and right after he changes one
+    const aiChoicesSync = require('./agent/ai-choices-sync');
+    let aiChoicesErr = '';
+    const shareAiChoices = async () => {
+      const r = await aiChoicesSync.sync({ supabase: sb, readConfig, writeConfig, stamps: path.join(app.getPath('userData'), 'ai-choices-sync.json') });
+      if (r.ok && r.got.length) { agentLog('AI connections: the ' + r.got.map((k) => (k === 'ai.order' ? 'order' : 'models and switches')).join(' and ') + ' set on another computer are in use here now'); scheduleAgentRun(); }
+      if (!r.ok && r.error !== aiChoicesErr && !/isn’t set up/.test(r.error)) agentLog('AI connections, sharing the choices: ' + r.error);
+      aiChoicesErr = r.ok ? '' : r.error;
+    };
+    ctx.aiChoicesChanged = () => setTimeout(() => shareAiChoices().catch(() => {}), 3000);
+    setTimeout(() => shareAiChoices().catch(() => {}), 100 * 1000);
+    setInterval(() => shareAiChoices().catch(() => {}), 10 * 60 * 1000);
     // still signed in to his school sites on the mini PC? Looked at every 30 min; it runs once a day, when the local model is idle
     setInterval(() => localLane.checkSignins().catch((e) => agentLog('sign-in check crashed: ' + (e && e.message || e))), 30 * 60 * 1000);
 
@@ -226,6 +307,7 @@ if (!gotLock) {
   app.on('before-quit', () => win.setQuitting());
   app.on('will-quit', (e) => {
     overlay.stop();
+    screenTime.stop();
     // config.json is written in the background (main/store.js): a change made just now lands before the app goes
     if (store.writing()) { e.preventDefault(); store.flush().finally(() => app.quit()); }
   });

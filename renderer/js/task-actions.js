@@ -6,6 +6,7 @@
 let addingTask=false;
 /* Legion (Agent tab): the task goes out as deep research, every connected AI on a different angle (agent/legion.js) */
 let legionOn=false;
+let addWsOverride=null; // the Home tab (home.js) says whose it is, 'agent' or 'personal', for the one add it is making
 /* Book this, on a legion's report: a booking task of its own goes to the Agent with the trip and his pick. The
    legion stays private; this one AI sees the trip, which he agrees to here. It finds the exact times and prices,
    gets the booking ready and stops for his yes before paying (agent/skills/tickets.md). */
@@ -27,7 +28,7 @@ function bookFromLegion(t,o,label){
 function sendAsLegion(t){
   t.title='#legion '+t.title; t.lane='local'; delete t.cloud; delete t.claimedBy; delete t.claimedAt; delete t.runFrom;
   t.status='queued'; t.waitUntil=null; t.stuck=null; t.reply=null;
-  agentSay(t,'sys','Sent out as a legion of agents: your local model splits it into pieces for the other AIs, then writes the report');
+  agentSay(t,'sys','Sent out as a legion: your local model splits it up, then writes the report');
   touch();
 }
 /* Coach me, on a task only he can do (record the video, give the presentation): an Agent task of its own goes to
@@ -95,10 +96,14 @@ async function addTask(){
   }
   let due=$('newDue').value||null; let dueTime=due?($('newTime').value||null):null; let tag=$('newTag').value.trim()||null;
   // adding on the Agent tab files it for Claude; on the Work tab (or with the Work filter on), under work
-  const ws=state.activeTab==='agent'?'agent':state.activeTab==='school'?'school':state.activeTab==='family'?'family':(state.activeTab==='work'||state.wsFilter==='work')?'work':'personal';
+  const ws=addWsOverride?addWsOverride:state.activeTab==='agent'?'agent':state.activeTab==='school'?'school':state.activeTab==='family'?'family':(state.activeTab==='work'||state.wsFilter==='work')?'work':'personal';
   // typed "#home" and "every sunday" (quick-add.js): the tag and the repeat come out of the title.
   // Not for the Agent: its #legion is a tag of its own, and its repeats are t.repeat (agent-chat.js)
   let recur=null;
+  // what the date popup added to the date box: an end, a reminder, a repeat (due-picker.js)
+  const picked=due&&ws!=='agent'?{dueEnd:$('newDueEnd').value||null,dueEndTime:$('newEndTime').value||null,remind:$('newRemind').value||null,recur:$('newRepeat').value||''}:null;
+  // "remind me to call mom tomorrow at 3": asked for in so many words, so it gets a reminder
+  const askedRemind=ws!=='agent'&&/^\s*remind me\b/i.test(title);
   if(ws!=='agent'){
     if(!tag){ const g=tagFromWords(title); if(g.tag){ title=g.title; tag=g.tag; } }
     recur=recurFromWords(title); if(recur)title=recur.title;
@@ -120,6 +125,10 @@ async function addTask(){
   }
   const t={id:uid(),title:title,done:false,due:due,dueTime:dueTime,tag:tag,ws:ws,subs:[],googleEventId:null,created:Date.now()};
   if(recur)t.recur={every:recur.every,dom:Number(t.due.slice(8)),series:t.id};
+  if(picked){ const v=dpNormalize({due:due,dueTime:dueTime,dueEnd:picked.dueEnd,dueEndTime:picked.dueEndTime,remind:picked.remind});
+    if(v.dueEnd)t.dueEnd=v.dueEnd; if(v.dueEndTime)t.dueEndTime=v.dueEndTime; if(v.remind)t.remind=v.remind;
+    if(!recur&&picked.recur&&RECUR_CHIPS[picked.recur])t.recur={every:picked.recur,dom:Number(t.due.slice(8)),series:t.id}; }
+  if(askedRemind&&t.due&&!t.remind)t.remind=t.dueTime?'m0':'d0';
   // "legion I need to…" / "Deep research: …" typed as the first words: the same as the Legion button (agent/legion.js LEAD_IN)
   if(ws==='agent'&&!/(^|\s)#(legion|research)\b/i.test(t.title)){
     const lead=/^\s*(deep research|legion|research legion)(\s*[:\-–]\s*|\s+(?=\S))/i;
@@ -393,9 +402,13 @@ async function voiceAdd(smart){
     if(!p.title){ ti.value=before; voiceToast('Heard \u201C'+said+'\u201D but no task in it',true); return; }
     // fill the boxes like you'd typed it, add, then put the sticky date/time back how they were
     const dueEl=$('newDue'), timeEl=$('newTime'), oldDue=dueEl.value, oldTime=timeEl.value;
+    // the end, reminder and repeat picked for the date in the box belong to that date, not to this task
+    const more=['newDueEnd','newEndTime','newRemind','newRepeat'], oldMore=more.map(function(id){ return $(id).value; });
     ti.value=p.title; dueEl.value=p.due||''; timeEl.disabled=!p.due; timeEl.value=p.dueTime||'';
+    more.forEach(function(id){ $(id).value=''; });
     const res=await addTask();
     dueEl.value=oldDue; timeEl.value=oldTime; timeEl.disabled=!oldDue;
+    more.forEach(function(id,i){ $(id).value=oldMore[i]; });
     if(res==='routed')return; // it went to the Health or Kitchen tab, which already said so (tab-route.js)
     if(res==='same'){ voiceToast('You already have that one. Open it, or add it anyway, just under the add box.'); return; }
     voiceToast(cmd.raw?'Sent to the Agent: \u201C'+p.title+'\u201D':'Added \u201C'+p.title+'\u201D to '+VOICE_TAB_NAME[cmd.tab]+(cmd.learned?' (like your past ones)':'')+' \u00B7 '+(p.due?dateInfo(p.due,p.dueTime).text:'no date'));
@@ -416,18 +429,18 @@ async function voiceAdd(smart){
 function optionKind(url){
   if(!url)return 'pick';
   if(isModelSite(url))return 'print';
-  let h=''; try{ h=new URL(String(url)).hostname.toLowerCase(); }catch(e){ return 'link'; }
+  const h=hostOf(url); if(!h)return 'link';
   return /(^|\.)(amazon\.[a-z.]+|amzn\.(to|com)|bestbuy\.com|walmart\.com|target\.com|newegg\.com|ebay\.com|etsy\.com|homedepot\.com|lowes\.com|costco\.com|bhphotovideo\.com|microcenter\.com|bambulab\.com|aliexpress\.com|temu\.com|adorama\.com|rei\.com|ikea\.com)$/.test(h)?'buy':'link';
 }
 // an Amazon product page: The Agent orders it (after a yes)
 function isAmazon(url){
-  let h=''; try{ h=new URL(String(url)).hostname.toLowerCase(); }catch(e){ return false; }
+  const h=hostOf(url); if(!h)return false;
   return /(^|\.)(amazon\.com|amzn\.(to|com))$/.test(h);
 }
 // a store the Agent orders from itself (after a yes): the big stores where his
 // card is saved in his account, and Shopify stores (Shop Pay). → the store's name, or '' (shopping skill)
 function buyStoreOf(o){
-  const url=o&&o.url; let h=''; try{ h=new URL(String(url)).hostname.toLowerCase(); }catch(e){ return ''; }
+  const url=o&&o.url; const h=hostOf(url); if(!h)return '';
   if(isAmazon(url))return 'Amazon';
   if(/(^|\.)walmart\.com$/.test(h))return 'Walmart';
   if(/(^|\.)target\.com$/.test(h))return 'Target';
@@ -438,15 +451,15 @@ function buyStoreOf(o){
 }
 // a flight or event-ticket site: The Agent books it after a yes, like Amazon (tickets skill)
 function isTicketSite(url){
-  let h=''; try{ h=new URL(String(url)).hostname.toLowerCase(); }catch(e){ return false; }
+  const h=hostOf(url); if(!h)return false;
   return /(^|\.)(ticketmaster\.com|livenation\.com|axs\.com|seatgeek\.com|stubhub\.com|vividseats\.com|delta\.com|united\.com|aa\.com|southwest\.com|jetblue\.com|spirit\.com|flyfrontier\.com|alaskaair\.com|amtrak\.com|greyhound\.com|flixbus\.com|megabus\.com)$/.test(h);
 }
 function isModelSite(url){
-  let h=''; try{ h=new URL(String(url)).hostname.toLowerCase(); }catch(e){ return false; }
+  const h=hostOf(url); if(!h)return false;
   return /(^|\.)(makerworld|printables|thingiverse|thangs|cults3d|myminifactory|prusaprinters)\.com$/.test(h);
 }
 function siteName(url){
-  let h=''; try{ h=new URL(String(url)).hostname.toLowerCase(); }catch(e){ return 'Open'; }
+  const h=hostOf(url); if(!h)return 'Open';
   if(/(^|\.)amazon\.|(^|\.)amzn\.(to|com)$/.test(h))return 'Amazon';
   const parts=h.replace(/^www\d?\./,'').split('.');
   // last label before the TLD (handles co.uk-style endings too)
@@ -461,6 +474,8 @@ function openExternal(url){
   else window.open(url,'_blank','noopener');
 }
 const SHARE_ICON='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
+// a price tag with a down arrow: Watch price on an option card (triggers.js watchPriceFrom)
+const PRICE_ICON='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>';
 const MAIL_ICON='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>';
 // send just the link to people: the phone's Share sheet (Messages, WhatsApp…), else copy it
 function shareLink(url,btn){

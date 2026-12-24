@@ -5,7 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const platform = require('./platform');
 const { findChrome, findNode } = platform;
-const { isYes, isYesTo } = require('./helpers');
+const { isYes, isYesTo, answerTo } = require('./helpers');
 
 let ctx = null; // { userData, readConfig, agentLog }
 function init(c) { ctx = c; }
@@ -69,6 +69,17 @@ function chromeArgs(chrome) {
     '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'];
 }
 let browserToolInstall = null;
+/* The launcher and the files it requires, copied out next to the tool. A file here may only require another one on this
+   list (test/launcher-files.test.js): out there nothing else of the app is beside it. The launcher goes last, so it is
+   never there without the others. */
+const LAUNCHER_FILES = ['util.js', 'web-guard.js', 'link-wallet.js', 'page-refs.js', 'browser-proxy.js'];
+function copyLauncher(dir) {
+  for (const name of LAUNCHER_FILES) {
+    const to = path.join(dir, name), src = fs.readFileSync(path.join(__dirname, name), 'utf8');
+    let had = null; try { had = fs.readFileSync(to, 'utf8'); } catch (e) { /* not copied yet */ }
+    if (had !== src) fs.writeFileSync(to, src);
+  }
+}
 // → path of the MCP config to hand Claude, or null (no Chrome/Node, or the install failed: the run goes on without a browser)
 async function prepareAgentBrowser() {
   const dir = agentBrowserDir(), toolDir = path.join(dir, 'tool');
@@ -88,15 +99,8 @@ async function prepareAgentBrowser() {
     await browserToolInstall;
     if (!fs.existsSync(cli)) { agentLog('browser: install failed'); return null; }
   }
+  copyLauncher(dir);
   const proxy = path.join(dir, 'browser-proxy.js');
-  const src = fs.readFileSync(path.join(__dirname, 'browser-proxy.js'), 'utf8');
-  try { if (fs.readFileSync(proxy, 'utf8') !== src) fs.writeFileSync(proxy, src); } catch (e) { fs.writeFileSync(proxy, src); }
-  const guard = path.join(dir, 'web-guard.js');
-  const guardSrc = fs.readFileSync(path.join(__dirname, 'web-guard.js'), 'utf8');
-  try { if (fs.readFileSync(guard, 'utf8') !== guardSrc) fs.writeFileSync(guard, guardSrc); } catch (e) { fs.writeFileSync(guard, guardSrc); }
-  const link = path.join(dir, 'link-wallet.js'); // his Link wallet's side for the launcher (agent/link-wallet.js)
-  const linkSrc = fs.readFileSync(path.join(__dirname, 'link-wallet.js'), 'utf8');
-  try { if (fs.readFileSync(link, 'utf8') !== linkSrc) fs.writeFileSync(link, linkSrc); } catch (e) { fs.writeFileSync(link, linkSrc); }
   const cfgFile = path.join(dir, 'mcp.json');
   fs.writeFileSync(cfgFile, JSON.stringify({ mcpServers: { browser: { command: node,
     args: [proxy, cli, chrome, path.join(dir, 'profile'), String(AGENT_BROWSER_PORT), JSON.stringify(chromeArgs(chrome))] } } }));
@@ -163,19 +167,36 @@ function webGuardHooks() { // → the hook, for a run's --settings (agent/runner
 }
 // his latest reply is a yes to something Claude asked him to say yes to (to a cancel ask, "yes, cancel it" too: helpers.isYesTo)
 function saidYes(t) {
-  const hist = Array.isArray(t.history) ? t.history : [];
-  const lastYou = String(t.reply || (hist.filter((h) => h.who === 'you').slice(-1)[0] || {}).text || '');
-  const asked = (hist.filter((h) => h.who === 'claude').slice(-1)[0] || {}).text || '';
-  return isYesTo(lastYou, asked) && /reply\s*\**\s*yes/i.test(asked);
+  const { ask, said } = answerTo(t); // only what he wrote after that ask (helpers.answerTo)
+  const asked = String((ask && ask.text) || '');
+  return isYesTo(said, asked) && /reply\s*\**\s*yes/i.test(asked);
 }
-const { hostOf } = require('./util');
-/* The sites his yes was about: where the run stopped to ask (t.page), the cart's or options' links, and links he
-   wrote himself (title, notes, replies). Not the links in the AI's ask: a page can put its own address into
-   that note, and his yes would then unlock the final step there too. Empty when none is known, and then the yes
-   unlocks nothing (browser-proxy.js buyRefusal): the run must stop on the page and ask again. */
+/* The addresses his yes covered, for the mail tools (mail-mcp.js MAIL_FINAL_TO): the ones in the ask he said yes
+   to (it lists each email's "to") and the ones in his own replies. Not the title or the task's notes: other
+   features write those from emails and pages. An email read during the run can't add one either. */
+function approvedAddressesFor(t) {
+  const hist = Array.isArray(t.history) ? t.history : [];
+  const text = [t.reply, String((answerTo(t).ask || {}).text || '')].concat(hist.filter((h) => h && h.who === 'you').map((h) => h.text)).join('\n');
+  return [...new Set((text.match(/[^\s@<>()",;:\\[\]]+@[a-z0-9-]+(\.[a-z0-9-]+)+/gi) || []).map((a) => a.toLowerCase().replace(/^[*_`'.]+|[.*_`']+$/g, '')))];
+}
+/* The apps his yes covered (apps-mcp.js APPS_FINAL_APPS): the ones named in the ask he said yes to or in his own
+   words, so a yes about one app doesn't unlock sending and deleting in every other app the task names.
+   list: [{id, name}] → ids. An ask that names none of them covers none: the run says which app and asks again. */
+function approvedAppsFor(t, list) {
+  const at = answerTo(t), text = [String((at.ask || {}).text || ''), String(at.said || '')].join('\n').toLowerCase();
+  const named = (w) => { w = String(w || '').toLowerCase().trim(); return w.length > 1 && new RegExp('(^|[^a-z0-9])' + escapeRe(w) + '([^a-z0-9]|$)').test(text); };
+  return (Array.isArray(list) ? list : []).filter((a) => a && (named(a.name) || named(a.id) || (a.dir && /\b(folder|files?|script)\b/.test(text)))).map((a) => a.id);
+}
+const { hostOf, escapeRe } = require('./util');
+/* The sites his yes was about: where the run stopped to ask (t.page), the cart's or options' links, and links in
+   his own replies. Not the links in the AI's ask: a page can put its own address into that note, and his yes would
+   then unlock the final step there too. Not the title or the notes either: other features write those from emails
+   and pages (as approvedAddressesFor says), and a site he named there is where the run stops to ask anyway
+   (t.page). Empty when none is known, and then the yes unlocks nothing (browser-proxy.js buyRefusal): the run
+   must stop on the page and ask again. */
 function approvedHostsFor(t) {
   const hist = Array.isArray(t.history) ? t.history : [];
-  const his = [t.title, t.notes, t.reply].concat(hist.filter((h) => h && h.who === 'you').map((h) => h.text)).join('\n');
+  const his = [t.reply].concat(hist.filter((h) => h && h.who === 'you').map((h) => h.text)).join('\n');
   const urls = [t.page].concat(his.match(/https?:\/\/[^\s"'<>)\]]+/g) || [],
     (Array.isArray(t.cart) ? t.cart : []).map((it) => it && it.url), (Array.isArray(t.options) ? t.options : []).map((o) => o && o.url));
   return [...new Set(urls.map(hostOf).filter(Boolean))];
@@ -184,6 +205,7 @@ function approvedHostsFor(t) {
 const STORE_HOSTS = ['instacart.com', 'walmart.com', 'amazon.com', 'aldi.us', 'kroger.com', 'gianteagle.com', 'marcs.com', 'wholefoodsmarket.com',
   'target.com', 'costco.com', 'doordash.com', 'ubereats.com', 'samsclub.com', 'meijer.com', 'shipt.com', 'gopuff.com',
   'bestbuy.com', 'shop.app']; // shop.app: Shop Pay, the checkout Shopify stores share (a store's own site comes from the task's links)
+const isStore = (u) => { const h = hostOf(u); return STORE_HOSTS.some((s) => h === s || h.endsWith('.' + s)); };
 // "Open the Agent’s browser": make sure it's running; the page then shows it in the live view
 async function openAgentBrowser() {
   if (!findChrome()) return { ok: false, error: 'Chrome isn’t installed' };
@@ -199,7 +221,7 @@ async function ensureAgentBrowser() {
   const chrome = findChrome();
   if (!chrome) return false;
   fs.mkdirSync(path.join(agentBrowserDir(), 'profile'), { recursive: true });
-  require('child_process').spawn(chrome, chromeArgs(chrome), { detached: true, stdio: 'ignore' }).unref();
+  require('child_process').spawn(chrome, chromeArgs(chrome), { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   for (let i = 0; i < 40; i++) { if (await agentBrowserUp()) return true; await new Promise((r) => setTimeout(r, 250)); }
   return false;
 }
@@ -229,4 +251,4 @@ async function closeWindowedAgentBrowser() {
 }
 
 module.exports = { init, handlers, AGENT_BROWSER_PORT, BROWSER_DENIED, SHOPS, SHOPS_DENIED, shopAgents, agentBrowserDir, formFilesDir, formFiles, findChrome, findNode, prepareAgentBrowser,
-  mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, hookArg, saidYes, approvedHostsFor, STORE_HOSTS, actionsLogFile, stepsFile, spentFile, readActions, openAgentBrowser, agentBrowserUp, ensureAgentBrowser, closeStoreTabs, STORE_PAGE, chromeArgs, closeWindowedAgentBrowser };
+  mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, hookArg, saidYes, approvedHostsFor, approvedAddressesFor, approvedAppsFor, copyLauncher, LAUNCHER_FILES, isStore, STORE_HOSTS, actionsLogFile, stepsFile, spentFile, readActions, openAgentBrowser, agentBrowserUp, ensureAgentBrowser, closeStoreTabs, STORE_PAGE, chromeArgs, closeWindowedAgentBrowser };

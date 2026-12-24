@@ -32,6 +32,7 @@ const liveText={};        // task id → what the mini PC's model is doing right
 const livePlan={};        // task id → Claude's checklist while it works: [{text, status}]
 const liveHeard={};       // task id → times of his messages Claude has already taken mid-run
 const runLimit={};        // task id → when the desktop runner kills its current try (the stuck-run watchdog waits till then)
+const runTried={};        // task id → the AIs this run asked before the one on it now: [{name, why}] (its card lists them)
 // Claude's checklist, live: ✓ done, ▸ on it now, ○ still to do
 function fillPlan(box,items){
   box.textContent='';
@@ -128,18 +129,54 @@ document.addEventListener('paste',function(e){
   // 3) nothing chosen → staged on the new task you're writing (like attaching in a chat box)
   if(!listy)return;
   if(!attachProfile()){ pasteToast('Screenshots need agent sync — connect it in Settings.'); return; }
-  if(pics.length+replies.length>1){ pasteToast('A few tasks are open — click the one you want, then paste again.'); return; }
+  if(pics.length+replies.length>1){ pasteToast('Click the task you want, then paste again.'); return; }
   e.preventDefault(); addComposerFiles(imgs); $('newTitle').focus();
 });
 function attachProfile(){ const a=syncState.cfg&&syncState.cfg.agent; return validProfile(a)?a:null; }
 function shrinkImage(file){ return pictureBlob(file,1600,'can’t read that image'); } // → JPEG blob, longest side ≤ 1600px (util.js)
 async function uploadAttachment(blob){
   const a=attachProfile(); if(!a)throw new Error('agent sync isn\u2019t set up');
-  const base=a.url.replace(/\/+$/,''), path=(await attachFolder(a.syncKey))+'/'+uid()+'.jpg';
-  const r=await fetch(base+'/storage/v1/object/agent-attachments/'+path,{method:'POST',headers:{apikey:a.key,Authorization:'Bearer '+a.key,'Content-Type':'image/jpeg'},body:blob});
+  // encrypted before it leaves (att-seal.js): the bucket is public, so it holds ciphertext under a name starting 'e1_'.
+  // It still goes up as a .jpg labelled image/jpeg, which is all the bucket takes; nothing but this app can show it.
+  if(!attCryptoOk())throw new Error('this device can’t encrypt photos');
+  const base=a.url.replace(/\/+$/,''), path=(await attachFolder(a.syncKey))+'/'+ATT_MARK+uid()+'.jpg';
+  const sealed=await attSealBytes(a.syncKey,new Uint8Array(await blob.arrayBuffer()));
+  const r=await fetch(base+'/storage/v1/object/agent-attachments/'+path,{method:'POST',headers:{apikey:a.key,Authorization:'Bearer '+a.key,'Content-Type':'image/jpeg'},body:new Blob([sealed],{type:'image/jpeg'})});
   if(!r.ok)throw new Error('upload failed ('+r.status+')');
   return base+'/storage/v1/object/public/agent-attachments/'+path;
 }
+/* Showing one. A sealed photo's address gives ciphertext, so it is downloaded, opened with the agent key and
+   shown from memory (a blob: address, kept while the app runs); an older plain photo shows straight from its address. */
+const attShown={}; // sealed address → Promise<blob: address>
+function attShowUrl(url){
+  url=String(url);
+  if(!attSealed(url))return Promise.resolve(url);
+  if(!attShown[url]){
+    attShown[url]=(async function(){
+      const a=attachProfile(); if(!a)throw new Error('agent sync isn’t set up');
+      const r=await fetch(url,{referrerPolicy:'no-referrer'});
+      if(!r.ok)throw new Error('couldn’t load it ('+r.status+')');
+      const bytes=await attOpenBytes(a.syncKey,new Uint8Array(await r.arrayBuffer()));
+      return URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));
+    })();
+    attShown[url].catch(function(){ delete attShown[url]; }); // tried again the next time it is drawn
+  }
+  return attShown[url];
+}
+// put a photo in an <img>, whichever kind it is; one that can't be opened fires the img's own 'error'
+function attSrc(im,url){
+  if(!attSealed(url)){ im.src=url; return; }
+  im.dataset.attTried='1';
+  attShowUrl(url).then(function(u){ im.src=u; }).catch(function(){ im.dispatchEvent(new Event('error')); });
+}
+// any other <img> handed a sealed address (a pantry picture on a card, a list row) fails to load once: open it then
+document.addEventListener('error',function(e){
+  const im=e.target;
+  if(!im||im.tagName!=='IMG'||im.dataset.attTried||!attSealed(im.src))return;
+  im.dataset.attTried='1';
+  e.stopImmediatePropagation(); // the img's own "dead picture" handler waits for the real answer
+  attShowUrl(im.src).then(function(u){ im.src=u; }).catch(function(){ im.dispatchEvent(new Event('error')); });
+},true);
 const composerAtts=[]; // photos staged for the new task being typed (pasted into the Add box)
 async function addComposerFiles(list){
   const files=Array.from(list||[]).filter(function(f){ return /^image\//.test(f.type); }).slice(0,Math.max(0,6-composerAtts.length));
@@ -210,8 +247,12 @@ function photoStrip(urls,cls){ // clickable thumbnails → full-screen viewer
   const wrap=el('div',cls||'conv-imgs');
   urls.forEach(function(u,i){
     if(!/^https:\/\//i.test(String(u)))return;
-    const im=document.createElement('img'); im.src=u; im.alt='Attached photo '+(i+1); im.loading='lazy'; im.referrerPolicy='no-referrer';
-    im.addEventListener('click',function(e){ e.stopPropagation(); openLightbox(urls.map(function(x,j){ return {image:x,label:'Your photo '+(j+1)}; }),i); });
+    const im=document.createElement('img'); attSrc(im,u); im.alt='Attached photo '+(i+1); im.loading='lazy'; im.referrerPolicy='no-referrer';
+    im.addEventListener('click',function(e){
+      e.stopPropagation();
+      Promise.all(urls.map(function(x){ return attShowUrl(x).catch(function(){ return null; }); })) // sealed ones opened first
+        .then(function(shown){ openLightbox(shown.map(function(x,j){ return {image:x,label:'Your photo '+(j+1)}; }),i); });
+    });
     wrap.appendChild(im);
   });
   return wrap;
@@ -257,6 +298,12 @@ function cloudNameOf(t){
   if(!id){ const last=(Array.isArray(t.history)?t.history:[]).filter(function(h){ return h.who==='claude'&&h.lane!=='local'; }).slice(-1)[0]; id=last&&last.via; }
   return CLOUD_NAMES[id]||'Claude';
 }
+// whether a cloud AI has this task yet: you picked one on the pill, or one has answered it. A new task has none until
+// the run starts, so its line says "Picking a model" rather than naming Claude (your order may give it to another AI)
+function cloudKnown(t){
+  if(t.cloud)return true;
+  return (Array.isArray(t.history)?t.history:[]).some(function(h){ return h.who==='claude'&&h.lane!=='local'; });
+}
 const laneAsks={}; // task id → the lane a switch is waiting on your OK for (asked in the panel)
 // Retry: back in the queue now. A run still on it is stopped (Claude/Gemini), so it starts over at once
 function retryAgent(t){
@@ -269,13 +316,13 @@ function retryAgent(t){
 }
 function retryButton(t){
   const b=el('button','btn-ghost agent-retry','↻ Retry');
-  b.title='Start this task over now (if this AI fails, the next one takes it)';
+  b.title='Start this task over now';
   b.addEventListener('click',function(e){ e.stopPropagation(); retryAgent(t); });
   return b;
 }
 function setLane(t,to,ok){
   const from=laneNow(t);
-  // picking who already has it keeps it: the choice is settled and the pill goes (lists.js)
+  // picking who already has it keeps it: the choice is settled and the pill goes (task-panel.js)
   if(from===to){ delete laneAsks[t.id]; if(!t.laneOk){ t.laneOk=true; touch(); } else render(); return; }
   // switching (not a first pick) asks first — in the panel, not window.confirm: on Windows a native
   // dialog leaves Electron's page deaf to the keyboard afterwards, so the reply box wouldn't type
@@ -284,7 +331,7 @@ function setLane(t,to,ok){
   delete laneAsks[t.id];
   t.laneOk=true;
   // a pick sticks, over whoever answered last
-  t.lane=to==='local'?'local':'claude'; if(PINNED_CLOUDS.indexOf(to)!==-1||to==='claude')t.cloud=to; else delete t.cloud; delete t.routeAsk; if(!t.routedLane)t.routedLane=t.lane; delete t.claimedBy; delete t.claimedAt; delete t.runFrom;
+  t.lane=to==='local'?'local':'claude'; t.lanePick=t.lane; if(PINNED_CLOUDS.indexOf(to)!==-1||to==='claude')t.cloud=to; else delete t.cloud; delete t.routeAsk; delete t.claimedBy; delete t.claimedAt; delete t.runFrom;
   t.status='queued'; t.waitUntil=null; if(!from)t.note=null;
   agentSay(t,'sys',(from?'You switched this to ':'You sent this to ')+name);
   buzz('tap'); touch();
@@ -321,13 +368,30 @@ function holoBackToSchool(){
     moveTask(t,'school',id);
   });
 }
+/* He ticked off an Agent task that repeats. Its next round opens it again, which reads as "it won't go away", so
+   say when it comes back, with the one tap that ends the repeat (the same as its repeat chip, task-row.js). */
+function repeatStopOffer(t){
+  if(!t.repeat||!t.repeat.every)return;
+  pasteToast('');
+  const b=document.getElementById('pasteToast'); b.textContent='';
+  b.appendChild(el('span',null,'This one repeats. It comes back '+(t.nextRun?fmtWhen(t.nextRun):'at its next time')+'. '));
+  const stop=el('button',null,'Stop repeating');
+  stop.style.cssText='margin-left:6px;background:none;border:1px solid currentColor;border-radius:6px;color:inherit;font:inherit;padding:2px 8px;cursor:pointer';
+  stop.addEventListener('click',function(e){
+    e.stopPropagation();
+    const x=liveTask(t); x.repeat=null; x.nextRun=null; x.repeatDue=false;
+    touch(); pasteToast('Stopped. It won’t come back.');
+  });
+  b.appendChild(stop);
+  clearTimeout(pasteToast.t); pasteToast.t=setTimeout(function(){ b.hidden=true; },9000);
+}
 function setDone(t,v){
   t.done=v;
   if(v)t.doneAt=Date.now(); else delete t.doneAt; // the year in review counts it on this day
   if(taskWs(t)==='agent'){
     // re-opening an agent task hands it back to Claude; ticking one off closes it
     if(!v&&t.status==='done')t.status='queued';
-    if(v){ t.status='done'; keepLastOrder(t); delete t.cart; delete t.cartOff; delete t.cartPick; } // a finished order: its cards go
+    if(v){ t.status='done'; keepLastOrder(t); delete t.cart; delete t.cartOff; delete t.cartPick; repeatStopOffer(t); } // a finished order: its cards go
   }
   else if(v){ spawnRecur(t); if(typeof siteAskHost==='function'&&siteAskHost(t))siteAskAllowed(siteAskHost(t)); } // a repeating to-do: the next one appears; an "Allow the local model on…" to-do allows that site (local-sites.js)
   else unspawnRecur(t);

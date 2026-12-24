@@ -3,7 +3,8 @@ name: Job portals
 sites: linkedin.com, indeed.com, myworkdayjobs.com, workday.com, greenhouse.io, lever.co, joinhandshake.com, icims.com, smartrecruiters.com, ashbyhq.com, glassdoor.com, ziprecruiter.com, wayup.com
 ---
 Where applications actually get sent. "Apply" on a posting opens the form; the button that sends it
-is always some "Submit", and that one waits for his yes.
+is some "Submit", and that one waits for his yes. So do "Apply now", "Easy Apply" and "Quick apply": on
+some postings that one tap sends it, so ask on the posting first, then again before the Submit.
 - **LinkedIn:** "Easy Apply" is a popup of a few short pages (contact, resume, questions, review)
   with Next; the last button is "Submit application". Plain "Apply" leaves for the employer's site.
   Needs him logged in. The resume page lists resumes already on his account: pick his, or "Upload

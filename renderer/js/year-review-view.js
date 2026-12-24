@@ -1,4 +1,5 @@
 /* Year in review: a page that looks back on a whole year (the numbers come from year-review.js).
+   Opening it plays the story first (year-review-story.js: one full screen per moment); this page is all the numbers after it.
    It opens like Settings, in place of the lists: a few cards, each led by one big number (the way Spotify
    Wrapped, GitHub's year in review and the budgeting apps' recaps lead with one), then a chart and a few lines.
    Shown from January 1 through February (a card at the top of the To do list until he opens it or says not now),
@@ -17,6 +18,30 @@ const YR_LIST_NAMES={personal:'To do',work:'Work',school:'School',agent:'Agent'}
 // the cleared done tasks the year still counts (wiring.js calls this when he clears them)
 function reviewLog(){ try{ return JSON.parse(localStorage.getItem(YR_LOG_KEY))||[]; }catch(e){ return []; } }
 function reviewLogCleared(tasks){ try{ localStorage.setItem(YR_LOG_KEY,JSON.stringify(reviewLogAdd(reviewLog(),tasks,Date.now()))); }catch(e){} }
+/* The log on his other devices too: only the device that clears a task writes it down, so without this the
+   review counts different tasks on each one. Its own row next to the personal list (':review', sealed when the
+   lists are), joined from every device (reviewLogMerge in year-review.js). sync.js calls this on each pass;
+   it never throws. → true when this device's log gained something */
+const YR_LOG_SFX=':review';
+const yrLogState={unsupported:false,err:null};
+async function reviewLogSync(){
+  const c=typeof syncState!=='undefined'&&syncState.cfg&&syncState.cfg.personal;
+  if(!c||!validProfile(c)||yrLogState.unsupported)return false;
+  const p={url:c.url,key:c.key,syncKey:c.syncKey+YR_LOG_SFX};
+  let changed=false;
+  try{
+    await syncRowEdit(p,function(doc){ // the one sync loop (sync.js)
+      const r=reviewLogMerge(reviewLog(),doc&&doc.log,Date.now());
+      if(r.changedLocal){ try{ localStorage.setItem(YR_LOG_KEY,JSON.stringify(r.log)); changed=true; }catch(e){} }
+      return !r.changedRemote||(!doc&&!r.log.length)?null:{v:1,log:r.log};
+    },{onRefused:async function(row,attempt){ // refused outright: a database without the ':review' key yet (supabase/migrations/20261129_sync_review_key.sql)
+      if(attempt!==0||!await syncRowMissing(p))return false;
+      yrLogState.unsupported=true; return true;
+    }});
+    yrLogState.err=null;
+  }catch(e){ yrLogState.err=String((e&&e.message)||e); }
+  return changed;
+}
 
 function yrNum(n){ return Math.round(n).toLocaleString(); }
 function yrPlural(n,one,many){ return yrNum(n)+' '+(Math.round(n)===1?one:many||one+'s'); }
@@ -78,14 +103,18 @@ function openReview(opts){
   $('reviewPanel').hidden=false;
   drawReview();
   window.scrollTo(0,0);
+  if(!opts.noStory)yrStoryPlay();
 }
 function closeReview(){
   if(!yr.open)return;
+  yrStoryClose();
   yr.open=false; yr.sample=null; yr.moneyHost=null;
   yrScreenOff();
   $('reviewPanel').hidden=true; $('reviewPanel').textContent='';
   document.body.classList.remove('review-open');
 }
+// bank numbers are about to show outside the Finance tab: keep them out of screenshots, as that tab does
+function yrScreenOn(){ if(finApi&&finApi.financeScreen&&!fin.screen&&!fin.allowCapture&&!yr.screen){ yr.screen=true; finApi.financeScreen(true); } }
 function yrScreenOff(){
   // the Finance tab keeps its own screen protection; anywhere else it goes back off with the bank data
   if(yr.screen&&finApi&&finApi.financeScreen&&state.activeTab!=='finance'&&!fin.screen)finApi.financeScreen(false);
@@ -99,10 +128,11 @@ function drawReview(){
   const soFar=new Date(now).getFullYear()===y;
 
   const head=el('div','settings-head yr-head');
-  const back=el('button','settings-back','← Back'); back.addEventListener('click',closeReview);
+  const back=el('button','settings-back','← Back'); back.addEventListener('click',function(){ buzz('tap'); closeReview(); });
   head.appendChild(back);
   const h=el('h2',null,y+(soFar?' so far':' in review')); head.appendChild(h);
   if(s)head.appendChild(el('span','chip yr-sample','made-up data'));
+  const replay=el('button','settings-back yr-replay','Play it'); replay.addEventListener('click',function(){ buzz('tap'); yrStoryPlay(); }); head.appendChild(replay);
   p.appendChild(head);
 
   const t=tasksYear(tasks,log,y), a=agentYear(tasks,log,y), hr=hoursYear(hours,y);
@@ -166,6 +196,24 @@ function drawReview(){
   if(s)yrDrawMoney(money,s.accounts,s.kinds,'USD');
   else yrMoneyGate(money);
 
+  // 7. screen time: where the hours on his devices went (screen-time.js)
+  const sc=screenYear(s?s.screen:state.screen,y);
+  if(sc.total){
+    const hrs=function(v){ return yrNum(v)+' h'; };
+    const c=yrCard('Screen time',yrNum(sc.total),'hours on your devices, on '+yrPlural(sc.days,'day')+': about '+sc.perDay+' a day.');
+    c.appendChild(yrMonthCols(sc.byMonth,hrs));
+    c.appendChild(yrBars(sc.byCat.map(function(r){ return {name:r.name,value:r.value,color:SCT_COLORS[r.key]}; }),hrs));
+    if(sc.top.length){
+      c.appendChild(el('div','mono fin-label','Most time'));
+      c.appendChild(yrBars(sc.top.map(function(r){ return {name:r.name,value:r.value,color:SCT_COLORS[r.cat]}; }),hrs));
+    }
+    c.appendChild(yrFacts([sc.bestDay&&['Longest day',yrDayText(sc.bestDay.day)+', '+hrs(sc.bestDay.hours)],
+      sc.busiestMonth>=0&&['Most in',YR_MONTH_NAMES[sc.busiestMonth]],
+      sc.phoneShare>0&&sc.phoneShare<1&&['On your phone',Math.round(sc.phoneShare*100)+'%'],
+      sc.peakHour>=0&&['Busiest hour',new Date(2000,0,1,sc.peakHour).toLocaleTimeString(undefined,{hour:'numeric'})]]));
+    p.appendChild(c);
+  }
+
   const end=el('section','yr-end');
   end.appendChild(el('b',null,soFar?'That’s '+y+' so far.':'That was '+y+'.'));
   end.appendChild(el('p','fin-note',soFar?'The full look back opens on January 1.':'See you at the end of '+(y+1)+'.'));
@@ -176,7 +224,7 @@ function drawReview(){
 async function yrMoneyGate(host){
   host.textContent='';
   if(!finApi)return;
-  if(fin.data&&fin.data.accounts&&fin.data.accounts.length)return yrDrawMoney(host,fin.data.accounts,fin.data.kinds,fin.data.accounts[0].currency);
+  if(fin.data&&fin.data.accounts&&fin.data.accounts.length){ yrScreenOn(); return yrDrawMoney(host,fin.data.accounts,fin.data.kinds,fin.data.accounts[0].currency); }
   let set=null; try{ set=await finApi.financeStatus(); }catch(e){}
   if(!set||!set.setUp||!yr.open||yr.moneyHost!==host)return; // no Finance here: no money card
   const c=yrCard('Money',null,'Your income, spending and net worth for the year, from the Finance tab.');
@@ -192,7 +240,7 @@ async function yrMoneyGate(host){
     go.disabled=false;
     if(!st||!st.setUp){ msg.hidden=false; msg.textContent='Finance isn’t set up yet.'; go.hidden=true; return; }
     if(!st.unlocked){ locked=true; go.textContent='Unlock Finance'; msg.hidden=false; msg.textContent='Finance is locked. Unlock it and the year comes back here.'; return; }
-    if(finApi.financeScreen&&!fin.screen&&!fin.allowCapture&&!yr.screen){ yr.screen=true; finApi.financeScreen(true); }
+    yrScreenOn();
     const d=await finApi.financeData().catch(function(){ return {locked:true}; });
     if(!yr.open||yr.moneyHost!==host){ yrScreenOff(); return; }
     if(d.locked||!d.accounts||!d.accounts.length){ yrScreenOff(); msg.hidden=false; msg.textContent=d.locked?'Finance locked again.':'No bank accounts yet.'; return; }
@@ -276,10 +324,10 @@ function reviewBannerCheck(){
   b.hidden=hide;
   if(!hide)$('reviewBannerText').textContent='Your '+y+' in review is ready: what you got done, what the Agent did, your hours'+(finApi?' and your money':'')+'.';
 }
-$('reviewBannerOpen').addEventListener('click',function(){ openReview({}); });
+$('reviewBannerOpen').addEventListener('click',function(){ buzz('tap'); openReview({}); });
 $('reviewBannerLater').addEventListener('click',function(){ const y=reviewYearFor(Date.now()); try{ localStorage.setItem('review.seen.'+y,'1'); }catch(e){} reviewBannerCheck(); });
-$('reviewOpenBtn').addEventListener('click',function(){ openReview({}); });
-$('reviewSampleBtn').addEventListener('click',function(){ openReview({sample:true,year:reviewYearFor(Date.now())||new Date().getFullYear()}); });
+$('reviewOpenBtn').addEventListener('click',function(){ buzz('tap'); openReview({}); });
+$('reviewSampleBtn').addEventListener('click',function(){ buzz('tap'); openReview({sample:true,year:reviewYearFor(Date.now())||new Date().getFullYear()}); });
 $('reviewOpenBtn').textContent=reviewYearFor(Date.now())?'Open your '+reviewYearFor(Date.now()):'Your '+new Date().getFullYear()+' so far';
 document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&yr.open){ e.preventDefault(); closeReview(); } });
 setInterval(reviewBannerCheck,3600000); // the morning of January 1 with the app left open

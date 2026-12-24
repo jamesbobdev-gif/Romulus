@@ -106,20 +106,31 @@ async function callOne(step, cfg, { text, image, maxTokens }, deps) {
   throw new Error('unknown');
 }
 
+/* one AI's answer, or a "timed out" error once ms have gone by (no ms: its own limit above applies) */
+function capped(p, ms) {
+  if (!(ms > 0)) return p;
+  let t;
+  return Promise.race([p, new Promise((_r, reject) => { t = setTimeout(() => reject(new Error('timed out')), ms); })])
+    .finally(() => clearTimeout(t));
+}
+
 /* {question, image: {mime, b64} | null, history, lane} → {text, via} or {why}
-   deps: {fetch, order: the cloud AIs in his order, notReady: ids turned on but not connected, local: {url, model} | null, claudeCli(text, image) → text} */
-async function ask(cfg, { question, image, history, lane, maxTokens }, deps) {
+   deps: {fetch, order: the cloud AIs in his order, notReady: ids turned on but not connected, local: {url, model} | null, claudeCli(text, image) → text,
+   stepMs: optional shorter wait for each AI, onStep(name): optional, called as each one is asked} */
+async function ask(cfg, { question, image, history, lane, maxTokens, plain }, deps) {
   const steps = plan(cfg, { lane, order: deps.order, local: deps.local, image });
   if (!steps.length) {
     return { why: lane === 'local' ? 'Lupa isn’t set up on this computer (Settings → Local model).'
       : image ? 'None of your AI connections on this computer can read a screenshot. Add a Claude, Gemini, OpenAI or OpenRouter key in Settings → AI connections, or switch to Lupa.'
         : 'No AI is connected on this computer (Settings → AI connections).' };
   }
-  const text = promptText(question, history), tried = [], raw = [];
+  // plain: the caller wrote the whole prompt itself (agent/home-ask.js), so the screen helper's rules stay off it
+  const text = plain ? String(question || '') : promptText(question, history), tried = [], raw = [];
   for (const step of steps) {
     const who = step.id === 'local' ? 'Lupa' : providers.NAMES[step.id] || step.id;
+    if (typeof deps.onStep === 'function') { try { deps.onStep(who); } catch (e) {} }
     try {
-      const out = String(await callOne(step, cfg, { text, image, maxTokens }, deps) || '').trim();
+      const out = String(await capped(callOne(step, cfg, { text, image, maxTokens }, deps), deps.stepMs) || '').trim();
       if (out) return { text: out, via: who };
       tried.push(who + ': no answer');
     } catch (e) {
@@ -132,6 +143,23 @@ async function ask(cfg, { question, image, history, lane, maxTokens }, deps) {
     (lane === 'local' ? '' : '. Check Settings → AI connections.') };
   if (raw.length) out.detail = raw.join(' · '); // the providers' own words, for the Agent log only
   return out;
+}
+
+/* One question put to Lupa and his cloud AIs, in the order the caller wants. Lupa first keeps it home when it can
+   (an EBT receipt); cloudFirst follows his own AI order and falls to Lupa only when none of them gives a usable
+   answer (Kitchen). usable(text): false when an answer can't be used (meal ideas with no meal in it), so the other
+   side is asked too. → {text, via}; with nobody usable, the last answer given, or the cloud's reasons, for the page to explain */
+async function askBoth(cfg, q, deps, { cloudFirst, usable } = {}) {
+  const one = (lane) => ask(cfg, Object.assign({}, q, { lane }), deps);
+  const good = (r) => !!(r && r.text) && (!usable || usable(r.text));
+  const lanes = (cloudFirst ? ['cloud', 'local'] : ['local', 'cloud']).filter((l) => l !== 'local' || deps.local);
+  const first = await one(lanes[0]);
+  if (good(first) || lanes.length < 2) return first;
+  const second = await one(lanes[1]);
+  if (good(second)) return second;
+  if (second && second.text) return second;
+  if (first && first.text) return first;
+  return cloudFirst ? first : second; // nobody answered: the cloud's reasons name each AI that was tried
 }
 
 /* a provider's error, as a few plain words: no team ids, links or billing boilerplate on the page */
@@ -190,4 +218,4 @@ function claudeCliRunner({ spawn, exe, env, dir, model }) {
   });
 }
 
-module.exports = { ask, plan, callOne, promptText, plainError, claudeCliRunner, CLAUDE_API_MODELS }; // callOne: also "Do it" (agent/pc-control.js)
+module.exports = { ask, askBoth, plan, callOne, capped, promptText, plainError, claudeCliRunner, CLAUDE_API_MODELS }; // callOne: also "Do it" (agent/pc-control.js)

@@ -112,3 +112,62 @@ test('the chat so far goes along as text', () => {
   assert.match(t, /## His question\nand then\?$/);
   assert.match(promptText('', []), /What's on my screen/);
 });
+
+test('stepMs: a stuck AI is passed over for the next one, and onStep hears each name as it is asked', async () => {
+  const stuck = async (url, o) => {
+    if (new URL(url).host === 'generativelanguage.googleapis.com') return new Promise(() => {}); // never answers
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'Rice bowls.' } }] }) };
+  };
+  const seen = [];
+  const r = await ask(cfg({ geminiKey: 'g', openrouterKey: 'o' }), { question: 'meals?', image: null, lane: 'cloud' },
+    { fetch: stuck, order: ['gemini', 'openrouter'], stepMs: 30, onStep: (who) => seen.push(who) });
+  assert.deepStrictEqual(r, { text: 'Rice bowls.', via: 'OpenRouter' });
+  assert.deepStrictEqual(seen, ['Gemini', 'OpenRouter']);
+});
+
+test('stepMs: every AI too slow says so in plain words', async () => {
+  const r = await ask(cfg({ geminiKey: 'g' }), { question: 'meals?', image: null, lane: 'cloud' },
+    { fetch: () => new Promise(() => {}), order: ['gemini'], stepMs: 20 });
+  assert.match(r.why, /Gemini: took too long/);
+});
+
+// Lupa and one cloud AI, each answering with its own name
+const BOTH = { 'lupa:11434': { json: { message: { content: 'from Lupa' } } }, 'generativelanguage.googleapis.com': { json: { candidates: [{ content: { parts: [{ text: 'from Gemini' }] } }] } } };
+const LUPA = { url: 'http://lupa:11434', model: 'holo' };
+const QUOTA = { status: 429, json: { error: { message: 'quota' } } };
+
+test('askBoth: Lupa first by default, his cloud AIs first when asked (Kitchen)', async () => {
+  const { askBoth } = require('../agent/overlay-ask');
+  const c = cfg({ geminiKey: 'g' }), deps = () => ({ fetch: fakeFetch(BOTH), order: ['gemini'], local: LUPA });
+  assert.strictEqual((await askBoth(c, { question: 'x', image: null }, deps())).via, 'Lupa');
+  const d = deps(), r = await askBoth(c, { question: 'meals?', image: null }, d, { cloudFirst: true });
+  assert.strictEqual(r.via, 'Gemini');
+  assert.deepStrictEqual(d.fetch.sent.map((s) => s.host), ['generativelanguage.googleapis.com']); // Lupa was not asked
+});
+
+test('askBoth cloudFirst: Lupa answers when no cloud AI is connected, none answers, or the answer is unusable', async () => {
+  const { askBoth } = require('../agent/overlay-ask');
+  const q = { question: 'meals?', image: null };
+  const none = await askBoth(cfg({}), q, { fetch: fakeFetch(BOTH), order: [], local: LUPA }, { cloudFirst: true });
+  assert.strictEqual(none.via, 'Lupa');
+  const down = fakeFetch({ 'lupa:11434': BOTH['lupa:11434'], 'generativelanguage.googleapis.com': QUOTA });
+  assert.strictEqual((await askBoth(cfg({ geminiKey: 'g' }), q, { fetch: down, order: ['gemini'], local: LUPA }, { cloudFirst: true })).via, 'Lupa');
+  const r = await askBoth(cfg({ geminiKey: 'g' }), q, { fetch: fakeFetch(BOTH), order: ['gemini'], local: LUPA }, { cloudFirst: true, usable: (t) => /Lupa/.test(t) });
+  assert.strictEqual(r.via, 'Lupa');
+});
+
+test('askBoth: Lupa first still hands an unusable answer to the cloud, and keeps Lupa’s when the cloud has none', async () => {
+  const { askBoth } = require('../agent/overlay-ask');
+  const q = { question: 'meals?', image: null }, c = cfg({ geminiKey: 'g' });
+  assert.strictEqual((await askBoth(c, q, { fetch: fakeFetch(BOTH), order: ['gemini'], local: LUPA }, { usable: (t) => /Gemini/.test(t) })).via, 'Gemini');
+  const down = fakeFetch({ 'lupa:11434': BOTH['lupa:11434'], 'generativelanguage.googleapis.com': QUOTA });
+  assert.strictEqual((await askBoth(c, q, { fetch: down, order: ['gemini'], local: LUPA }, { usable: () => false })).via, 'Lupa');
+});
+
+test('askBoth cloudFirst: nobody answering gives the cloud reasons; with no Lupa only the cloud is asked', async () => {
+  const { askBoth } = require('../agent/overlay-ask');
+  const r = await askBoth(cfg({ geminiKey: 'g' }), { question: 'meals?', image: null }, { fetch: fakeFetch({ 'generativelanguage.googleapis.com': QUOTA }), order: ['gemini'], local: LUPA }, { cloudFirst: true });
+  assert.match(r.why, /Gemini: out of credits/);
+  const r2 = await askBoth(cfg({ geminiKey: 'g' }), { question: 'x', image: null }, { fetch: fakeFetch(BOTH), order: ['gemini'], local: null });
+  assert.strictEqual(r2.via, 'Gemini');
+});

@@ -5,7 +5,11 @@ if(window.desktop&&window.desktop.localGet){
   $('localSection').hidden=false;
   const say=function(msg,isErr){ const n=$('localStatusLine'); n.textContent=msg||''; n.style.color=isErr?'var(--late)':'var(--muted)'; };
   $('ollamaLink').addEventListener('click',function(e){ e.preventDefault(); openExternal('https://ollama.com/download'); });
-  let cur=null; // {url, model, enabled, configured, defaultUrl}
+  // Ollama is plain HTTP: an address on another machine outside Tailscale gets a warning (plainHttpRisk in agent/local-lane.js)
+  const openNote=el('p','settings-hint','This address is plain HTTP to another machine, so what the local model reads (the Locked profile, Finance answers) crosses your network unencrypted. Reach it over Tailscale or an SSH tunnel, and never on shared Wi-Fi.');
+  openNote.style.cssText='margin:6px 0 0;color:var(--late)'; openNote.hidden=true;
+  $('localStatusLine').closest('.settings-row').insertAdjacentElement('afterend',openNote);
+  let cur=null; // {url, model, enabled, configured, defaultUrl, open}
   const fillModels=function(models,running,pick){
     const sel=$('localModelSel'); sel.innerHTML='';
     models.forEach(function(m){ const o=document.createElement('option'); o.value=m; o.textContent=m+(running.indexOf(m)>=0?' (loaded)':''); sel.appendChild(o); });
@@ -16,6 +20,7 @@ if(window.desktop&&window.desktop.localGet){
     if(!quiet)say('looking…');
     const r=await window.desktop.localProbe(url);
     if(!r.ok){ $('localModelRow').hidden=true; if(!quiet)say(r.error,true); return r; }
+    if(!quiet)openNote.hidden=!r.open;
     fillModels(r.models,r.running,cur&&cur.model);
     say(r.models.length?r.models.length+' model'+(r.models.length===1?'':'s')+' at '+r.url+(cur&&cur.configured&&cur.url===r.url?' · in use: '+cur.model:''):'Ollama answered at '+r.url+', but has no models yet: run "ollama pull" one first');
     return r;
@@ -23,6 +28,7 @@ if(window.desktop&&window.desktop.localGet){
   const draw=async function(){
     try{ cur=await window.desktop.localGet(); }catch(e){ return; }
     $('localUrl').value=cur.url||'';
+    openNote.hidden=!(cur.configured&&cur.open);
     $('localOffBtn').hidden=!cur.configured;
     $('localEasy').hidden=!!cur.configured;
     $('localWorkerRow').hidden=!cur.configured&&!cur.worker; $('localWorkerOn').checked=!!cur.worker;
