@@ -86,7 +86,7 @@ const CARDISH = /(?:\d[ -]?){12,18}\d/;
    (main/overlay.js), whatever the AI was told by the screen. A click is only pixels, so its reason is all the
    code can go by: an AI that hides what a click does is not caught here, one that forgot to ask is.
    → the question to put to him, or null. */
-const FINAL_WHY = /\b(send|submit|buy|purchase|pay|place (the |my |your |an )?order|order now|check ?out|book|reserve|delete|post|publish|confirm|transfer|donate|unsubscribe|sign up|sign(?! ?(in|on)\b))\b/i;
+const FINAL_WHY = /\b(send(s|ing)?|submit(s|ting)?|buy(s|ing)?|purchas(e|es|ing)|pay(s|ing)?|plac(e|es|ing) (the |my |your |an )?order|order now|check(s|ing)? ?out|book(s|ing)?|reserv(e|es|ing)|delet(e|es|ing)|post(s|ing)?|publish(es|ing)?|confirm(s|ing)?|transfer(s|ring)?|donat(e|es|ing)|unsubscrib(e|es|ing)|sign(s|ing)? up|sign(s|ing)?(?! ?(in|on)\b))\b/i;
 /* Two steps are final by what they are, whatever reason the AI gives: the keys that open Windows' Run box or its
    admin menu, and typing what reads as a command or a script's name. Text on the screen can talk an AI into
    "win+r, type this, Enter" with a harmless reason; this way he sees the command before it is typed. */
