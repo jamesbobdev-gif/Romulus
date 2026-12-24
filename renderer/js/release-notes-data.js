@@ -1,6 +1,15 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; it keeps what released versions say. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.183",
+  "notes": [
+   "Backup restore: a finished Agent task comes back with its whole conversation"
+  ],
+  "details": [
+   "Backup restore: a finished Agent task comes back with its whole conversation. A task that was missing on this device used to come back without its older messages."
+  ]
+ },
+ {
   "version": "1.3.182",
   "notes": [
    "Health: asks before a cloud AI gets your health data",
@@ -180,17 +189,6 @@ window.ROMULUS_NOTES=[
   ],
   "details": [
    "Home: asked what you can make, suggest meals from the pantry, not only saved recipes."
-  ]
- },
- {
-  "version": "1.3.162",
-  "notes": [
-   "Product Hunt listing and gallery images",
-   "Lint: widgets-phone.js is a phone page script"
-  ],
-  "details": [
-   "Product Hunt listing and gallery images. Demo at phone size.",
-   "Lint: widgets-phone.js is a phone page script, like cal-phone.js."
   ]
  }
 ];
