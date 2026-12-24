@@ -267,7 +267,7 @@ async function famLoadKey(){
     fam.acct=await hostedAccountId(rk);
   }catch(e){ return; } // offline, or the migrations aren't on the server yet
   fam.me=await famMemberId(p.syncKey);
-  if(!row.sealed){ if(famOn())famForget(); await famRoster(p); return; }
+  if(!row.sealed){ if(famOn())famForget(); await famRoster(p); return 'none'; } // the server answered: this account has no group key
   let env; try{ env=await syncOpen(p.syncKey,JSON.parse(row.sealed)); }catch(e){ return; } // sealed under a sync key this device no longer has
   fam.key=env.k;
   fam.keys=await famKeysFrom(env);
@@ -358,12 +358,12 @@ function famForget(){
 }
 // the payer's first invite makes the family's key, and a Groceries list to start with
 async function famEnsureKey(p){
-  if(!fam.key)await famLoadKey();
-  if(fam.key)return fam.key;
+  const got=fam.key?'':await famLoadKey();
+  if(fam.key)return fam.key; // a new key only when the server said there is none: after a check that failed it would replace the one he has
+  if(got!=='none')throw new Error('this account’s group could not be checked just now, try again');
   const key='tk_'+syncB64Url(crypto.getRandomValues(new Uint8Array(32)));
   await famKeep(p,key);
-  const now=Date.now();
-  fam.doc=famMerge(fam.doc,{lists:[{id:uid(),name:'Groceries',created:now,updatedAt:now}]});
+  const now=Date.now(); fam.doc=famMerge(fam.doc,{lists:[{id:uid(),name:'Groceries',created:now,updatedAt:now}]});
   famSaveCache(); famShowTab(); schedulePush();
   return key;
 }
