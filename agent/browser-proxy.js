@@ -316,7 +316,7 @@ function learnLinks(text) {
 }
 /* What each ref on the page is called (agent/page-refs.js). Of several words on one thing, the ones a guard below would
    stop at become its name: 2 = waits for his yes on every lane, 1 = only under the lock or on some pages. */
-const pageRefs = createPageRefs((words) => (SIGN_OUT.test(words) || BUY.test(words) || SUBMIT.test(words) || CLOUD_FINAL.test(words) || SECRET.test(words) || COMMIT.test(words) || COMMIT_WHOLE.test(words) ? 2
+const pageRefs = createPageRefs((words) => (SIGN_OUT.test(words) || BUY.test(words) || SUBMIT.test(words) || CLOUD_FINAL.test(words) || SECRET.test(words) || COMMIT.test(words) || COMMIT_WHOLE.test(words) || APPLY_NOW.test(words) ? 2
   : FINAL.test(words) || PRIVATE_FINAL.test(words) || /^(remove|apply)$/i.test(words) ? 1 : 0));
 const refLabels = pageRefs.labels, learnRefs = pageRefs.learn;
 // → a reason to refuse this tool call, or null

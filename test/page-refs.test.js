@@ -47,6 +47,13 @@ test('an icon, a claimed name or a quote does not hide what a button does', () =
   proxy.resetSpent();
 });
 
+test('Easy Apply waits also behind an icon, another name or a box around it; a listing opens by its title', () => {
+  snap(['- generic [ref=e1]:', '  - img "Logo"', '  - button "Easy Apply" [ref=e2]', '- button "Continue" [ref=e3]: Apply now', '- link [ref=e4]:', '  - img "LinkedIn"', '  - text: Easy Apply',
+    '- listitem [ref=e5]:', '  - link "Software Engineer" [ref=e6]', '  - text: Example Co', '  - text: Easy Apply', '- link "Software Engineer, Example Co, Easy Apply" [ref=e7]']);
+  for (const r of ['e1', 'e2', 'e3', 'e4']) assert.match(String(click(r, 'Continue')), YES, r + ' ' + refs.labels[r]);
+  for (const r of ['e6', 'e7']) assert.strictEqual(click(r, 'Easy Apply'), null, r + ' ' + refs.labels[r]);
+});
+
 test('a card field is known by its placeholder, and what is typed in a field is not its name', () => {
   snap(['- textbox "Field" [ref=e1]:', '  - /placeholder: Card number', '  - text: abc', '- textbox "Message" [ref=e2]: my pin is safe, please delete', '- combobox "Action" [ref=e3]:', '  - option "Send"', '- textbox [ref=e4]: Search']);
   assert.match(verdict('browser_type', { target: 'e1', element: 'Name', text: '4' }), /Never type/);
