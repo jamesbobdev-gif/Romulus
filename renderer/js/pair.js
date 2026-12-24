@@ -104,6 +104,14 @@ function pairServer(ownUrl,ownKey){
 function pairCodeHost(text,prefix){
   try{ return new URL(JSON.parse(atob(String(text).slice(prefix.length))).u).host; }catch(e){ return ''; }
 }
+// say whose project this is before adopting a whole sync code, typed or scanned: a code someone else talked him
+// into using would otherwise move his lists into their project without a word. → true when he said yes
+function pairAdoptOk(text){
+  const host=pairCodeHost(text,SYNC_CODE_PREFIX);
+  if(!host){ setSyncStatus('that code didn’t hold a sync project address',true); return false; }
+  if(!confirm('Use the sync project at '+host+'?\n\nYour lists will be kept there from now on. Only continue if this is your own project (or one you were given on purpose).')){ setSyncStatus('not paired'); return false; }
+  return true;
+}
 async function pairRpc(server,fn,body){
   const res=await fetch(server.url.replace(/\/+$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',
     headers:{'apikey':server.key,'Authorization':'Bearer '+server.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -241,12 +249,7 @@ if(typeof document!=='undefined'&&document.getElementById('pairAddBtn')){
       }
       if(!text||text.indexOf(SYNC_CODE_PREFIX)!==0){ setSyncStatus('that code didn’t work: it may be mistyped, used or run out. Make a new one on the other device.',true); return; }
       input.value='';
-      // say whose project this is before adopting it: a code someone else talked him into typing would otherwise
-      // move his lists into their project without a word
-      const host=pairCodeHost(text,SYNC_CODE_PREFIX);
-      if(!host){ setSyncStatus('that code didn’t hold a sync project address',true); return; }
-      if(!confirm('Use the sync project at '+host+'?\n\nYour lists will be kept there from now on. Only continue if this is your own project (or one you were given on purpose).')){ setSyncStatus('not paired'); return; }
-      if(fillFromSyncCode(text)){ setSyncStatus('paired: saving…'); $('syncSaveBtn').click(); }
+      if(pairAdoptOk(text)&&fillFromSyncCode(text)){ setSyncStatus('paired: saving…'); $('syncSaveBtn').click(); }
     }catch(e){ setSyncStatus('couldn’t pair: '+e.message,true); }
     finally{ useBtn.disabled=false; }
   };
@@ -263,7 +266,7 @@ if(typeof document!=='undefined'&&document.getElementById('pairAddBtn')){
       catch(e){ if(!/cancel/i.test(String(e&&(e.code||e.message))))setSyncStatus('the scanner didn’t start',true); return; }
       const code=pairFromQr(text);
       if(code){ input.value=code.length===6?pair6Format(code):pairFormat(code); use(); return; }
-      if(text.indexOf(SYNC_CODE_PREFIX)===0){ if(fillFromSyncCode(text)){ setSyncStatus('paired: saving…'); $('syncSaveBtn').click(); } return; }
+      if(text.indexOf(SYNC_CODE_PREFIX)===0){ if(pairAdoptOk(text)&&fillFromSyncCode(text)){ setSyncStatus('paired: saving…'); $('syncSaveBtn').click(); } return; }
       setSyncStatus('that isn’t a pairing code: press Add a device on the computer and scan the code it shows',true);
     });
   }
