@@ -1,7 +1,7 @@
 {
   "name": "romulus",
   "productName": "Romulus",
-  "version": "1.3.179",
+  "version": "1.3.180",
   "description": "Romulus",
   "main": "main.js",
   "engines": {

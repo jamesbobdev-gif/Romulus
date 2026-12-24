@@ -1,5 +1,14 @@
-/* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; don't edit by hand. */
+/* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; it keeps what released versions say. */
 window.ROMULUS_NOTES=[
+ {
+  "version": "1.3.180",
+  "notes": [
+   "Agent: Buy and Reserve wait for your yes"
+  ],
+  "details": [
+   "Agent: Buy and Reserve wait for your yes. So does Remove, except on a cart page, where it only takes an item out, and Apply on a checkout, payment or application page. Apply on a job posting still opens the form. It works the same on the computer, the phone and in scheduled runs."
+  ]
+ },
  {
   "version": "1.3.179",
   "notes": [
@@ -180,17 +189,6 @@ window.ROMULUS_NOTES=[
   "details": [
    "Calendar tab like Notion Calendar. Instant calendar answers on Home. The Calendar tab shows day, week (3 days on a phone) and month, with every connected calendar's events beside dated tasks, coloured by calendar. Drag to make an event (typed words like \"lunch tomorrow 1pm\" set the time), drag to move, pull the bottom edge to resize, click for details with a Join button, edit, delete, or make a task. Sidebar: small month and calendar switches. Keys T, D, W, M, J, K, N, Esc.",
    "Security: Electron 45.6.0, tar 8 for the phone build tools, fixed search_path on four helpers. Electron 45.3.4 -> 45.6.0 (Chromium security fixes in the 45 line). mobile/: tar 8.0.5 override, as the desktop already has; clears the critical and high advisories under @capacitor/cli."
-  ]
- },
- {
-  "version": "1.3.159",
-  "notes": [
-   "Home: Made view removed",
-   "Home: a question starting with hmm"
-  ],
-  "details": [
-   "Home: Made view removed. A wide window hides the Chat / Tasks switch.",
-   "Home: a question starting with hmm, um, ok so... is answered at once, not made a to-do."
   ]
  }
 ];
