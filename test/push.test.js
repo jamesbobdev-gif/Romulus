@@ -129,3 +129,14 @@ test('the phone signs up again for notifications when pairing moves its lists to
   assert.strictEqual(push.pushNeedsSignUp(before, push.pushSignUpFor('tk_old', 'https://y.supabase.co')), true); // another server
   assert.strictEqual(push.pushNeedsSignUp(before, push.pushSignUpFor('', 'https://x.supabase.co')), false); // no lists: nothing to do
 });
+
+test('a reply that arrives after the Agent asked something new is not a yes to the new question', () => {
+  const { saidYes } = require('../agent/agent-browser');
+  const t = (at) => ({ id: 't1', history: [{ who: 'claude', text: 'Email Sam?', at: 100 }, { who: 'claude', text: 'Place the order for $212? Reply yes.', at: at }], note: 'Place the order for $212? Reply yes.' });
+  const said = (task, r) => { const text = push.pushReplyText(task, r); return [text, saidYes(Object.assign({}, task, { reply: text, history: task.history.concat({ who: 'you', text, at: 900 }) }))]; };
+  assert.deepStrictEqual(said(t(300), { id: 't1', text: ' yes ', at: 400 }), ['yes', true]);
+  const late = said(t(300), { id: 't1', text: 'yes', at: 200 });
+  assert.match(late[0], /^Before your last message I wrote: "yes"$/);
+  assert.strictEqual(late[1], false);
+  assert.strictEqual(push.pushReplyText(t(300), { id: 't1', text: 'yes' }), 'yes'); // a phone that sent no time
+});

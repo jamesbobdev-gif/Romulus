@@ -6,7 +6,6 @@ const fs = require('fs');
 const crypto = require('crypto');
 const lookAhead = require('../agent/look-ahead');
 const { calendarForAgent, agentRow } = require('../agent/task-context');
-const usage = require('../agent/usage-limit');
 const gmailDates = require('./gmail-dates');
 
 let ctx = null; // { readConfig, writeConfig, agentLog, dataFile }
@@ -55,7 +54,7 @@ handle('lookahead:tick', async (_e, force) => {
   if (running) return { skipped: 'busy' };
   if (!force && s.error && Date.now() - (s.last || 0) < 60 * 60 * 1000) return { skipped: 'failed recently' }; // back off an hour
   // Claude out of usage only stops it when Claude is the only AI he has
-  if (Date.now() < usage.blockedUntil() && !require('../agent/ai-connections').cloudOrder().some((id) => id !== 'claude')) return { skipped: 'Claude is out of usage' };
+  if (gmailDates.heldForClaude()) return { skipped: 'Claude is out of usage' };
   running = true;
   const now = new Date();
   try {

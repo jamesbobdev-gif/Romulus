@@ -224,11 +224,12 @@ function secretStrings(o) {
 }
 async function sealAll(cfg) {
   const own = ownKeyMode(cfg);
-  // from what sealText answered, not from sealedOf afterwards: remember() empties that map when it is full, and a
-  // secret sealed earlier in this same pass would then be written as it is
-  const plain = secretStrings(cfg);
-  const sealed = new Map((await Promise.all(plain.map((v) => sealText(v, true, own)))).map((out, i) => [plain[i], out]));
-  const cached = (v) => (Array.isArray(v) ? v.map(cached) : (typeof v === 'string' && sealed.has(v) ? sealed.get(v) : v));
+  // built from what each call answered, not from what is remembered: remember() empties its lists when they
+  // grow past REMEMBER_MAX, which can happen partway through this very batch
+  const plains = secretStrings(cfg), mine = new Map();
+  (await Promise.all(plains.map((v) => sealText(v, true, own)))).forEach((sealed, i) => mine.set(plains[i], sealed));
+  mine.forEach((sealed, plain) => { if (isSealed(sealed) && !isSealed(plain)) { plainOf.set(sealed, plain); sealedOf.set(plain, sealed); } });
+  const cached = (v) => (Array.isArray(v) ? v.map(cached) : (typeof v === 'string' && mine.has(v) ? mine.get(v) : v));
   return mapSecrets(cfg, cached);
 }
 async function openAll(raw) {

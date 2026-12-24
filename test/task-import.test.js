@@ -224,3 +224,15 @@ test('a pasted list reads typed days the way the add box does', () => withDateRe
   const t = importToTasks(r.items, { existing: [], now: 1000 }).tasks.find((x) => x.title === 'Pay rent');
   assert.strictEqual(t.recur.dom, 1); // repeats on the 1st, not on the day it was imported
 }));
+
+test('the add box reads a day only where the calendar has one', () => withDateReader(() => {
+  const due = (text, now) => globalThis.parseSpokenTask(text, now).due;
+  assert.strictEqual(due('Pay rent on the 31st', new Date(2026, 1, 5, 10)), '2026-03-31'); // February has none: the next month that does
+  assert.strictEqual(due('Pay rent on the 30th', new Date(2026, 0, 31, 10)), '2026-03-30');
+  assert.strictEqual(due('Pay rent on the 15th', new Date(2026, 1, 5, 10)), '2026-02-15');
+  assert.strictEqual(due('Pay rent on the 3rd', new Date(2026, 1, 5, 10)), '2026-03-03');
+  assert.strictEqual(due('Call the 24/7 support line', new Date(2026, 11, 3, 10)), null); // no month 24
+  assert.strictEqual(due('Trip feb 30', new Date(2026, 11, 3, 10)), null);
+  assert.strictEqual(due('Trip 2/14', new Date(2026, 11, 3, 10)), '2027-02-14');
+  assert.strictEqual(due('Party dec 31', new Date(2026, 11, 3, 10)), '2026-12-31');
+}));

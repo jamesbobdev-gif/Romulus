@@ -137,6 +137,7 @@ final class SyncStore {
                 JSONObject t = tasks.getJSONObject(i);
                 if (!taskId.equals(t.optString("id"))) continue;
                 t.put("done", true);
+                t.put("doneAt", System.currentTimeMillis()); // a repeating one keeps its streak by this day (recur.js)
                 t.put("updatedAt", System.currentTimeMillis());
                 if ("agent".equals(channel)) t.put("status", "done");
                 found = true;

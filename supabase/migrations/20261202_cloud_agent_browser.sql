@@ -1,6 +1,6 @@
 -- Romulus cloud with the browser inside the phone app (the 'browse' action of supabase/functions/cloud-agent;
 -- renderer/js/phone-browser.js). Paste it all in the SQL editor and press Run. Needs 20261121_cloud_agent_limits.sql
--- first. Running it twice changes nothing.
+-- and 20261122_cloud_agent_account_id.sql first. Running it twice changes nothing.
 -- A browser task is answered over many short calls (the AI asks for a step, the phone takes it and calls again),
 -- so its cost comes in a piece at a time instead of once at the end:
 --   browse_cents       one browser task stops near this (it reads whole pages, so it costs more than a lookup)
@@ -16,7 +16,7 @@ language plpgsql security definer
 set search_path = public
 as $$
 declare
-  a text := public.sync_account_of(p_sync_key);
+  a text := public.cloud_agent_account_of(p_sync_key); -- the app names the account by its hash (20261122)
   r public.cloud_agent_jobs;
   s public.cloud_agent_settings;
   add numeric := greatest(coalesce(p_cents, 0), 0);

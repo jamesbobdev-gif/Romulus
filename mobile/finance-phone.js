@@ -71,7 +71,7 @@
   function stillHere() { clearTimeout(idleTimer); idleTimer = setTimeout(function () { lock('idle'); }, IDLE_LOCK_MS); }
   // leaving the app locks it (but not the fingerprint prompt or the scanner, which hide the page for a moment)
   document.addEventListener('visibilitychange', function () { if (document.hidden && !native) lock('away'); });
-  async function withNative(p) { native = true; try { return await p; } finally { setTimeout(function () { native = false; }, 1500); } }
+  async function withNative(p) { native = true; try { return await p; } finally { setTimeout(function () { native = false; if (document.hidden) lock('away'); }, 1500); } } // he may have left in that moment
 
   async function refresh(force) {
     var last = (vault.cache && vault.cache.fetchedAt) || 0;

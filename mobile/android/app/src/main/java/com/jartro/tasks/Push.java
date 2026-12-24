@@ -128,6 +128,7 @@ final class Push {
         Intent open = new Intent(ctx, MainActivity.class)
                 .setAction("com.jartro.tasks.PUSH_OPEN." + taskId) // one per task, so each notification opens its own
                 .putExtra("hookKind", "open").putExtra("hookArg", taskId)
+                .putExtra("hookNonce", Widgets.hookNonce(ctx))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent tap = PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 

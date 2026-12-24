@@ -38,7 +38,7 @@
       return (r.items || []).filter(function (e) { return e.status !== 'cancelled'; }).map(function (e) {
         return { id: e.id, title: e.summary || '', recurring: !!e.recurringEventId, ours: !!(e.extendedProperties && e.extendedProperties.private && e.extendedProperties.private.tasksApp),
           allDay: !e.start.dateTime, start: e.start.dateTime ? new Date(e.start.dateTime) : e.start.date,
-          end: e.end && e.end.dateTime ? new Date(e.end.dateTime) : null, where: e.location || '', notes: e.description || '' };
+          end: e.end ? (e.end.dateTime ? new Date(e.end.dateTime) : e.end.date) : null, where: e.location || '', notes: e.description || '' };
       });
     }
   };
@@ -57,7 +57,7 @@
         (r.value || []).forEach(function (e) {
           if (e.isCancelled) return;
           out.push({ id: e.id, title: e.subject || '', recurring: e.type === 'occurrence' || e.type === 'exception', ours: (e.categories || []).indexOf('Tasks') >= 0,
-            allDay: !!e.isAllDay, start: e.isAllDay ? String(e.start.dateTime).slice(0, 10) : utc(e.start), end: e.isAllDay || !e.end ? null : utc(e.end),
+            allDay: !!e.isAllDay, start: e.isAllDay ? String(e.start.dateTime).slice(0, 10) : utc(e.start), end: !e.end ? null : e.isAllDay ? String(e.end.dateTime).slice(0, 10) : utc(e.end),
             where: (e.location && e.location.displayName) || '', notes: e.bodyPreview || '' });
         });
         url = r['@odata.nextLink'] || null;
@@ -70,7 +70,12 @@
     events: async function (a, _cal, from, to) {
       var r = await call('feed', { id: a.id });
       if (r.status !== 200 || !/BEGIN:VCALENDAR/.test(r.body)) throw new Error(r.status === 200 ? 'not a calendar' : 'HTTP ' + r.status);
-      return parseIcs(r.body).filter(function (e) { var s = e.allDay ? new Date(e.start + 'T12:00:00') : e.start; return s >= from && s < to; });
+      return parseIcs(r.body).filter(function (e) { // under way since before `from` counts, as in agent/ics.js inSpan
+        var at = function (x) { return typeof x === 'string' ? new Date(x + 'T00:00:00') : x; };
+        var s = at(e.start), en = e.end ? at(e.end) : null;
+        if (!en || en <= s) { en = new Date(s); if (e.allDay) en.setDate(en.getDate() + 1); }
+        return s < to && (en > from || s >= from);
+      });
     }
   };
   var PROVIDERS = { google: google, microsoft: microsoft, ics: ics };
@@ -86,16 +91,32 @@
         if (ev && ev.UID && st && !(ev.STATUS && /CANCELLED/i.test(ev.STATUS.value))) {
           out.push({ id: un(ev.UID.value) + (ev['RECURRENCE-ID'] ? '@' + ev['RECURRENCE-ID'].value : ''), title: un(ev.SUMMARY && ev.SUMMARY.value),
             recurring: !!(ev.RRULE || ev['RECURRENCE-ID']), ours: false, allDay: typeof st === 'string', start: st,
-            end: typeof st === 'string' ? null : (function (en) { return en instanceof Date ? en : null; })(when(ev.DTEND)),
+            end: when(ev.DTEND) || lasts(st, ev.DURATION),
             where: un(ev.LOCATION && ev.LOCATION.value), notes: un(ev.DESCRIPTION && ev.DESCRIPTION.value).slice(0, 1000) });
         }
         ev = null; return;
       }
       if (!ev) return;
-      var m = line.match(/^([A-Z-]+)((?:;[^:]*)?):(.*)$/);
+      var m = line.match(/^([A-Z-]+)((?:;(?:"[^"]*"|[^":])*)?):(.*)$/);
       if (m && !(m[1] in ev)) ev[m[1]] = { params: m[2], value: m[3] };
     });
     return out;
+  }
+  // lasts, inZone and when: as in agent/ics.js
+  function lasts(st, p) {
+    var m = p && p.value.trim().match(/^\+?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
+    if (!m) return null;
+    var days = (+m[1] || 0) * 7 + (+m[2] || 0);
+    if (typeof st === 'string') { var d = st.split('-').map(Number); return localDate(new Date(d[0], d[1] - 1, d[2] + (days || 1))); }
+    return new Date(st.getTime() + ((days * 24 + (+m[3] || 0)) * 60 + (+m[4] || 0)) * 60000 + (+m[5] || 0) * 1000);
+  }
+  var zones = {};
+  function inZone(utc, tz) {
+    try {
+      var f = zones[tz] || (zones[tz] = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }));
+      var ahead = function (t) { var p = {}; f.formatToParts(new Date(t)).forEach(function (x) { p[x.type] = +x.value; }); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - t; };
+      return new Date(utc - ahead(utc - ahead(utc)));
+    } catch (e) { return null; }
   }
   function when(p) {
     if (!p) return null;
@@ -104,7 +125,9 @@
     if (m) return m[1] + '-' + m[2] + '-' + m[3];
     m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/);
     if (!m) return null;
-    return m[7] ? new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6])) : new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+    var utc = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]), tz = /;TZID="?([^";]+)/.exec(p.params || '');
+    if (m[7]) return new Date(utc);
+    return (tz && inZone(utc, tz[1])) || new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
   }
   function tagFor(name) {
     var s = String(name || '').replace(/\bcalendar\b/gi, '').trim();
@@ -199,6 +222,7 @@
           if (e.ours || own[e.id] || !title) continue;
           if (opt.skipRepeating !== false && e.recurring) continue;
           if (words.some(function (w) { return title.toLowerCase().indexOf(w) >= 0; })) continue;
+          if (a.provider === 'ics' && (e.allDay ? e.start < localDate(from) : e.start < from)) continue; // under way already: not a new to-do that starts out overdue
           items.push({ id: 'cal-' + (await sha1hex(a.key + '|' + r.cal + '|' + e.id)).slice(0, 20), title: title.slice(0, 200),
             due: e.allDay ? e.start : localDate(e.start), dueTime: e.allDay ? null : localTime(e.start),
             notes: [e.where, String(e.notes || '').slice(0, 1000)].filter(Boolean).join('\n\n') || null, tag: tagFor(calName), cal: ref });
@@ -225,7 +249,7 @@
     }
     var from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - (back || 0));
     var to = new Date(from); to.setDate(to.getDate() + (days || 9));
-    var out = [];
+    var out = [], errors = [];
     for (var n = 0; n < refs.length; n++) {
       var r = splitRef(refs[n]);
       var a = r && list.find(function (x) { return x.id === r.acct; });
@@ -235,14 +259,16 @@
           var title = String(e.title || '').replace(/\s+/g, ' ').trim();
           if (e.ours || !title) return;
           var s, en;
-          if (e.allDay) { var m = String(e.start).match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return; s = new Date(+m[1], m[2] - 1, +m[3]); en = new Date(+m[1], m[2] - 1, +m[3] + 1); }
+          if (e.allDay) { var m = String(e.start).match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return; s = new Date(+m[1], m[2] - 1, +m[3]); var m2 = String(e.end || '').match(/^(\d{4})-(\d{2})-(\d{2})/); en = m2 ? new Date(+m2[1], m2[2] - 1, +m2[3]) : s; if (en <= s) en = new Date(+m[1], m[2] - 1, +m[3] + 1); }
           else { s = new Date(e.start); en = e.end ? new Date(e.end) : null; }
           if (isNaN(s)) return;
           out.push({ start: s.toISOString(), end: en && !isNaN(en) ? en.toISOString() : null, title: title.slice(0, 150), where: String(e.where || '').slice(0, 100) || undefined });
         });
-      } catch (e) { /* one calendar out of reach: the others still answer */ }
+      } catch (e) { errors.push((a.email || a.name || a.provider) + ': ' + String(e.message || e).slice(0, 120)); } // the others still answer
     }
-    return out.sort(function (x, y) { return x.start < y.start ? -1 : x.start > y.start ? 1 : 0; });
+    out.sort(function (x, y) { return x.start < y.start ? -1 : x.start > y.start ? 1 : 0; });
+    out.errors = errors; // which calendars could not be read
+    return out;
   }
 
   // a sign-in that finished after Android had closed the app (the plugin tells the page once it's back)

@@ -60,9 +60,9 @@ function calASpanOf(text, now) {
   const day = (d, label) => ({ from: d, to: calAAt(d, 1), label, part });
   let m;
   if (/\b(?:today|tonight|this (?:morning|afternoon|evening)|my day)\b/.test(s)) return day(today, 'today');
+  if (/\bday after tomorrow\b/.test(s)) return day(calAAt(today, 2), calADayName(calAAt(today, 2), now)); // before "tomorrow", which it contains
   if (/\bto?m+or+ow\b|\btmrw?\b/.test(s)) return day(calAAt(today, 1), 'tomorrow');
   if (/\byesterday\b/.test(s)) return day(calAAt(today, -1), 'yesterday');
-  if (/\bday after tomorrow\b/.test(s)) return day(calAAt(today, 2), calADayName(calAAt(today, 2), now));
   if ((m = /\b(this|next) weekend\b|\bthe weekend\b|\bweekend\b/.exec(s))) {
     let sat = calAAt(today, (6 - today.getDay() + 7) % 7);
     if (today.getDay() === 0) sat = calAAt(today, -1); // Sunday: this weekend is the one we're in
@@ -112,14 +112,24 @@ function calASpanOf(text, now) {
   return null;
 }
 
+// said under an answer when some of his calendars could not be read: "you're free" may not be so. errors: "name: why"
+function calAMissing(errors) {
+  const names = (errors || []).map((e) => String(e).split(': ')[0]).filter(Boolean);
+  return names.length ? '\n\nI couldn’t read ' + (names.length > 1 ? names.length + ' of your calendars' : names[0]) + ' just now, so something may be missing.' : '';
+}
+
 /* a time of day in his words → {h, m} or null: "3", "3pm", "3:30 pm", "15:00", "noon", "midnight".
    A bare "3" with no am/pm is read as the afternoon from 1 to 7, and the morning from 8 to 11 */
 function calATimeOf(text) {
   const s = ' ' + String(text || '').toLowerCase() + ' ';
   if (/\bnoon\b|\bmidday\b/.test(s)) return { h: 12, m: 0 };
   if (/\bmidnight\b/.test(s)) return { h: 0, m: 0 };
-  const m = /(?:\bat|\b@|\baround|\bby|\bfrom|\bbefore|\bafter|\buntil|\btil)?\s*\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?|a|p)?(?=[\s,?.!]|$)/.exec(s.replace(/\b\d{1,2}\/\d{1,2}\b/g, ' ').replace(/\b(\d{1,2})(?:st|nd|rd|th)\b/g, ' '));
-  if (!m) return null;
+  const re = /(?:\bat|\b@|\baround|\bby|\bfrom|\bbefore|\bafter|\buntil|\btil)?\s*\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?|a|p)?(?=[\s,?.!]|$)/g;
+  // the first number that is a time: "dinner for 4 at 7pm" is at 7
+  for (const m of s.replace(/\b\d{1,2}\/\d{1,2}\b/g, ' ').replace(/\b(\d{1,2})(?:st|nd|rd|th)\b/g, ' ').matchAll(re)) { const t = calATimeIn(s, m); if (t) return t; }
+  return null;
+}
+function calATimeIn(s, m) {
   const hasAt = /\b(?:at|@|around|by|from|before|after|until|til)\s*$/.test(s.slice(0, m.index + m[0].indexOf(m[1]) + 1)) || /(?:at|@|around|by|from|before|after|until|til)\s*\d/.test(m[0]);
   if (!m[2] && !m[3] && !hasAt) return null; // a number on its own ("2 meetings") is not a time
   let h = +m[1]; const mi = m[2] ? +m[2] : 0;
@@ -352,7 +362,7 @@ function calWords(text, now, onDay) {
   return calWordsDone(s, span, time, null, minutes, now, onDay);
 }
 function calWordsDone(s, span, time, endTime, minutes, now, onDay) {
-  s = s.replace(/\b(?:today|tonight|tomorrow|tmrw?|yesterday|this (?:morning|afternoon|evening)|(?:this |next |on )?(?:sun|mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat)(?:day|nesday|sday|urday|rsday)?|(?:on )?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?|\d{1,2}\/\d{1,2}|(?:on )?the \d{1,2}(?:st|nd|rd|th))\b/gi, ' ')
+  s = s.replace(/\b(?:today|tonight|(?:the )?day after tomorrow|tomorrow|tmrw?|yesterday|this (?:morning|afternoon|evening)|(?:this |next |on )?(?:sun|mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat)(?:day|nesday|sday|urday|rsday)?|(?:on )?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?|\d{1,2}\/\d{1,2}|(?:on )?the \d{1,2}(?:st|nd|rd|th))\b/gi, ' ')
     .replace(/\b(?:at|@|from|around)?\s*\b\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)(?=\s|$|[,.])/gi, ' ').replace(/\b(?:at|@)\s*\d{1,2}(?::\d{2})?\b/gi, ' ').replace(/\b(?:at )?(?:noon|midnight)\b/gi, ' ')
     .replace(/\s+/g, ' ').replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, '').replace(/\s+(?:at|on|from|for)$/i, '').trim();
   const date = span ? span.from : onDay || calAMidnight(now);
@@ -361,5 +371,5 @@ function calWordsDone(s, span, time, endTime, minutes, now, onDay) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { calAnswer, calAQuestion, calASpanOf, calATimeOf, calANorm, calAFree, calWords, calASpan, calAClock };
+  module.exports = { calAnswer, calAMissing, calAQuestion, calASpanOf, calATimeOf, calANorm, calAFree, calWords, calASpan, calAClock };
 }

@@ -2,7 +2,7 @@
 // layout and join links (renderer/js/cal-data.js).
 const test = require('node:test');
 const assert = require('node:assert');
-const { calAnswer, calAQuestion, calASpanOf, calATimeOf, calAFree, calWords, calANorm } = require('../renderer/js/cal-answer.js');
+const { calAnswer, calAMissing, calAQuestion, calASpanOf, calATimeOf, calAFree, calWords, calANorm } = require('../renderer/js/cal-answer.js');
 const { calDLayout, calDJoin, calDFromPhone, calDColor } = require('../renderer/js/cal-data.js');
 
 const NOW = new Date(2026, 11, 2, 10, 30); // Wednesday, Dec 2, 10:30 AM
@@ -17,6 +17,21 @@ const EVENTS = [
 ];
 const TASKS = [{ id: '1', title: 'Essay', due: '2026-12-03', dueTime: '23:59' }, { id: 'cal-x', title: 'Pulled', due: '2026-12-03' }];
 const ask = (q) => calAnswer(q, EVENTS, TASKS, NOW);
+
+test('the time is found past another number', () => {
+  assert.deepStrictEqual(calATimeOf('Dinner for 4 at 7pm'), { h: 19, m: 0 });
+  assert.deepStrictEqual(calATimeOf('90 min call with Bob at 3pm'), { h: 15, m: 0 });
+  assert.deepStrictEqual(calATimeOf('am I free for 2 hours at 3 today'), { h: 15, m: 0 });
+  assert.strictEqual(calATimeOf('2 meetings and 3 calls'), null);
+  const w = calWords('Review 2 drafts at 3pm', NOW);
+  assert.deepStrictEqual([w.title, w.time], ['Review 2 drafts', { h: 15, m: 0 }]);
+});
+
+test('an answer says which calendar could not be read', () => {
+  assert.strictEqual(calAMissing([]), '');
+  assert.match(calAMissing(['work@example.com: Sign in again']), /couldn’t read work@example\.com just now/);
+  assert.match(calAMissing(['a: x', 'b: y']), /2 of your calendars/);
+});
 
 test('what is next, and what is on now', () => {
   assert.match(ask('whats next'), /in \*\*Design review\*\* now, until 11 AM\. Next is \*\*CS 101 Lecture\*\* tomorrow at 1 PM/);
@@ -122,6 +137,13 @@ test('an event read for the Calendar tab: all-day ends, invitations, what can be
   assert.deepStrictEqual([b.title, b.start, b.canEdit], ['(no title)', '2026-12-03T15:00:00.000Z', false]);
   assert.strictEqual(viewEvent('d|c', { canWrite: true }, dav, { id: 'e3', title: 'T', start: new Date(), end: new Date() }).canEdit, false);
   assert.strictEqual(viewEvent('a|c', { canWrite: false }, g, { id: 'e4', title: 'T', start: new Date(), end: new Date() }).canEdit, false);
+});
+
+test('the day after tomorrow is two days on, in a question and in quick add', () => {
+  assert.strictEqual(calASpanOf('what is on the day after tomorrow', NOW).from.getDate(), 4);
+  assert.strictEqual(calASpanOf('what is on tomorrow', NOW).from.getDate(), 3);
+  const w = calWords('Lunch the day after tomorrow 1pm', NOW);
+  assert.deepStrictEqual([w.title, w.date.getDate(), w.time.h], ['Lunch', 4, 13]);
 });
 
 test('"how many" about something that is not on the calendar is left for the AI', () => {

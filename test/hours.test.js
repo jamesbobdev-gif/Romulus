@@ -97,3 +97,11 @@ test('on the page: merging the synced copy, the newer entry wins and a tombstone
   assert.strictEqual(by.c.hours, 2);
   assert.deepStrictEqual(plain(ctx.state.hours.tombstones), [{ id: 'b', deletedAt: t - 1500 }]);
 });
+
+test('on the page: an entry deleted 65 days ago stays deleted when a device that was off comes back with it', () => {
+  const ctx = page(), day = 86400000, t = Date.now();
+  ctx.state.hours = ctx.normHours({ entries: [], tombstones: [{ id: 'a', deletedAt: t - 65 * day }] });
+  ctx.mergeHours({ entries: [], tombstones: [{ id: 'a', deletedAt: t - 65 * day }] }); // its own sync passes meanwhile
+  ctx.mergeHours({ entries: [{ id: 'a', date: '2026-09-01', kind: 'work', hours: 8, updatedAt: t - 80 * day }] });
+  assert.strictEqual(ctx.state.hours.entries.length, 0);
+});

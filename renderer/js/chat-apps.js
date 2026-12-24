@@ -29,12 +29,19 @@ function chatAppsPlain(s,max){
 function chatAppsLastAt(t){
   return (Array.isArray(t.history)?t.history:[]).reduce(function(m,h){ return h&&h.who!=='sys'&&h.at>m?h.at:m; },t.created||0);
 }
-// the Agent task a message answers, or null (then it is said the way it would be on Home). links: {msgs:{messageId:taskId}}
+// the task whose message he replied to in the chat app, whatever became of it, or null
+function chatAppsRepliedTo(tasks,msg,links){
+  const id=msg.replyTo!=null&&links&&links.msgs?links.msgs[String(msg.replyTo)]:null;
+  return id?(tasks||[]).find(function(x){ return x.id===id; })||null:null;
+}
+/* the Agent task a message answers, or null (then it is said the way it would be on Home). links: {msgs:{messageId:taskId},
+   sent:{taskId:key}}. Only a question that has reached the chat (sent) can be what a plain "yes" is about; and a reply
+   to a task that is ticked off is about that one, never about another that happens to be waiting. */
 function chatAppsTarget(tasks,msg,links){
   const open=function(t){ return t&&t.ws==='agent'&&!t.done; };
-  const byMsg=msg.replyTo!=null&&links&&links.msgs?links.msgs[String(msg.replyTo)]:null;
-  if(byMsg){ const t=(tasks||[]).find(function(x){ return x.id===byMsg; }); if(open(t))return t; }
-  const waiting=(tasks||[]).filter(function(t){ return open(t)&&!t.parked&&t.status==='needs-you'&&t.chat&&t.chat.app===msg.app; });
+  const replied=chatAppsRepliedTo(tasks,msg,links), sent=(links&&links.sent)||{};
+  if(replied)return open(replied)?replied:null;
+  const waiting=(tasks||[]).filter(function(t){ return open(t)&&!t.parked&&t.status==='needs-you'&&t.chat&&t.chat.app===msg.app&&sent[t.id]===chatAppsKeyOf(t); });
   waiting.sort(function(a,b){ return chatAppsLastAt(b)-chatAppsLastAt(a); });
   return waiting[0]||null;
 }
@@ -65,11 +72,11 @@ function chatAppsTrim(store,tasks){
   });
   return out;
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={chatAppsPlain,chatAppsLastAt,chatAppsTarget,chatAppsKeyOf,chatAppsDue,chatAppsAnswer,chatAppsTrim,CHAT_APPS_FRESH};
+if(typeof module!=='undefined'&&module.exports)module.exports={chatAppsPlain,chatAppsLastAt,chatAppsRepliedTo,chatAppsTarget,chatAppsKeyOf,chatAppsDue,chatAppsAnswer,chatAppsTrim,CHAT_APPS_FRESH};
 
 /* ── the page (a computer only) ── */
 if(typeof document!=='undefined'&&window.desktop&&window.desktop.chatAppsStatus&&document.getElementById('chatAppsSection')){
-  const chatApps={status:{},queue:[],busy:false,sending:false,offUntil:0,note:{},wa:{hook:'',ok:false,why:'',url:'',taking:false,off:false}};
+  const chatApps={status:{},queue:[],busy:false,sending:false,offUntil:{},note:{},wa:{hook:'',ok:false,why:'',url:'',taking:false,off:false}};
   const chatAppsLoad=function(){ try{ const s=JSON.parse(localStorage.getItem(CHAT_APPS_KEY)||'{}'); return {sent:s.sent||{},msgs:s.msgs||{},last:s.last||{}}; }catch(e){ return {sent:{},msgs:{},last:{}}; } };
   const chatAppsSave=function(s){ try{ localStorage.setItem(CHAT_APPS_KEY,JSON.stringify(chatAppsTrim(s,state.tasks))); }catch(e){} };
   const chatAppsLinked=function(){ const s=chatApps.status||{}, o={}; Object.keys(CHAT_APPS_NAMES).forEach(function(a){ o[a]=!!(s[a]&&s[a].linked); }); return o; };
@@ -93,13 +100,14 @@ if(typeof document!=='undefined'&&window.desktop&&window.desktop.chatAppsStatus&
     const app=msg.app, text=String(msg.text||'').trim().slice(0,2000);
     if(!text){ if(msg.other)chatAppsSay(app,'I can only read text here for now. Type it and I’ll take it from there.',msg.mid); return; }
     const store=chatAppsLoad();
-    const target=chatAppsTarget(state.tasks,msg,{msgs:store.msgs[app]||{}});
+    const links={msgs:store.msgs[app]||{},sent:store.sent}, target=chatAppsTarget(state.tasks,msg,links);
     if(target){
       const t=liveTask(target);
       pushReplyOnto(t,text,agentSay); t.chat={app:app};
       delete store.sent[t.id]; store.last[app]=t.id; chatAppsSave(store); touch();
       return;
     }
+    if(chatAppsRepliedTo(state.tasks,msg,links)){ chatAppsSay(app,'That one is finished. For something new, send it as a new message instead of a reply.',msg.mid); return; }
     const entry=await chatAppsSayOnHome(text);
     if(!entry){ chatAppsSay(app,'That didn’t go through. Send it again.',msg.mid); return; }
     const t=entry.id?state.tasks.find(function(x){ return x.id===entry.id; }):null;
@@ -121,15 +129,16 @@ if(typeof document!=='undefined'&&window.desktop&&window.desktop.chatAppsStatus&
 
   // the Agent's answers, back to the chat they were asked in
   const chatAppsSendDue=async function(){
-    if(chatApps.sending||Date.now()<chatApps.offUntil)return;
+    if(chatApps.sending)return;
     const linked=chatAppsLinked(); if(!Object.keys(linked).some(function(a){ return linked[a]; }))return;
     const due=chatAppsDue(state.tasks,chatAppsLoad().sent,linked,Date.now()); if(!due.length)return;
     chatApps.sending=true;
     try{
       for(const d of due){
+        if(Date.now()<(chatApps.offUntil[d.app]||0))continue; // that app said no just now; the others still get theirs
         const s=chatAppsLoad();
         const r=await chatAppsSay(d.app,chatAppsAnswer(d.t,s.last[d.app]!==d.t.id),null,d.t.id);
-        if(r.error&&!r.gone){ chatApps.offUntil=Date.now()+60000; break; } // no connection, or the service said no: again in a minute (gone: it never will be let through)
+        if(r.error&&!r.gone){ chatApps.offUntil[d.app]=Date.now()+60000; continue; } // no connection, or the service said no: again in a minute (gone: it never will be let through)
         const s2=chatAppsLoad(); s2.sent[d.t.id]=d.key; chatAppsSave(s2);
       }
     }finally{ chatApps.sending=false; }

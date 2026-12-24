@@ -102,10 +102,10 @@ public class ScreenTimePlugin extends Plugin {
             String home = homePackage(pm);
             Map<String, JSObject> apps = new HashMap<>();
             JSArray spans = new JSArray();
-            UsageEvents events = usm.queryEvents(from, to);
+            UsageEvents events = usm.queryEvents(from - 6L * 3600000L, to); // from earlier on, so an app already in front at `from` is known
             UsageEvents.Event e = new UsageEvents.Event();
             String cur = null, curScreen = null;
-            long curStart = 0, last = from;
+            long curStart = 0, last = 0;
             while (events.hasNextEvent()) {
                 events.getNextEvent(e);
                 int type = e.getEventType();
@@ -113,20 +113,20 @@ public class ScreenTimePlugin extends Plugin {
                 last = at;
                 String pkg = e.getPackageName();
                 if (type == 1) { // an app's screen came to the front
-                    if (cur != null && !cur.equals(pkg)) { add(spans, apps, pm, home, cur, curStart, at); cur = null; }
+                    if (cur != null && !cur.equals(pkg)) { add(spans, apps, pm, home, cur, Math.max(curStart, from), at); cur = null; }
                     if (cur == null) { cur = pkg; curStart = at; }
                     curScreen = e.getClassName();
                 } else if (type == 2 || type == 23) { // it left the front (paused or stopped)
                     // only the screen in front ends the span: moving inside one app, the old screen's "stopped"
                     // comes after the new one is already up
                     String screen = e.getClassName();
-                    if (cur != null && cur.equals(pkg) && (curScreen == null || screen == null || curScreen.equals(screen))) { add(spans, apps, pm, home, cur, curStart, at); cur = null; }
+                    if (cur != null && cur.equals(pkg) && (curScreen == null || screen == null || curScreen.equals(screen))) { add(spans, apps, pm, home, cur, Math.max(curStart, from), at); cur = null; }
                 } else if (type == 16 || type == 17 || type == 26) { // screen off, locked, or the phone shut down
-                    if (cur != null) { add(spans, apps, pm, home, cur, curStart, at); cur = null; }
+                    if (cur != null) { add(spans, apps, pm, home, cur, Math.max(curStart, from), at); cur = null; }
                 }
             }
             // still in front as the list ends: counted to now, but never more than ten minutes past its last word
-            if (cur != null) add(spans, apps, pm, home, cur, curStart, Math.min(to, Math.max(last, curStart) + 600000L));
+            if (cur != null) add(spans, apps, pm, home, cur, Math.max(curStart, from), Math.min(to, Math.max(last, curStart) + 600000L));
             JSObject out = new JSObject();
             out.put("spans", spans);
             call.resolve(out);

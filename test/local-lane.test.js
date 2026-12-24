@@ -103,7 +103,7 @@ test('every order button the launcher holds for his yes counts as a final click 
 test('local-lane.js is still the one door in, and its parts share one context', () => {
   assert.deepStrictEqual(Object.keys(lane).sort(), ['LOCAL_HOLD_MS', 'OLLAMA_DEFAULT', 'WORKER_HOLD_MS', 'checkSignins', 'claimableWhileDown', 'cleanStuck',
     'compactHowtos', 'forModel', 'handlers', 'init', 'isBusy', 'localApproved', 'localStatus', 'localThink', 'mergeLocalModel', 'plainHttpRisk', 'runHelperOn',
-    'scheduleLocalRun', 'staleMarked', 'workerBeat']);
+    'scheduleLocalRun', 'staleMarked', 'startLocalRun', 'workerBeat']);
   const base = require('../agent/local-lane-base');
   assert.strictEqual(lane.init, base.init);
   assert.strictEqual(lane.handlers, base.handlers);

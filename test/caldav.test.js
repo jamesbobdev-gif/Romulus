@@ -37,6 +37,13 @@ test('eventIcs: all-day and timed tasks, marked as the app\'s own, read back by 
   assert.strictEqual(t.start.getTime(), new Date('2026-11-07T15:30:00').getTime());
 });
 
+test('eventIcs: his own event keeps its place and carries no mark of the app', () => {
+  const ics = caldav.eventIcs('u3@x', { summary: 'Dinner', where: 'Cafe Uno, Main St', plain: true, allDay: false, start: '2026-11-07T19:00:00', end: '2026-11-07T21:00:00' });
+  const e = parseIcs(ics)[0];
+  assert.strictEqual(e.where, 'Cafe Uno, Main St');
+  assert.strictEqual(e.ours, false);
+});
+
 /* a small CalDAV server shaped like iCloud: principal on one path, calendars under another */
 function fakeServer() {
   const files = new Map(), seen = [];

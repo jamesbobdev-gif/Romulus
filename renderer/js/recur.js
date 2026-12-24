@@ -32,9 +32,9 @@ function recurStep(r,d){
 // that due date and today, so a task ticked off late doesn't come back already overdue.
 function nextRecurDue(r,due,today){
   if(!r||!RECUR_CHIPS[r.every])return null;
-  const end=recurDate(today);
+  // by the day, not the clock: where the clocks go forward at midnight a date has no 00:00 and lands at 01:00
   let d=recurStep(r,recurDate(due||today));
-  for(let i=0;d&&d<=end&&i<5000;i++)d=recurStep(r,d);
+  for(let i=0;d&&recurYmd(d)<=today&&i<5000;i++)d=recurStep(r,d);
   return d?recurYmd(d):null;
 }
 // The copy's id comes from the series and its date, so two devices that both make the next copy

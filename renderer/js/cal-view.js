@@ -347,6 +347,12 @@ function cvCals() {
 /* ── dragging: on empty grid to make an event, on an event to move it, on its bottom edge to change its length ── */
 function cvMinuteAt(col, y) { const r = col.getBoundingClientRect(); return Math.max(0, Math.min(24 * 60, Math.round((y - r.top) / CV_HOUR * 60 / CV_SNAP) * CV_SNAP)); }
 function cvColAt(x, y) { const n = document.elementFromPoint(x, y); return n && n.closest ? n.closest('.cv-col') : null; }
+// follows the pointer until it is let go (up), or the drag turned into a scroll (cancel)
+function cvTrack(move, up, cancel) {
+  const on = { pointermove: move, pointerup: () => { off(); up(); }, pointercancel: () => { off(); cancel(); } };
+  const off = () => { cvState.drag = false; Object.keys(on).forEach((k) => document.removeEventListener(k, on[k])); };
+  cvState.drag = true; Object.keys(on).forEach((k) => document.addEventListener(k, on[k]));
+}
 function cvColDown(e) {
   if (e.button !== 0 || e.target.closest('.cv-ev')) return;
   if (cvState.pop) { cvClosePop(); return; }
@@ -363,14 +369,12 @@ function cvColDown(e) {
     if (m >= start) { a = start; b = Math.max(start + CV_SNAP, m); } else { a = m; b = start + CV_SNAP; }
     show(a, b);
   };
-  cvState.drag = true;
   const up = () => {
-    cvState.drag = false;
-    document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up);
     const d = calDDay(col.dataset.day);
     cvNewAt(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, a), b - a, ghost);
   };
-  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+  const cancel = () => ghost.remove(); // a finger that turned into a scroll: nothing was asked for
+  cvTrack(move, up, cancel);
   e.preventDefault();
 }
 function cvEvDown(e) {
@@ -386,15 +390,14 @@ function cvEvDown(e) {
     if (!moved && Math.abs(m.clientY - y0) < 5 && Math.abs(m.clientX - x0) < 5) return;
     if (!moved) { moved = true; b.classList.add('dragging'); cvClosePop(); }
     dMin = Math.round((m.clientY - y0) / CV_HOUR * 60 / CV_SNAP) * CV_SNAP;
+    if (!resize) dMin = Math.max(dMin, -(x.s.getHours() * 60 + x.s.getMinutes())); // held at midnight, as the block is drawn
     if (resize) { b.style.height = Math.max(CV_HOUR / 4 - 2, h0 + dMin / 60 * CV_HOUR) + 'px'; return; }
     const c = cvColAt(m.clientX, m.clientY); if (c && c !== col) { col = c; c.appendChild(b); }
     b.style.top = Math.max(0, top0 + dMin / 60 * CV_HOUR) + 'px';
     b.style.left = '1px'; b.style.width = 'calc(100% - 4px)';
   };
-  cvState.drag = true;
+  const cancel = () => { if (moved) cvDraw(); }; // a finger that turned into a scroll: put the block back
   const up = () => {
-    cvState.drag = false;
-    document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up);
     if (!moved) { if (t) openTaskById(t.id); else cvShowEvent(ev, b); return; }
     const days = Math.round((calDDay(col.dataset.day) - calDDay(col0.dataset.day)) / 86400000);
     const s = new Date(x.s.getFullYear(), x.s.getMonth(), x.s.getDate() + (resize ? 0 : days), x.s.getHours(), x.s.getMinutes() + (resize ? 0 : dMin));
@@ -408,7 +411,7 @@ function cvEvDown(e) {
     }
     cvMoveEvent(ev, s, en);
   };
-  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+  cvTrack(move, up, cancel);
   e.preventDefault();
 }
 async function cvMoveEvent(ev, s, en) {
@@ -501,7 +504,6 @@ function cvCompose(o, node) {
   card.appendChild(row);
   const where = el('input', 'cv-in'); where.placeholder = 'Where, or a call link'; where.value = e ? e.where || '' : ''; card.appendChild(where);
   const details = el('textarea', 'cv-in'); details.placeholder = 'Details'; details.rows = 2; details.value = e ? String(e.notes || '').replace(/<[^>]+>/g, ' ') : '';
-  if (e && /<[a-z][\s\S]*>/i.test(e.notes || '')) details.dataset.html = '1'; // formatted notes are left as they are unless he types here
   card.appendChild(details);
   let calSel = null;
   if (!e && writable.length) {
@@ -521,10 +523,12 @@ function cvCompose(o, node) {
   acts.appendChild(cancel);
   card.appendChild(acts);
   if (!canEvent && !e) card.appendChild(el('p', 'cv-hint', window.calData.connected() ? 'None of your calendars can take new events from here.' : 'Connect a calendar in Settings to add events. Until then it goes on your tasks.'));
-  // what he typed, with any day and time in the words taking over the boxes
+  // the boxes as an event being changed opened with: its day and hours go back only when he changed them
+  const was = { date: date.value, s: s.value, en: en.value, all: all.checked, details: details.value };
+  // what he typed, with any day and time in the words taking over the boxes (a new event only: "Friday planning" being changed keeps its name)
   const read = () => {
     const base = calDDay(date.value || calDKey(t.s));
-    const w = calWords(title.value, new Date(), base);
+    const w = e ? { title: title.value.trim(), date: base, time: null } : calWords(title.value, new Date(), base);
     const day = w.date || base;
     if (all.checked && !w.time) return { title: w.title || title.value.trim(), allDay: true, s: day };
     let from, to;
@@ -546,8 +550,15 @@ function cvCompose(o, node) {
     let res;
     try {
       if (e) {
-        const ch = { title: r.title, where: where.value.trim(), when };
-        if (!(details.dataset.html && details.value === details.defaultValue)) ch.details = details.value;
+        const ch = { title: r.title, where: where.value.trim() };
+        if (all.checked !== was.all || s.value !== was.s || en.value !== was.en) ch.when = when;
+        else if (date.value !== was.date) {
+          // only the day changed: it keeps its length, however many days that is
+          const days = Math.round((calDDay(date.value) - calDDay(was.date)) / 86400000);
+          ch.when = r.allDay ? { allDay: true, date: calDKey(cvAdd(t.s, days)), endDate: calDKey(cvAdd(t.e, days)) }
+            : { allDay: false, start: r.s.toISOString(), end: new Date(r.s.getTime() + (t.e - t.s)).toISOString() };
+        }
+        if (details.value !== was.details) ch.details = details.value; // left alone unless he typed: his calendar may have sent only its first words, or its formatting is lost here
         res = await window.desktop.calEditEvent(e.ref, e.id, ch);
       } else {
         if (calSel) try { localStorage.setItem('tasks.calAddTo', calSel.value); } catch (z) {}

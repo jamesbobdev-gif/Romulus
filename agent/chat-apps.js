@@ -315,7 +315,7 @@ const imSquash = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 function imSql(after) {
   return 'select m.ROWID as id, h.id as handle, m.text as text, hex(m.attributedBody) as body from message m ' +
     'join handle h on h.ROWID = m.handle_id where m.ROWID > ' + (Math.floor(Number(after)) || 0) +
-    ' and m.is_from_me = 0 and m.associated_message_type = 0 order by m.ROWID limit 100';
+    ' and m.is_from_me = 0 and m.associated_message_type = 0 and m.service = \'iMessage\' order by m.ROWID limit 100'; // a text message's sender is whatever it says: only iMessage counts as him
 }
 // rows → {last, messages, sent}: only from his address, without the answers this Mac just sent itself
 function imRead(rows, address, after, sent) {
@@ -348,11 +348,15 @@ function imSendArgs(address, text) {
   return ['-e', 'on run argv', '-e', 'tell application "Messages"', '-e', 'set acct to 1st account whose service type = iMessage',
     '-e', 'send (item 2 of argv) to participant (item 1 of argv) of acct', '-e', 'end tell', '-e', 'end run', String(address), String(text)];
 }
-// → the pieces sent (squashed), to tell his own Mac's answers apart when they come back
-async function imSend(address, text, o) {
-  const parts = [];
-  for (const part of chunks(text, IM_MAX)) { await imRun(IM_OSASCRIPT, imSendArgs(address, part), o); parts.push(imSquash(part)); }
-  return parts;
+// each piece is put on `sent` (squashed) before it goes out, to tell his own Mac's answers apart when they come back:
+// the database is read every few seconds, also while a long answer is still going. One that didn't go comes off again
+async function imSend(address, text, sent, o) {
+  for (const part of chunks(text, IM_MAX)) {
+    const piece = imSquash(part);
+    sent.push(piece);
+    try { await imRun(IM_OSASCRIPT, imSendArgs(address, part), o); }
+    catch (e) { const i = sent.lastIndexOf(piece); if (i >= 0) sent.splice(i, 1); throw e; }
+  }
 }
 
 module.exports = { IM_MAX, imAddress, imSame, imBodyText, imSql, imRead, imNewest, imMessages, imSendArgs, imSend, WA_MAX, WA_SALT, waDigits, waKeys, waOpen, waTokens, waHookNew, waRead, waSigned,waMe, waSend, TG_MAX, DC_MAX, SL_MAX, TG_TOKEN, DC_ID, SL_TOKEN, SL_ID, SLACK_MANIFEST, pairCode, chunks, tgMe, tgRead, tgUpdates, tgSend, dcMe, dcDm, dcRead, dcMessages, dcSend, dcInvite,

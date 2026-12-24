@@ -187,12 +187,17 @@ function parseSpokenTask(text,now){
   tryDate(/\b(?:by\s+|for\s+)?next\s+week\b/i,function(){ const a=(1-base.getDay()+7)%7||7; return plus(a); });
   tryDate(new RegExp(LEAD+'\\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?\\b','i'),function(m){
     const a=(DOW.indexOf(m[1].toLowerCase())-base.getDay()+7)%7; return plus(a===0&&!/\bthis\s+$/i.test(m[0].slice(0,-m[1].length))?7:a); });
-  const ymd=function(mi,day){ if(mi<0||day<1||day>31)return null; const d=new Date(base.getFullYear(),mi,day); if(d<base)d.setFullYear(d.getFullYear()+1); return d; };
+  const ymd=function(mi,day){ if(mi<0||mi>11||day<1||day>31)return null; let d=new Date(base.getFullYear(),mi,day); if(d<base)d=new Date(base.getFullYear()+1,mi,day);
+    return d.getDate()===day?d:null; }; // "24/7" names no month, and 30 February no day
   tryDate(new RegExp(LEAD+'\\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?\\s+(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\b','i'),function(m){ return ymd(MON.indexOf(m[1].slice(0,3).toLowerCase()),Number(m[2])); });
   tryDate(new RegExp(LEAD+'\\b(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+of\\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b','i'),function(m){ return ymd(MON.indexOf(m[2].slice(0,3).toLowerCase()),Number(m[1])); });
   tryDate(new RegExp(LEAD+'\\b(\\d{1,2})\\/(\\d{1,2})\\b','i'),function(m){ return ymd(Number(m[1])-1,Number(m[2])); });
   tryDate(new RegExp(LEAD+'\\bthe\\s+(\\d{1,2})(?:st|nd|rd|th)\\b','i'),function(m){
-    const day=Number(m[1]); if(day<1||day>31)return null; const d=new Date(base.getFullYear(),base.getMonth(),day); if(d<base)d.setMonth(d.getMonth()+1); return d; });
+    const day=Number(m[1]); if(day<1||day>31)return null;
+    // the next month that has that day: "the 31st" said in February is 31 March, not three days into it
+    let d=new Date(base.getFullYear(),base.getMonth(),day);
+    for(let i=1;d<base||d.getDate()!==day;i++)d=new Date(base.getFullYear(),base.getMonth()+i,day);
+    return d; });
   // a time with no day: today if it's still ahead, otherwise tomorrow
   if(time&&!due){ const p=time.split(':').map(Number); const at=new Date(base); at.setHours(p[0],p[1]); due=at>now?plus(0):plus(1); }
   // "Friday evening" → the day is the date; a leftover "evening" at the end shouldn't stay in the title

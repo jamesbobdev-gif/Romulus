@@ -405,7 +405,7 @@ async function homeCalAnswer(said,lastE){
     try{ evs=await Promise.race([window.calData.load(span.from,span.to),new Promise(function(r){ setTimeout(function(){ r(null); },6000); })]); }catch(e){ evs=null; }
   }
   if(!evs||window.calData.connected()===false)return null; // no calendar: the quick answer says so, as before
-  try{ return calAnswer(said,evs,state.tasks,new Date(),function(f,t){ return f>=span.from&&t<=span.to; }); }catch(e){ return null; }
+  try{ const a=calAnswer(said,evs,state.tasks,new Date(),function(f,t){ return f>=span.from&&t<=span.to; }); return a&&a+calAMissing(window.calData.errors()); }catch(e){ return null; }
 }
 async function homeCalSend(said,got){
   const inp=$('homeInput'); inp.value=''; homeWelcomed(); buzz('send');
@@ -445,8 +445,8 @@ function homeTopics(said,talk){ return homeTopicsFor(said,(talk||[]).map(functio
 function homeMode(){ return typeof window.homeSrcModeNow==='function'?window.homeSrcModeNow():'split'; }
 /* must this one be answered on a computer of his? By his own model (a private word, or a source that stays home:
    home-sources.js homeSrcLocal), or because only a computer can read his email */
-function homeNeedsHome(said,talk){
-  const topics=homeTopics(said,talk);
+function homeNeedsHome(said,talk,plain){
+  const topics=plain?[]:homeTopics(said,talk); // plain: "calories in a banana" is about none of his things
   return topics.indexOf('mail')>=0||homeSrcLocal(topics,homeMode(),homePriv(said),healthAiOk());
 }
 async function homePhonePack(said,talk,plain){
@@ -501,14 +501,14 @@ async function homeCloudAsk(said,talk,entry){
 }
 // what a computer's main process is asked (main/home-ask.js): the question, his tasks, and the other sources it is
 // about, the ones that stay on his own model kept apart, with his choice from Settings
-function homeDeskReq(said,talk,plain){
-  if(plain)return {question:said,tasks:[],history:talk,sections:[],homeSections:[],mode:homeMode(),plain:true}; // not about his things: none of them go
+function homeDeskReq(said,talk,plain,asked){ const mode=homeSrcStricter(homeMode(),asked); // asked: the setting on the phone it came from
+  if(plain)return {question:said,tasks:[],history:talk,sections:[],homeSections:[],mode:mode,plain:true}; // not about his things: none of them go
   const g=window.homeSrcGather(homeTopics(said,talk),said);
-  return {question:said,tasks:homeQuickTasks(state.tasks,todayStart().getTime()),history:talk,sections:g.open,homeSections:g.home,mode:homeMode(),healthAi:healthAiNow()};
+  return {question:said,tasks:homeQuickTasks(state.tasks,todayStart().getTime()),history:talk,sections:g.open,homeSections:g.home,mode:mode,healthAi:healthAiNow()};
 }
 async function homeQuickAsk(said,talk,entry){
   if(window.desktop&&window.desktop.homeAsk)return window.desktop.homeAsk(homeDeskReq(said,talk,entry.plain));
-  const home=homeNeedsHome(said,talk); // one for a computer of his: never this phone's AI keys, never Romulus cloud
+  const home=homeNeedsHome(said,talk,entry.plain); // one for a computer of his: never this phone's AI keys, never Romulus cloud
   if(!home&&homePhoneOwn())return homePhoneAsk(said,talk,entry.plain);
   let r=entry.ask?await homeRelayAsk(entry,home?HOME_RELAY_HOME_MS:0):null;
   if(!r&&!home&&homeCloudOn())r=await homeCloudAsk(said,talk,entry);
@@ -528,7 +528,7 @@ function homeServe(){
     homeServing[e.at]=1;
     (async function(){
       let r=null;
-      try{ r=await window.desktop.homeAsk(homeDeskReq(e.said,homeQuickTalk(list.slice(0,n)),e.plain)); }catch(x){}
+      try{ r=await window.desktop.homeAsk(homeDeskReq(e.said,homeQuickTalk(list.slice(0,n)),e.plain,e.mode)); }catch(x){}
       const cur=homeThreadLoad(), i=cur.findIndex(function(x){ return x.quick&&x.at===e.at; });
       if(i<0||cur[i].text||cur[i].pass)return; // another computer got there first, or the phone gave up
       cur[i]=r&&r.text?Object.assign({},cur[i],{text:r.text,ansAt:Date.now()},r.home?{home:1}:{}):Object.assign({},cur[i],{pass:1});
@@ -540,7 +540,7 @@ function homeServe(){
 async function homeQuickSend(said,thread,plain){
   const inp=$('homeInput'), entry={said:said,at:Date.now(),quick:true}, talk=homeQuickTalk(thread);
   if(plain)entry.plain=plain;
-  if(!(window.desktop&&window.desktop.homeAsk)&&homeRelayOn()&&(!homePhoneOwn()||homeNeedsHome(said,talk)))entry.ask=entry.at; // asked of one of his computers
+  if(!(window.desktop&&window.desktop.homeAsk)&&homeRelayOn()&&(!homePhoneOwn()||homeNeedsHome(said,talk,plain))){ entry.ask=entry.at; entry.mode=homeMode(); } // asked of one of his computers
   thread.push(entry); homeThreadSave(thread); homeAsking[entry.at]=1;
   inp.value=''; homeWelcomed(); buzz('send'); renderHome(); homeToEnd(); inp.focus();
   let r=null;

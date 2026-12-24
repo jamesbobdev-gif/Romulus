@@ -140,8 +140,10 @@ function homeBriefAdd(thread,tasks,now){
   const was=(thread||[]).find(function(e){ return e&&e.brief===day; });
   if(was&&was.v>=HOME_BRIEF_V){
     // today's brief keeps up with his lists: a to-do ticked off since it was written leaves it
-    const hr=new Date(was.at||now).getHours();
-    const fresh=homeBrief(tasks,was.at||now)||((hr<12?'Morning.':hr<17?'Afternoon.':'Evening.')+' Nothing left on today’s list.');
+    // the greeting stays the one it was written with: another device's clock may be in another time zone, and the
+    // two would put their own back on every sync
+    const hello=/^(?:Morning|Afternoon|Evening)\./, hi=(hello.exec(was.text||'')||['Morning.'])[0];
+    const fresh=(homeBrief(tasks,was.at||now)||'Morning. Nothing left on today’s list.').replace(hello,hi);
     if(fresh===was.text)return null;
     return thread.map(function(e){ return e===was?Object.assign({},e,{text:fresh}):e; });
   }

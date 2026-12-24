@@ -19,6 +19,7 @@ const folderTools = require('./folder-tools');
 const shopify = require('./shopify-tools');
 const spotify = require('./spotify-tools');
 const spotifyAuth = require('./spotify-auth');
+const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
@@ -254,4 +255,9 @@ async function forRun(ids) {
 }
 const names = (ids) => ids.map((id) => (appOf(id) || {}).name).filter(Boolean);
 
-module.exports = { init, handlers, status, wanted, forRun, names, connected };
+/* The app tools' script and the files it requires, copied out for a run (agent/runner.js prepareAppTools). A file here
+   may only require another one on this list (test/launcher-files.test.js): nothing else of the app is beside it there. */
+const TOOL_FILES = ['util.js', 'folder-tools.js', 'office-text.js', 'folder-code.js', 'shopify-tools.js', 'spotify-tools.js', 'apps-mcp.js'];
+function copyTools(dir) { for (const f of TOOL_FILES) fs.writeFileSync(path.join(dir, f), fs.readFileSync(path.join(__dirname, f))); }
+
+module.exports = { TOOL_FILES, copyTools, init, handlers, status, wanted, forRun, names, connected };
