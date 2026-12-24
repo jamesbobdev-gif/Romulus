@@ -37,6 +37,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TickPlugin.class); // the short ticks and clicks (buzz() in core.js)
         registerPlugin(ScreenTimePlugin.class); // Screen time: which app was in front and when (usage access)
         registerPlugin(AgentBrowserPlugin.class); // Romulus's browser: Agent tasks that need clicking around, with no computer on
+        // opened again after Android closed it, or from the recent apps: the intent it was first started with comes back,
+        // and what that asked for (a share, a widget's button) was done then. A new one arrives in onNewIntent
+        Intent first = getIntent();
+        if (savedInstanceState != null || (first != null && (first.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0)) {
+            setIntent(new Intent(this, MainActivity.class).setAction(Intent.ACTION_MAIN));
+        }
         super.onCreate(savedInstanceState);
         handle(getIntent());
     }

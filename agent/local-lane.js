@@ -129,6 +129,9 @@ async function startCloudLegions() {
 async function startLocalRun() {
   const c = localCfg();
   if (localBusy) return;
+  // the app's files were swapped while it ran: its instructions may read back as another file's bytes, so the tasks wait
+  // for the restart that is coming, as in agent/runner.js (main/app-files.js)
+  if (base.ctx.appFilesStale && base.ctx.appFilesStale()) return;
   if (!c) return startCloudLegions();
   // the worker's heartbeat as of now, not as of the last time the status line asked: with the window in the
   // tray that copy goes stale, and this computer took Lupa's tasks while Lupa was answering
@@ -235,4 +238,4 @@ async function checkSignins(force) {
 
 const isBusy = () => localBusy || howtoCompacting;
 const nowDoing = () => base.activity ? Object.assign({}, base.activity) : howtoCompacting ? { what: 'tidying how-to notes' } : null;
-module.exports = { init, handlers, runHelperOn, localThink, localStatus, workerBeat, mergeLocalModel, plainHttpRisk, OLLAMA_DEFAULT, scheduleLocalRun, compactHowtos, staleMarked, forModel, localApproved, cleanStuck, isBusy, checkSignins, claimableWhileDown, LOCAL_HOLD_MS, WORKER_HOLD_MS };
+module.exports = { init, handlers, runHelperOn, localThink, localStatus, workerBeat, mergeLocalModel, plainHttpRisk, OLLAMA_DEFAULT, scheduleLocalRun, startLocalRun, compactHowtos, staleMarked, forModel, localApproved, cleanStuck, isBusy, checkSignins, claimableWhileDown, LOCAL_HOLD_MS, WORKER_HOLD_MS };

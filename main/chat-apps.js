@@ -113,7 +113,7 @@ async function imLoop() {
     try {
       const got = await api.imMessages(s.handle, s.last || 0, live.im.sent);
       if (gen !== live.im.gen) return;
-      live.im.sent = got.sent.slice(-30); live.im.error = '';
+      live.im.sent.splice(0, live.im.sent.length, ...got.sent.slice(-30)); live.im.error = ''; // the same list: an answer may be going out right now
       got.messages.forEach((m) => toPage('imessage', m));
       if (got.last !== (s.last || 0)) save('imessage', (x) => (x.handle ? Object.assign(x, { last: got.last }) : null));
     } catch (e) {
@@ -209,7 +209,7 @@ async function connectIMessage(o) {
   if (!handle) return { error: 'Type the phone number (with its country code) or the email address you send iMessages from.' };
   let newest;
   try { newest = await api.imNewest(); } catch (e) { return { error: e.denied ? IM_ACCESS : 'Couldn’t read the Messages app’s messages on this Mac (' + e.message + ').' }; }
-  try { live.im.sent = live.im.sent.concat(await api.imSend(handle, 'Connected. Message me here the way you would on Home: I’ll put it on your list, or do it and answer here.')).slice(-30); }
+  try { await api.imSend(handle, 'Connected. Message me here the way you would on Home: I’ll put it on your list, or do it and answer here.', live.im.sent); }
   catch (e) { return { error: 'Messages couldn’t send to that address. Check that Messages is signed in on this Mac, that the address uses iMessage, and that you let Romulus control Messages when macOS asked.' }; }
   save('imessage', () => ({ handle, last: newest }));
   imLoop().catch((e) => log('imessage stopped: ' + e.message));
@@ -247,7 +247,7 @@ module.exports = {
       const s = saved(app); const body = String(text || '').slice(0, 12000);
       if (app === 'imessage') {
         if (!isMac() || !s || !s.handle || !body.trim()) return { error: 'not_linked' };
-        try { live.im.sent = live.im.sent.concat(await api.imSend(s.handle, body)).slice(-30); return { ids: [] }; }
+        try { await api.imSend(s.handle, body, live.im.sent); return { ids: [] }; }
         catch (e) { log('imessage: send failed: ' + e.message); return { error: e.message }; }
       }
       if (!s || !s.botToken || !body.trim()) return { error: 'not_linked' };

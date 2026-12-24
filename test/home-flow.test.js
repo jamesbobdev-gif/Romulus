@@ -69,6 +69,8 @@ test('homeBrief: what is due, late and waiting, from his lists', () => {
   const th = homeBriefAdd([], tasks, now);
   assert.strictEqual(th.length, 1); assert.strictEqual(th[0].from, 'romulus');
   assert.strictEqual(homeBriefAdd(th, tasks, now + 60000), null, 'once a day');
+  const evening = th.map((e) => Object.assign({}, e, { text: e.text.replace(/^\w+\./, 'Evening.') }));
+  assert.strictEqual(homeBriefAdd(evening, tasks, now + 60000), null, 'written where it was evening: left as it is');
   const ticked = homeBriefAdd(th, tasks.map((t) => (t.id === 'a1' ? Object.assign({}, t, { done: true }) : t)), now + 60000);
   assert.strictEqual(ticked.length, 1); assert.strictEqual(ticked[0].at, th[0].at, 'the same message, in its place');
   assert.ok(!/Pay rent/.test(ticked[0].text) && /Return books/.test(ticked[0].text), 'a to-do ticked off since leaves today\'s brief');

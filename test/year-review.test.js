@@ -44,7 +44,7 @@ test('a streak runs across the end of a month', () => {
 
 test('clearing done tasks keeps them in the log, once each, and drops older years', () => {
   const now = at(9, 31);
-  let log = [{ id: 'old', at: new Date(2024, 5, 1).getTime() }, { id: 'kept', at: new Date(2025, 5, 1).getTime() }];
+  let log = [{ id: 'old', at: new Date(2023, 5, 1).getTime() }, { id: 'kept', at: new Date(2025, 5, 1).getTime() }];
   const t = { id: 'n', title: 'Ask about rates', done: true, ws: 'agent', doneAt: at(9, 30), history: [{ who: 'you', at: at(9, 29) }, { who: 'claude', at: at(9, 29, 13), lane: 'local' }] };
   log = reviewLogAdd(log, [t, { id: 'open', done: false }], now);
   log = reviewLogAdd(log, [t], now);
@@ -145,9 +145,9 @@ test('the made-up year is the same every time and covers every part', () => {
 
 test('the cleared-task logs of two devices become one, and then neither has anything to add', () => {
   const now = new Date(2026, 10, 28).getTime(), at = (m, d) => new Date(2026, m, d, 12).getTime();
-  const phone = [{ id: 'b', at: at(5, 2), ws: 'personal', tag: null, title: 'Cleared on the phone' }, { id: 'old', at: new Date(2024, 3, 1).getTime(), ws: 'personal', tag: null, title: 'Two years back' }];
+  const phone = [{ id: 'b', at: at(5, 2), ws: 'personal', tag: null, title: 'Cleared on the phone' }, { id: 'old', at: new Date(2023, 3, 1).getTime(), ws: 'personal', tag: null, title: 'Three years back' }];
   const pc = [{ id: 'a', at: at(2, 9), ws: 'agent', tag: null, title: 'Cleared on the computer', runs: [[at(2, 9), 'claude']] }, { id: 'b', at: at(5, 2), ws: 'personal', tag: null, title: 'Cleared on the phone' }];
-  const first = reviewLogMerge(phone, null, now); // the phone puts its log up, without the one from before last year
+  const first = reviewLogMerge(phone, null, now); // the phone puts its log up, without the one older than the year before last
   assert.deepStrictEqual(first.log.map((e) => e.id), ['b']);
   assert.deepStrictEqual([first.changedLocal, first.changedRemote], [true, true]);
   const second = reviewLogMerge(pc, first.log, now); // the computer adds its own, oldest first
@@ -188,4 +188,13 @@ test('the year gets one name: the first that fits, else the steady one', () => {
   assert.strictEqual(yearPersona(steady, null).key, 'steady');
   assert.strictEqual(yearPersona(steady, { answers: 25 }).key, 'delegator');
   assert.ok(yearPersona(tasksYear(reviewSample(2026).tasks, reviewSample(2026).log, 2026), null).name);
+});
+
+test('in January the log still holds the year the review compares with', () => {
+  const jan = new Date(2027, 0, 2).getTime();
+  const log = [{ id: 'a', at: new Date(2025, 5, 1).getTime() }, { id: 'b', at: at(5, 1) }];
+  assert.strictEqual(tasksYear([], reviewLogAdd(log, [], jan), reviewYearFor(jan)).lastYear, 1);
+  const m = reviewLogMerge(log, log, jan);
+  assert.strictEqual(m.log.length, 2);
+  assert.strictEqual(tasksYear([], m.log, 2026).lastYear, 1);
 });

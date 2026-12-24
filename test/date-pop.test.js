@@ -142,3 +142,10 @@ test('a stretch typed across midnight ends the next morning', () => {
   const n = dpNormalize(dpMerge({}, all('11pm to 1am'), NOW), remindFit);
   assert.deepStrictEqual([n.due, n.dueTime, n.dueEnd, n.dueEndTime], ['2026-12-09', '23:00', '2026-12-10', '01:00']);
 });
+
+test('"11pm to 1am" ends the next day also on a task that already had an end the same day', () => {
+  const was = { due: '2026-12-25', dueTime: '15:00', dueEnd: '2026-12-25', dueEndTime: '17:00' };
+  const v = dpMerge(was, { dueTime: '23:00', dueEndTime: '01:00' }, new Date(2026, 11, 24, 9));
+  assert.deepStrictEqual([v.due, v.dueTime, v.dueEnd, v.dueEndTime], ['2026-12-25', '23:00', '2026-12-26', '01:00']);
+  assert.strictEqual(dpMerge(was, { dueTime: '16:00', dueEndTime: '18:00' }, new Date(2026, 11, 24, 9)).dueEnd, '2026-12-25');
+});

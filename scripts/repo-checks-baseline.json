@@ -5,14 +5,14 @@
     "renderer/js/settings.js": 895,
     "renderer/js/family.js": 888,
     "renderer/js/sync.js": 837,
-    "agent/runner.js": 797,
+    "agent/runner.js": 795,
     "main/finance.js": 791,
     "agent/providers.js": 775,
     "agent/browser-proxy.js": 736,
     "renderer/js/cloud-agent.js": 712,
     "renderer/js/ideas.js": 709,
-    "agent/calendars.js": 689,
     "supabase/functions/tasks-mcp/index.ts": 684,
+    "agent/calendars.js": 662,
     "minipc/bench/bench-agent.py": 635
   },
   "mixedEndings": [
@@ -35,6 +35,7 @@
     "agent/calendar-feeds.js",
     "agent/calendars.js",
     "agent/form-mode.js",
+    "agent/google-pages.js",
     "agent/howtos.js",
     "agent/instant-prompt.md",
     "agent/live-view.js",
@@ -181,7 +182,7 @@
       }
     },
     "empty-catch": {
-      "total": 495,
+      "total": 493,
       "files": {
         "agent/agent-files.js": 1,
         "agent/ai-choices-sync.js": 1,
@@ -282,7 +283,7 @@
         "renderer/js/finance-sync.js": 1,
         "renderer/js/finance.js": 2,
         "renderer/js/grocery-list.js": 2,
-        "renderer/js/health-view.js": 6,
+        "renderer/js/health-view.js": 4,
         "renderer/js/health.js": 3,
         "renderer/js/home-flow.js": 1,
         "renderer/js/home-sense.js": 1,

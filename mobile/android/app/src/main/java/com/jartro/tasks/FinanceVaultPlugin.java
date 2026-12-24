@@ -40,6 +40,8 @@ import java.nio.file.Files;
 import java.security.KeyStore;
 import java.security.SecureRandom;
 import java.util.Iterator;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
@@ -61,6 +63,8 @@ public class FinanceVaultPlugin extends Plugin {
     private static final String PREFS = "finance_vault";
     private static final String FILE = "finance.vault";
     private static final int AUTH = BiometricManager.Authenticators.BIOMETRIC_STRONG;
+    // the vault file is written, read and deleted one at a time, in the order asked: two saves share one temporary file
+    private static final ExecutorService io = Executors.newSingleThreadExecutor();
 
     private SharedPreferences prefs() { return getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
     private File file() { return new File(getContext().getFilesDir(), FILE); }
@@ -168,25 +172,25 @@ public class FinanceVaultPlugin extends Plugin {
     public void write(PluginCall call) {
         String data = call.getString("data");
         if (data == null) { call.reject("nothing to write"); return; }
-        new Thread(() -> {
+        io.execute(() -> {
             try {
                 File tmp = new File(getContext().getFilesDir(), FILE + ".tmp");
                 try (OutputStream out = new FileOutputStream(tmp)) { out.write(data.getBytes(StandardCharsets.UTF_8)); }
                 if (!tmp.renameTo(file())) throw new Exception("couldn't save");
                 call.resolve();
             } catch (Exception e) { call.reject(e.getMessage()); }
-        }).start();
+        });
     }
 
     @PluginMethod
     public void read(PluginCall call) {
-        new Thread(() -> {
+        io.execute(() -> {
             try {
                 JSObject o = new JSObject();
                 o.put("data", file().exists() ? new String(Files.readAllBytes(file().toPath()), StandardCharsets.UTF_8) : null);
                 call.resolve(o);
             } catch (Exception e) { call.reject(e.getMessage()); }
-        }).start();
+        });
     }
 
     /** Forget: the Keystore key, the wrapped data key and the vault file. */
@@ -198,9 +202,11 @@ public class FinanceVaultPlugin extends Plugin {
             if (ks.containsAlias(ALIAS)) ks.deleteEntry(ALIAS);
         } catch (Exception ignored) {}
         prefs().edit().clear().apply();
-        //noinspection ResultOfMethodCallIgnored
-        file().delete();
-        call.resolve();
+        io.execute(() -> {
+            //noinspection ResultOfMethodCallIgnored
+            file().delete();
+            call.resolve();
+        });
     }
 
     /** While Finance is on screen: no screenshots, screen recording, recent-apps preview, or screen-reading

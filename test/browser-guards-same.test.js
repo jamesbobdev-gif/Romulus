@@ -66,9 +66,9 @@ const all = (v) => ({ computer: v, phone: v, server: v });
 test('the same button gets the same answer on the computer, the phone and the server', () => {
   const here = 'https://club.example.com/plans';
   for (const name of ['Subscribe', 'Subscribe now', 'Start free trial', 'Start your 7-day free trial', 'Claim my free trial', 'Place bid', 'Bid now', 'Join now', 'Repost', 'Withdraw',
-    'Accept offer', 'Make an offer', 'Confirm', 'Accept', 'I agree', 'Join', 'Order', 'Share', 'Reply', 'Vote', 'RSVP', 'Place order', 'Submit', 'Send', 'Delete', 'Cancel my subscription'])
+    'Accept offer', 'Make an offer', 'Turn in', 'Turn in assignment', 'Schedule appointment', 'Schedule an appointment', 'Confirm your visit', 'Confirm', 'Accept', 'I agree', 'Join', 'Order', 'Share', 'Reply', 'Vote', 'RSVP', 'Place order', 'Submit', 'Send', 'Delete', 'Cancel my subscription'])
     assert.deepStrictEqual(ask('browser_click', {}, 'button', name, here), all(true), name);
-  for (const name of ['Next', 'Continue', 'Add to cart', 'See plans', 'Accept cookies', 'Order history', 'Share price today', 'Show replies', 'Search'])
+  for (const name of ['Next', 'Continue', 'Add to cart', 'See plans', 'Accept cookies', 'Order history', 'Assignments to turn in', 'Appointments', 'Visit us', 'Share price today', 'Show replies', 'Search'])
     assert.deepStrictEqual(ask('browser_click', {}, 'button', name, here), all(false), name);
 });
 

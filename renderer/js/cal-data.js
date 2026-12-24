@@ -55,7 +55,7 @@ function calDFromPhone(list) {
   return (Array.isArray(list) ? list : []).map((x, i) => {
     const s = new Date(x.start), e = x.end ? new Date(x.end) : null;
     if (isNaN(s)) return null;
-    const allDay = s.getHours() === 0 && s.getMinutes() === 0 && e && (e - s) >= 86400000 - 60000 && e.getHours() === 0 && e.getMinutes() === 0;
+    const allDay = s.getHours() === 0 && s.getMinutes() === 0 && e && e > s && e.getHours() === 0 && e.getMinutes() === 0;
     return { id: 'p' + i + '-' + s.getTime(), ref: 'phone', title: x.title || '(no title)', allDay, start: allDay ? calDKey(s) : s.toISOString(),
       end: allDay ? calDKey(e) : e ? e.toISOString() : null, where: x.where || '', notes: '', canEdit: false };
   }).filter(Boolean);
@@ -107,7 +107,7 @@ if (typeof window !== 'undefined') {
         // it reads from (today - back) for that many days
         const back = Math.max(0, Math.round((today - from) / 86400000)), start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - back);
         const list = await window.phoneCal.calEvents(back, Math.max(1, Math.ceil((to - start) / 86400000)));
-        connected = list !== null;
+        connected = list !== null; errors = (list && list.errors) || [];
         calendars = connected ? [{ ref: 'phone', name: 'Your calendars', shown: true }] : [];
         return calDFromPhone(list).filter((e) => { const t = calDTimes(e); return t.s < to && t.e > from; });
       }

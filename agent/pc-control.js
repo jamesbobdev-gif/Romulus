@@ -86,16 +86,17 @@ const CARDISH = /(?:\d[ -]?){12,18}\d/;
    (main/overlay.js), whatever the AI was told by the screen. A click is only pixels, so its reason is all the
    code can go by: an AI that hides what a click does is not caught here, one that forgot to ask is.
    → the question to put to him, or null. */
-const FINAL_WHY = /\b(send|submit|buy|purchase|pay|place (the |my |your |an )?order|order now|check ?out|book|reserve|delete|post|publish|confirm|transfer|donate|unsubscribe|sign up|sign(?! ?(in|on)\b))\b/i;
+const FINAL_WHY = /\b(send(s|ing)?|submit(s|ting)?|buy(s|ing)?|purchas(e|es|ing)|pay(s|ing)?|plac(e|es|ing) (the |my |your |an )?order|order now|check(s|ing)? ?out|book(s|ing)?|reserv(e|es|ing)|delet(e|es|ing)|post(s|ing)?|publish(es|ing)?|confirm(s|ing)?|transfer(s|ring)?|donat(e|es|ing)|unsubscrib(e|es|ing)|sign(s|ing)? up|sign(s|ing)?(?! ?(in|on)\b))\b/i;
 /* Two steps are final by what they are, whatever reason the AI gives: the keys that open Windows' Run box or its
    admin menu, and typing what reads as a command or a script's name. Text on the screen can talk an AI into
    "win+r, type this, Enter" with a harmless reason; this way he sees the command before it is typed. */
-const RUN_KEYS = /(^|\+)(win|windows|meta|super|cmd)\+(r|x)$/;
+/* by the keys that will be pressed, not by how the AI spelt them: "win++r" presses the same two keys as "win+r" */
+const runKeys = (keys) => { const vks = (keyCombo(keys) || []).map((k) => k.vk); return vks.includes(91) && (vks.includes(82) || vks.includes(88)); };
 const SHELLISH = /\b(powershell|pwsh|cmd(\.exe)?|wscript|cscript|mshta|rundll32|regsvr32|bitsadmin|certutil|curl|wget|iwr|iex|invoke-(webrequest|expression|restmethod)|start-process|schtasks|reg add|net user|(ba)?sh -c)\b|\.(ps1|bat|cmd|vbs|hta|scr|msi)\b/i;
 function finalStep(a) {
   if (!a || !['click', 'type', 'key'].includes(a.do)) return null;
   const tail = ' Reply yes to let it, or anything else to stop that step.';
-  if (a.do === 'key' && RUN_KEYS.test(String(a.keys || '').toLowerCase().replace(/\s+/g, '')))
+  if (a.do === 'key' && runKeys(a.keys))
     return 'It is about to press ' + String(a.keys).slice(0, 30) + ', which opens a box that runs commands on this computer' + (a.why ? ' (its reason: "' + String(a.why).slice(0, 160) + '")' : '') + '.' + tail;
   if (a.do === 'type' && SHELLISH.test(String(a.text || '')))
     return 'It is about to type what reads as a command: "' + String(a.text).replace(/\s+/g, ' ').slice(0, 200) + '".' + tail;
@@ -118,7 +119,8 @@ function cardAcross(texts) {
   }
   return false;
 }
-const num = (v) => Number.isFinite(Number(v)) ? Math.round(Number(v)) : NaN;
+// a number, or a number in quotes; null, '' and true are a missing place, not 0 or 1
+const num = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim())) && Number.isFinite(Number(v)) ? Math.round(Number(v)) : NaN;
 const inShot = (x, y, w, h) => x >= 0 && y >= 0 && x < w && y < h;
 
 /* the AI's reply → {action} ready to carry out (x/y still in the picture's pixels), or {bad: why} for the next turn */

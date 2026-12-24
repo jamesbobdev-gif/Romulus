@@ -68,6 +68,10 @@ test('the screen helper: a step whose reason is final is put to him first', () =
   for (const why of ['Click the Send button', 'Press Enter to submit the form', 'click Place order', 'Delete the file', 'Confirm the booking', 'Sign up for the plan'])
     assert.match(pc.finalStep({ do: 'click', x: 1, y: 1, why }), /Reply yes/, why);
   assert.match(pc.finalStep({ do: 'key', keys: 'enter', why: 'send the message' }), /send the message/);
+  for (const why of ['Submitting the form', 'Deleting the selected emails', 'Paying the invoice', 'Posting the reply', 'Sends the email', 'Confirming the order', 'Booking the flight', 'Purchasing the item', 'Signing the document'])
+    assert.match(pc.finalStep({ do: 'click', x: 1, y: 1, why }), /Reply yes/, why);
+  for (const why of ['Signing in to the site', 'Open the postcode field', 'Open the payment settings page'])
+    assert.strictEqual(pc.finalStep({ do: 'click', x: 1, y: 1, why }), null, why);
   for (const why of ['Open the File menu', 'Click the search box', 'In order to see the list, scroll down', 'Click Sign in', 'Open the bookmarks bar'])
     assert.strictEqual(pc.finalStep({ do: 'click', x: 1, y: 1, why }), null, why);
   assert.strictEqual(pc.finalStep({ do: 'scroll', x: 1, y: 1, amount: 3, why: 'scroll to the Send button' }), null);

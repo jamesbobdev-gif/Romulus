@@ -17,6 +17,18 @@ test('a health question goes to Home as he wrote it; one Home would not take for
   assert.strictEqual(healthAskWords('', topics), '');
 });
 
+test('the Food plan against the synced row: the newer wins, and a device that never had one erases nothing', () => {
+  const { macroPlanNewer } = health;
+  const plan = (at) => ({ protein: 160, at }), none = { plan: null, clearedAt: 0 };
+  const row = { plan: plan(100), clearedAt: 0 };
+  assert.strictEqual(macroPlanNewer(none, row), row); // a weigh-in or an answer from a device with no plan
+  const stopped = { plan: null, clearedAt: 200 }, mine = { plan: plan(300), clearedAt: 0 };
+  assert.strictEqual(macroPlanNewer(stopped, row), stopped); // stopped here since: it stays stopped
+  assert.strictEqual(macroPlanNewer(row, stopped), stopped); // stopped on another device
+  assert.strictEqual(macroPlanNewer(mine, stopped), mine); // saved again after that
+  assert.strictEqual(macroPlanNewer(row, none), row);
+});
+
 test('the questions offered are the ones his numbers can answer', () => {
   const days = { '2026-12-08': { sleepMin: 420, steps: 8000 }, '2026-12-07': { restHr: 58 } };
   assert.deepStrictEqual(healthAskIdeas(days, '2026-12-09', null),

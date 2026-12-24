@@ -112,14 +112,24 @@ function calASpanOf(text, now) {
   return null;
 }
 
+// said under an answer when some of his calendars could not be read: "you're free" may not be so. errors: "name: why"
+function calAMissing(errors) {
+  const names = (errors || []).map((e) => String(e).split(': ')[0]).filter(Boolean);
+  return names.length ? '\n\nI couldn’t read ' + (names.length > 1 ? names.length + ' of your calendars' : names[0]) + ' just now, so something may be missing.' : '';
+}
+
 /* a time of day in his words → {h, m} or null: "3", "3pm", "3:30 pm", "15:00", "noon", "midnight".
    A bare "3" with no am/pm is read as the afternoon from 1 to 7, and the morning from 8 to 11 */
 function calATimeOf(text) {
   const s = ' ' + String(text || '').toLowerCase() + ' ';
   if (/\bnoon\b|\bmidday\b/.test(s)) return { h: 12, m: 0 };
   if (/\bmidnight\b/.test(s)) return { h: 0, m: 0 };
-  const m = /(?:\bat|\b@|\baround|\bby|\bfrom|\bbefore|\bafter|\buntil|\btil)?\s*\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?|a|p)?(?=[\s,?.!]|$)/.exec(s.replace(/\b\d{1,2}\/\d{1,2}\b/g, ' ').replace(/\b(\d{1,2})(?:st|nd|rd|th)\b/g, ' '));
-  if (!m) return null;
+  const re = /(?:\bat|\b@|\baround|\bby|\bfrom|\bbefore|\bafter|\buntil|\btil)?\s*\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?|a|p)?(?=[\s,?.!]|$)/g;
+  // the first number that is a time: "dinner for 4 at 7pm" is at 7
+  for (const m of s.replace(/\b\d{1,2}\/\d{1,2}\b/g, ' ').replace(/\b(\d{1,2})(?:st|nd|rd|th)\b/g, ' ').matchAll(re)) { const t = calATimeIn(s, m); if (t) return t; }
+  return null;
+}
+function calATimeIn(s, m) {
   const hasAt = /\b(?:at|@|around|by|from|before|after|until|til)\s*$/.test(s.slice(0, m.index + m[0].indexOf(m[1]) + 1)) || /(?:at|@|around|by|from|before|after|until|til)\s*\d/.test(m[0]);
   if (!m[2] && !m[3] && !hasAt) return null; // a number on its own ("2 meetings") is not a time
   let h = +m[1]; const mi = m[2] ? +m[2] : 0;
@@ -361,5 +371,5 @@ function calWordsDone(s, span, time, endTime, minutes, now, onDay) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { calAnswer, calAQuestion, calASpanOf, calATimeOf, calANorm, calAFree, calWords, calASpan, calAClock };
+  module.exports = { calAnswer, calAMissing, calAQuestion, calASpanOf, calATimeOf, calANorm, calAFree, calWords, calASpan, calAClock };
 }
