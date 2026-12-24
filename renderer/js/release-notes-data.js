@@ -1,6 +1,21 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; it keeps what released versions say. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.185",
+  "notes": [
+   "The Agent can open your folder again",
+   "Calendar: events keep their times and details",
+   "Food plan: a weigh-in no longer clears it",
+   "Quit and updates finish after the screen helper was open"
+  ],
+  "details": [
+   "The Agent can open your folder again. Since 1.3.180, tasks that needed the folder you share with the Agent failed, saying the folder was gone.",
+   "Calendar: events keep their times and details. Changing an event's name or place leaves its time, length and description alone. Events that run over several days show on every day, and calendar links and iCloud events are read in their own time zone. Home finds events later in a busy Google Calendar.",
+   "Food plan: a weigh-in no longer clears it. A weigh-in, or your answer about AIs, on another device could clear the plan everywhere.",
+   "Quit and updates finish after the screen helper was open. Once the screen helper had been opened, Quit and the restart for an update could get stuck."
+  ]
+ },
+ {
   "version": "1.3.184",
   "notes": [
    "Email: your own model reads it first",
@@ -186,15 +201,6 @@ window.ROMULUS_NOTES=[
   "details": [
    "Health tab: ask about your health, the week in words, where the numbers come from. The Today page opens on an Ask box with suggested questions; a question goes to Home's quick answer, which reads the health numbers on your own model unless you chose otherwise. Below the numbers: the last 7 days in plain sentences, and a Connected card with the health store, when it last read, and the apps behind the numbers. Home takes more health words (sleeping, working out, protein, resting). An empty Goals card no longer shows.",
    "Settings: Tabs & look is one simple list. Each tab is one row with its switch and up/down arrows, in tab-bar order, in place of the grouped switches and the separate Order row. One line says what to do. The Theme buttons use plain words, not small capitals, and \"Custom CSS (advanced)\" reads \"Make your own colors (advanced)\"."
-  ]
- },
- {
-  "version": "1.3.164",
-  "notes": [
-   "iPhone: the Agent's notifications"
-  ],
-  "details": [
-   "IPhone: the Agent's notifications, with a reply typed in them. Straight from Apple's push service, no Firebase on iPhone. Tapping opens the task."
   ]
  }
 ];
