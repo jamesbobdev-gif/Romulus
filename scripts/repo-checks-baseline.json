@@ -5,7 +5,7 @@
     "renderer/js/settings.js": 895,
     "renderer/js/family.js": 888,
     "renderer/js/sync.js": 837,
-    "agent/runner.js": 797,
+    "agent/runner.js": 795,
     "main/finance.js": 791,
     "agent/providers.js": 775,
     "agent/browser-proxy.js": 736,
