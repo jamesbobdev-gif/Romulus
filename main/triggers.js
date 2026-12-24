@@ -63,7 +63,7 @@ async function checkMail(tasks, s) {
   const pairs = triggers.mailCandidates(tasks, mails);
   let fired = [];
   if (pairs.length) {
-    if (Date.now() < usage.blockedUntil()) return []; // out of usage: nothing is marked seen, so it's asked next time
+    if (gmailDates.heldForClaude()) return []; // out of usage: nothing is marked seen, so it's asked next time
     const raw = await gmailDates.aiJson([{ role: 'system', content: triggers.mailPrompt() }, { role: 'user', content: triggers.mailInput(pairs) }], triggers.MAIL_SCHEMA);
     let out; try { out = JSON.parse(raw); } catch (e) { throw new Error('the answer wasn’t JSON'); }
     fired = triggers.cleanMail(out, pairs);
