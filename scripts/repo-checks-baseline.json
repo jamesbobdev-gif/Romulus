@@ -135,6 +135,7 @@
     "test/pc-control.test.js",
     "test/providers.test.js",
     "test/renderer-globals.test.js",
+    "test/runner-brief.test.js",
     "test/screen-time.test.js",
     "test/task-tabs.test.js",
     "test/year-review.test.js"
@@ -182,7 +183,7 @@
       }
     },
     "empty-catch": {
-      "total": 493,
+      "total": 492,
       "files": {
         "agent/agent-files.js": 1,
         "agent/ai-choices-sync.js": 1,
@@ -239,7 +240,6 @@
         "main/downloads.js": 1,
         "main/finance-hello.js": 1,
         "main/finance.js": 6,
-        "main/gcal-sync.js": 1,
         "main/gmail-dates.js": 2,
         "main/kitchen-ai.js": 2,
         "main/overlay.js": 4,
