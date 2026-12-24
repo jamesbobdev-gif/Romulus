@@ -17,7 +17,8 @@ const studyPlan = require('./study-plan');
 const courseSites = require('./course-sites');
 const { cloudOrder, cloudReady, runOrder, homeCloud, claudeLast, couldntDo, saidNotedButDidnt, PINNED_CLOUDS, acctCfg, nameOf } = require('./ai-connections');
 const accounts = require('./ai-accounts');
-const { BROWSER_DENIED, findNode, prepareAgentBrowser, mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, saidYes, approvedHostsFor, approvedAddressesFor, approvedAppsFor, STORE_HOSTS, stepsFile, spentFile, closeStoreTabs, SHOPS, SHOPS_DENIED, shopAgents, formFiles } = require('./agent-browser');
+const { hostOf } = require('./util');
+const { isStore, BROWSER_DENIED, findNode, prepareAgentBrowser, mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, saidYes, approvedHostsFor, approvedAddressesFor, approvedAppsFor, STORE_HOSTS, stepsFile, spentFile, closeStoreTabs, SHOPS, SHOPS_DENIED, shopAgents, formFiles } = require('./agent-browser');
 const { trimRunLog, offline, falseOrderClaim, ORDER_NOT_PLACED, looksLikeInstructions } = require('./helpers');
 const agentFiles = require('./agent-files');
 const fileSeal = require('./file-seal');
@@ -445,9 +446,8 @@ async function runQueuedTasks() {
   // A shopping run (groceries, or a task whose links are store pages) is kept to the stores and the task's own
   // links, plus links shown on those pages: a page can't send it off to some other site with his logins. Other
   // runs (research, forms) go where they need to.
-  const isStore = (u) => STORE_HOSTS.some((s) => { try { const h = new URL(u).hostname.toLowerCase(); return h === s || h.endsWith('.' + s); } catch (e) { return false; } });
   const shopping = !!browserCfg && tasks.every((t) => (grocer && grocer.match && grocer.match.test(skillText(t))) || groceryListFor(t, allTasks) || taskLinks(t).some(isStore));
-  const runHosts = shopping ? [...new Set(STORE_HOSTS.concat(tasks.flatMap((t) => taskLinks(t).map((u) => { try { return new URL(u).hostname.toLowerCase(); } catch (e) { return ''; } }).filter(Boolean))))] : [];
+  const runHosts = shopping ? [...new Set(STORE_HOSTS.concat(tasks.flatMap((t) => taskLinks(t).map(hostOf).filter(Boolean))))] : [];
   if (shopping) agentLog('shopping run: the browser stays on ' + runHosts.length + ' site(s)');
   // his yes unlocks the order button only on the sites the ask was about
   const yesHosts = tasks.length === 1 && saidYes(tasks[0]) ? approvedHostsFor(tasks[0]) : [];

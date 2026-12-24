@@ -11,6 +11,7 @@
 const http = require('http');
 const crypto = require('crypto');
 const { pkce } = require('./openrouter-connect');
+const { escapeHtml: esc } = require('./util');
 
 const NAME = 'Romulus';
 const httpsOnly = (u) => { try { return new URL(u).protocol === 'https:'; } catch (e) { return false; } };
@@ -106,7 +107,6 @@ async function refresh(s, f = fetch) {
   return { access_token: t.access_token, refresh_token: t.refresh_token || s.refresh_token, expiresAt: t.expiresAt };
 }
 
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const PAGE = (title, text) => '<!doctype html><meta charset="utf-8"><title>' + esc(title) + '</title><body style="font:16px system-ui;margin:48px auto;max-width:420px;color:#222">' +
   '<h2 style="margin:0 0 8px">' + esc(title) + '</h2><p>' + esc(text) + '</p></body>';
 

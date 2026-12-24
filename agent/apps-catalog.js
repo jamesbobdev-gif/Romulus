@@ -9,6 +9,7 @@
    'token' ones. VIA_ZAPIER are apps with no such server yet: they are reached through Zapier once that is connected.
    No Electron here, so the tests can load it. */
 
+const { escapeRe } = require('./util');
 const word = (w) => new RegExp('\\b' + w + '\\b', 'i');
 const APPS = [
   // notes and documents
@@ -78,16 +79,15 @@ const SPOTIFY = { id: 'spotify', name: 'Spotify', music: true, auth: 'spotify', 
   match: /#spotify\b|#music\b|\bspotify\b|\b(play|put on|queue( up)?|listen to)\b.{0,40}\b(songs?|music|playlists?|album|tracks?|podcast)\b|\b(skip|next|previous|last)( this| the)? (song|track)\b|\b(pause|stop|resume) (the )?(music|song|track)\b|\bwhat('s| is) (this song|playing)\b/i };
 // the store's own name or address in a task ("Acme Goods orders", "acme-goods.myshopify.com")
 function storeNamed(s, saved) {
-  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const name = String((saved && saved.storeName) || '').trim(), handle = String((saved && saved.shop) || '').trim().replace(/\.myshopify\.com$/i, '');
-  if (handle && new RegExp('\\b' + esc(handle) + '\\.myshopify\\.com\\b', 'i').test(s)) return true;
-  return name.length >= 3 && new RegExp('\\b' + esc(name) + '(\'s|’s)?\\s+(store|shop|orders?|products?|inventory|stock|customers?|sales)\\b', 'i').test(s);
+  if (handle && new RegExp('\\b' + escapeRe(handle) + '\\.myshopify\\.com\\b', 'i').test(s)) return true;
+  return name.length >= 3 && new RegExp('\\b' + escapeRe(name) + '(\'s|’s)?\\s+(store|shop|orders?|products?|inventory|stock|customers?|sales)\\b', 'i').test(s);
 }
 // the folder's own name in a task: "<name> folder" or "folder <name>"
 function folderNamed(dir, s) {
   const name = String(dir || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop().trim();
   if (name.length < 2) return false;
-  const n = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const n = escapeRe(name);
   return new RegExp('(^|[^A-Za-z0-9])(' + n + '\\s+folder|folder\\s+' + n + ')(?![A-Za-z0-9])', 'i').test(s);
 }
 
@@ -149,7 +149,7 @@ function wanted(t, connected) {
     const a = byId(id);
     if (a) { if (a.match.test(s) || (a.local && folderNamed((have[id] || {}).dir, s)) || (a.store && storeNamed(s, have[id]))) out.push(id); continue; }
     const name = String((have[id] || {}).name || '').trim();
-    if (name.length >= 3 && new RegExp('\\b' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(s)) out.push(id);
+    if (name.length >= 3 && new RegExp('\\b' + escapeRe(name) + '\\b', 'i').test(s)) out.push(id);
   }
   // Shopify or Spotify connected on its own: it doesn't go through Zapier as well
   if (have.zapier && !out.includes('zapier') && VIA_ZAPIER.some((v) => !(v.name === 'Shopify' && have.shopify) && !(v.name === 'Spotify' && have.spotify) && v.match.test(s))) out.push('zapier');

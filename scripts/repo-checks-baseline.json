@@ -8,7 +8,7 @@
     "agent/runner.js": 797,
     "main/finance.js": 791,
     "agent/providers.js": 775,
-    "agent/browser-proxy.js": 741,
+    "agent/browser-proxy.js": 740,
     "renderer/js/cloud-agent.js": 717,
     "renderer/js/ideas.js": 709,
     "agent/calendars.js": 689,
@@ -182,14 +182,14 @@
       }
     },
     "empty-catch": {
-      "total": 499,
+      "total": 498,
       "files": {
         "agent/agent-files.js": 1,
         "agent/ai-choices-sync.js": 1,
         "agent/ai-connections.js": 5,
         "agent/apps-auth.js": 2,
         "agent/apps-mcp.js": 1,
-        "agent/browser-proxy.js": 20,
+        "agent/browser-proxy.js": 19,
         "agent/calendars.js": 3,
         "agent/chat-apps.js": 1,
         "agent/claude-auth.js": 7,
@@ -331,20 +331,9 @@
       }
     },
     "use-shared-helpers": {
-      "total": 20,
+      "total": 1,
       "files": {
-        "agent/agent-browser.js": 1,
-        "agent/apps-auth.js": 1,
-        "agent/apps-catalog.js": 3,
-        "agent/browser-proxy.js": 5,
-        "agent/caldav.js": 2,
-        "agent/calendar-feeds.js": 1,
-        "agent/calendars.js": 1,
-        "agent/chat-apps.js": 1,
-        "agent/class-sweep.js": 1,
-        "agent/previews.js": 1,
-        "agent/price-watch.js": 1,
-        "agent/runner.js": 2
+        "agent/chat-apps.js": 1
       }
     }
   }

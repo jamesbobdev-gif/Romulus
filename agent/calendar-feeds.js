@@ -20,7 +20,7 @@ function parse(text, now = new Date()) {
 }
 
 const unescape = (s) => String(s || '').replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1').trim();
-const { pad2: pad, dayKey } = require('./util');
+const { pad2: pad, dayKey, hostOf } = require('./util');
 
 // DTEND/DTSTART → local {due, dueTime}; UTC times ("…Z") are shown in this computer's time zone
 function when(p) {
@@ -109,7 +109,7 @@ async function fetchAll(urls) {
   for (const raw of urls) {
     const u = normalUrl(raw);
     if (!u) { errors.push(String(raw).slice(0, 40) + '…: not an https link'); continue; }
-    const host = new URL(u).hostname;
+    const host = hostOf(u);
     try {
       // the link and every redirect it answers with must be public (agent/helpers.js): never this computer or the network
       const r = await require('./helpers').fetchPublic(u, { signal: AbortSignal.timeout(20000), headers: { Accept: 'text/calendar' } });
