@@ -6,7 +6,7 @@ window.ROMULUS_NOTES=[
    "Agent: Buy and Reserve wait for your yes"
   ],
   "details": [
-   "Agent: Buy and Reserve wait for your yes. So does Remove, except on a cart page, where it only takes an item out, and Apply on a checkout, payment or application page. Apply on a job posting still opens the form. It works the same on the computer, the phone and in scheduled runs."
+   "Agent: Buy and Reserve wait for your yes. So does Remove, except on a cart page, where it only takes an item out, and Apply on a checkout, payment or application page. Apply on a job posting still opens the form. It works the same on the computer and the phone."
   ]
  },
  {
