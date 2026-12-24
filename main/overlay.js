@@ -149,7 +149,7 @@ async function askNow(q) {
       claudeCli: overlayAsk.claudeCliRunner({ spawn, exe: claudeExe(cfg), env: claudeEnv(cfg), dir: path.join(ctx.userData(), 'screen-helper'), model: (cfg.ai || {}).claudeModel }),
     });
     ctx.agentLog('screen helper: ' + (r.text ? 'answered by ' + r.via + (image ? ' (with the screen)' : '') : r.why));
-    return r;
+    return Object.assign({}, r, { sawShot: !!image }); // the picture may have been left out just above
   } finally { asking = false; }
 }
 

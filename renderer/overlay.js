@@ -96,9 +96,10 @@ async function ask(){
   catch(e){ r={why:String(e&&e.message||e)}; }
   wait.remove();
   if(r.text){
-    if(withShot)shotSent=true;
+    const saw=withShot&&r.sawShot!==false; // main leaves the picture out when Finance has come up since
+    if(saw)shotSent=true;
     const a=add(answerNode(r.text));
-    a.appendChild(el('div','via',r.via+(withShot?' · saw your screen':'')));
+    a.appendChild(el('div','via',r.via+(saw?' · saw your screen':'')));
     turns.push({q:question,a:r.text});
   } else add(el('div','a bad',r.why||'No answer.'));
   busy=false; $('send').disabled=doing; $('q').focus();
