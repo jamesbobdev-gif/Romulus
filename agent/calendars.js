@@ -11,7 +11,7 @@ const http = require('http');
 const crypto = require('crypto');
 const mailSend = require('./mail-send');
 const caldav = require('./caldav');
-const { parseIcs } = require('./ics');
+const { parseIcs, inSpan } = require('./ics');
 
 let io = null; // { readConfig, writeConfig, openExternal, clients }
 function init(opts) { io = opts; migrate(); }
@@ -217,10 +217,7 @@ const ics = {
     const r = await require('./helpers').fetchPublic(acct.url, { signal: AbortSignal.timeout(20000), headers: { Accept: 'text/calendar' } });
     const text = await r.text();
     if (!r.ok || !/BEGIN:VCALENDAR/.test(text)) throw new Error(r.ok ? 'not a calendar' : 'HTTP ' + r.status);
-    return parseIcs(text).filter((e) => {
-      const s = e.allDay ? new Date(e.start + 'T12:00:00') : e.start;
-      return s >= from && s < to;
-    });
+    return parseIcs(text).filter((e) => inSpan(e, from, to));
   }
 };
 /* CalDAV (iCloud, Fastmail, Nextcloud, Yahoo…): read and write with an address and app password (agent/caldav.js).
@@ -507,6 +504,8 @@ async function pull(ownEventIds) {
         if (e.ours || own.has(e.id) || !title) continue;
         if (opt.skipRepeating !== false && e.recurring) continue;
         if (words.some((w) => title.toLowerCase().includes(w))) continue;
+        // under way since an earlier day: on the calendar, but not a new to-do that starts out overdue
+        if ((a.provider === 'ics' || a.provider === 'caldav') && (e.allDay ? e.start < localDate(from) : e.start < from)) continue;
         const due = e.allDay ? e.start : localDate(e.start);
         items.push({ id: 'cal-' + crypto.createHash('sha1').update(pullKey(a) + '|' + r.cal + '|' + e.id).digest('hex').slice(0, 20), title: title.slice(0, 200),
           due, dueTime: e.allDay ? null : localTime(e.start), notes: [e.where, String(e.notes || '').slice(0, 1000)].filter(Boolean).join('\n\n') || null,

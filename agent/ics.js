@@ -55,4 +55,13 @@ function when(p) {
   return (tz && inZone(utc, tz[1])) || new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
 }
 
-module.exports = { parseIcs };
+// is an event on at any time in from..to? One under way since before counts (Google and Outlook answer the same way)
+function inSpan(e, from, to) {
+  const at = (x) => (typeof x === 'string' ? new Date(x + 'T00:00:00') : x);
+  const s = at(e.start);
+  let en = e.end ? at(e.end) : null;
+  if (!en || en <= s) { en = new Date(s); if (e.allDay) en.setDate(en.getDate() + 1); }
+  return s < to && (en > from || s >= from);
+}
+
+module.exports = { parseIcs, inSpan };

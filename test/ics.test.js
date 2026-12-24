@@ -3,7 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { parseIcs } = require('../agent/ics');
+const { parseIcs, inSpan } = require('../agent/ics');
+const { calDFromPhone } = require('../renderer/js/cal-data.js');
+const { dayKey } = require('../agent/util');
 
 // the phone's copy (mobile/cal-phone.js), taken out of the page script it lives in
 const src = fs.readFileSync(path.join(__dirname, '..', 'mobile', 'cal-phone.js'), 'utf8');
@@ -32,3 +34,31 @@ for (const [name, read] of [['computer', parseIcs], ['phone', phone]]) {
     assert.strictEqual(read(ev('DTSTART:20260715T150000Z'))[0].end, null);
   });
 }
+
+test('an event under way counts as on in a day in its middle; one over, or not begun, does not', () => {
+  const d = (n, h) => new Date(2026, 11, n, h || 0);
+  const on = (e, a, b) => inSpan(Object.assign({ allDay: typeof e.start === 'string' }, e), a, b);
+  const trip = { start: '2026-12-20', end: '2026-12-27' };
+  assert.ok(on(trip, d(24), d(25)));
+  assert.ok(on(trip, d(26), d(27)));
+  assert.ok(!on(trip, d(27), d(28)));
+  assert.ok(!on(trip, d(19), d(20)));
+  assert.ok(on({ start: '2026-12-24', end: null }, d(24), d(25)));
+  assert.ok(on({ start: d(23, 22), end: d(24, 2) }, d(24), d(25)));
+  assert.ok(on({ start: d(24), end: null }, d(24), d(25)));
+  assert.ok(!on({ start: d(23, 22), end: d(24) }, d(24), d(25)));
+});
+
+test('the phone keeps every day of an all-day event, from any of its calendars', async () => {
+  const day = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return dayKey(x); };
+  const c = (n) => day(n).replace(/-/g, '');
+  const answers = {
+    list: { accounts: [{ id: 'g', provider: 'google' }, { id: 'i', provider: 'ics', name: 'Trips' }] },
+    api: { status: 200, body: JSON.stringify({ items: [{ id: '1', summary: 'Conference', start: { date: day(1) }, end: { date: day(4) } }] }) },
+    feed: { status: 200, body: ev('DTSTART;VALUE=DATE:' + c(-2), 'DTEND;VALUE=DATE:' + c(3)) },
+  };
+  const window = { Capacitor: { isPluginAvailable: () => true, nativePromise: async (_p, m) => answers[m] } };
+  new Function('window', 'localStorage', 'dayKey', src)(window, { getItem: () => null, setItem: () => {} }, dayKey);
+  const got = calDFromPhone(await window.phoneCal.calEvents(0, 9)).map((e) => [e.title, e.allDay, e.start, e.end]);
+  assert.deepStrictEqual(got, [['Call', true, day(-2), day(3)], ['Conference', true, day(1), day(4)]]);
+});

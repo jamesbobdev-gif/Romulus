@@ -55,7 +55,7 @@ function calDFromPhone(list) {
   return (Array.isArray(list) ? list : []).map((x, i) => {
     const s = new Date(x.start), e = x.end ? new Date(x.end) : null;
     if (isNaN(s)) return null;
-    const allDay = s.getHours() === 0 && s.getMinutes() === 0 && e && (e - s) >= 86400000 - 60000 && e.getHours() === 0 && e.getMinutes() === 0;
+    const allDay = s.getHours() === 0 && s.getMinutes() === 0 && e && e > s && e.getHours() === 0 && e.getMinutes() === 0;
     return { id: 'p' + i + '-' + s.getTime(), ref: 'phone', title: x.title || '(no title)', allDay, start: allDay ? calDKey(s) : s.toISOString(),
       end: allDay ? calDKey(e) : e ? e.toISOString() : null, where: x.where || '', notes: '', canEdit: false };
   }).filter(Boolean);

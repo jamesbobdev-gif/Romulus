@@ -38,7 +38,7 @@
       return (r.items || []).filter(function (e) { return e.status !== 'cancelled'; }).map(function (e) {
         return { id: e.id, title: e.summary || '', recurring: !!e.recurringEventId, ours: !!(e.extendedProperties && e.extendedProperties.private && e.extendedProperties.private.tasksApp),
           allDay: !e.start.dateTime, start: e.start.dateTime ? new Date(e.start.dateTime) : e.start.date,
-          end: e.end && e.end.dateTime ? new Date(e.end.dateTime) : null, where: e.location || '', notes: e.description || '' };
+          end: e.end ? (e.end.dateTime ? new Date(e.end.dateTime) : e.end.date) : null, where: e.location || '', notes: e.description || '' };
       });
     }
   };
@@ -57,7 +57,7 @@
         (r.value || []).forEach(function (e) {
           if (e.isCancelled) return;
           out.push({ id: e.id, title: e.subject || '', recurring: e.type === 'occurrence' || e.type === 'exception', ours: (e.categories || []).indexOf('Tasks') >= 0,
-            allDay: !!e.isAllDay, start: e.isAllDay ? String(e.start.dateTime).slice(0, 10) : utc(e.start), end: e.isAllDay || !e.end ? null : utc(e.end),
+            allDay: !!e.isAllDay, start: e.isAllDay ? String(e.start.dateTime).slice(0, 10) : utc(e.start), end: !e.end ? null : e.isAllDay ? String(e.end.dateTime).slice(0, 10) : utc(e.end),
             where: (e.location && e.location.displayName) || '', notes: e.bodyPreview || '' });
         });
         url = r['@odata.nextLink'] || null;
@@ -70,7 +70,12 @@
     events: async function (a, _cal, from, to) {
       var r = await call('feed', { id: a.id });
       if (r.status !== 200 || !/BEGIN:VCALENDAR/.test(r.body)) throw new Error(r.status === 200 ? 'not a calendar' : 'HTTP ' + r.status);
-      return parseIcs(r.body).filter(function (e) { var s = e.allDay ? new Date(e.start + 'T12:00:00') : e.start; return s >= from && s < to; });
+      return parseIcs(r.body).filter(function (e) { // under way since before `from` counts, as in agent/ics.js inSpan
+        var at = function (x) { return typeof x === 'string' ? new Date(x + 'T00:00:00') : x; };
+        var s = at(e.start), en = e.end ? at(e.end) : null;
+        if (!en || en <= s) { en = new Date(s); if (e.allDay) en.setDate(en.getDate() + 1); }
+        return s < to && (en > from || s >= from);
+      });
     }
   };
   var PROVIDERS = { google: google, microsoft: microsoft, ics: ics };
@@ -217,6 +222,7 @@
           if (e.ours || own[e.id] || !title) continue;
           if (opt.skipRepeating !== false && e.recurring) continue;
           if (words.some(function (w) { return title.toLowerCase().indexOf(w) >= 0; })) continue;
+          if (a.provider === 'ics' && (e.allDay ? e.start < localDate(from) : e.start < from)) continue; // under way already: not a new to-do that starts out overdue
           items.push({ id: 'cal-' + (await sha1hex(a.key + '|' + r.cal + '|' + e.id)).slice(0, 20), title: title.slice(0, 200),
             due: e.allDay ? e.start : localDate(e.start), dueTime: e.allDay ? null : localTime(e.start),
             notes: [e.where, String(e.notes || '').slice(0, 1000)].filter(Boolean).join('\n\n') || null, tag: tagFor(calName), cal: ref });
@@ -253,7 +259,7 @@
           var title = String(e.title || '').replace(/\s+/g, ' ').trim();
           if (e.ours || !title) return;
           var s, en;
-          if (e.allDay) { var m = String(e.start).match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return; s = new Date(+m[1], m[2] - 1, +m[3]); en = new Date(+m[1], m[2] - 1, +m[3] + 1); }
+          if (e.allDay) { var m = String(e.start).match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return; s = new Date(+m[1], m[2] - 1, +m[3]); var m2 = String(e.end || '').match(/^(\d{4})-(\d{2})-(\d{2})/); en = m2 ? new Date(+m2[1], m2[2] - 1, +m2[3]) : s; if (en <= s) en = new Date(+m[1], m[2] - 1, +m[3] + 1); }
           else { s = new Date(e.start); en = e.end ? new Date(e.end) : null; }
           if (isNaN(s)) return;
           out.push({ start: s.toISOString(), end: en && !isNaN(en) ? en.toISOString() : null, title: title.slice(0, 150), where: String(e.where || '').slice(0, 100) || undefined });

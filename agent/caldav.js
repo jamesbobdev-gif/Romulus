@@ -10,6 +10,7 @@
    calendars live on pNN-caldav.icloud.com). */
 const crypto = require('crypto');
 const { hostOf } = require('./util');
+const { inSpan } = require('./ics');
 
 const KNOWN = {
   icloud: 'https://caldav.icloud.com/',
@@ -132,7 +133,7 @@ async function events(acct, calUrl, from, to, parseIcs) {
     const data = first(x.props, 'calendar-data');
     if (data) out.push(...parseIcs(unXml(data)));
   }
-  return out.filter((e) => { const s = e.allDay ? new Date(e.start + 'T12:00:00') : e.start; return s >= from && s < to; });
+  return out.filter((e) => inSpan(e, from, to));
 }
 
 // a task as an .ics file; timed events go over in UTC so time-zone names never matter
