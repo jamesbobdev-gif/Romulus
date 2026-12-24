@@ -262,3 +262,14 @@ test('a Linux computer that is not the worker, and every other system, keep the 
   await store.writeConfig(workerCfg);
   assert.match(disk(win).sync.personal.key, /^enc:v1:/);
 });
+
+test('a long-lived key stays sealed in the file however many other secrets have come and gone', async () => {
+  const dir = windows(syncSafe);
+  await store.load();
+  for (let i = 0; i < 2100; i++) {
+    store.writeConfig({ ai: { anthropicKey: 'sk-example-long-lived' }, cal: { access_token: 'token-' + i } });
+    await store.flush();
+    if (i > 1990) assert.ok(!fs.readFileSync(path.join(dir, 'config.json'), 'utf8').includes('sk-example-long-lived'), 'write ' + i);
+  }
+  assert.strictEqual(store.readConfig().ai.anthropicKey, 'sk-example-long-lived');
+});
