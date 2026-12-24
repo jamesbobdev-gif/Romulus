@@ -37,6 +37,13 @@ function pushReplyTarget(tasks,r){
   const t=(tasks||[]).find(function(x){ return x.id===r.id; });
   return t&&t.ws==='agent'&&!t.done?t:null;
 }
+/* a reply's words. One typed before the Agent's latest message (sent late: the phone had no connection) was about an
+   earlier question, so it goes on as something he said earlier and never as the yes to the one waiting now. */
+function pushReplyText(t,r){
+  const text=String(r.text).trim().slice(0,2000);
+  const asked=(Array.isArray(t.history)?t.history:[]).reduce(function(m,h){ return h&&h.who==='claude'&&h.at>m?h.at:m; },0);
+  return r.at>0&&asked>r.at?'Before your last message I wrote: "'+text+'"':text;
+}
 // the reply goes on the task the way one typed under it does (task-panel.js): mid-run it stacks onto what he already sent
 function pushReplyOnto(t,text,say){
   const busy=t.status==='working'||t.status==='queued';
@@ -78,7 +85,7 @@ async function pushOpen(keyBytes,env){
   return JSON.parse(new TextDecoder().decode(pt));
 }
 
-if(typeof module!=='undefined'&&module.exports)module.exports={pushLine,pushPayload,pushSignUpFor,pushNeedsSignUp,pushWants,pushReplyTarget,pushReplyOnto,pushAwaits,pushKeyBytes,pushSeal,pushOpen,PUSH_SALT};
+if(typeof module!=='undefined'&&module.exports)module.exports={pushLine,pushPayload,pushSignUpFor,pushNeedsSignUp,pushWants,pushReplyTarget,pushReplyText,pushReplyOnto,pushAwaits,pushKeyBytes,pushSeal,pushOpen,PUSH_SALT};
 
 /* ── the page ── */
 if(typeof document!=='undefined'){
@@ -123,7 +130,7 @@ if(typeof document!=='undefined'){
     let n=0;
     (list||[]).forEach(function(r){
       const t=pushReplyTarget(state.tasks,r); if(!t)return;
-      pushReplyOnto(t,String(r.text).trim().slice(0,2000),agentSay); n++;
+      pushReplyOnto(t,pushReplyText(t,r),agentSay); n++;
     });
     if(n)touch();
   };
