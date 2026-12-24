@@ -16,7 +16,7 @@ if(window.desktop&&window.desktop.onAgentResults){
   window.desktop.onAgentWorking(function(p){
     // a plain list = Claude's run; {ids, lane:'local'} = the mini PC's
     const ids=Array.isArray(p)?p:(p&&p.ids)||[], lane=Array.isArray(p)?'claude':(p&&p.lane)||'claude';
-    const reasons=(p&&p.reasons)||{}, types=(p&&p.types)||{};
+    const reasons=(p&&p.reasons)||{};
     let changed=false;
     ids.forEach(function(id){
       const t=state.tasks.find(function(x){ return x.id===id; });
@@ -24,9 +24,8 @@ if(window.desktop&&window.desktop.onAgentResults){
         t.status='working'; t.runFrom=Date.now(); // what he writes after this, the run can't see: it goes next
         // a #legion title (typed in later with the pencil) goes to Lupa whoever had it before (agent/routing.js laneOf)
         if(!t.lane||(lane==='local'&&t.lane!=='local'&&/(^|\s)#(legion|research)\b/i.test(t.title))){ t.lane=lane;
-          // the lane it was first sent to and its type: agent/route-learn.js counts how each turns out (done, or switched off it)
-          if(!t.routedLane)t.routedLane=lane; const ty=types[id]; if(ty&&ty.type&&!t.taskType)t.taskType=ty.type; delete t.routeAsk;
-          if(reasons[id])agentSay(t,'sys','Routed → '+(lane==='local'?'The local model':'Claude')+' ('+reasons[id]+')'+(ty&&ty.note?'. Type '+ty.note:'')); }
+          delete t.routeAsk;
+          if(reasons[id])agentSay(t,'sys','Routed → '+(lane==='local'?'The local model':'Claude')+' ('+reasons[id]+')'); }
         // a study plan or coach task a cloud AI had goes to the local model, signed in to his classes (agent/local-lane.js);
         // a study plan on the local model's lane goes to the cloud AIs while it's off (agent/runner.js)
         else if(t.lane!==lane&&p&&Array.isArray(p.moved)&&p.moved.indexOf(id)>=0){ t.lane=lane; delete t.cloud; delete t.lanePick;
@@ -37,6 +36,7 @@ if(window.desktop&&window.desktop.onAgentResults){
       // Claude taking over doesn't pin the task to Claude (only his pick on the pill does), so with "Save Claude for last" his next reply tries the others first
       if(t&&p&&p.cloud&&t.lane!=='local'&&t.status==='working'&&t.cloud!==p.cloud){ if(p.cloud!=='claude')t.cloud=p.cloud; else delete t.cloud; changed=true; }
       if(t&&p&&p.limitMs)runLimit[id]=Date.now()+p.limitMs; // a grocery run gets 40 min, not 15: the watchdog waits for it
+      if(t&&p&&Array.isArray(p.tried)){ if((runTried[id]||[]).length!==p.tried.length)changed=true; runTried[id]=p.tried; }
     });
     if(changed)touch();
   });
@@ -44,9 +44,17 @@ if(window.desktop&&window.desktop.onAgentResults){
   if(window.desktop.onAgentReconnect)window.desktop.onAgentReconnect(function(p){
     const title=String((p&&p.title)||''); if(!title)return;
     const prefix=title.slice(0,title.indexOf(':')+1);
-    if(state.tasks.some(function(t){ return !t.done&&taskWs(t)==='personal'&&t.title.startsWith(prefix); }))return;
-    state.tasks.push({id:uid(),title:title,done:false,due:null,dueTime:null,tag:null,ws:'personal',subs:[],googleEventId:null,created:Date.now()});
-    voiceToast(title,true); touch();
+    let todo=state.tasks.find(function(t){ return !t.done&&taskWs(t)==='personal'&&t.title.startsWith(prefix); });
+    const made=!todo;
+    if(made){
+      todo={id:uid(),title:title,done:false,due:null,dueTime:null,tag:null,ws:'personal',subs:[],googleEventId:null,created:Date.now(),pin:CARD_STEP_TOP}; // top of his list (card-step.js)
+      state.tasks.push(todo);
+    }
+    // and Romulus tells him in the Home conversation, on every device (home.js)
+    const grown=typeof homeSignIn==='function'?homeSignIn(homeThreadLoad(),todo,Date.now()):null;
+    if(grown)homeThreadSave(grown);
+    if(made){ voiceToast(title,true); touch(); }
+    else if(grown&&typeof renderHome==='function')renderHome();
   });
   // it answered again: that to-do is done
   if(window.desktop.onAgentReconnected)window.desktop.onAgentReconnected(function(p){
@@ -84,10 +92,17 @@ if(window.desktop&&window.desktop.onAgentResults){
       // the computer slept mid-run: it starts over now (no failure, same AI)
       if(info.slept){ delete t.runFrom; delete liveText[t.id]; if(typeof livePlan!=='undefined')delete livePlan[t.id];
         agentSay(t,'sys','Your computer went to sleep: starting again'); changed=true; }
+      // it started beside another task that has the browser, and turned out to need the browser: it goes again when that one is done (agent/run-slots.js)
+      if(info.browser){ delete t.runFrom; delete liveText[t.id]; if(typeof livePlan!=='undefined')delete livePlan[t.id];
+        agentSay(t,'sys','This one needs the browser, which another task is using: it starts again when that one is done'); changed=true; }
     });
     if(changed)touch();
   });
-  window.desktop.onAgentResults(function(updates){ updates.forEach(agentApplyResult); touch(); });
+  window.desktop.onAgentResults(function(updates){
+    updates.forEach(agentApplyResult);
+    if(typeof cardStepSync==='function')cardStepSync(); // stopped at a card number or PIN: that step goes on his To do list (card-step.js)
+    touch();
+  });
 }
 /* One answer onto its task: the desktop runner's (above) and Romulus cloud's (cloud-agent.js). The caller saves
    (touch) after its batch. */
@@ -169,23 +184,26 @@ function agentApplyResult(u){
       if(u.list&&u.list.recipe&&typeof kitchenAgentRecipe==='function'){ const nr=kitchenAgentRecipe(u.list.recipe); if(nr)agentSay(t,'sys','Saved to your recipes: '+nr.name); }
       // a meal plan's per-day targets: his Food plan (health.js) is set to them, and grocery orders buy for it
       if(u.macros&&typeof healthSetPlan==='function'){ const line=healthSetPlan(u.macros,t.title); if(line)agentSay(t,'sys','Food plan (Health tab): '+line); }
-      // the class sweep's finds go on his School list (wiring.js importClassItems)
+      // the class sweep's finds go on his School list (wiring-school.js importClassItems)
       if(Array.isArray(u.school)&&u.school.length&&typeof importClassItems==='function'){
         const s=importClassItems(u.school);
         agentSay(t,'sys','School list: '+s.added+' added'+(s.moved?', '+s.moved+' with a new date':'')+(s.labeled?', '+s.labeled+' given their class':'')+' (of '+u.school.length+' found)');
       }
-      // and the listed work it saw he already turned in comes off (wiring.js markClassDone)
+      // and the listed work it saw he already turned in comes off (wiring-school.js markClassDone)
       if(Array.isArray(u.schoolDone)&&u.schoolDone.length&&typeof markClassDone==='function'){
         const d=markClassDone(u.schoolDone);
         if(d.checked)agentSay(t,'sys','Checked off, already turned in: '+d.titles.join('; '));
       }
       // a case waiting on someone else (agent/triggers.js followUp): it watches until then. Never over one he set himself
       if(u.followUp&&u.followUp.kind&&(!t.trigger||t.trigger.auto)){ t.trigger=u.followUp; t.triggered=null; agentSay(t,'sys','Following up: starts again '+triggerText(u.followUp)); }
+      // he asked to hear when a price drops (agent/triggers.js watchPrice): this task watches it. Never over a trigger of another kind he set himself
+      if(u.watchPrice&&u.watchPrice.kind==='price'&&(!t.trigger||t.trigger.auto||t.trigger.kind==='price')&&!(t.trigger&&t.trigger.url===u.watchPrice.url&&(t.trigger.below||0)===(u.watchPrice.below||0))){
+        t.trigger=u.watchPrice; t.triggered=null; agentSay(t,'sys','Watching the price: starts again '+triggerText(u.watchPrice)); }
       (Array.isArray(u.asks)?u.asks:[]).forEach(function(q){ agentSay(t,'sys','The local model asked Claude: '+q); });
       const extra=Array.isArray(u.options)&&u.options.length?{options:u.options.map(function(o){ return o.label; })}:{};
       if(u.lane==='local')extra.lane='local';
       if(['gemini','openai','openrouter','xai','groq','cloudflare','nvidia'].indexOf(u.via)!==-1)extra.via=u.via; // agent-chat.js PINNED_CLOUDS
-      if(u.lane!=='local'&&typeof u.model==='string'&&u.model)extra.model=u.model.slice(0,80); // which model wrote it (lists.js shows it by the name)
+      if(u.lane!=='local'&&typeof u.model==='string'&&u.model)extra.model=u.model.slice(0,80); // which model wrote it (task-panel.js shows it by the name)
       if(t.shot)extra.images=[t.shot];
       if(Array.isArray(u.plan)&&u.plan.length>=2){ t.goalPlan=u.plan; extra.plan=u.plan; } // a goal's steps: Start button (goals.js planBox)
       if(thoughts){
@@ -194,12 +212,18 @@ function agentApplyResult(u){
         let kept=0; for(let i=(t.history||[]).length-1;i>=0;i--){ if(t.history[i].thoughts&&++kept>=3)delete t.history[i].thoughts; }
       }
       agentSay(t,'claude',u.note,Object.keys(extra).length?extra:null);
+      // what he asked to have kept in his Notes tab (its `notes`): filed here, and the conversation says where
+      if(Array.isArray(u.notes)&&u.notes.length&&state.ideas&&typeof uid==='function'){
+        let filed=0;
+        u.notes.forEach(function(n){ const r=fileAgentNote(state.ideas,n,Date.now(),uid); if(!r)return; filed++; agentSay(t,'sys',(r.had?'Already in your notes':'Saved to your notes')+(r.where?' under '+r.where:'')+': '+r.title); });
+        if(filed){ if(typeof persist==='function')persist(); if(typeof renderIdeas==='function')renderIdeas(); }
+      }
       if(lateReply){
         t.status='queued'; t.reply=lateReply; t.replyImages=lateImages&&lateImages.length?lateImages:null; t.stuck=null; t.shot=null;
         agentSay(t,'sys','You wrote while it was working: going again with that');
       }
       // what it would like to remember for later (its `pref` lines): shown in the conversation with Keep / Forget
-      // (lists.js prefsBox), never saved by itself. A page the run read could have planted the line.
+      // (task-panel.js prefsBox), never saved by itself. A page the run read could have planted the line.
       const lines=(Array.isArray(u.pref)?u.pref:[u.pref]).filter(function(l){ return typeof l==='string'&&l.trim(); }).slice(0,6);
       if(lines.length)agentSay(t,'sys','It would like to remember '+(lines.length>1?'these':'this')+' for next time. Keep?',{prefs:lines});
       // sites the local model needed and couldn't open: the to-do on his Human list allows one (local-sites.js finds this task by siteWant)
@@ -207,6 +231,42 @@ function agentApplyResult(u){
       // a step he said it needn't ask about again (its `allow`): Allow / Keep asking (standing.js), never saved by itself
       if(typeof u.allow==='string'&&u.allow.trim())agentSay(t,'sys','Stop asking before this step? Buying, sending, submitting and booking still wait for your yes.',{allow:u.allow.trim().slice(0,160)});
     }
+}
+/* A note the Agent was asked to keep ({under, title, text}, agent/task-context.js cleanNotes) goes into his
+   Notes (ideas.js keeps them in state.ideas): into the group `under` names; or, when that is one of his notes,
+   onto the end of that note; or into a new group by that name; with no `under`, into Unsorted. The same note
+   twice (a second run) is kept once. Returns {title, where, had} or null */
+function fileAgentNote(ideas,n,now,mkId){
+  if(!ideas||!n||!n.title)return null;
+  const same=function(a,b){ return String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase(); };
+  const title=String(n.title), text=String(n.text||''), under=String(n.under||'').trim();
+  const gone=function(g){ return !ideas.groups.some(function(x){ return x.id===g; }); };
+  let gid='', where='';
+  if(under){
+    const g=ideas.groups.find(function(x){ return same(x.name,under); });
+    if(g){ gid=g.id; where=g.name; }
+    else if(same(ideas.inbox.name||'Unsorted',under)){ where=ideas.inbox.name||'Unsorted'; }
+    else {
+      const c=ideas.cards.find(function(x){ return same(x.text,under); });
+      if(c){ // one of his notes: it goes on the end of that note
+        const add=text?title+'\n'+text:title, secs=c.sections||[];
+        if(secs.some(function(s){ return String(s.body||'').indexOf(add)!==-1; }))return {title:title,where:c.text,had:true};
+        if(secs.length){ const last=secs[secs.length-1]; last.body=(last.body?last.body+'\n\n':'')+add; }
+        else c.sections=[{id:mkId(),title:'',body:add}];
+        c.updatedAt=now;
+        return {title:title,where:c.text};
+      }
+      const order=ideas.groups.reduce(function(m,x){ return Math.max(m,x.order); },ideas.inbox.order)+1;
+      const ng={id:mkId(),name:under,color:['yellow','green','blue','pink','purple'][ideas.groups.length%5],order:order,updatedAt:now};
+      ideas.groups.push(ng); gid=ng.id; where=under;
+    }
+  }
+  const inGroup=ideas.cards.filter(function(c){ return (c.group&&!gone(c.group)?c.group:'')===gid; });
+  if(inGroup.some(function(c){ return same(c.text,title)&&String((c.sections&&c.sections[0]&&c.sections[0].body)||'')===text; }))return {title:title,where:where,had:true};
+  const card={id:mkId(),text:title,group:gid,order:inGroup.reduce(function(m,c){ return Math.max(m,c.order); },-1)+1,updatedAt:now};
+  if(text)card.sections=[{id:mkId(),title:'',body:text}];
+  ideas.cards.push(card);
+  return {title:title,where:where};
 }
 /* "chapter 8" turned out to be ECN 201's Chapter 8 Homework (agent/find-out.js pin_down_task): his task says so
    now, with its class, name, instructions and link, so this run's answer and every later one start from it.
@@ -225,7 +285,7 @@ function applyPinned(t,p){
   if(!t.due&&due){ t.due=due; t.dueTime=time; }
   const add=[details,url].filter(function(x){ return x&&String(t.notes||'').indexOf(x)===-1; });
   if(add.length)t.notes=add.concat(t.notes?[t.notes]:[]).join('\n\n');
-  if(url){ try{ t.site=new URL(url).hostname.toLowerCase(); }catch(e){} }
+  if(url){ const h=hostOf(url); if(h)t.site=h; }
   agentSay(t,'sys','Found it: “'+String(was||'').trim()+'” is '+course+', '+title+(due?' (due '+due+(time?' '+time:'')+')':'')+'. Your task says so now.');
 }
 function fmtWhen(ms){
@@ -296,8 +356,9 @@ function prefsBox(t,h){
 async function appendPrefs(lines){
   const p=prefsProfile(); if(!p)return;
   try{
-   for(let attempt=0;attempt<4;attempt++){ // compare-and-swap: never overwrite a change made meanwhile
-    const row=await syncPullRow(p), d=row.doc; let text=((d&&d.text)||'').replace(/\s+$/,'');
+   // the one sync loop (sync.js): compare-and-swap, never overwrite a change made meanwhile
+   const r=await syncRowEdit(p,function(d){
+    let text=((d&&d.text)||'').replace(/\s+$/,'');
     const norm=function(x){ return String(x).toLowerCase().replace(/[^a-z0-9$]+/g,' ').trim(); };
     let changed=false;
     lines.forEach(function(l){
@@ -312,8 +373,8 @@ async function appendPrefs(lines){
       else { let end=h+1; while(end<rows.length&&!/^##\s+/.test(rows[end]))end++; while(end>h+1&&!rows[end-1].trim())end--; rows.splice(end,0,'- '+item); }
       text=rows.join('\n').replace(/^\n+/,''); changed=true;
     });
-    if(!changed||await syncPushCas(p,{v:1,text:text},row.updatedAt))return;
-   }
-   console.error('prefs append: the list kept changing');
+    return changed?{v:1,text:text}:null;
+   });
+   if(!r.done)console.error('prefs append: the list kept changing');
   }catch(e){ console.error('prefs append failed',e); }
 }

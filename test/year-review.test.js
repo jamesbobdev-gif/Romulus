@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { reviewYearFor, tasksYear, agentYear, hoursYear, moneyYear, reviewLogAdd, reviewLogMerge, reviewSample } = require('../renderer/js/year-review');
+const { reviewYearFor, tasksYear, yearPersona, agentYear, hoursYear, moneyYear, reviewLogAdd, reviewLogMerge, reviewSample } = require('../renderer/js/year-review');
 
 const at = (m, d, h) => new Date(2026, m, d, h || 12).getTime();
 const sec = (y, m, d) => Math.floor(new Date(y, m, d, 12).getTime() / 1000);
@@ -166,4 +166,26 @@ test('the same cleared task on two devices is kept once, with the fuller record;
   const r = reviewLogMerge([{ id: 'x', at: t, ws: 'agent', tag: null, title: 'Ask', runs: [[t, 'local'], [t + 5, 'claude']] }],
     [{ id: 'x', at: t, ws: 'agent', tag: null, title: 'Ask', runs: [[t, 'local']] }, null, { at: t }, { id: 'y', at: 'not a date' }, { id: 'z', at: t, ws: 'elsewhere', title: 'T'.repeat(300) }], now);
   assert.deepStrictEqual(r.log.map((e) => [e.id, (e.runs || []).length, e.ws, e.title.length]), [['x', 2, 'agent', 3], ['z', 0, 'personal', 120]]);
+});
+
+test('the year gets one name: the first that fits, else the steady one', () => {
+  const at = (m, d, h) => new Date(2026, m, d, h).getTime();
+  const done = (id, ms) => ({ id, title: 'T', done: true, doneAt: ms });
+  assert.strictEqual(yearPersona(tasksYear([], [], 2026), agentYear([], [], 2026)), null);
+  const owl = tasksYear([done('a', at(1, 3, 23)), done('b', at(1, 9, 2)), done('c', at(4, 5, 14))], [], 2026);
+  assert.strictEqual(owl.peakHour, 2);
+  assert.strictEqual(yearPersona(owl, null).key, 'owl');
+  const early = tasksYear([done('a', at(1, 3, 6)), done('b', at(1, 9, 7)), done('c', at(4, 5, 14))], [], 2026);
+  assert.strictEqual(yearPersona(early, null).key, 'early');
+  const run = []; for (let d = 1; d <= 14; d++) run.push(done('r' + d, at(2, d, 12))); // March 1 is a Sunday: four weekend days of fourteen
+  assert.strictEqual(yearPersona(tasksYear(run, [], 2026), null).key, 'streak');
+  const weekend = tasksYear([done('a', at(2, 7, 12)), done('b', at(2, 15, 12)), done('c', at(2, 18, 12))], [], 2026);
+  assert.strictEqual(yearPersona(weekend, null).key, 'weekend');
+  const burst = [done('x', at(5, 1, 12)), done('y', at(5, 3, 12)), done('z', at(5, 9, 12)), done('w', at(5, 11, 12)), done('v', at(5, 16, 12)), done('u', at(5, 18, 12))];
+  for (let i = 0; i < 12; i++) burst.push(done('s' + i, at(5, 24, 12)));
+  assert.strictEqual(yearPersona(tasksYear(burst, [], 2026), null).key, 'sprinter');
+  const steady = tasksYear([done('a', at(2, 3, 12)), done('b', at(2, 11, 12)), done('c', at(2, 19, 12))], [], 2026);
+  assert.strictEqual(yearPersona(steady, null).key, 'steady');
+  assert.strictEqual(yearPersona(steady, { answers: 25 }).key, 'delegator');
+  assert.ok(yearPersona(tasksYear(reviewSample(2026).tasks, reviewSample(2026).log, 2026), null).name);
 });

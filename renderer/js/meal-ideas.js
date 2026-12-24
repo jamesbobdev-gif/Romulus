@@ -11,13 +11,17 @@
 const MI_EMOJI = /[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}\u{1F1E6}-\u{1F1FF}\u{2713}-\u{2717}]/gu;
 const miClean = (s, n) => String(s == null ? '' : s).replace(MI_EMOJI, '').replace(/\s+/g, ' ').trim().slice(0, n || 120);
 
+// his preferences also say how he cooks ("doesn't use a microwave", "no oven"): the steps obey that too
+const MI_HOW_HE_COOKS = 'The same goes for how he cooks: no step may use an appliance or a way of cooking his ' +
+  'preferences say he doesn\'t use or have (a microwave, an oven, a grill); cook it another way.';
+
 function mealIdeasPrompt() {
   return 'You suggest meals for one person to cook at home from the food he already has.\n' +
     '- Suggest 8 different meals. Use ONLY foods listed in his pantry, in amounts he has. The only things ' +
     'you may add that aren\'t listed are salt, pepper and water. No oil, butter, spices, sauces or anything ' +
     'else unless it\'s in the pantry. A meal that needs one thing he doesn\'t have is no use to him.\n' +
     '- Follow his preferences strictly: never use a food he avoids or is allergic to, even a little. ' +
-    'If he says what he\'s aiming for (high protein, a calorie or macro target), every meal fits it and ' +
+    MI_HOW_HE_COOKS + ' If he says what he\'s aiming for (high protein, a calorie or macro target), every meal fits it and ' +
     '`why` says how (e.g. "about 45 g protein").\n' +
     '- If he has a daily Food plan, size each meal to one meal\'s share of it (the share is given) unless ' +
     'what he wants this time says otherwise (a snack, a big dinner). `why` gives the meal\'s rough numbers ' +
@@ -25,7 +29,7 @@ function mealIdeasPrompt() {
     '- Use amounts he actually has: never more of a pantry food than the pantry lists.\n' +
     '- Recipes he already has and likes are a guide to his taste; you may suggest one of them, but most ' +
     'ideas should be new to him.\n' +
-    '- Ingredients are short shopping-style lines with an amount for one serving where it matters: ' +
+    '- Ingredients are short shopping-style lines with an amount for one meal where it matters: ' +
     '"8 oz chicken breast", "1 sweet potato", "2 cups spinach". Steps: 3 to 6 short lines.\n' +
     '- Plain words, no emoji, no markdown.\n' +
     'Answer with ONLY a JSON object, no other words and no code fence:\n' +
@@ -153,7 +157,7 @@ function mealIdeasFollowPrompt() {
     '- Answer his question or make the change he asks for. Keep the reply short and plain: 1 to 4 sentences.\n' +
     '- Keep using ONLY foods in his pantry (plus salt, pepper, water) unless he asks to add something; ' +
     'if he does, add it, and say in the reply if it isn\'t in his pantry.\n' +
-    '- Follow his preferences strictly: never use a food he avoids or is allergic to.\n' +
+    '- Follow his preferences strictly: never use a food he avoids or is allergic to. ' + MI_HOW_HE_COOKS + '\n' +
     '- If he only asked a question, "meal" is null. If he asked for any change to the meal, "meal" is the whole ' +
     'meal rewritten: name, why, ingredients (short lines with amounts), steps (3 to 8 short lines).\n' +
     '- Plain words, no emoji, no markdown.\n' +

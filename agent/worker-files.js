@@ -185,10 +185,8 @@ async function remove(a, entries, { fetch: f = fetch } = {}) {
   if (!a || !entries.length) return false;
   for (const x of entries) if (ownPath(a.syncKey, x.path)) await deleteObject(a, x.path, f).catch(() => {}); // the worker drops a leftover on its next pass
   const keys = entries.map(fileKey);
-  for (let i = 0; i < 2; i++) { // compare-and-swap like every row; a write that lost a race reads again and tries once more
-    const row = await supabase.readRow(a, GONE, { fetch: f });
-    if (await supabase.writeRow(a, GONE, { v: 1, at: Date.now(), keys: addGone(rowGone(row), keys) }, row ? row.updated_at : null, { fetch: f })) break;
-  }
+  // the one sync loop (agent/supabase.js editRow); a write that lost a race reads again and tries once more
+  await supabase.editRow(a, GONE, (doc, row) => ({ v: 1, at: Date.now(), keys: addGone(rowGone(row), keys) }), { tries: 2, fetch: f });
   const filesRow = await supabase.readRow(a, FILES, { fetch: f }).catch(() => null); // off the list now, not at the worker's next pass
   if (filesRow) {
     const left = rowFiles(filesRow).filter((x) => !keys.includes(fileKey(x)));

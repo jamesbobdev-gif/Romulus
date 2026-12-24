@@ -265,6 +265,11 @@ test('the week, workouts, food and training goals come from the readings alone',
   const said = H.healthWeekSay(days, today);
   assert.ok(said.includes('4 workouts (3 more than the week before)'), said.join(' | '));
   assert.ok(said.some((s) => /^Ran 11\.1 mi \(8\.6 mi more/.test(s)), said.join(' | '));
+  // the same week as rows for the tab: a label, the number, and the change
+  const rows = H.healthWeekRows(days, today);
+  assert.deepStrictEqual(rows.find((r) => r.label === 'Workouts'), { label: 'Workouts', value: '4', delta: '+3' });
+  assert.deepStrictEqual(rows.find((r) => r.label === 'Running'), { label: 'Running', value: '11.1 mi', delta: '+8.6 mi' });
+  assert.strictEqual(rows.find((r) => r.label === 'Steps a day').value, '8,333');
   assert.strictEqual(H.healthFoodSay(days[today], { protein: 170, kcal: 2100 }), 'Protein 142 / 170 g · Calories 1,850 / 2,100');
   assert.strictEqual(H.healthFoodSay({}, { protein: 170 }), '');
   // training goals measured from the phone

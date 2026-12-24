@@ -115,7 +115,8 @@ test('the EBT alert amount and the Finance view choices are shared, under the na
   assert.ok(s.SHARED_KEYS.includes('ebt.low') && src('ebt-alerts.js').includes("EBT_LOW_KEY='ebt.low'"));
   for (const k of ['finStockRange', 'finStockSort', 'finMixView', 'finStmt']) {
     assert.ok(s.SHARED_KEYS.includes(k), k);
-    assert.ok(src('finance.js').includes("localStorage.setItem('" + k + "'"), k + ' is still what finance.js saves');
+    const f = k === 'finStmt' ? 'finance-statement-tables.js' : 'finance-stocks-card.js';
+    assert.ok(src(f).includes("localStorage.setItem('" + k + "'"), k + ' is still what ' + f + ' saves');
   }
   // what was already alerted, and which cards are open, stay per device
   for (const k of ['ebt.alerted', 'finStocksOpen', 'fin.dealsTold']) assert.ok(!s.SHARED_KEYS.includes(k), k);

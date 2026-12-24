@@ -6,6 +6,8 @@
    (Settings → AI connections); the first that gives back JSON wins. Two things stop that hand-over:
    - cfg.mailEvents.localOnly ("Keep email on my own computer"): no email text goes to a cloud AI at all
    - opts.localOnly: this one call never does (Finance receipts)
+   A web page a trigger watches comes through here too (main/triggers.js, opts.notMail). It isn't his email, so none
+   of that applies: his cloud AIs, in his order.
    No tools, no web, no browser: only the instructions and the email text. Claude on his Claude Code sign-in
    goes through deps.claudeJson (the CLI with --json-schema); everyone else is called straight
    (agent/overlay-ask.js callOne). ChatGPT on his plan (Codex) has no plain call, so it's skipped here.
@@ -39,22 +41,23 @@ async function localUp(local, fetch) {
 }
 
 /* messages = [system, user], schema = what the answer must look like → the answer as a JSON string.
-   deps: {fetch, order: cloud AIs in his order, local: {url, model} | null, relay({text, format}) → text, or null when no
-   worker is up, claudeJson(messages, schema, opts) → JSON string, onAnswer(name): optional, told who answered}. opts.localOnly: never a cloud AI. Throws when none answered */
+   deps: {fetch, order: cloud AIs in his order, local: {url, model} | null, relay() → ({text, format}) → text, or
+   null when no worker is up (only looked for when the direct address didn't answer), claudeJson(messages, schema, opts) → JSON string, onAnswer(name): optional, told who answered}. opts.localOnly: never a cloud AI. Throws when none answered */
 async function askJson(cfg, messages, schema, deps, opts = {}) {
-  const home = !!opts.localOnly || localOnly(cfg);
-  const told = (name) => { if (typeof deps.onAnswer === 'function') { try { deps.onAnswer(name); } catch (e) {} } };
+  const home = !opts.notMail && (!!opts.localOnly || localOnly(cfg));
+  const told = (name) => { if (deps.onAnswer) deps.onAnswer(name); };
   const tried = [], text = promptText(messages, schema);
-  const direct = !!deps.local && await localUp(deps.local, deps.fetch);
-  if (direct || deps.relay) {
+  const direct = !opts.notMail && !!deps.local && await localUp(deps.local, deps.fetch);
+  const relay = opts.notMail || direct || !deps.relay ? null : await deps.relay();
+  if (direct || relay) {
     try {
       const raw = direct ? await overlayAsk.callOne({ id: 'local', how: 'ollama' }, cfg, { text, format: schema }, deps)
-        : await deps.relay({ text, format: schema });
+        : await relay({ text, format: schema });
       const j = pickJson(raw);
       if (j) { told('Lupa'); return JSON.stringify(j); }
       tried.push('Lupa: no JSON in its answer');
     } catch (e) { tried.push('Lupa: ' + String(e && e.message || e).slice(0, 160)); }
-  } else if (deps.local) tried.push('Lupa: couldn’t be reached');
+  } else if (deps.local && !opts.notMail) tried.push('Lupa: couldn’t be reached');
   if (home) throw new Error(tried.length ? tried.join(' · ') + ' (email is kept on your own computer, so no cloud AI was asked)' : NO_LOCAL);
   const steps = overlayAsk.plan(cfg, { lane: 'cloud', order: deps.order || [] });
   if (!steps.length && !tried.length) throw new Error('no AI is connected: turn one on in Settings → AI connections');

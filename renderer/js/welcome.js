@@ -1,5 +1,6 @@
 /* First launch, and the Agent tab before anything is connected.
-   - The welcome card (once, ever): what to set up.
+   - The welcome card (once, ever, on To do): what to set up. Agent, Work and School share To do's page but
+     keep their own first lines, so the card stays off them.
    - The Agent tab on this computer works without device sync (the agent runs here); what it does need
      is an AI. With none connected its empty state becomes "Pick an AI", and once tasks are waiting a
      nudge says they can't run yet. Sync is offered as "also on your phone".
@@ -13,15 +14,22 @@ function openSettingsAt(groupId,panelId){
   setSettingsOpen(true);
   const g=groupId&&$(groupId); if(g&&'open' in g)g.open=true;
   const p=panelId&&$(panelId);
+  if(window.agentProfileFor)window.agentProfileFor(p||g); // the Agent's own settings are on his profile (agent-profile.js)
   for(let d=p&&p.closest('details');d;d=d.parentElement&&d.parentElement.closest('details'))d.open=true; // the panel and every fold it sits in
   requestAnimationFrame(function(){ const n=p||g; if(n)n.scrollIntoView({block:'start',behavior:'smooth'}); });
 }
 
 /* ── welcome card ── */
 // sync.js calls this once it finds lists already online: a device joining an account skips the card
+let welcomePending=false; // not answered yet
 function markWelcomed(){
   try{ if(!localStorage.getItem(WELCOME_KEY))localStorage.setItem(WELCOME_KEY,String(Date.now())); }catch(e){}
+  welcomePending=false;
   const card=$('welcomeCard'); if(card)card.hidden=true;
+}
+// lists.js render() calls this: the card shows on To do, and waits there while another tab is open
+function drawWelcomeCard(){
+  const card=$('welcomeCard'); if(card)card.hidden=!(welcomePending&&state.activeTab==='list');
 }
 (function(){
   let seen=true; try{ seen=!!localStorage.getItem(WELCOME_KEY); }catch(e){}
@@ -30,23 +38,28 @@ function markWelcomed(){
   if(!isDesktopApp){ // phone: the AI lives on the computer
     $('welcomeAiBtn').hidden=true; $('welcomeSyncBtn').textContent='Sync with my computer';
   }
-  card.hidden=false;
-  const done=function(){ try{ localStorage.setItem(WELCOME_KEY,String(Date.now())); }catch(e){} card.hidden=true; };
+  welcomePending=true; drawWelcomeCard();
+  const done=function(){ try{ localStorage.setItem(WELCOME_KEY,String(Date.now())); }catch(e){} welcomePending=false; card.hidden=true; };
   $('welcomeTasksBtn').addEventListener('click',done);
   $('welcomeDemoBtn').addEventListener('click',done); // demo.js puts the example to-dos on the list
   // the Agent tab, where "Pick an AI" leads with the free OpenRouter start (or, with an AI already
   // connected, the example tasks); the full list of AIs is a link away from there
   $('welcomeAiBtn').addEventListener('click',function(){ done(); switchTab('agent'); window.scrollTo(0,0); });
-  $('welcomeSyncBtn').addEventListener('click',function(){ done(); openSettingsAt(null,'syncSection'); });
+  // on the phone this opens the camera straight away for the code the computer shows (pair.js Scan code)
+  $('welcomeSyncBtn').addEventListener('click',function(){
+    done(); openSettingsAt(null,'syncSection');
+    const scan=$('pairScanBtn'); if(!isDesktopApp&&scan&&!scan.hidden)scan.click();
+  });
   // the Calendars & email picker (connect-accounts.js); a plain browser has no calendar accounts
   if(!(window.desktop&&window.desktop.calOverview)&&!window.phoneCal)$('welcomeCalBtn').hidden=true;
   $('welcomeCalBtn').addEventListener('click',function(){ done(); if(window.openConnect)window.openConnect(); else openSettingsAt('calGroup','gcalSection'); });
 })();
 
 /* ── no sync yet: recommend it ──
-   A new user's tasks live only on this device. Until device sync is on, a bar under the add box (on every
-   tab, Calendar included) says so and opens the sync steps. "Not now" puts it off for a week. It waits while
-   the welcome card is up (that card has its own sync button) and until the saved sync config has loaded. */
+   A new user's tasks live only on this device. Until device sync is on, one line under the add box on To do
+   says so and opens the sync steps (Home's greeting has its own sync link). The x puts it off for a week. It
+   waits while the welcome card is up (that card has its own sync button), while the example to-dos are on
+   the list (their own line shows then; one line at a time) and until the saved sync config has loaded. */
 const SYNC_NUDGE_KEY='tasks.syncNudge.later';
 const SYNC_NUDGE_SNOOZE=7*86400000;
 let syncNudgeLoaded=!(syncState&&syncState.ready); // desktop: config.json is read async
@@ -54,13 +67,15 @@ if(!syncNudgeLoaded)syncState.ready.then(function(){ syncNudgeLoaded=true; drawS
 function drawSyncNudge(){
   const bar=$('syncNudge'); if(!bar)return;
   let later=0; try{ later=+localStorage.getItem(SYNC_NUDGE_KEY)||0; }catch(e){}
-  const welcoming=$('welcomeCard')&&!$('welcomeCard').hidden;
-  const show=syncNudgeLoaded&&!syncEnabled()&&!welcoming&&Date.now()-later>SYNC_NUDGE_SNOOZE;
+  const welcoming=welcomePending;
+  const onList=state.activeTab==='list';
+  const demo=typeof isDemoTask==='function'&&state.tasks.some(isDemoTask);
+  const show=syncNudgeLoaded&&!syncEnabled()&&!welcoming&&onList&&!demo&&Date.now()-later>SYNC_NUDGE_SNOOZE;
   if(show&&!bar.dataset.drawn){
     bar.dataset.drawn='1';
     $('syncNudgeText').textContent=isDesktopApp
-      ?'Your tasks are only on this computer. Turn on sync to keep a backup and see them on your phone.'
-      :'Your tasks are only on this phone. Turn on sync to keep a backup and see them on your computer.';
+      ?'Your tasks are only on this computer.'
+      :'Your tasks are only on this phone.';
   }
   bar.hidden=!show;
 }
@@ -70,7 +85,7 @@ $('syncNudgeLater').addEventListener('click',function(){ try{ localStorage.setIt
 ['welcomeTasksBtn','welcomeAiBtn'].forEach(function(id){ const b=$(id); if(b)b.addEventListener('click',drawSyncNudge); });
 
 /* ── Agent tab: an AI, or not yet ── */
-// wiring.js keeps window.agentAiReady current (any cloud AI switched on and able to run); the local model counts too
+// wiring-ai.js keeps window.agentAiReady current (any cloud AI switched on and able to run); the local model counts too
 function anyAiReady(){
   return !!window.agentAiReady||!!(typeof localStat!=='undefined'&&localStat&&localStat.configured&&localStat.online);
 }
@@ -113,7 +128,7 @@ function drawAgentExamples(show){
 }
 if(isDesktopApp){
   $('agentSetupBtn').addEventListener('click',function(e){ e.preventDefault(); openSettingsAt('agentGroup','aiSection'); });
-  // one click: OpenRouter's sign-in makes a key and switches it on (wiring.js quickConnectAi); the examples show next
+  // one click: OpenRouter's sign-in makes a key and switches it on (wiring-ai.js quickConnectAi); the examples show next
   $('agentQuickBtn').addEventListener('click',async function(){
     const b=this, st=$('agentQuickStatus');
     if(typeof window.quickConnectAi!=='function'){ openSettingsAt('agentGroup','aiSection'); return; }

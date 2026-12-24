@@ -146,7 +146,7 @@ if(calApi){
 
   /* Dates from Gmail: main checks the mailbox (free when nothing's new) and asks his AIs
      (in his order) about new mail that mentions a date. Each found date is a suggestion on the Human tab with its own id
-     (lists.js drawSuggestions): Accept puts it on his list, Deny drops it. Added once: one he denied or
+     (list-cards.js drawSuggestions): Accept puts it on his list, Deny drops it. Added once: one he denied or
      deleted isn't brought back, and one already on a list (same day, same name) isn't doubled. */
   if(window.desktop&&window.desktop.mailCheck){
     const mailSay=function(st,r){
@@ -197,7 +197,7 @@ if(calApi){
     };
     // who reads the email the app looks at by itself (dates, the morning look-ahead, email triggers)
     const mailLocalSay=function(st){
-      if(st.localOnly)return st.hasLocal?'Only your local model reads your email. No cloud AI sees it.'
+      if(st.localOnly)return st.hasLocal?'Dates, the morning look-ahead, email triggers and Home’s answers about your email use your local model only. A task you give the Agent about your email still goes to the AI it runs on.'
         :'No local model is set up (Settings → Local model), so dates, the morning look-ahead and email triggers can’t read email until one is.';
       return st.hasLocal?'Your local model reads your email first. A cloud AI is asked only when it doesn’t answer. Turn this on to never ask one.'
         :'Your email is read by the first AI in your order that answers. With a local model set up, it reads it first.';

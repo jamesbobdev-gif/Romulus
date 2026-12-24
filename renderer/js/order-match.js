@@ -43,7 +43,7 @@ function orderEbtFrom(note){
 }
 // the store, from the items' links (amazon.com, walmart.com, instacart.com…), else the task's title
 function orderStore(items,title){
-  const hosts=(items||[]).map(function(it){ try{ return new URL(it.url).hostname; }catch(e){ return ''; } }).join(' ');
+  const hosts=(items||[]).map(function(it){ return (typeof hostOf==='function'?hostOf:require('./util').hostOf)(it.url); }).join(' ');
   const hit=ORDER_STORES.find(function(s){ return s[1].test(hosts); })||ORDER_STORES.find(function(s){ return s[1].test(title||''); });
   if(hit)return hit[0];
   const h=hosts.split(' ').filter(Boolean)[0];
@@ -161,5 +161,8 @@ function regularLooks(tasks,now){
   });
   return out;
 }
+/* A look at his orders (t.orderLook) is the app's own errand, not something he asked for: it runs behind the
+   scenes, off the Agent list and Home, with no dot, buzz or phone notification. Only one that needs him shows */
+function quietLook(t){ return !!(t&&t.orderLook)&&t.status!=='needs-you'; }
 
-if(typeof module!=='undefined'&&module.exports){ module.exports={orderTotalFrom:orderTotalFrom,orderEbtFrom:orderEbtFrom,orderStore:orderStore,agentOrders:agentOrders,emailOrders:emailOrders,matchOrders:matchOrders,storesToCheck:storesToCheck,regularLooks:regularLooks}; }
+if(typeof module!=='undefined'&&module.exports){ module.exports={quietLook:quietLook,orderTotalFrom:orderTotalFrom,orderEbtFrom:orderEbtFrom,orderStore:orderStore,agentOrders:agentOrders,emailOrders:emailOrders,matchOrders:matchOrders,storesToCheck:storesToCheck,regularLooks:regularLooks}; }

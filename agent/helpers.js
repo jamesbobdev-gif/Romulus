@@ -44,7 +44,9 @@ const GO = '(yes|yep|yeah|yup|go ahead|do it|place it|order it|send it|submit it
 // me the cart first" start the same way and are not a yes
 const YES_START = new RegExp('^\\s*((ok|okay|sure|alright|y)[,!.]?\\s+)?' + GO + '\\b', 'i');
 const YES_WHOLE = /^\s*(ok|okay|sure|alright|y|yes|yep|yeah|yup)[\s!.]*$/i;
-const HOLD = /\b(don'?t|do not|never|not (yet|now|today|that)|wait|hold (on|off)|later|instead|cancel|stop|but (first )?(check|ask|look|tell|show|confirm|make sure)|before you (do|order|place|send|submit|buy|post))\b/i;
+// a yes taken back in the same breath is no yes either: "yes no", "Yes. Actually no", "yeah nah", "yes, never mind"
+// ("no problem", "no rush" and the like take nothing back)
+const HOLD = /\b(don'?t|do not|never|not (yet|now|today|that)|wait|hold (on|off)|later|instead|cancel|stop|but (first )?(check|ask|look|tell|show|confirm|make sure)|before you (do|order|place|send|submit|buy|post)|no(?!\s+(problem|rush|worries|hurry|need|changes?|notes?)\b)|nah|nope|scratch that|on second thought|changed my mind)\b/i;
 // "send me the total first", "book a different time", "buy the other one": the verb is there, but it leads into
 // something else to do, not the step that was asked about ("send it", "order now", "submit" alone still stand)
 const OTHER = /^\s*((ok|okay|sure|alright|y)[,!.]?\s+)?(go ahead and )?(submit|send|apply|post|buy|order|book)\b(?!\s+(it|them|that|this|now|please|both|all)\b)\s+[a-z]/i;
@@ -70,7 +72,7 @@ function answerTo(t) {
   return { ask, said: carried ? '' : reply };
 }
 
-/* His yes to a particular ask (saidYes in agent-browser.js, localApproved in local-lane.js): everything isYes
+/* His yes to a particular ask (saidYes in agent-browser.js, localApproved in local-lane-task.js): everything isYes
    takes and, when the ask was about cancelling (Finance's Cancel button: a subscription, membership, plan or
    account), a yes whose only addition is the cancelling itself: "yes, cancel it", "ok cancel", "sure, go ahead
    and end it". On their own those words are a hold ("yes, but cancel that"), which is right for every other ask. */
@@ -85,7 +87,7 @@ function isYesTo(text, asked) {
 function isPublicUrl(url) {
   let u; try { u = new URL(String(url)); } catch (e) { return false; }
   if (!/^https?:$/.test(u.protocol)) return false;
-  const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, ''); // "localhost." is localhost
   if (!h || h === 'localhost' || /\.(localhost|local|internal|home|lan|arpa|test|invalid)$/.test(h)) return false;
   if (/^\d+(\.\d+){3}$/.test(h)) {
     const [a, b] = h.split('.').map(Number);
@@ -166,4 +168,29 @@ async function fetchPublic(url, opts = {}) {
    the pages a run read */
 const OFFLINE_RE = /\b(ENOTFOUND|EAI_AGAIN|ENETUNREACH|ENETDOWN|EHOSTUNREACH|ECONNREFUSED|ECONNRESET|ETIMEDOUT)\b|Can.t reach the API|getaddrinfo|fetch failed|network (error|is unreachable)/i;
 const offline = (r) => !!r && OFFLINE_RE.test([r.why, String(r.text || '').slice(-2000), String(r.log || '').slice(-4000)].join('\n'));
-module.exports = { noEmoji, MAX_QUESTIONS, HELPER_PROMPT, leaksPrivate, lockedValues, rotate, askPool, show, isYes, isYesTo, answerTo, isPublicUrl, fetchPublic, trimRunLog, offline };
+/* An answer that says the order was placed when no order button was pressed. After his yes the browser launcher
+   lets one final click through and writes it down (browser-proxy.js markSpent → agent-browser.js spentFile), so
+   the run knows whether anything was placed whatever the AI writes. Seen 2026-11-29: an AI answered his yes
+   with "Ordered the ... for $99.00" twenty seconds later, having clicked nothing.
+   u: the answer; yes: this run had his yes to a final step; spent: a final click went through this run. */
+const ORDER_CLAIM = /\b(?:ordered|purchased|bought)\b|\b(?:order|purchase)\b[^.\n]{0,25}\b(?:placed|confirmed|completed?|submitted|went through|is in)\b|\bplaced\b[^.\n]{0,20}\border\b|\border (?:confirmation|number)\b/i;
+// still asking, or saying it didn't: not a claim
+const ORDER_NOT_DONE = /\b(?:not|never|unable|cannot|can’t|can't|couldn|didn|wasn|isn|hasn|haven|won|failed|declined|reply\s*\**\s*yes|before (?:i|it)|ready to|about to|waiting)\b/i;
+function claimsOrder(note) {
+  const s = String(note || '');
+  return ORDER_CLAIM.test(s) && !ORDER_NOT_DONE.test(s);
+}
+function falseOrderClaim(u, run) {
+  return !!(u && run && run.yes && !run.spent && claimsOrder(u.note));
+}
+const ORDER_NOT_PLACED = 'This was not ordered. The answer said it was, but no order button was pressed, so nothing was bought. Check the store’s orders page if you want to be sure, then reply **yes** to have it place the order.';
+
+/* The Agent's instructions (agent/instant-prompt.md) as the app read them: really them, not another file's bytes. An
+   installed app whose packed file was swapped while it ran reads the right length from the wrong place, and once sent
+   Claude 28 KB of minified code where its instructions should be (main/app-files.js, 2026-12-16). → true / false */
+function looksLikeInstructions(text) {
+  const s = String(text || '');
+  return /^You are /.test(s) && s.includes('\n## HARD RULE') && !s.includes('\u0000') && !/�/.test(s);
+}
+
+module.exports = { looksLikeInstructions, claimsOrder, falseOrderClaim, ORDER_NOT_PLACED, noEmoji,MAX_QUESTIONS, HELPER_PROMPT, leaksPrivate, lockedValues, rotate, askPool, show, isYes, isYesTo, answerTo, isPublicUrl, fetchPublic, trimRunLog, offline };

@@ -55,17 +55,21 @@ export async function open(syncKey, env) {
 // A list the app moved to v2 has {moved: 'v2'} left under its plain key: from then on the row is found under its
 // lookup id and its document is opened here and sealed again on the way back. Once a list is known to have moved
 // that is remembered while the function stays warm; "not moved" is asked again each time, so the function follows
-// the moment a device switches.
+// the moment a device switches. A list made after the switch (a new sync key) was never in the clear, so it has no
+// marker at all: there, a sealed row under its lookup id is what says so. Without that check the function would
+// read it as an empty list and write its first change in the clear.
 export function makeStore({ get, put }) {
   const moved = new Set(); // base sync keys
   const marked = async (key) => { const row = await get(key); return { row, yes: !!(row && row.doc && row.doc.moved === "v2") }; };
+  const sealedAt = async (base) => { const row = await get(await rowKey(base)); return !!(row && isSealed(row.doc)); };
   // → {doc, updated_at, v2}; doc is null when there is no row yet
   async function read(syncKey) {
     const { base, sfx } = splitKey(syncKey);
     if (!moved.has(base)) {
       const own = await marked(syncKey);
       // a side row whose own marker is missing (it never existed in the clear) still follows its list
-      if (!own.yes && !(sfx && (await marked(base)).yes)) return { doc: own.row ? own.row.doc : null, updated_at: own.row ? own.row.updated_at : null, v2: false };
+      const follows = own.yes || (sfx && (await marked(base)).yes) || (!own.row && (await sealedAt(base)));
+      if (!follows) return { doc: own.row ? own.row.doc : null, updated_at: own.row ? own.row.updated_at : null, v2: false };
       moved.add(base);
     }
     const row = await get(await rowKey(syncKey));

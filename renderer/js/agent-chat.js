@@ -32,6 +32,7 @@ const liveText={};        // task id → what the mini PC's model is doing right
 const livePlan={};        // task id → Claude's checklist while it works: [{text, status}]
 const liveHeard={};       // task id → times of his messages Claude has already taken mid-run
 const runLimit={};        // task id → when the desktop runner kills its current try (the stuck-run watchdog waits till then)
+const runTried={};        // task id → the AIs this run asked before the one on it now: [{name, why}] (its card lists them)
 // Claude's checklist, live: ✓ done, ▸ on it now, ○ still to do
 function fillPlan(box,items){
   box.textContent='';
@@ -297,6 +298,12 @@ function cloudNameOf(t){
   if(!id){ const last=(Array.isArray(t.history)?t.history:[]).filter(function(h){ return h.who==='claude'&&h.lane!=='local'; }).slice(-1)[0]; id=last&&last.via; }
   return CLOUD_NAMES[id]||'Claude';
 }
+// whether a cloud AI has this task yet: you picked one on the pill, or one has answered it. A new task has none until
+// the run starts, so its line says "Picking a model" rather than naming Claude (your order may give it to another AI)
+function cloudKnown(t){
+  if(t.cloud)return true;
+  return (Array.isArray(t.history)?t.history:[]).some(function(h){ return h.who==='claude'&&h.lane!=='local'; });
+}
 const laneAsks={}; // task id → the lane a switch is waiting on your OK for (asked in the panel)
 // Retry: back in the queue now. A run still on it is stopped (Claude/Gemini), so it starts over at once
 function retryAgent(t){
@@ -315,7 +322,7 @@ function retryButton(t){
 }
 function setLane(t,to,ok){
   const from=laneNow(t);
-  // picking who already has it keeps it: the choice is settled and the pill goes (lists.js)
+  // picking who already has it keeps it: the choice is settled and the pill goes (task-panel.js)
   if(from===to){ delete laneAsks[t.id]; if(!t.laneOk){ t.laneOk=true; touch(); } else render(); return; }
   // switching (not a first pick) asks first — in the panel, not window.confirm: on Windows a native
   // dialog leaves Electron's page deaf to the keyboard afterwards, so the reply box wouldn't type
@@ -324,7 +331,7 @@ function setLane(t,to,ok){
   delete laneAsks[t.id];
   t.laneOk=true;
   // a pick sticks, over whoever answered last
-  t.lane=to==='local'?'local':'claude'; t.lanePick=t.lane; if(PINNED_CLOUDS.indexOf(to)!==-1||to==='claude')t.cloud=to; else delete t.cloud; delete t.routeAsk; if(!t.routedLane)t.routedLane=t.lane; delete t.claimedBy; delete t.claimedAt; delete t.runFrom;
+  t.lane=to==='local'?'local':'claude'; t.lanePick=t.lane; if(PINNED_CLOUDS.indexOf(to)!==-1||to==='claude')t.cloud=to; else delete t.cloud; delete t.routeAsk; delete t.claimedBy; delete t.claimedAt; delete t.runFrom;
   t.status='queued'; t.waitUntil=null; if(!from)t.note=null;
   agentSay(t,'sys',(from?'You switched this to ':'You sent this to ')+name);
   buzz('tap'); touch();
@@ -361,13 +368,30 @@ function holoBackToSchool(){
     moveTask(t,'school',id);
   });
 }
+/* He ticked off an Agent task that repeats. Its next round opens it again, which reads as "it won't go away", so
+   say when it comes back, with the one tap that ends the repeat (the same as its repeat chip, task-row.js). */
+function repeatStopOffer(t){
+  if(!t.repeat||!t.repeat.every)return;
+  pasteToast('');
+  const b=document.getElementById('pasteToast'); b.textContent='';
+  b.appendChild(el('span',null,'This one repeats. It comes back '+(t.nextRun?fmtWhen(t.nextRun):'at its next time')+'. '));
+  const stop=el('button',null,'Stop repeating');
+  stop.style.cssText='margin-left:6px;background:none;border:1px solid currentColor;border-radius:6px;color:inherit;font:inherit;padding:2px 8px;cursor:pointer';
+  stop.addEventListener('click',function(e){
+    e.stopPropagation();
+    const x=liveTask(t); x.repeat=null; x.nextRun=null; x.repeatDue=false;
+    touch(); pasteToast('Stopped. It won’t come back.');
+  });
+  b.appendChild(stop);
+  clearTimeout(pasteToast.t); pasteToast.t=setTimeout(function(){ b.hidden=true; },9000);
+}
 function setDone(t,v){
   t.done=v;
   if(v)t.doneAt=Date.now(); else delete t.doneAt; // the year in review counts it on this day
   if(taskWs(t)==='agent'){
     // re-opening an agent task hands it back to Claude; ticking one off closes it
     if(!v&&t.status==='done')t.status='queued';
-    if(v){ t.status='done'; keepLastOrder(t); delete t.cart; delete t.cartOff; delete t.cartPick; } // a finished order: its cards go
+    if(v){ t.status='done'; keepLastOrder(t); delete t.cart; delete t.cartOff; delete t.cartPick; repeatStopOffer(t); } // a finished order: its cards go
   }
   else if(v){ spawnRecur(t); if(typeof siteAskHost==='function'&&siteAskHost(t))siteAskAllowed(siteAskHost(t)); } // a repeating to-do: the next one appears; an "Allow the local model on…" to-do allows that site (local-sites.js)
   else unspawnRecur(t);

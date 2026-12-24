@@ -41,7 +41,7 @@ const isGroceryTask=function(t){ return taskWs(t)==='agent'&&(GROCERY_WORDS.test
 function applyListUpdate(t,ch,covered){
   if(!ch||typeof ch!=='object')return;
   if(!normList(t.list).length){ const k=groceryTask(); if(k&&k!==t)t.list=normList(k.list); } // a new grocery task starts from his list
-  const list=normList(t.list), today=new Date().toISOString().slice(0,10);
+  const list=normList(t.list), today=dayKey(new Date());
   (Array.isArray(ch.remove)?ch.remove:[]).forEach(function(n){ for(let i=list.length-1;i>=0;i--)if(sameItem(list[i].name,n))list.splice(i,1); });
   (Array.isArray(ch.add)?ch.add:[]).forEach(function(a){
     const it=listItem(a); if(!it||list.some(function(x){ return sameItem(x.name,it.name); }))return;
@@ -67,10 +67,21 @@ function outOfNames(text){
 }
 // where his list lives: the newest grocery task that has one (a new one each order, so done ones count),
 // else the newest open grocery task
-const groceryTask=function(){
-  const g=state.tasks.filter(isGroceryTask).sort(function(a,b){ return (b.created||0)-(a.created||0); });
+function groceryHolder(tasks){
+  const g=(tasks||[]).filter(isGroceryTask).sort(function(a,b){ return (b.created||0)-(a.created||0); });
   return g.find(function(x){ return normList(x.list).length; })||g.find(function(x){ return !x.done; })||null;
-};
+}
+const groceryTask=function(){ return groceryHolder(state.tasks); };
+/* Clear on the Agent tab leaves two finished grocery tasks in place: the one holding his list, and the newest one,
+   which the 2-week order counts from (lastGroceryAsk). Clearing them took his list with them, and with no grocery
+   task left the 2-week order never opened again. Often they are the same task. → {id: true} */
+function groceryKeepOnClear(tasks){
+  const keep={}, holder=groceryHolder(tasks);
+  if(holder)keep[holder.id]=true;
+  const newest=(tasks||[]).filter(isGroceryTask).sort(function(a,b){ return (b.created||0)-(a.created||0); })[0];
+  if(newest)keep[newest.id]=true;
+  return keep;
+}
 // flag them on his grocery task (added if they're new), for the next order. → {task, names}, or null
 function addToGroceries(text){
   const names=outOfNames(text), t=groceryTask();
@@ -102,6 +113,8 @@ function lastGroceryAsk(){
   });
   return last;
 }
+// one the timer opened (not one he asked for): Home says so when it brings the cart (home.js)
+const groceryTimerTask=function(t){ return isGroceryTask(t)&&(Array.isArray(t.history)?t.history:[]).some(function(h){ return h&&h.who==='sys'&&h.text==='2-week grocery order'; }); };
 const nextGroceryAt=function(){ const l=lastGroceryAsk(); return l?l+GROCERY_EVERY:null; };
 // desktop only (it runs the Agent), like runDueRepeats
 function runGroceryTimer(){
@@ -367,8 +380,9 @@ function listCardsChanged(cards,ch){
 function cardsStrip(t,list){
   const box=el('div','mini-cards');
   (list||t.cards).slice(0,40).forEach(function(it){
-    const c=el(it.url?'a':'div','mini-card');
-    if(it.url){ c.href=it.url; c.target='_blank'; c.rel='noopener'; c.title='Open '+it.name; }
+    const link=webUrl(it.url); // from the AI's answer or a synced row: a web address or no link at all
+    const c=el(link?'a':'div','mini-card');
+    if(link){ c.href=link; c.target='_blank'; c.rel='noopener'; c.title='Open '+it.name; }
     c.addEventListener('click',function(e){ e.stopPropagation(); });
     const ph=el('div','mini-pic');
     if(it.image&&/^https:\/\//i.test(String(it.image))){ const im=document.createElement('img'); im.src=it.image; im.alt=''; im.loading='lazy'; im.referrerPolicy='no-referrer';
@@ -440,6 +454,7 @@ function groceryOrderBox(){
   return box;
 }
 function cartPrice(p){ const m=String(p||'').replace(/,/g,'').match(/\d+(\.\d+)?/); return m?Number(m[0]):0; }
+const cartScrollAt={}; // task id → how far down he had scrolled its cards
 function cartStrip(t){
   const box=el('div','cart-box');
   const items=t.cart.slice(0,100).filter(function(it){ return !it.suggested; }).concat(t.cart.slice(0,100).filter(function(it){ return it.suggested; })); // ideas for the week go last
@@ -452,6 +467,9 @@ function cartStrip(t){
   };
   const head=el('div','cart-head'); box.appendChild(head);
   const strip=el('div','cart-strip'); box.appendChild(strip);
+  // the page redraws for other reasons too (a sync, the Agent's progress): keep his place in the strip
+  strip.addEventListener('scroll',function(){ cartScrollAt[t.id]=strip.scrollTop; },{passive:true});
+  if(cartScrollAt[t.id])requestAnimationFrame(function(){ if(strip.isConnected)strip.scrollTop=cartScrollAt[t.id]; });
   const foot=el('div','cart-foot'); box.appendChild(foot);
   const all=el('button','cart-all','Reset'); foot.appendChild(all);
   const go=el('button','btn-accent agent-yes'); foot.appendChild(go);
@@ -502,7 +520,7 @@ function cartStrip(t){
         e.stopPropagation();
         const lt=liveTask(t), p=Object.assign({},picks());
         if(sel.value)p[it.name]=sel.value; else delete p[it.name];
-        lt.cartPick=p; buzz('tap'); draw(c,it); sync(); touch();
+        lt.cartPick=p; buzz('tap'); draw(c,it); sync(); persist();
       });
       c.appendChild(el('div','cart-opt-n',it.options.length+' other option'+(it.options.length>1?'s':'')));
       c.appendChild(sel);
@@ -517,16 +535,23 @@ function cartStrip(t){
       e.stopPropagation();
       const lt=liveTask(t), o=off().slice(), i=o.indexOf(it.name);
       if(i===-1)o.push(it.name); else o.splice(i,1);
-      lt.cartOff=o; buzz('tap'); sync(); touch();
+      lt.cartOff=o; buzz('tap'); sync(); persist(); // sync() already redrew the cards; a full redraw would jump the strip back to the top
     };
     c.addEventListener('click',toggle);
     c.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); toggle(e); } });
     strip.appendChild(c);
   });
+  // cards saved without a picture get one by name (cart-pictures.js), and are drawn again when it comes
+  if(typeof cartPicturesFill==='function')cartPicturesFill(t,function(name){
+    if(!strip.isConnected)return;
+    const it=items.find(function(x){ return x.name===name; });
+    strip.querySelectorAll('.cart-card').forEach(function(c){ if(it&&c.dataset.name===name)draw(c,it); });
+    sync();
+  });
   const startOff=function(){ return items.filter(function(it){ return it.suggested; }).map(function(it){ return it.name; }); };
   all.addEventListener('click',function(e){ e.stopPropagation(); const lt=liveTask(t); lt.cartOff=startOff(); delete lt.cartPick;
     strip.querySelectorAll('.cart-card').forEach(function(c){ const it=items.find(function(x){ return x.name===c.dataset.name; }); if(it)draw(c,it); });
-    sync(); touch(); });
+    sync(); persist(); });
   go.addEventListener('click',function(e){
     e.stopPropagation();
     const lt=liveTask(t), o=off().filter(function(n){ return items.some(function(it){ return it.name===n; }); });
@@ -542,7 +567,7 @@ function cartStrip(t){
     if(added.length)parts.push('keeping the ideas: '+added.join('; '));
     if(swaps.length)parts.push('swap: '+swaps.join('; '));
     const changed=o.length||added.length||swaps.length;
-    const count=' ('+kept+' items'+(total?', about $'+total.toFixed(2):'')+')';
+    const count=cartCountText(kept,total,!!changed); // cart-keep.js
     const msg=!asksYes(t)?'done, '+(changed?'and update the cart, '+parts.join(', '):'keep the cart as it is')+count
       :changed?'yes, place it '+parts.join(', ')+count:'yes';
     lt.reply=msg; agentSay(lt,'you',msg); lt.status='queued';

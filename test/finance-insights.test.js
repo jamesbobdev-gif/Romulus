@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { debtPlan, subscriptionCheck, oddCharges, oddTitle, portfolioMix, stocksCsv } = require('../renderer/js/finance-insights');
+const { debtPlan, subscriptionCheck, oddCharges, oddTitle, portfolioMix, stocksCsv, holdingGain } = require('../renderer/js/finance-insights');
 const { fetchSectors, stocksView } = require('../renderer/js/finance-core');
 
 const NOW = new Date(2026, 9, 28, 12).getTime();
@@ -42,6 +42,27 @@ test('subscriptions: price rises, ones that just started, and not the rent', () 
   assert.deepStrictEqual(s.subs.map((x) => x.name).sort(), ['NETFLIX.COM', 'SPOTIFY USA']);
   assert.deepStrictEqual(s.raised.map((x) => [x.name, x.from, x.to]).sort(), [['RENT PAYMENT ACME', 1500, 1550], ['SPOTIFY USA', 11.99, 12.99]]);
   assert.deepStrictEqual(s.fresh.map((x) => x.name), ['NEWAPP SUBSCRIPTION']);
+});
+
+test('subscriptions: not one-off purchases from a known service, not the phone or power bill, two under one payee', () => {
+  const txs = [].concat(
+    months('MICROSOFT*STORE', [4.99, 29.99, 59.99, 19.99, 69.99], 3), // games, not a subscription (two near $65, months apart)
+    months('MINT MOBILE', [30, 30, 30, 30, 30], 4),
+    months('CITY WATER DEPT', [42, 38, 41, 40, 39], 6),
+    months('APPLE.COM/BILL', [2.99, 2.99, 2.99, 2.99, 2.99], 7),
+    months('APPLE.COM/BILL', [10.99, 10.99, 10.99, 10.99, 10.99], 12),
+    [tx('APPLE.COM/BILL', -6.99, on(2026, 8, 20))], // one app bought once
+    [tx('ADOBE *ANNUAL', -99, on(2026, 9, 2))], // a yearly charge is not $99 a month
+    months('PLANET FITNESS', [24.99, 24.99, 24.99, 24.99, 24.99], 17));
+  const s = subscriptionCheck(txs, {}, NOW);
+  assert.deepStrictEqual(s.subs.map((x) => [x.name, x.monthly]),
+    [['PLANET FITNESS', 24.99], ['APPLE.COM/BILL', 10.99], ['APPLE.COM/BILL', 2.99]]);
+  assert.strictEqual(s.total, 38.97);
+});
+
+test('subscriptions: one that stopped two months ago is gone', () => {
+  const s = subscriptionCheck(months('HULU', [7.99, 7.99, 7.99], 5), {}, NOW); // June to August
+  assert.deepStrictEqual(s.subs, []);
 });
 
 test('subscriptions: with only a few weeks of history, nothing counts as just started', () => {
@@ -108,9 +129,9 @@ test('stocks spreadsheet: biggest first, plain numbers, commas quoted, no formul
     { r: { symbol: 'AAPL', name: 'Apple, Inc.', type: 'Stock', sector: 'Technology', industry: null, shares: 10.5, price: 230.1234567,
       live: true, changePct: -1.2, value: 2416.3, cost: 2000, gain: 416.3 }, pct: 12.3 }], '6M', 'USD');
   assert.deepStrictEqual(csv.split('\r\n'), [
-    'Symbol,Name,Type,Sector,Industry,Shares,Price (USD),Today %,6M %,Value (USD),Cost (USD),Gain (USD)',
-    'AAPL,"Apple, Inc.",Stock,Technology,,10.5,230.1235,-1.2,12.3,2416.3,2000,416.3',
-    ',"\'=HYPERLINK(""x"")",,,,1,5,,,5,,',
+    'Symbol,Name,Type,Sector,Industry,Shares,Price (USD),Today %,6M %,Value (USD),Cost (USD),Gain (USD),Gain %',
+    'AAPL,"Apple, Inc.",Stock,Technology,,10.5,230.1235,-1.2,12.3,2416.3,2000,416.3,20.815',
+    ',"\'=HYPERLINK(""x"")",,,,1,5,,,5,,,',
     '']);
 });
 
@@ -148,4 +169,10 @@ test('discounts: a student paying full Prime and Spotify gets the student plans;
   const e = discountCheck(txs, { student: true, ebt: true }, NOW);
   assert.deepStrictEqual(e.filter((x) => /^prime/.test(x.id)).map((x) => x.id), ['prime-access'], 'one Prime deal: the cheaper');
   assert.strictEqual(paysTuition([tx('Corner Deli', -8, on(2026, 9, 21))], NOW), false);
+});
+
+test('holding gain: the brokerage cost first, else his average cost times shares, else nothing', () => {
+  assert.deepStrictEqual(holdingGain({ shares: 10, value: 1200, cost: 1000 }, 50), { cost: 1000, gain: 200, gainPct: 20, typed: false });
+  assert.deepStrictEqual(holdingGain({ shares: 10, value: 900, cost: null }, 100), { cost: 1000, gain: -100, gainPct: -10, typed: true });
+  assert.deepStrictEqual(holdingGain({ shares: 10, value: 900, cost: null }, 0), { cost: null, gain: null, gainPct: null, typed: false });
 });

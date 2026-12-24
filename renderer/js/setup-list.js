@@ -7,8 +7,9 @@
    keys are passwords and what to do if one gets out, until "Got it". The list goes away once everything on it is done.
    One of the page scripts in renderer/js: they share one global scope and load in the order index.html lists them. */
 'use strict';
-// where the phone app is downloaded; main/device-sync.js draws a QR code for this address and no other
-const SETUP_PHONE_URL='https://github.com/jamesbobdev-gif/romulus-releases/releases/latest';
+// the phone app itself (release.yml uploads a copy under this fixed name), so a scan starts the download;
+// main/device-sync.js draws a QR code for this address and no other
+const SETUP_PHONE_URL='https://github.com/jamesbobdev-gif/romulus-releases/releases/latest/download/Romulus.apk';
 // has a phone synced these lists: the ':devices' doc devices.js keeps
 function setupHasPhone(doc){
   const d=(doc&&doc.devices)||{};
@@ -22,17 +23,17 @@ let setupPhoneQr=null; // the download QR, drawn once
 function setupPhoneSteps(box){
   const ol=document.createElement('ol');
   const one=document.createElement('li');
-  one.appendChild(document.createTextNode('On your Android phone, point the camera at this code. On the page it opens, tap the file ending in .apk, then open it to install Romulus.'));
+  one.appendChild(document.createTextNode('Scan with your phone, then open the download.'));
   const qr=document.createElement('div'); qr.className='fin-qr'; qr.hidden=true;
   const showQr=function(){ if(setupPhoneQr){ qr.innerHTML=setupPhoneQr; qr.hidden=false; } };
   if(setupPhoneQr)showQr();
   else if(window.desktop&&window.desktop.syncQr)window.desktop.syncQr(SETUP_PHONE_URL).then(function(q){ if(q&&q.ok){ setupPhoneQr=q.svg; showQr(); } },function(){});
   one.appendChild(qr);
   const addr=document.createElement('span'); addr.className='setup-addr mono'; addr.textContent=SETUP_PHONE_URL.replace(/^https:\/\//,'');
-  one.appendChild(document.createTextNode('No camera? Type this into the phone’s browser: ')); one.appendChild(addr);
+  one.appendChild(document.createTextNode('No camera? ')); one.appendChild(addr);
   const two=document.createElement('li');
-  two.appendChild(document.createTextNode('Press Add a device here. On the phone, open Romulus, then Settings, Device sync, and tap Scan code. Your lists appear on the phone and this row ticks itself off. '));
-  const add=document.createElement('button'); add.className='ghost mono'; add.textContent='Add a device';
+  two.appendChild(document.createTextNode('Open Romulus on the phone, tap Sync with my computer, and scan this. '));
+  const add=document.createElement('button'); add.className='ghost mono'; add.textContent='Show code';
   add.addEventListener('click',function(){
     openSettingsAt(null,'syncSection');
     const b=$('pairAddBtn'), codeBox=$('pairBox');

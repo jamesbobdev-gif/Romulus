@@ -259,6 +259,7 @@ async function runDo(goal) {
   ctx.agentLog('do it: started (' + lane + ')');
   const steps = [];
   let stick = null, misses = 0, ended = false, yesNext = false; // yesNext: he just said yes to one final step
+  const typed = []; // what the last few "type" steps typed, to catch a card number sent in pieces (pc-control.js cardAcross)
   try {
     await stepAside();
     for (let i = 0; i < pcControl.MAX_STEPS && !doing.stop; i++) {
@@ -280,6 +281,7 @@ async function runDo(goal) {
       if (a.do === 'ask') {
         const ans = await waitAnswer(a.question);
         if (ans == null || doing.stop) break;
+        yesNext = false; // an answer to another question is not the yes to a final step
         steps.push('Asked him: ' + a.question + ' He answered: ' + (ans.trim() || '(nothing)'));
         await stepAside();
         continue;
@@ -296,7 +298,13 @@ async function runDo(goal) {
         await stepAside();
         continue;
       }
-      if (final) yesNext = false; // his yes covered this one step
+      // his yes covered the one step that came straight after it: used here, or dropped if the AI did something else
+      // first (a yes to "send this" must not be there, steps later, for a different send)
+      yesNext = false;
+      if (a.do === 'type') {
+        if (pcControl.cardAcross(typed.concat(a.text))) { emit('done', 'It was typing what looks like a card or account number, piece by piece. Type that yourself.', r.via); ended = true; break; }
+        typed.push(a.text); if (typed.length > 6) typed.shift();
+      }
       try {
         await act(hands, a, d, shot);
         misses = 0;
@@ -327,15 +335,19 @@ function stop() { try { globalShortcut.unregisterAll(); } catch (e) {} if (overl
    when it's set up, so the picture stays home, then his cloud AIs in his order. → {text, via} or {why}
    maxTokens: room for a longer answer (the Kitchen tab's week plan). usable(text): false when Lupa's answer
    can't be used (meal ideas with no meal in it), so his cloud AIs are asked too.
-   opts.cloudFirst (Kitchen): his cloud AIs in his order instead, and Lupa only when none of them answers */
+   opts.cloudFirst (Kitchen): his cloud AIs in his order instead, and Lupa only when none of them answers.
+   opts.stepMs: a shorter wait for each AI; opts.onStep(name): told as each one is asked */
 async function readPicture(question, image, maxTokens, usable, opts) {
   const cfg = ctx.readConfig(), local = localModel();
+  opts = opts || {};
   const deps = {
-    fetch, order: ai.cloudOrder(), local,
+    fetch, order: ai.cloudOrder(), local, stepMs: opts.stepMs, onStep: opts.onStep,
     notReady: providers.settings(cfg).order.filter((o) => o.on && !ai.cloudReady(o.id)).map((o) => o.id),
     claudeCli: overlayAsk.claudeCliRunner({ spawn, exe: claudeExe(cfg), env: claudeEnv(cfg), dir: path.join(ctx.userData(), 'screen-helper'), model: (cfg.ai || {}).claudeModel }),
   };
-  return overlayAsk.askBoth(cfg, { question, image, maxTokens }, deps, { cloudFirst: !!(opts && opts.cloudFirst), usable });
+  // opts.lane: only that side is asked ('local': his own model, for what must not leave his computers: main/home-ask.js)
+  if (opts.lane === 'local' || opts.lane === 'cloud') return overlayAsk.ask(cfg, { question, image, maxTokens, plain: !!opts.plain, lane: opts.lane }, deps);
+  return overlayAsk.askBoth(cfg, { question, image, maxTokens, plain: !!opts.plain }, deps, { cloudFirst: !!(opts && opts.cloudFirst), usable });
 }
 
 module.exports = { init, start, stop, toggle, shortcutLabel, readPicture };

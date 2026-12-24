@@ -1,0 +1,61 @@
+/* The date popup (js/date-pop.js) and the small marks it puts on Date buttons and date chips. */
+.date-pop{position:fixed;z-index:900;width:284px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;background:var(--surface);border:1px solid var(--hairline);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.24);padding:10px;display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--ink)}
+.dp-fields{display:flex;flex-direction:column;gap:6px}
+.dp-line{display:flex;gap:6px}
+.dp-date,.dp-time{min-width:0;height:32px;padding:0 9px;border:1px solid var(--hairline);border-radius:7px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px;outline:0}
+.dp-date{flex:1}
+.dp-time{width:92px;flex:none}
+.dp-date:focus,.dp-time:focus{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent)}
+.dp-hint{font-size:11.5px;color:var(--faint);padding:0 2px;min-height:15px;line-height:1.3}
+.dp-hint.ok{color:var(--accent)}
+.dp-hint.bad{color:var(--late)}
+.dp-quick{display:flex;gap:4px}
+.dp-chip{flex:1 1 auto;white-space:nowrap;border:1px solid var(--hairline);background:transparent;color:var(--ink);border-radius:999px;padding:4px 5px;font:inherit;font-size:11.5px;cursor:pointer}
+.dp-chip:hover,.dp-chip:focus-visible{background:var(--chip);outline:0}
+.dp-chip.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+.dp-head{display:flex;align-items:center;gap:2px;padding:2px 2px 0}
+.dp-month{flex:1;font-weight:600;font-size:13px}
+.dp-nav{border:0;background:transparent;color:var(--muted);border-radius:6px;height:24px;min-width:24px;padding:0 6px;font:inherit;font-size:12px;cursor:pointer;line-height:1}
+.dp-nav:hover,.dp-nav:focus-visible{background:var(--chip);color:var(--ink);outline:0}
+.dp-grid{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px}
+.dp-dow{text-align:center;font-size:10.5px;color:var(--faint);padding:2px 0 4px}
+.dp-cell{height:30px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:12.5px;font-variant-numeric:tabular-nums;border-radius:7px;cursor:pointer;padding:0}
+.dp-cell:hover{background:var(--chip)}
+.dp-cell.other{color:var(--faint)}
+.dp-cell.today{color:var(--accent);font-weight:700}
+.dp-cell.in{background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:0}
+.dp-cell.sel{background:var(--accent-fill,var(--accent));color:#fff;font-weight:600}
+.dp-cell.sel.from{border-radius:7px 0 0 7px}
+.dp-cell.sel.to{border-radius:0 7px 7px 0}
+.dp-rows{display:flex;flex-direction:column;border-top:1px solid var(--hairline);padding-top:4px}
+.dp-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:32px;padding:0 2px}
+.dp-row-name{color:var(--ink)}
+.dp-switch{position:relative;flex:none;width:30px;height:18px;border-radius:999px;border:0;background:var(--hairline);cursor:pointer;padding:0;transition:background .12s}
+.dp-switch.on{background:var(--accent)}
+.dp-switch:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dp-knob{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .12s}
+.dp-switch.on .dp-knob{transform:translateX(12px)}
+.dp-select{max-width:170px;height:26px;border:1px solid var(--hairline);border-radius:6px;background:var(--surface);color:var(--muted);font:inherit;font-size:12px;padding:0 4px;cursor:pointer}
+.dp-select:focus-visible{border-color:var(--accent);outline:0}
+.dp-foot{display:flex;justify-content:space-between;border-top:1px solid var(--hairline);padding-top:6px}
+.dp-link{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;border-radius:6px;padding:5px 6px;cursor:pointer}
+.dp-link:hover:not(:disabled),.dp-link:focus-visible{background:var(--chip);color:var(--ink);outline:0}
+.dp-link:disabled{opacity:.45;cursor:default}
+@media (prefers-reduced-motion:reduce){.dp-switch,.dp-knob{transition:none}}
+/* a phone: a sheet along the bottom, with bigger things to tap */
+@media (max-width:560px){
+  .date-pop{left:8px!important;right:8px;top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:auto;max-width:none;max-height:calc(100vh - 40px)}
+  .dp-cell{height:38px;font-size:14px}
+  .dp-date,.dp-time{height:38px;font-size:15px}
+  .dp-row{min-height:40px}
+  .dp-chip{padding:7px 8px;font-size:13px}
+}
+/* on a Date button: a bell when a reminder is set, and the repeat */
+.due-bell{display:inline-flex;opacity:.8}
+.due-rep{font-size:11.5px;opacity:.8}
+/* the bell on a task's date chip */
+.chip-bell{display:inline-flex;margin-left:4px;vertical-align:-1px;opacity:.75}
+/* a to-do in the calendar's month or all-day row can be picked up and put on another day */
+.cv-chip.task[draggable=true]{cursor:grab}
+.cv-chip.task.cv-held{opacity:.45}
+.cv-mcell.cv-drop,.cv-allday.cv-drop{box-shadow:inset 0 0 0 2px var(--accent)}

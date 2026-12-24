@@ -9,7 +9,8 @@ const crypto = require('crypto');
 const syncCrypto = require('./sync-crypto');
 
 const base = (a) => String(a.url).replace(/\/+$/, '') + '/rest/v1';
-const headers = (a, extra) => Object.assign({ apikey: a.key, Authorization: 'Bearer ' + a.key }, extra);
+// a.pass: this computer's own pass (renderer/js/devices.js), which the server asks for once a device has been removed
+const headers = (a, extra) => Object.assign({ apikey: a.key, Authorization: 'Bearer ' + a.key }, a.pass ? { 'x-romulus-pass': a.pass } : {}, extra);
 const rpcUrl = (a, fn) => base(a) + '/rpc/' + fn;
 
 // a list's key made from the personal sync key (the same rule as renderer/js/sync.js deriveSyncKey)
@@ -24,7 +25,7 @@ function channel(cfg) {
   const a = s.agent;
   if (a && a.url && a.key && a.syncKey) return a;
   const p = s.personal;
-  if (p && p.url && p.key && p.syncKey) return Object.assign({ url: p.url, key: p.key, syncKey: deriveSyncKey(p.syncKey, 'agent'), derived: true }, p.v2 ? { v2: true } : {});
+  if (p && p.url && p.key && p.syncKey) return Object.assign({ url: p.url, key: p.key, syncKey: deriveSyncKey(p.syncKey, 'agent'), derived: true }, p.v2 ? { v2: true } : {}, p.pass ? { pass: p.pass } : {});
   return null;
 }
 /* End-to-end encrypted lists (a.v2, agent/sync-crypto.js): the database knows a row only by its lookup id, and
@@ -48,7 +49,8 @@ async function rpc(a, fn, body, { timeout = 10000, fetch: f = fetch } = {}) {
     // a download limit on the Romulus server (supabase/migrations/20261111_sync_read_limits.sql) clears by itself
     let msg = ''; try { msg = String((await r.json()).message || ''); } catch (e) {}
     throw new Error(msg === 'read_limit' ? 'read_limit: the sync server limits downloads; trying again later'
-      : r.status === 401 ? 'HTTP 401: the sync server refused this computer’s key' : 'HTTP ' + r.status);
+      : r.status === 401 ? 'HTTP 401: the sync server refused this computer’s key'
+      : msg === 'device_removed' ? 'device_removed: this computer was taken off sync; pair it again in Settings → Device sync' : 'HTTP ' + r.status);
   }
   return r.json();
 }
@@ -113,6 +115,25 @@ async function writeRow(a, suffix, doc, prev, opts) {
   return (await rpc(a, 'sync_put', { p_sync_key: rowKey(a, suffix), p_doc: up, p_prev: prev || null }, opts)) === true;
 }
 
+/* The one sync loop every row on this side uses, the same as the page's syncRowEdit (renderer/js/sync.js): read the
+   row, let the caller merge it, write with compare-and-swap, and if another device wrote in between, start over from
+   its version. Sealing is readRow / writeRow's, the same for every row.
+   step(doc, row) → the document to write, or null when there is nothing to send.
+   o.tries (4), o.fetch, o.onLost(row): after a write that lost the race. o.api: something with readRow / writeRow
+   to use instead of this module (the tests hand in their own).
+   → {done: true, wrote, doc} | {done: false} (it kept changing). Throws on a network or HTTP error. */
+async function editRow(a, suffix, step, o = {}) {
+  const api = o.api || module.exports, ropts = o.fetch ? { fetch: o.fetch } : undefined;
+  for (let i = 0; i < (o.tries || 4); i++) {
+    const row = await api.readRow(a, suffix, ropts);
+    const next = await step(row ? row.doc : null, row);
+    if (next == null) return { done: true, wrote: false, doc: row ? row.doc : null };
+    if (await api.writeRow(a, suffix, next, row ? row.updated_at : null, ropts)) return { done: true, wrote: true, doc: next };
+    if (o.onLost) o.onLost(row);
+  }
+  return { done: false };
+}
+
 // Photos and "I'm stuck" screenshots in the public agent-attachments bucket are deleted after 30 days by the
 // attachments-cleanup function (supabase/functions); this asks it to run. A project without the function
 // answers 404: nothing to do. Returns how many files went, or null.
@@ -125,4 +146,4 @@ async function cleanupAttachments(a, { fetch: f = fetch } = {}) {
   } catch (e) { return null; }
 }
 
-module.exports = { base, headers, rpcUrl, channel, deriveSyncKey, rpc, readRow, readText, writeRow, lockedKey, decryptLocked, docText, cleanupAttachments, LOCKED_INFO };
+module.exports = { base, headers, rpcUrl, channel, deriveSyncKey, rpc, readRow, readText, writeRow, editRow, lockedKey, decryptLocked, docText, cleanupAttachments, LOCKED_INFO };

@@ -28,14 +28,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // read the row, change its list, write it back; a write that lost a race reads again (a few times)
 async function change(a, fn, { now = Date.now, tries = 4 } = {}) {
-  for (let i = 0; i < tries; i++) {
-    const row = await supabase.readRow(a, SUFFIX);
-    const was = asksOf(row && row.doc, now());
-    const next = fn(was);
-    if (!next) return was; // nothing to write
-    if (await supabase.writeRow(a, SUFFIX, { v: 1, asks: next.slice(-MAX_ASKS) }, row ? row.updated_at : null)) return next;
-  }
-  throw new Error('the row kept changing while it was being written');
+  const r = await supabase.editRow(a, SUFFIX, (doc) => {
+    const next = fn(asksOf(doc, now()));
+    return next ? { v: 1, asks: next.slice(-MAX_ASKS) } : null; // null: nothing to write
+  }, { tries });
+  // refused every time: other computers kept writing, or the database doesn't have this row yet (20261211_sync_asks_key.sql)
+  if (!r.done) throw new Error('the question couldn’t be saved for it');
 }
 
 /* the asking side: {text, format} → the model's text. Throws when the worker gave an error or didn't answer in time.

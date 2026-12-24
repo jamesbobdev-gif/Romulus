@@ -37,10 +37,10 @@ async function lupaRelay(cfg) {
   if (!w || !w.asks) return null; // not there, or on a version from before it answered these
   return (q) => askRelay.ask(a, q);
 }
-async function aiJson(messages, schema, opts = {}) {
+function aiJson(messages, schema, opts = {}) {
   const cfg = readConfig();
   // his own model first, so the email stays home; opts.localOnly (Finance receipts) and "Keep email on my own computer" never go further
-  return aiJsonAsk.askJson(cfg, messages, schema, { fetch, order: aiConnections.cloudOrder(), local: aiJsonAsk.localOf(cfg), relay: await lupaRelay(cfg), claudeJson,
+  return aiJsonAsk.askJson(cfg, messages, schema, { fetch, order: aiConnections.cloudOrder(), local: aiJsonAsk.localOf(cfg), relay: () => lupaRelay(cfg), claudeJson,
     onAnswer: (name) => agentLog('mail: read by ' + name) }, opts);
 }
 // Claude's turn at it: the claude CLI with --json-schema
@@ -164,4 +164,7 @@ handle('mail:call-reply', async (_e, req) => {
   }
 });
 
-module.exports = { init, handlers, gmail, aiJson, mailAllowed, receiptAccounts: () => calendars.receiptAccounts() };
+// "Keep email on my own computer" is on: Home's answers about his inbox stay on his own model too (main/home-ask.js)
+const mailStaysHome = () => aiJsonAsk.localOnly(readConfig());
+
+module.exports = { init, handlers, gmail, aiJson, mailAllowed, mailStaysHome, receiptAccounts: () => calendars.receiptAccounts() };

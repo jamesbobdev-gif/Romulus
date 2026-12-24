@@ -59,6 +59,7 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation "androidx.browser:browser:1.8.0" // Custom Tabs for calendar sign-in
+    implementation "androidx.webkit:webkit:$androidxWebkitVersion" // Romulus's browser keeps its sign-ins apart from the app's own page (AgentBrowserPlugin)
     // Finance: fingerprint-locked vault and the pairing QR scanner (FinanceVaultPlugin)
     implementation "androidx.biometric:biometric:1.1.0"
     implementation "com.google.android.gms:play-services-code-scanner:16.1.0"

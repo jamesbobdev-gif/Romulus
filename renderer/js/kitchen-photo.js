@@ -99,6 +99,7 @@ function kpFoodAdd(){
     names.push(p.name+(p.qty!=null?', '+p.qty+(p.unit?' '+p.unit:''):''));
   });
   const added=stockPantry(state.kitchen,names,Date.now(),uid);
+  if(typeof kitchenBackIn==='function')kitchenBackIn(added);
   // a picture of just one food: that is the item's picture too, kept like one he took of it (kitchen.js kSetOwnPic)
   const ask=f.askId&&(state.kitchen.asks||[]).find(function(a){ return a.id===f.askId; });
   const shot=f.items.length===1&&added.length===1?(ask&&ask.url)||(!f.askId&&kpUI.foodFile)||null:null;
@@ -253,7 +254,7 @@ async function kpServe(){
     }
     else if(a.mode==='ideas'){ // the phone's Suggest meals: this computer's pantry is the same synced one
       r=window.desktop.kitchenIdeas?await window.desktop.kitchenIdeas({pantry:kpPantryList(),
-        recipes:state.kitchen.recipes.map(function(x){ return {name:x.name,liked:x.liked}; }),aim:a.said}):{why:'Romulus on that computer needs an update first.'};
+        recipes:state.kitchen.recipes.map(function(x){ return {name:x.name,liked:x.liked}; }),aim:a.said,healthAi:healthAiNow()}):{why:'Romulus on that computer needs an update first.'};
       if(r&&!r.why&&!r.quiet&&!(r.meals&&r.meals.length))r={why:'No ideas came back.'};
       else if(r&&!r.why&&!r.quiet){ const fit=kIdeasCanMake(state.kitchen.items,r.meals); r=fit.length?Object.assign({},r,{meals:fit}):{why:'Every idea needed something you don’t have.'}; }
     }

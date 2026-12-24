@@ -26,7 +26,7 @@ test('isPublicUrl: the web, not this computer or its network', () => {
   for (const u of ['https://www.walmart.com/checkout', 'http://example.org/', 'https://8.8.8.8/x', 'https://[2606:4700::1111]/'])
     assert.ok(helpers.isPublicUrl(u), u);
   for (const u of ['http://localhost:9334/json/list', 'http://127.0.0.1:11434/api/tags', 'http://10.0.0.5/', 'http://192.168.1.1/', 'http://172.20.0.1/',
-    'http://169.254.169.254/latest/meta-data', 'http://100.64.0.1/', 'http://[::1]:8790/', 'http://[fd00::1]/', 'http://lupa/', 'http://hub.local/',
+    'http://169.254.169.254/latest/meta-data', 'http://localhost.:9334/json/list', 'http://hub.local./', 'http://127.0.0.1.:11434/', 'http://lupa./', 'http://100.64.0.1/', 'http://[::1]:8790/', 'http://[fd00::1]/', 'http://lupa/', 'http://hub.local/',
     'file:///C:/x', 'javascript:alert(1)', 'ftp://example.org/', 'not a url', ''])
     assert.ok(!helpers.isPublicUrl(u), u);
 });
@@ -107,4 +107,18 @@ test('offline(): a try that never reached its AI', () => {
   assert.ok(!helpers.offline({ why: 'no usable answer' }));
   assert.ok(!helpers.offline({ text: 'here is the answer', log: 'exit 0' }));
   assert.ok(!helpers.offline(null));
+});
+
+test('falseOrderClaim: "ordered" after his yes with no order button pressed', () => {
+  const { claimsOrder, falseOrderClaim } = require('../agent/helpers');
+  const said = 'Ordered the refurbished AirPods Pro 1 for $99.00 ($107 with tax).';
+  assert.strictEqual(falseOrderClaim({ note: said }, { yes: true, spent: false }), true);
+  assert.strictEqual(falseOrderClaim({ note: said }, { yes: true, spent: true }), false); // the click went through: it was placed
+  assert.strictEqual(falseOrderClaim({ note: said }, { yes: false, spent: false }), false); // no yes: it is reading about an order, not placing one
+  assert.strictEqual(falseOrderClaim(null, { yes: true, spent: false }), false);
+  for (const s of ['Your order has been placed. It arrives Thursday.', 'I placed the order with your saved Visa.', 'Done. Order confirmation #112-4455.', 'Purchased 2 tickets for Friday.'])
+    assert.strictEqual(claimsOrder(s), true, s);
+  for (const s of ['No, it was not actually ordered yet. Reply yes to proceed.', 'The cart is ready: $107 with tax. Reply **yes** to place this order.',
+    'Amazon wants your card confirmed, so I couldn’t place the order.', 'The checkout page failed to load.', 'Here are three options under $100.', ''])
+    assert.strictEqual(claimsOrder(s), false, s);
 });

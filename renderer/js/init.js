@@ -9,8 +9,31 @@ function claimIsMine(t,host){
   if(String(t.claimedBy).split('@').slice(1).join('@')===host)return true;
   return !!t.claimedAt&&Date.now()-t.claimedAt>3*60*60*1000;
 }
-$('stamp').textContent=new Date().toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short'});
+// its own run cut off by a restart: back in the queue, and the claim goes with it. The new time is what makes this
+// copy win over the online one (still "working"), so it is saved and sent, and the runner can claim it again.
+// Without it the screen said "waiting" while the saved task still said "working", and nothing ever started it.
+function requeueCutOff(t,host,now){
+  if(t.status!=='working'||!claimIsMine(t,host))return false;
+  t.status='queued'; delete t.claimedBy; delete t.claimedAt; t.updatedAt=now;
+  return true;
+}
+function drawStamp(){ $('stamp').textContent=new Date().toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short'}); }
+drawStamp();
 $('stamp').addEventListener('click',function(){ switchTab('calendar'); });
+/* past midnight (left on, or woken from sleep): the date at the top, the open tab's "today", and Hours and the
+   Calendar where they still showed yesterday move to the new day (util.js pageNewDay) */
+let pageDay=dayKey(Date.now());
+function pageDayCheck(){
+  const k=pageNewDay(pageDay,Date.now()); if(!k)return;
+  const was=pageDay; pageDay=k;
+  drawStamp();
+  if(typeof hourUI!=='undefined'&&hourUI.day===was)hourUI.day=k;
+  if(typeof cvState!=='undefined'&&cvState.anchor&&dayKey(cvState.anchor)===was){ cvState.anchor=cvMid(new Date()); cvState.scrolled=''; }
+  if(state.activeTab!=='finance'&&state.activeTab!=='apps')renderActive();
+}
+setInterval(pageDayCheck,60*1000);
+document.addEventListener('visibilitychange',function(){ if(!document.hidden)pageDayCheck(); });
+window.addEventListener('focus',pageDayCheck);
 store.load().then(async function(data){
   // desktop: the sync settings come from config.json (sync.js started reading them; nothing is kept in localStorage)
   if(syncState.ready){ try{ await syncState.ready; }catch(e){} }
@@ -18,6 +41,7 @@ store.load().then(async function(data){
   if(typeof hostedAutoStart==='function'){ try{ await hostedAutoStart(); }catch(e){} }
   // this computer's name: a run another computer claimed ('relay@lupa-…') isn't this one's to put back in the queue
   let host=null; if(window.desktop&&window.desktop.hostName){ try{ host=await window.desktop.hostName(); }catch(e){} }
+  let cutOff=false; // a run the restart cut off went back in the queue: saved below, which starts it again
   if(data&&Array.isArray(data.tasks)){
     state.tasks=data.tasks.map(function(t){
       const out={
@@ -40,7 +64,7 @@ store.load().then(async function(data){
       if(out.ws==='agent'){ out.status=t.status||'queued'; out.note=t.note||null; out.reply=t.reply||null; out.replyImages=Array.isArray(t.replyImages)?t.replyImages:null; out.waitUntil=t.waitUntil||null; if(t.runFrom&&(out.status==='working'||out.status==='queued'))out.runFrom=t.runFrom; out.useInbox=t.useInbox?true:null; out.options=Array.isArray(t.options)?t.options:null; /* "Who should do this one?" is gone (every task is routed): one left waiting on it goes back in line */ if(t.routeAsk&&!t.lane&&out.status==='needs-you'){ out.status='queued'; out.note=null; } if(t.parked&&out.status==='needs-you')out.parked=true;
         if(out.status==='needs-you'&&t.stuck&&typeof t.stuck==='object'){ out.stuck={reason:String(t.stuck.reason||''),fix:String(t.stuck.fix||'')}; if(t.stuck.verify)out.stuck.verify=true; }
         if(out.status==='needs-you'&&t.shot)out.shot=t.shot;
-        if(out.status==='suggested'&&(t.suggest==='look-ahead'||t.suggest==='email'||t.suggest==='bill'||t.suggest==='charge'))out.suggest=t.suggest; // a card on the Human tab (lists.js drawSuggestions)
+        if(out.status==='suggested'&&(t.suggest==='look-ahead'||t.suggest==='email'||t.suggest==='bill'||t.suggest==='charge'))out.suggest=t.suggest; // a card on the Human tab (list-cards.js drawSuggestions)
         // an open order's cards (and his picks on them) stay until it is placed, also while a follow-up about it
         // is queued or running (cart-keep.js): dropping them here lost the pictures after a restart mid-run
         if(!out.done&&Array.isArray(t.cart)&&t.cart.length){ out.cart=t.cart; if(Array.isArray(t.cartOff))out.cartOff=t.cartOff; if(t.cartPick&&typeof t.cartPick==='object')out.cartPick=t.cartPick;
@@ -71,7 +95,7 @@ store.load().then(async function(data){
         // this computer runs the Claude lane: its own run cut off by a restart goes back in the queue
         // (the desktop also coordinates the mini PC lane, so its interrupted runs go back too)
         // only its own runs, or one nobody has touched for 3 hours: a computer opening at 19:53 put the mini PC's six running tasks back to queued
-        if(window.desktop&&out.status==='working'&&(out.lane!=='local'||window.desktop.localStatus)&&claimIsMine(out,host))out.status='queued'; }
+        if(window.desktop&&(out.lane!=='local'||window.desktop.localStatus)&&requeueCutOff(out,host,Date.now()))cutOff=true; }
       return carryTaskFields(out,t); // fields this loader doesn't handle are kept as they were saved (task-fields.js)
     });
     state.tombstones=Array.isArray(data.tombstones)?data.tombstones:[];
@@ -80,9 +104,11 @@ store.load().then(async function(data){
   state.ideas=normIdeas(data&&data.ideas);
   state.hours=normHours(data&&data.hours);
   state.health=normHealth(data&&data.health); // daily health totals (health.js)
+  state.screen=sctNorm(data&&data.screen); // the Screen time tab's record (screen-time.js)
   state.kitchen=normKitchen(data&&data.kitchen); // the Kitchen tab (kitchen.js)
   rebuildSnap();
-  if(spawnMissedRecurs())persist();
+  const spawned=spawnMissedRecurs();
+  if(spawned||cutOff)persist();
   if(sweepSchool())persist(); // assignments two days past their deadline come off (school-overdue.js)
   // a first launch shows To do, Agent and Notes only; a tasks file with work in it means this install isn't new (tab-picker.js)
   if(typeof tabsKeepAllIfExisting==='function')tabsKeepAllIfExisting(state.tasks.length>0||(state.ideas.cards||[]).length>0||(state.hours.entries||[]).length>0);
@@ -90,6 +116,7 @@ store.load().then(async function(data){
   reviewBannerCheck(); // January and February: last year's review (year-review-view.js)
   holoBackToSchool(); // undo the School → Holo auto-move
   startSyncLoop();
+  setTimeout(function(){ swipeReady=true; maybeShowSwipe(); },4000); // after the first sync, so another device's choices are in
   setTimeout(runDueRepeats,10*1000);
 }).catch(function(e){
   // the tasks file is there but couldn't be read: show the page, but never save over the file (core.js persist)

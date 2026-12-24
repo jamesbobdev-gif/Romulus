@@ -195,3 +195,16 @@ test('what the computers learned goes with a cloud task: the same picks a comput
   assert.strictEqual(c.cloudAgLearned(null, t, []), '');
   assert.strictEqual(c.cloudAgLearned(doc, { title: 'Plan a birthday dinner' }, []), '');
 });
+
+test('Romulus cloud can’t buy: "ordered" in answer to his yes is corrected', () => {
+  const said = { id: 't1', status: 'done', note: 'Ordered the refurbished AirPods Pro 1 for $99.00.', options: [{ label: 'x' }] };
+  const fixed = c.cloudAgNotOrdered(task({ reply: 'yes' }), said);
+  assert.strictEqual(fixed.status, 'needs-you');
+  assert.match(fixed.note, /^This was not ordered\./);
+  assert.deepStrictEqual(fixed.options, []);
+  // no yes from him: it is talking about an order, not claiming to place one
+  assert.strictEqual(c.cloudAgNotOrdered(task({ reply: 'which laptop is bought most?' }), said), said);
+  const ask = { id: 't1', status: 'needs-you', note: 'I can’t place orders. Open the link and buy it there.' };
+  assert.strictEqual(c.cloudAgNotOrdered(task({ reply: 'yes' }), ask), ask);
+  assert.strictEqual(c.cloudAgNotOrdered(task({ reply: 'yes' }), null), null);
+});

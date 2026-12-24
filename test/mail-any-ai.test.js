@@ -45,9 +45,11 @@ test('pickJson finds the object in a chatty answer', () => {
   assert.strictEqual(pickJson('no json here'), null);
 });
 
-// the mail tools' accounts file, as the runner writes it
+// the mail tools' accounts file, as the runner writes it, in a folder of this run's own (two runs at once must not share it)
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mail-any-ai-'));
+test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 function mailboxes(list, final) {
-  const f = path.join(os.tmpdir(), 'mail-mcp-test-accounts.json');
+  const f = path.join(dir, 'accounts.json');
   fs.writeFileSync(f, JSON.stringify(list));
   process.env.MAIL_ACCOUNTS_FILE = f; process.env.MAIL_FINAL = final ? '1' : '0';
 }
@@ -190,12 +192,38 @@ test('localOf: a model that is set up and on', () => {
 test('a local model on another computer is asked through the relay, before any cloud AI', async () => {
   const cfg = { ai: { geminiKey: 'g' } }, asked = [];
   const cloud = async () => { throw new Error('a cloud AI was asked'); };
-  const relay = async (q) => { asked.push(q); return '{"events":[]}'; };
+  const relay = async () => async (q) => { asked.push(q); return '{"events":[]}'; };
   assert.strictEqual(await askJson(cfg, messages, schema, { fetch: cloud, order: ['gemini'], local: null, relay }, { localOnly: true }), '{"events":[]}');
   assert.deepStrictEqual(asked[0].format, schema);
   // an address that no longer answers: the relay, not the cloud
   const down = async (url) => { if (url.startsWith(local.url)) throw new Error('fetch failed'); throw new Error('a cloud AI was asked'); };
   assert.strictEqual(await askJson(cfg, messages, schema, { fetch: down, order: ['gemini'], local, relay }), '{"events":[]}');
   // the relay failing with email kept home: nobody else is asked
-  await assert.rejects(askJson(cfg, messages, schema, { fetch: cloud, order: ['gemini'], relay: async () => { throw new Error('no answer in 6 minutes'); } }, { localOnly: true }), /no answer in 6 minutes.*no cloud AI was asked/);
+  await assert.rejects(askJson(cfg, messages, schema, { fetch: cloud, order: ['gemini'], relay: async () => async () => { throw new Error('no answer in 6 minutes'); } }, { localOnly: true }), /no answer in 6 minutes.*no cloud AI was asked/);
+});
+
+test('the relay is not looked for when the model answers at its own address', async () => {
+  let looked = 0;
+  await askJson({}, messages, schema, { fetch: ollama('{"events":[]}'), order: [], local, relay: async () => { looked++; return null; } });
+  assert.strictEqual(looked, 0);
+});
+
+test('a web page a trigger watches is not email: the cloud AIs read it, also with email kept home', async () => {
+  const urls = [];
+  const out = await askJson({ ai: { geminiKey: 'g' }, mailEvents: { localOnly: true } }, messages, schema,
+    { fetch: ollama('{"events":[]}', urls), order: ['gemini'], local, relay: async () => { throw new Error('the relay was asked'); } }, { notMail: true });
+  assert.strictEqual(JSON.parse(out).events[0].title, 'cloud');
+  assert.ok(urls.every((u) => !u.startsWith(local.url)));
+});
+
+test('the local model is given room for a long batch, and one that would be cut off is not sent to it', async () => {
+  const urls = [], cfg = { ai: { geminiKey: 'g' } };
+  await askJson(cfg, messages, schema, { fetch: ollama('{"events":[]}', urls), order: [], local });
+  assert.strictEqual(urls.body.options.num_ctx, 16384);
+  const long = [messages[0], { role: 'user', content: 'x'.repeat(60000) }], sent = [];
+  await assert.rejects(askJson(cfg, long, schema, { fetch: ollama('{"events":[]}', sent), order: ['gemini'], local }, { localOnly: true }), /too long for the local model.*no cloud AI was asked/);
+  assert.ok(!sent.some((u) => /api\/chat/.test(u)));
+  // eight receipts, the most Finance sends in one go (main/finance-mail.js), fit
+  const eight = [messages[0], { role: 'user', content: 'x'.repeat(8 * 2100) }];
+  assert.strictEqual(await askJson(cfg, eight, schema, { fetch: ollama('{"events":[]}'), order: [], local }, { localOnly: true }), '{"events":[]}');
 });

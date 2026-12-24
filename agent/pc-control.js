@@ -87,9 +87,36 @@ const CARDISH = /(?:\d[ -]?){12,18}\d/;
    code can go by: an AI that hides what a click does is not caught here, one that forgot to ask is.
    → the question to put to him, or null. */
 const FINAL_WHY = /\b(send|submit|buy|purchase|pay|place (the |my |your |an )?order|order now|check ?out|book|reserve|delete|post|publish|confirm|transfer|donate|unsubscribe|sign up|sign(?! ?(in|on)\b))\b/i;
+/* Two steps are final by what they are, whatever reason the AI gives: the keys that open Windows' Run box or its
+   admin menu, and typing what reads as a command or a script's name. Text on the screen can talk an AI into
+   "win+r, type this, Enter" with a harmless reason; this way he sees the command before it is typed. */
+const RUN_KEYS = /(^|\+)(win|windows|meta|super|cmd)\+(r|x)$/;
+const SHELLISH = /\b(powershell|pwsh|cmd(\.exe)?|wscript|cscript|mshta|rundll32|regsvr32|bitsadmin|certutil|curl|wget|iwr|iex|invoke-(webrequest|expression|restmethod)|start-process|schtasks|reg add|net user|(ba)?sh -c)\b|\.(ps1|bat|cmd|vbs|hta|scr|msi)\b/i;
 function finalStep(a) {
-  if (!a || !['click', 'type', 'key'].includes(a.do) || !a.why || !FINAL_WHY.test(a.why)) return null;
-  return 'It is about to do this: "' + String(a.why).slice(0, 200) + '". Reply yes to let it, or anything else to stop that step.';
+  if (!a || !['click', 'type', 'key'].includes(a.do)) return null;
+  const tail = ' Reply yes to let it, or anything else to stop that step.';
+  if (a.do === 'key' && RUN_KEYS.test(String(a.keys || '').toLowerCase().replace(/\s+/g, '')))
+    return 'It is about to press ' + String(a.keys).slice(0, 30) + ', which opens a box that runs commands on this computer' + (a.why ? ' (its reason: "' + String(a.why).slice(0, 160) + '")' : '') + '.' + tail;
+  if (a.do === 'type' && SHELLISH.test(String(a.text || '')))
+    return 'It is about to type what reads as a command: "' + String(a.text).replace(/\s+/g, ' ').slice(0, 200) + '".' + tail;
+  if (!a.why || !FINAL_WHY.test(a.why)) return null;
+  return 'It is about to do this: "' + String(a.why).slice(0, 200) + '".' + tail;
+}
+/* A card number typed in pieces (four digits a step, or one field after another) is still a card number: the
+   digits of the last few all-number things typed, put together, with the check digit every card number carries.
+   texts: what was typed in the last steps, oldest first, the one about to be typed last. */
+function luhn(d) {
+  let sum = 0;
+  for (let i = d.length - 1, alt = false; i >= 0; i--, alt = !alt) { let n = d.charCodeAt(i) - 48; if (alt) { n *= 2; if (n > 9) n -= 9; } sum += n; }
+  return sum % 10 === 0;
+}
+function cardAcross(texts) {
+  const nums = (texts || []).map((t) => String(t == null ? '' : t)).filter((t) => /^[\d\s-]+$/.test(t)).map((t) => t.replace(/\D/g, ''));
+  for (let from = Math.max(0, nums.length - 6); from < nums.length - 1; from++) {
+    const d = nums.slice(from).join('');
+    if (d.length >= 13 && d.length <= 19 && luhn(d)) return true;
+  }
+  return false;
 }
 const num = (v) => Number.isFinite(Number(v)) ? Math.round(Number(v)) : NaN;
 const inShot = (x, y, w, h) => x >= 0 && y >= 0 && x < w && y < h;
@@ -175,4 +202,4 @@ async function next(cfg, { goal, steps, image, w, h, lane, stick }, deps) {
   return { why: 'No AI answered. ' + tried.join(' · ') };
 }
 
-module.exports = { next, parseAction, promptText, keyCombo, describe, firstJson, finalStep, MAX_STEPS, SHOT_W };
+module.exports = { next, parseAction, promptText, keyCombo, describe, firstJson, finalStep, cardAcross, MAX_STEPS, SHOT_W };

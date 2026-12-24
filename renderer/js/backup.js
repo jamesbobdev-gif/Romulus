@@ -25,8 +25,7 @@ function backupMake(doc,now,appVersion){
     ideas:doc.ideas||null,hours:doc.hours||null,health:doc.health||null,kitchen:backupKitchen(doc.kitchen)}};
 }
 function backupFileName(now){
-  const d=new Date(now||Date.now());
-  return 'Romulus backup '+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.json';
+  return 'Romulus backup '+(typeof dayKey==='function'?dayKey:require('./util').dayKey)(now||Date.now())+'.json';
 }
 // the text of a chosen file → {ok:true, at, doc} or {ok:false, error}
 function backupRead(text){
@@ -56,11 +55,28 @@ function backupSay(doc){
 function backupForRestore(doc,haveIds,now){
   const have=haveIds||{};
   return doc.tasks.map(function(t){
-    if(backupWs(t)!=='agent'||have[t.id]||t.done||(t.status!=='queued'&&t.status!=='working'))return t;
-    const c=Object.assign({},t,{status:'needs-you',note:'Brought back from a backup file. It has not run again: reply to start it, or tick it off.',updatedAt:t.updatedAt||now||Date.now()});
-    delete c.claimedBy; delete c.claimedAt; delete c.runFrom;
+    if(backupWs(t)!=='agent')return t;
+    // An Agent task that is on this device keeps what it says here. A file is not him: its copy, with a later date,
+    // could otherwise put "yes" on a task that is waiting for his answer, or start one again.
+    if(have[t.id])return null;
+    // One that isn't here comes back as it was only when it can't start anything: nothing queued or running, no
+    // reply waiting to be read as his, no repeat that would run it by itself at the next tick, and nothing it
+    // waits for that would start it later (a trigger: triggers.js; its turn in a goal: goals.js).
+    const live=!t.done&&(t.status==='queued'||t.status==='working'), repeats=!!(t.repeat||t.nextRun||t.cloudRun);
+    const waits=!!((t.trigger&&t.trigger.kind)||t.goalWait||t.goalStarted);
+    if(!live&&!repeats&&!waits&&!t.reply)return t;
+    const c=Object.assign({},t,{updatedAt:t.updatedAt||now||Date.now()});
+    delete c.claimedBy; delete c.claimedAt; delete c.runFrom; delete c.reply; delete c.repeatDue;
+    if(repeats){ delete c.repeat; delete c.nextRun; delete c.cloudRun; }
+    if(waits){ delete c.trigger; delete c.triggered; delete c.goalWait; delete c.goalStarted; }
+    if(!c.done&&(live||repeats||waits)){
+      c.status='needs-you';
+      c.note=repeats?'Brought back from a backup file. It has not run again, and its repeat was not brought back: set the repeat again if you want it to run by itself.'
+        :waits?'Brought back from a backup file. It has not run, and what it was waiting for was not brought back: set that again if you want it to start by itself.'
+        :'Brought back from a backup file. It has not run again: reply to start it, or tick it off.';
+    }
     return c;
-  });
+  }).filter(Boolean);
 }
 
 if(typeof module!=='undefined'&&module.exports){

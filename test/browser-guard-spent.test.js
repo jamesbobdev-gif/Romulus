@@ -38,25 +38,15 @@ test('the next AI in the same run can\'t order again with the same yes', () => {
   assert.match(next.buyRefusal(call('browser_press_key', { key: 'Enter' }), CHECKOUT), /fresh yes/);
 });
 
-test('an order click that didn\'t take (same checkout page after) leaves his yes standing, once', () => {
+test('an order click stays spent even when the tab stays on the same checkout page: it may have gone through', () => {
   fs.rmSync(spentFile, { force: true });
   const ai = load();
   ai.learnRefs(refs);
   const place = call('browser_click', { target: 'e6', element: 'Place your order button' });
   assert.strictEqual(ai.noteAction(place, CHECKOUT), true); // this click spends it
-  assert.match(ai.buyRefusal(place, CHECKOUT), /fresh yes/);
-  // a thank-you page or any other page: the order went through (or might have), so it stays spent
-  assert.strictEqual(ai.unspendIfStayed(CHECKOUT, 'https://www.amazon.com/gp/buy/thankyou/handlers/display.html'), false);
-  assert.strictEqual(ai.unspendIfStayed(CHECKOUT, null), false);
+  assert.strictEqual(ai.unspendIfStayed, undefined); // nothing hands the yes back
   assert.ok(fs.existsSync(spentFile));
-  // still on the same checkout page (the query may change): nothing was bought, the click may be tried again
-  assert.strictEqual(ai.unspendIfStayed(CHECKOUT, CHECKOUT + '?referrer=spc'), true);
-  assert.ok(!fs.existsSync(spentFile));
-  assert.strictEqual(ai.buyRefusal(place, CHECKOUT), null);
-  // but only once: a second click that also stays put waits for a fresh yes
-  assert.strictEqual(ai.noteAction(place, CHECKOUT), true);
-  assert.strictEqual(ai.unspendIfStayed(CHECKOUT, CHECKOUT), false);
-  assert.match(ai.buyRefusal(place, CHECKOUT), /fresh yes/);
+  assert.match(ai.buyRefusal(place, CHECKOUT), /fresh yes/); // a second press on the same page waits for a fresh yes
   assert.strictEqual(ai.noteAction(place, CHECKOUT), false); // already spent: not a new spend
 });
 
@@ -65,4 +55,12 @@ test('a new run (the file removed) takes his new yes', () => {
   const fresh = load();
   fresh.learnRefs(refs);
   assert.strictEqual(fresh.buyRefusal(call('browser_click', { target: 'e6' }), CHECKOUT), null);
+});
+
+test('every private site is hidden from a run that may not read them, whatever words its page has', () => {
+  const proxy = load();
+  const page = (url) => JSON.stringify({ jsonrpc: '2.0', id: 9, result: { content: [{ type: 'text', text: '- Page URL: ' + url + '\n- heading "Team files" [ref=e1]' }] } }) + '\n';
+  for (const u of ['https://contoso.sharepoint.com/sites/team', 'https://teams.microsoft.com/v2/', 'https://www.office.com/launch/word', 'https://drive.google.com/drive/my-drive'])
+    assert.match(proxy.mailFilter(page(u)), /not available in this run/, u);
+  assert.doesNotMatch(proxy.mailFilter(page('https://www.walmart.com/cart')), /not available in this run/);
 });

@@ -45,6 +45,33 @@ test('Save Claude for last: Claude having answered doesn’t keep a task on Clau
   assert.strictEqual(homeCloud({ cloud: 'claude', history: [{ who: 'claude', text: 'x' }] }, true), 'claude');
 });
 
+test('Save Claude for last: a task the others gave up on stays with Claude, who took it over', () => {
+  const took = 'Your cart has 26 items.\n\n(ChatGPT couldn’t do this, so Claude took over.)';
+  assert.strictEqual(homeCloud({ history: [{ who: 'claude', text: took }] }, true), 'claude');
+  assert.strictEqual(homeCloud({ history: [{ who: 'claude', text: took }, { who: 'you', text: 'done, and update the cart' }] }, true), 'claude');
+  // "Also tried" is the last AI's own couldn't-do answer, and a plain mention isn't a takeover
+  assert.strictEqual(homeCloud({ history: [{ who: 'claude', text: 'No luck.\n\n(Also tried: ChatGPT, Gemini.)' }] }, true), null);
+  assert.strictEqual(homeCloud({ history: [{ who: 'claude', text: 'ChatGPT couldn’t do this, so Claude took over. Here it is.' }] }, true), null);
+  // his pick on the pill still wins
+  assert.strictEqual(homeCloud({ cloud: 'openai', history: [{ who: 'claude', text: took }] }, true), 'openai');
+});
+
+test('a cart he asked to change that came back unchanged goes to the next AI', () => {
+  const cart = [{ name: 'Bananas', price: '$0.97' }];
+  const reply = 'done, and update the cart, without: Gala Apples, 3 lb; Limes, 1 lb (11 items, about $40.49)';
+  const same = 'Your reply names 15 items to remove. I couldn\'t sync those changes: Instacart still shows the original 26-item cart at $92.56.';
+  assert.strictEqual(couldntDo({ status: 'needs-you', note: same, cart }, reply), true);
+  assert.strictEqual(couldntDo({ status: 'needs-you', note: 'I wasn’t able to remove the items, so the cart is as it was.', cart }, 'yes, place it without: Limes, 1 lb (10 items, about $38.00)'), true);
+  assert.strictEqual(couldntDo({ status: 'needs-you', note: 'The cart still has all 26 items.', cart }, 'done, and update the cart, swap: A → B'), true);
+  // the cart was changed: an item it couldn't find is a normal cart answer
+  assert.strictEqual(couldntDo({ status: 'needs-you', note: 'Took out the 2 items. I couldn’t find pink salmon, so I left it out. Reply yes to place this order.', cart }, reply), false);
+  // he didn't ask for a cart change, or no reply at all: a cart is an answer, as before
+  assert.strictEqual(couldntDo({ status: 'needs-you', note: same, cart }, 'done, keep the cart as it is (26 items)'), false);
+  assert.strictEqual(couldntDo({ status: 'needs-you', note: same, cart }), false);
+  // asking him something is never a couldn't
+  assert.strictEqual(couldntDo({ status: 'needs-you', note: same, cart, ask: [{ q: 'Which?' }] }, reply), false);
+});
+
 test('his pick on the pill beats whoever answered last, Claude included', () => {
   assert.strictEqual(homeCloud({ cloud: 'openai', history: [{ who: 'claude', via: 'gemini' }] }), 'openai');
   assert.strictEqual(homeCloud({ cloud: 'claude', history: [{ who: 'claude', via: 'gemini' }] }), 'claude');
@@ -63,6 +90,17 @@ test('an answer that couldn’t do the task goes to the next AI', () => {
   assert.strictEqual(couldntDo({ status: 'needs-you', note: "I can't open a browser here." }), true);
   assert.strictEqual(couldntDo({ status: 'needs-you', note: 'Searching for shampoos under $25 needs browser access to Amazon — handing over to Claude.' }), true);
   assert.strictEqual(couldntDo({ status: 'needs-you', note: 'Passing this on to Claude.' }), true);
+});
+
+test('"added to your notes" with no note sent is a couldn’t, also when it said done', () => {
+  const said = 'Added the Investment X-Ray heuristic to your notes under company valuation.';
+  assert.strictEqual(couldntDo({ status: 'done', note: said }), true);
+  assert.strictEqual(couldntDo({ status: 'done', note: said, notes: null }), true);
+  assert.strictEqual(couldntDo({ status: 'done', note: 'I’ve saved it in your notes.', notes: [] }), true);
+  assert.strictEqual(couldntDo({ status: 'done', note: said, notes: { under: 'company valuation', title: 'Investment X-Ray', text: 'a' } }), false);
+  assert.strictEqual(couldntDo({ status: 'done', note: said, notes: [{ title: 'Investment X-Ray' }] }), false);
+  assert.strictEqual(couldntDo({ status: 'done', note: 'Found it. Want it added to a note?' }), false);
+  assert.strictEqual(couldntDo({ status: 'done', note: 'Your notes say the multiple is 4x.' }), false);
 });
 
 test('asking him, offering picks, or done is not "couldn’t"', () => {

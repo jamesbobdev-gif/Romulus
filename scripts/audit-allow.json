@@ -4,5 +4,11 @@
     "package": "picomatch",
     "reason": "ReDoS in glob matching, reached only by the build tools (electron-builder) on our own file names, never by the app; no fixed version yet",
     "until": "2027-01-31"
+  },
+  {
+    "id": "GHSA-rwwr-mcmf-whxp",
+    "package": "plist",
+    "reason": "Uncontrolled recursion in the binary property-list parser, reached only by the build tools (electron-builder) on our own build files, never by the app; fixed in plist 5.0.1, which electron-builder 26 does not take yet",
+    "until": "2027-01-31"
   }
 ]

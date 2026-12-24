@@ -11,6 +11,9 @@ const providers = require('./providers');
 
 const ASK_MS = 2 * 60 * 1000;
 const LOCAL_MS = 4 * 60 * 1000; // the mini PC reads a picture slowly
+// a long input (agent/ai-json.js): the room it asks Ollama for, the same as minipc/setup.sh sets, so the model isn't
+// loaded again for it. Ollama drops the start of anything longer without a word, so too long a one is refused here
+const LOCAL_CTX = 16384, LOCAL_ANSWER = 3000, LOCAL_MAX_CHARS = (LOCAL_CTX - LOCAL_ANSWER) * 3;
 // Claude Code's model names → the API's, for when he saved an Anthropic key (a straight call, no CLI)
 const CLAUDE_API_MODELS = { opus: 'claude-opus-5-5', sonnet: 'claude-sonnet-5-5', haiku: 'claude-haiku-5-5' };
 
@@ -101,27 +104,41 @@ async function callOne(step, cfg, { text, image, maxTokens, format }, deps) {
     const msg = { role: 'user', content: text };
     if (image) msg.images = [image.b64];
     const body = { model: deps.local.model, stream: false, think: false, messages: [msg] };
-    if (format) body.format = format; // a JSON schema the answer must fit (agent/ai-json.js)
+    if (format) { // a JSON schema the answer must fit (agent/ai-json.js)
+      if (text.length > LOCAL_MAX_CHARS) throw new Error('too long for the local model to read in one go');
+      Object.assign(body, { format, options: { temperature: 0, num_ctx: LOCAL_CTX, num_predict: LOCAL_ANSWER } });
+    }
     const j = await postJson(f, deps.local.url + '/api/chat', {}, body, LOCAL_MS);
     return (j.message && j.message.content) || '';
   }
   throw new Error('unknown');
 }
 
+/* one AI's answer, or a "timed out" error once ms have gone by (no ms: its own limit above applies) */
+function capped(p, ms) {
+  if (!(ms > 0)) return p;
+  let t;
+  return Promise.race([p, new Promise((_r, reject) => { t = setTimeout(() => reject(new Error('timed out')), ms); })])
+    .finally(() => clearTimeout(t));
+}
+
 /* {question, image: {mime, b64} | null, history, lane} → {text, via} or {why}
-   deps: {fetch, order: the cloud AIs in his order, notReady: ids turned on but not connected, local: {url, model} | null, claudeCli(text, image) → text} */
-async function ask(cfg, { question, image, history, lane, maxTokens }, deps) {
+   deps: {fetch, order: the cloud AIs in his order, notReady: ids turned on but not connected, local: {url, model} | null, claudeCli(text, image) → text,
+   stepMs: optional shorter wait for each AI, onStep(name): optional, called as each one is asked} */
+async function ask(cfg, { question, image, history, lane, maxTokens, plain }, deps) {
   const steps = plan(cfg, { lane, order: deps.order, local: deps.local, image });
   if (!steps.length) {
     return { why: lane === 'local' ? 'Lupa isn’t set up on this computer (Settings → Local model).'
       : image ? 'None of your AI connections on this computer can read a screenshot. Add a Claude, Gemini, OpenAI or OpenRouter key in Settings → AI connections, or switch to Lupa.'
         : 'No AI is connected on this computer (Settings → AI connections).' };
   }
-  const text = promptText(question, history), tried = [], raw = [];
+  // plain: the caller wrote the whole prompt itself (agent/home-ask.js), so the screen helper's rules stay off it
+  const text = plain ? String(question || '') : promptText(question, history), tried = [], raw = [];
   for (const step of steps) {
     const who = step.id === 'local' ? 'Lupa' : providers.NAMES[step.id] || step.id;
+    if (typeof deps.onStep === 'function') { try { deps.onStep(who); } catch (e) {} }
     try {
-      const out = String(await callOne(step, cfg, { text, image, maxTokens }, deps) || '').trim();
+      const out = String(await capped(callOne(step, cfg, { text, image, maxTokens }, deps), deps.stepMs) || '').trim();
       if (out) return { text: out, via: who };
       tried.push(who + ': no answer');
     } catch (e) {
@@ -209,4 +226,4 @@ function claudeCliRunner({ spawn, exe, env, dir, model }) {
   });
 }
 
-module.exports = { ask, askBoth, plan, callOne, promptText, plainError, claudeCliRunner, CLAUDE_API_MODELS }; // callOne: also "Do it" (agent/pc-control.js)
+module.exports = { ask, askBoth, plan, callOne, capped, promptText, plainError, claudeCliRunner, CLAUDE_API_MODELS }; // callOne: also "Do it" (agent/pc-control.js)

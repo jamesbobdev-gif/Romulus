@@ -4,7 +4,7 @@ function looksLikeMd(s){ return /(^|\n)\s{0,3}(#{1,6}\s|[-*]\s|\d+[.)]\s|\|.*\|)
 
 function mdInline(text){
   const frag=document.createDocumentFragment();
-  const re=/\*\*([^*\n]+)\*\*|__([^_\n]+)__|`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])|\*([^*\n]+)\*|(?:^|(?<=\s))_([^_\n]+)_(?=\s|$|[.,;:!?])/g;
+  const re=/\*\*([^*\n]+)\*\*|__([^_\n]+)__|`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^)\s]+|task:[\w-]+)\)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])|\*([^*\n]+)\*|(?:^|(?<=\s))_([^_\n]+)_(?=\s|$|[.,;:!?])/g;
   let last=0, m;
   while((m=re.exec(text))){
     if(m.index>last)frag.appendChild(document.createTextNode(text.slice(last,m.index)));
@@ -12,6 +12,11 @@ function mdInline(text){
     else if(m[3])frag.appendChild(el('code',null,m[3]));
     else if(m[4]||m[6]){
       const url=m[5]||m[6];
+      if(/^task:/.test(url)){ // one of his tasks (the Home brief, home-flow.js): opens it
+        const id=url.slice(5), a=el('a','md-link md-task',m[4]); a.href='#'; a.title='Open this task';
+        a.addEventListener('click',function(e){ e.preventDefault(); e.stopPropagation(); if(typeof openTaskById==='function')openTaskById(id); });
+        frag.appendChild(a); last=re.lastIndex; continue;
+      }
       const a=el('a','md-link',m[4]||url.replace(/^https?:\/\/(www\.)?/,'').replace(/[?#].*$/,'').slice(0,60));
       a.href=url; a.title=url;
       a.addEventListener('click',function(e){ e.preventDefault(); e.stopPropagation(); openExternal(url); });
