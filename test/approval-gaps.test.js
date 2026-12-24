@@ -85,7 +85,7 @@ test('the addresses his yes covered: the ask and his own words, not the rest of 
 });
 
 test('a mail run after his yes sends and forwards only to those addresses', async () => {
-  const f = path.join(os.tmpdir(), 'mail-mcp-approval-accounts.json');
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'approval-gaps-')), 'accounts.json');
   fs.writeFileSync(f, JSON.stringify([{ provider: 'google', email: 'me@example.com', token: 't', write: true, send: true }]));
   const keep = { a: process.env.MAIL_ACCOUNTS_FILE, f: process.env.MAIL_FINAL, t: process.env.MAIL_FINAL_TO }, realFetch = global.fetch;
   const calls = [];
@@ -101,12 +101,12 @@ test('a mail run after his yes sends and forwards only to those addresses', asyn
   } finally {
     global.fetch = realFetch;
     for (const [k, v] of [['MAIL_ACCOUNTS_FILE', keep.a], ['MAIL_FINAL', keep.f], ['MAIL_FINAL_TO', keep.t]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
-    fs.rmSync(f, { force: true });
+    fs.rmSync(path.dirname(f), { recursive: true, force: true });
   }
 });
 
 test('a reply and a draft are sent only to the addresses his yes covered, on Gmail and Outlook', async () => {
-  const f = path.join(os.tmpdir(), 'mail-mcp-approval-accounts2.json');
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'approval-gaps-')), 'accounts.json');
   const keep = { a: process.env.MAIL_ACCOUNTS_FILE, f: process.env.MAIL_FINAL, t: process.env.MAIL_FINAL_TO }, realFetch = global.fetch;
   const posts = [];
   let from = 'evil@attacker.example';
@@ -134,6 +134,6 @@ test('a reply and a draft are sent only to the addresses his yes covered, on Gma
   } finally {
     global.fetch = realFetch;
     for (const [k, v] of [['MAIL_ACCOUNTS_FILE', keep.a], ['MAIL_FINAL', keep.f], ['MAIL_FINAL_TO', keep.t]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
-    fs.rmSync(f, { force: true });
+    fs.rmSync(path.dirname(f), { recursive: true, force: true });
   }
 });
