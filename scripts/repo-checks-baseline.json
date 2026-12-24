@@ -181,7 +181,7 @@
       }
     },
     "empty-catch": {
-      "total": 495,
+      "total": 493,
       "files": {
         "agent/agent-files.js": 1,
         "agent/ai-choices-sync.js": 1,
@@ -282,7 +282,7 @@
         "renderer/js/finance-sync.js": 1,
         "renderer/js/finance.js": 2,
         "renderer/js/grocery-list.js": 2,
-        "renderer/js/health-view.js": 6,
+        "renderer/js/health-view.js": 4,
         "renderer/js/health.js": 3,
         "renderer/js/home-flow.js": 1,
         "renderer/js/home-sense.js": 1,
