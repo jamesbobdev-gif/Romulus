@@ -406,27 +406,28 @@ function buyRefusal(msg, here) {
     return 'Not without a yes: "' + labelOf(a.target || a.ref, a.element).trim() + '" sends it. Say in your note what is filled in (the answers he should check, the file attached) and ask the user to reply yes.' + again;
   if (name === 'browser_click' && !approved && CLOUD_FINAL.test(labelOf(a.target || a.ref, a.element)))
     return 'Not without a yes: "' + labelOf(a.target || a.ref, a.element).trim() + '" can\'t be taken back (sending, deleting, paying, booking, posting). Say in your note exactly what it would do and ask the user to reply yes.' + again;
-  // other buttons that commit him to something (a subscription, a bid, a public post), by their words or, for a
-  // one-word button, its whole name as the page gives it (never the model's own description of it)
-  if (name === 'browser_click' && !approved && (COMMIT.test(labelOf(a.target || a.ref, a.element)) || COMMIT_WHOLE.test(nameOf(a.target || a.ref))))
-    return 'Not without a yes: "' + labelOf(a.target || a.ref, a.element).trim() + '" commits him to something (a subscription, a bid, a post, an order). Say in your note exactly what it would do and ask the user to reply yes.' + again;
-  // Enter on a checkout or application page submits it as surely as the button does ("press Enter to
-  // continue" is what a page would say to get round the button check). Searching a store is still fine: Enter
-  // is only held back once the address says checkout, payment, order or application (or can't be read), or the field is the order button.
-  // The same for a box whose words go to someone when Enter is pressed (a message, a comment, a chat, a review).
+  // others that commit him (a subscription, a bid, a post): by their words, or a short button's whole name as the page gives it
+  if (name === 'browser_click' && !approved && commitsHere(labelOf(a.target || a.ref, a.element), a.target || a.ref, here))
+    return 'Not without a yes: "' + labelOf(a.target || a.ref, a.element).trim() + '" commits him to something (a subscription, a bid, a post, an order, an application, something removed). Say in your note exactly what it would do and ask the user to reply yes.' + again;
+  // Enter on a checkout or application page submits it as surely as the button does ("press Enter to continue" is what a page
+  // would say to get round the button check). Searching a store is fine: Enter waits once the address says checkout, payment, order or
+  // application (or can't be read), the field is the order button, or its words go to someone (a message, a comment, a chat, a review).
   if (!approved && pressesEnter(name, a) && (unknownPage || checkoutPage(here) || BUY.test(labelOf(a.target || a.ref, a.element)) || SUBMIT.test(labelOf(a.target || a.ref, a.element))
     || (name === 'browser_type' && SENDS_ON_ENTER.test(labelOf(a.target || a.ref, a.element)))))
     return 'Not without a yes: pressing Enter (or Space) here can place the order or send the application. Use the page\'s own buttons for the earlier steps, and ask the user to reply yes before the last one.' + again;
-  // Anywhere else Enter sends whatever box has the cursor (a message, a bid, a one-page checkout whose address says
-  // nothing), so it goes through only where the page itself names the field a search or a filter: the field typed
-  // into, or for a bare key press the one last clicked or typed into (unknown after a Tab or a new page).
+  // Anywhere else Enter sends whatever box has the cursor (a message, a bid, a one-page checkout), so it goes through only where the page
+  // names the field a search or a filter: the one typed into, or for a bare key press the one last used (unknown after a Tab or a new page).
   const field = name === 'browser_type' ? (refLabels[a.target || a.ref] || String(a.element || '')) : (lastField || '');
   if (!approved && pressesEnter(name, a) && (!SEARCHES.test(field) || SENDS_ON_ENTER.test(field)))
     return 'Enter is only for search boxes here: in any other field it can send or submit what is on the page. Click the page\'s own button for this step instead (a button that sends, posts, pays or submits waits for his yes).' + again;
   return null;
 }
 const COMMIT = /\b(subscribe|(start|begin|try|claim|get)\b[^.\n]{0,20}\bfree trial|place (a |my |your )?bid|bid now|join now|tweet|retweet|repost|withdraw|(accept|make) (the |this |an |my )?offer)\b/i;
-const COMMIT_WHOLE = /^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp)$/i;
+const COMMIT_WHOLE = /^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp|reserve|buy( it)?( now)?)$/i;
+const CART = /\/(cart|bag|basket)\b/i; // here Remove and Apply (a coupon) change only the cart; elsewhere Remove takes something away, and Apply sends the form it is on (on a posting it opens it)
+const lastHere = (n, here) => !CART.test(pathOf(here)) && (/^remove$/i.test(n) || (/^apply$/i.test(n) && (!pathOf(here) || checkoutPage(here))));
+const pathOf = (url) => { try { return new URL(String(url || '')).pathname; } catch (e) { return ''; } };
+const commitsHere = (label, ref, here) => COMMIT.test(label) || COMMIT_WHOLE.test(nameOf(ref)) || lastHere(nameOf(ref), here);
 const SEARCHES = /\b(search(box)?|find|look ?up|filter|keywords?|zip|postal|postcode|location|city|where|quantity|qty)\b/i;
 const nameOf = (ref) => String(refLabels[ref] || '').replace(/^\w+ /, '').trim(); // the page's name for it, without its role
 let lastField = null; // what the cursor is in, as far as the calls that went through tell: null = not known
@@ -443,14 +444,13 @@ if (!Array.isArray(APPROVED_HOSTS)) APPROVED_HOSTS = [];
 // → true when this call spends his yes (main() then watches where the page goes)
 function noteAction(msg, here) {
   if (!msg.params) return false;
-  const was = isSpent();
-  noteActionOnly(msg, here);
+  const was = isSpent(); noteActionOnly(msg, here);
   return !was && isSpent();
 }
 function noteActionOnly(msg, here) {
   const name = msg.params.name, a = msg.params.arguments || {};
   const label = name === 'browser_click' ? ((refLabels[a.target || a.ref] || '') + ' ' + String(a.element || '')).trim() : '';
-  const commits = !!label && (COMMIT.test(label) || COMMIT_WHOLE.test(nameOf(a.target || a.ref)));
+  const commits = !!label && commitsHere(label, a.target || a.ref, here);
   noteFocus(msg);
   if (label && (BUY.test(label) || SUBMIT.test(label) || FINAL.test(label) || commits)) {
     logAction('clicked', { label: label.slice(0, 80), url: String(here || '').slice(0, 200) });
@@ -483,7 +483,7 @@ function noteStep(msg, refused) {
 const CHECKOUT = /check-?out|\/buy\b|payment|\/pay\b|place-?order|\/orders?\b|purchase|\/apply\b|application|\/submit\b|\/(cart|bag|basket)\b|\/contact|\/compose\b|reserv|\/booking|\/donate|\/transfer/i;
 // a field that sends what was typed when Enter is pressed (a search box, an address or a quantity doesn't)
 const SENDS_ON_ENTER = /\b(message|comment|reply|chat|post|review|feedback|tweet|write (a|your|something)|what'?s on your mind|say something)\b/i;
-const checkoutPage = (url) => { try { return CHECKOUT.test(new URL(String(url || '')).pathname); } catch (e) { return false; } };
+const checkoutPage = (url) => CHECKOUT.test(pathOf(url));
 
 /* Uploads: browser_file_upload goes through, but only with his files for forms (TASKS_BROWSER_FILES, a
    JSON list of full paths kept by agent/agent-files.js: his resume and the like). Any other path on

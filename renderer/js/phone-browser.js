@@ -20,7 +20,7 @@ const PB_TOOLS=['browser_open','browser_look','browser_click','browser_type','br
 const PB_NEEDS=/\b(order|reorder|buy|purchase|book (a|an|me|my|us|the|it|that)|reserve|reservation|sign (me )?up|register|enrol+|apply|application|fill (in|out)|form|cart|check ?out|cancel|unsubscribe|renew|schedule (an? )?(appointment|pickup|delivery)|log ?in|sign ?in|my account|add to (my )?(cart|bag|basket|list))\b/i;
 
 /* The guards' words, the same as the computer's browser uses (agent/browser-proxy.js: BUY, SUBMIT, CLOUD_FINAL, SECRET,
-   SIGN_OUT, CHECKOUT, SENDS_ON_ENTER, COMMIT, COMMIT_WHOLE, SEARCHES, MAIL, PRIVATE). test/phone-browser.test.js fails
+   SIGN_OUT, CHECKOUT, SENDS_ON_ENTER, COMMIT, COMMIT_WHOLE, CART, SEARCHES, MAIL, PRIVATE). test/phone-browser.test.js fails
    when the two drift apart, also when one side gets a pattern the other doesn't have. */
 const PB_BUY=/\b(place (your |my )?(order|booking|reservation)|order now|reserve now|confirm (your |my |the )?(order|purchase|booking|reservation|payment)|complete (my |your |the )?(reservation|checkout)|submit order|complete (purchase|order|booking)|buy now|buy tickets?|pay now|purchase|book (now|flight|trip|it)|confirm (and |& )?(pay|purchase|booking)|(zahlungspflichtig |jetzt )?bestellen|jetzt kaufen|jetzt bezahlen|realizar (el )?pedido|comprar ahora|pagar ahora|confirmar (el )?pedido|commander|acheter maintenant|payer maintenant|valider (la |ma )?commande)\b/i;
 const PB_SUBMIT=/\b(submit|(send|finish|complete) (my |your |the |this )?application)\b/i;
@@ -31,7 +31,8 @@ const PB_CHECKOUT=/check-?out|\/buy\b|payment|\/pay\b|place-?order|\/orders?\b|p
 const PB_SENDS_ON_ENTER=/\b(message|comment|reply|chat|post|review|feedback|tweet|write (a|your|something)|what'?s on your mind|say something)\b/i;
 // buttons that commit them to something (a subscription, a bid, a public post): by their words, or a short button by its whole name
 const PB_COMMIT=/\b(subscribe|(start|begin|try|claim|get)\b[^.\n]{0,20}\bfree trial|place (a |my |your )?bid|bid now|join now|tweet|retweet|repost|withdraw|(accept|make) (the |this |an |my )?offer)\b/i;
-const PB_COMMIT_WHOLE=/^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp)$/i;
+const PB_COMMIT_WHOLE=/^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp|reserve|buy( it)?( now)?)$/i;
+const PB_CART=/\/(cart|bag|basket)\b/i; // a cart page: Remove and Apply (a coupon) change only the cart there
 // the only fields Enter is pressed in without a yes: anywhere else it can send what is on the page
 const PB_SEARCHES=/\b(search(box)?|find|look ?up|filter|keywords?|zip|postal|postcode|location|city|where|quantity|qty)\b/i;
 const PB_MAIL=['mail.google.com', 'outlook.office.com', 'outlook.office365.com', 'outlook.live.com', 'outlook.cloud.microsoft', 'mail.yahoo.com', 'mail.proton.me', 'www.icloud.com'];
@@ -94,7 +95,12 @@ function pbApproval(t){
 const PB_ENTER_NO='Enter is only for search boxes here:';
 // what the page itself calls the element, one text at a time (pbPageLabel's names; its label is all of them in one)
 function pbNames(c){ return Array.isArray(c&&c.names)?c.names.map(String):[String(c&&c.label||'').trim()]; }
-function pbCommits(c){ return PB_COMMIT.test(String(c&&c.label||''))||pbNames(c).some(function(n){ return PB_COMMIT_WHOLE.test(n); }); }
+// Remove takes something away and Apply sends the form it is on. Not on a cart page, and Apply on a posting only opens the form
+function pbLastHere(n,here){
+  let path=''; try{ path=new URL(here).pathname; }catch(e){ /* no address: counts as the last step */ }
+  return !PB_CART.test(path)&&(/^remove$/i.test(n)||(/^apply$/i.test(n)&&pbCheckout(here)));
+}
+function pbCommits(c){ return PB_COMMIT.test(String(c&&c.label||''))||pbNames(c).some(function(n){ return PB_COMMIT_WHOLE.test(n)||pbLastHere(n,String(c&&c.here||'')); }); }
 /* → why this step isn't taken (words for the AI), or ''.
    c: {here: the page's address, label: the element's words, names: the same one by one, search: the page marks it a
        search box, secret: a password or card field,
@@ -116,7 +122,7 @@ function pbRefusal(name,a,c){
   if(name==='browser_click'&&PB_FINAL.test(label))
     return 'Not without a yes: "'+label.slice(0,80)+'" can\'t be taken back (sending, deleting, paying, booking, posting, cancelling). Say in your note exactly what it would do and ask them to reply yes.'+again;
   if(name==='browser_click'&&pbCommits(c))
-    return 'Not without a yes: "'+label.slice(0,80)+'" commits them to something (a subscription, a bid, a post, an order). Say in your note exactly what it would do and ask them to reply yes.'+again;
+    return 'Not without a yes: "'+label.slice(0,80)+'" commits them to something (a subscription, a bid, a post, an order, an application, something removed). Say in your note exactly what it would do and ask them to reply yes.'+again;
   if(name==='browser_type'&&a.submit&&(pbCheckout(here)||PB_BUY.test(label)||PB_SUBMIT.test(label)||PB_SENDS_ON_ENTER.test(label)))
     return 'Not without a yes: pressing Enter here can place the order or send what you typed. Type without submit, use the page\'s own buttons for the earlier steps, and ask them to reply yes before the last one.'+again;
   if(name==='browser_type'&&a.submit&&!c.search&&!PB_SEARCHES.test(pbNames(c).join(' ')))
