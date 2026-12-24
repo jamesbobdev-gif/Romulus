@@ -30,8 +30,8 @@ const PB_SIGN_OUT=/\b(sign|log) ?(out|off)\b|logout|signout|logoff/i;
 const PB_CHECKOUT=/check-?out|\/buy\b|payment|\/pay\b|place-?order|\/orders?\b|purchase|\/apply\b|application|\/submit\b|\/(cart|bag|basket)\b|\/contact|\/compose\b|reserv|\/booking|\/donate|\/transfer/i;
 const PB_SENDS_ON_ENTER=/\b(message|comment|reply|chat|post|review|feedback|tweet|write (a|your|something)|what'?s on your mind|say something)\b/i;
 // buttons that commit them to something (a subscription, a bid, a public post): by their words, or a short button by its whole name
-const PB_COMMIT=/\b(subscribe|(start|begin|try|claim|get)\b[^.\n]{0,20}\bfree trial|place (a |my |your )?bid|bid now|join now|tweet|retweet|repost|withdraw|(accept|make) (the |this |an |my )?offer)\b/i;
-const PB_COMMIT_WHOLE=/^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp|reserve|buy( it)?( now)?)$/i;
+const PB_COMMIT=/\b(subscribe|(start|begin|try|claim|get)\b[^.\n]{0,20}\bfree trial|place (a |my |your )?bid|bid now|join now|tweet|retweet|repost|withdraw|(accept|make) (the |this |an |my )?offer|(schedule|confirm|request) (my |your |the |this |an? )?(appointment|visit))\b/i;
+const PB_COMMIT_WHOLE=/^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp|reserve|turn in( (assignment|work))?|buy( it)?( now)?)$/i;
 const PB_CART=/\/(cart|bag|basket)\b/i; // a cart page: Remove and Apply (a coupon) change only the cart there
 // can send an application in that one tap, on any page; by how the button's name starts, so a listing that mentions it still opens
 const PB_APPLY_NOW=/^((easy|quick|instant|fast|express|(1|one)[- ]?(click|tap))[- ]?apply|apply (now|instantly|in (1|one) (click|tap)|with (linkedin|indeed|(my|your) profile)))\b(?! filter)/i;
