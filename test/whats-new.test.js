@@ -17,21 +17,30 @@ test('commits between version commits become that version\'s notes; new ones go 
   assert.deepStrictEqual(notesFromLog(['v1.0.2', 'Site: x', 'v1.0.1', 'B'], '1.0.2').map((e) => e.version), ['1.0.1']);
 });
 
-test('notes are short: two a version at most, eight words a note at most, whole ones first', () => {
+test('a headline is the first thought, never cut in the middle', () => {
+  const same = (t) => assert.strictEqual(shortNote(t), t);
   assert.strictEqual(shortNote('Demo: food photos on the cart, 30 fps video, the yes said on Home'), 'Demo: food photos on the cart');
   assert.strictEqual(shortNote('Home: stop jumping to the bottom; keep the place'), 'Home: stop jumping to the bottom');
   assert.strictEqual(shortNote('Sync: rows (code moved only)'), 'Sync: rows');
-  // cut to eight words, without a dangling "the"
-  assert.strictEqual(shortNote('Home: one two three four five six the seven eight'), 'Home: one two three four five six');
-  const notes = notesFromLog(['A', 'B', 'C', 'D', 'v1.0.1'], '1.0.2')[0].notes;
-  assert.deepStrictEqual(notes, ['A', 'B']);
-  // a note cut mid-sentence gives way to a whole one; with no whole one, only the first cut one shows
-  const v159 = ['Settings: Home answers warns when health, email and notes can go to a cloud AI', 'Home: Made view removed; a wide window hides the switch', 'v1.0.1'];
-  assert.deepStrictEqual(notesFromLog(v159, '1.0.2')[0].notes, ['Home: Made view removed']);
-  assert.deepStrictEqual(notesFromLog([v159[0], 'Home: one two three four five six seven eight nine', 'v1.0.1'], '1.0.2')[0].notes, ['Settings: Home answers warns when health']);
-  // a comma that ends a clause leaves a whole note (v1.3.165 lost the Health tab this way)
-  const v165 = ['Needs-you bar: one "N need you" pill instead of a chip per task', 'Health tab: ask about your health, the week in words, where the numbers come from', 'Settings: Tabs & look is one simple list', 'v1.0.1'];
-  assert.deepStrictEqual(notesFromLog(v165, '1.0.2')[0].notes, ['Health tab: ask about your health', 'Settings: Tabs & look is one simple list']);
+  assert.strictEqual(shortNote('Lists: a row (any row) can be dragged'), 'Lists: a row can be dragged');
+  assert.strictEqual(shortNote('Health tab: ask about your health, the week in words, where the numbers come from'), 'Health tab: ask about your health');
+  // "X, and Y does Z": X stands on its own
+  assert.strictEqual(shortNote('Sync: a dropped connection is tried again in seconds, and a hung request is given up'), 'Sync: a dropped connection is tried again in seconds');
+  // more than eight words stay whole (these went out as "... #legion" and "... ticked off says")
+  same('Local model: coach briefs save again and #legion runs finish');
+  assert.strictEqual(shortNote('Agent: a repeating task ticked off says when it comes back, with Stop repeating'), 'Agent: a repeating task ticked off says when it comes back');
+  // a list stays whole (this one went out as "Buy")
+  same('Buy, Reserve, Remove and Apply wait for a yes where they are the last step');
+  same("Phone and server browsers: the computer's guard on Subscribe, bids, a bare Confirm, and Enter");
+  // so does a comma that closes an opening
+  same('Groceries: when the store refuses, the cards keep their pictures');
+});
+
+test('two notes a version at most, newest first; a long one only when there is nothing shorter', () => {
+  assert.deepStrictEqual(notesFromLog(['A', 'B', 'C', 'D', 'v1.0.1'], '1.0.2')[0].notes, ['A', 'B']);
+  const long = 'Home: ' + Array(20).fill('word').join(' ');
+  assert.deepStrictEqual(notesFromLog([long, 'Home: short', 'v1.0.1'], '1.0.2')[0].notes, ['Home: short']);
+  assert.deepStrictEqual(notesFromLog([long, long + ' more', 'v1.0.1'], '1.0.2')[0].notes, [long]);
 });
 
 test('a commit merged in after a version commit goes to the next version, not that one', () => {
