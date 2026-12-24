@@ -1,0 +1,38 @@
+/* Reads an iCalendar file (.ics): a calendar link he pasted, or what a CalDAV server sends. Used by
+   agent/calendars.js and agent/caldav.js; the phone has a copy in mobile/cal-phone.js. */
+'use strict';
+
+function parseIcs(text) {
+  const lines = String(text).replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '').split(/\r?\n/);
+  const un = (s) => String(s || '').replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1').trim();
+  const out = [];
+  let ev = null;
+  for (const line of lines) {
+    if (line === 'BEGIN:VEVENT') { ev = {}; continue; }
+    if (line === 'END:VEVENT') {
+      const st = ev && when(ev.DTSTART);
+      if (ev && ev.UID && st && !(ev.STATUS && /CANCELLED/i.test(ev.STATUS.value))) {
+        out.push({ id: un(ev.UID.value) + (ev['RECURRENCE-ID'] ? '@' + ev['RECURRENCE-ID'].value : ''), title: un(ev.SUMMARY && ev.SUMMARY.value),
+          recurring: !!(ev.RRULE || ev['RECURRENCE-ID']), ours: !!ev['X-TASKS-APP'], allDay: typeof st === 'string', start: st, end: when(ev.DTEND),
+          where: un(ev.LOCATION && ev.LOCATION.value), notes: un(ev.DESCRIPTION && ev.DESCRIPTION.value).slice(0, 1000) });
+      }
+      ev = null; continue;
+    }
+    if (!ev) continue;
+    const m = line.match(/^([A-Z-]+)((?:;[^:]*)?):(.*)$/);
+    if (m && !(m[1] in ev)) ev[m[1]] = { params: m[2], value: m[3] };
+  }
+  return out;
+}
+// all-day → 'YYYY-MM-DD'; timed → Date ("…Z" is UTC; a zoned or floating time is taken as this computer's)
+function when(p) {
+  if (!p) return null;
+  const v = p.value.trim();
+  let m = v.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (m) return m[1] + '-' + m[2] + '-' + m[3];
+  m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/);
+  if (!m) return null;
+  return m[7] ? new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6])) : new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+}
+
+module.exports = { parseIcs };
