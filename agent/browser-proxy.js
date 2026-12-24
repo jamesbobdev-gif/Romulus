@@ -5,11 +5,12 @@
 // after the run, so the user can watch, log in to sites, and a half-filled form is still there when he
 // says "yes". agent/agent-browser.js copies this file next to the tool (node can't run files from inside app.asar).
 // Usage: node browser-proxy.js <playwright cli.js> <chrome.exe> <profile dir> <port> [<chrome flags, JSON>]
-// Guards (each a function below, tested in test/browser-guard.test.js): web addresses only, the mail guard, the
+// Guards (each a function below, tested in test/browser-guard.test.js; which elements a call may name: page-refs.js): web addresses only, the mail guard, the
 // mini PC's lock, buying and submitting without a yes (buttons and Enter), and uploads of anything but his files for forms.
 const { spawn } = require('child_process');
 const http = require('http');
-const { hostOf } = require('./util'); // copied next to this file (agent/agent-browser.js LAUNCHER_FILES)
+const { hostOf } = require('./util'); // both copied next to this file (agent/agent-browser.js LAUNCHER_FILES)
+const { createPageRefs } = require('./page-refs');
 
 const [cli, chrome, profile, port, flagsJson] = process.argv.slice(2);
 const endpoint = 'http://127.0.0.1:' + port;
@@ -313,25 +314,11 @@ function learnLinks(text) {
     try { const u = new URL(m[1], page); if (/^https?:$/.test(u.protocol) && u.hostname) linkedHosts.add(u.hostname.toLowerCase()); } catch (e) {}
   }
 }
-const refLabels = {}; // ref → accessible name, learned from every page snapshot Playwright sends back
-// a name with a colon in it comes YAML-quoted: - 'button "Submit: final" [ref=e9]'
-function learnRefs(text) {
-  for (const m of text.matchAll(/- '?(\w+) "([^"\n]*)"[^\n]*\[ref=(\w+)\]/g)) refLabels[m[3]] = m[1] + ' ' + m[2];
-  for (const m of text.matchAll(/- '?(\w+)[^\n"]*\[ref=(\w+)\][^\n:]*: ([^\n]+)/g)) if (!refLabels[m[2]]) refLabels[m[2]] = m[1] + ' ' + m[3];
-  // a nameless wrapper (a generic box around the order button, with the text on the lines nested under it)
-  // takes the first name found inside it, so clicking the box instead of the button meets the same gates
-  const lines = text.split('\n');
-  lines.forEach((l, i) => {
-    const m = /^(\s*)- '?(\w+)[^\n"]*\[ref=(\w+)\]/.exec(l);
-    if (!m || refLabels[m[3]]) return;
-    const indent = m[1].length;
-    for (let j = i + 1; j < lines.length && j <= i + 8; j++) {
-      const n = /^(\s*)- '?\w+ "([^"\n]*)"/.exec(lines[j]);
-      if (!/^\s*- /.test(lines[j]) || (lines[j].match(/^\s*/) || [''])[0].length <= indent) break; // back out of the box
-      if (n) { refLabels[m[3]] = m[2] + ' ' + n[2]; break; }
-    }
-  });
-}
+/* What each ref on the page is called (agent/page-refs.js). Of several words on one thing, the ones a guard below would
+   stop at become its name: 2 = waits for his yes on every lane, 1 = only under the lock or on some pages. */
+const pageRefs = createPageRefs((words) => (SIGN_OUT.test(words) || BUY.test(words) || SUBMIT.test(words) || CLOUD_FINAL.test(words) || SECRET.test(words) || COMMIT.test(words) || COMMIT_WHOLE.test(words) ? 2
+  : FINAL.test(words) || PRIVATE_FINAL.test(words) || /^(remove|apply)$/i.test(words) ? 1 : 0));
+const refLabels = pageRefs.labels, learnRefs = pageRefs.learn;
 // → a reason to refuse this tool call, or null
 function lockedOut(msg) {
   const lock = lockState();
@@ -686,7 +673,7 @@ function main() {
     let i;
     while ((i = outBuf.indexOf('\n')) >= 0) {
       const line = outBuf.slice(0, i + 1); outBuf = outBuf.slice(i + 1);
-      if (line.includes('[ref=')) { try { const t = resultText(JSON.parse(line)); learnRefs(t); learnLinks(t); } catch (e) {} }
+      if (line.includes('[ref=')) { try { const m = JSON.parse(line); pageRefs.answered(m); learnLinks(resultText(m)); } catch (e) {} }
       if (line.includes('"proxy-')) {
         let m = null; try { m = JSON.parse(line); } catch (e) {}
         if (m && typeof m.id === 'string' && m.id.startsWith('proxy-')) {
@@ -717,12 +704,13 @@ function main() {
             process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: r.text }], isError: !!r.isError } }) + '\n');
             return;
           }
-          const refused = msg && (toolRefusal(msg) || schemeRefusal(msg) || hostRefusal(msg) || privateRefusal(msg, here) || lockedOut(msg) || mailRefusal(msg, here) || buyRefusal(msg, here) || fileRefusal(msg) || screenshotRefusal(msg) || await shopTabs(msg));
+          const refused = msg && (toolRefusal(msg) || schemeRefusal(msg) || hostRefusal(msg) || privateRefusal(msg, here) || pageRefs.refusal(msg) || lockedOut(msg) || mailRefusal(msg, here) || buyRefusal(msg, here) || fileRefusal(msg) || screenshotRefusal(msg) || await shopTabs(msg));
           if (msg) noteStep(msg, refused);
           if (refused) { // answer it ourselves; Playwright never sees the call
             process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: refused }], isError: true } }) + '\n');
             return;
           }
+          pageRefs.sent(msg);
           if (msg && noteAction(msg, here) && here) { child.stdin.write(line); return; }
           if (SHOP && msg && msg.params && msg.params.name === 'browser_tabs') { child.stdin.write(JSON.stringify(msg) + '\n'); return; } // its own tab's number
         }
@@ -736,5 +724,5 @@ function main() {
 if (require.main === module) main();
 else module.exports = { stepLine, childEnv, SECRET_ENV, toolRefusal, schemeRefusal, hostRefusal, privateRefusal, lockedOut, mailRefusal, mailFilter, buyRefusal, fileRefusal, noteAction, learnRefs, learnLinks, currentUrl, trimActions, ACTIONS_MAX, FINAL, BUY, SUBMIT, CLOUD_FINAL, COMMIT, COMMIT_WHOLE, SEARCHES, PRIVATE_FINAL, isTainted, resetSpent: () => { spentHere = false; try { if (SPENT_FILE) require('fs').rmSync(SPENT_FILE, { force: true }); } catch (e) {} },
   // his Link wallet
-  LINK_TOOLS, LINK_NAMES, withLinkTools, linkRefusal, linkCall, linkSay, blank, screenshotRefusal,
+  LINK_TOOLS, LINK_NAMES, withLinkTools, linkRefusal, linkCall, linkSay, blank, screenshotRefusal, pageRefs,
   _link: { listIds, setWallet: (w) => { linkWallet = w; }, setFill: (f) => { fillFields = f; }, setType: (f) => { typeField = f; }, cardOnPage: () => cardOnPage } }; // tests

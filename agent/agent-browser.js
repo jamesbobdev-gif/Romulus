@@ -72,7 +72,7 @@ let browserToolInstall = null;
 /* The launcher and the files it requires, copied out next to the tool. A file here may only require another one on this
    list (test/launcher-files.test.js): out there nothing else of the app is beside it. The launcher goes last, so it is
    never there without the others. */
-const LAUNCHER_FILES = ['util.js', 'web-guard.js', 'link-wallet.js', 'browser-proxy.js'];
+const LAUNCHER_FILES = ['util.js', 'web-guard.js', 'link-wallet.js', 'page-refs.js', 'browser-proxy.js'];
 function copyLauncher(dir) {
   for (const name of LAUNCHER_FILES) {
     const to = path.join(dir, name), src = fs.readFileSync(path.join(__dirname, name), 'utf8');
