@@ -1,6 +1,17 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; it keeps what released versions say. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.182",
+  "notes": [
+   "Health: asks before a cloud AI gets your health data",
+   "Easy Apply also waits when a button carries it as a second name"
+  ],
+  "details": [
+   "Health: asks before a cloud AI gets your health data. Your weight, Food plan and daily numbers go only if you allow it. Until then, groceries and meal ideas are not sized to your Food plan. Change your answer any time on the Health tab, under Food plan. Update your other devices too: older versions do not check your answer.",
+   "Easy Apply also waits when a button carries it as a second name. The computer now picks a button's name from everything the page's outline says about it. That choice knows the one-tap applies too, so an icon, another label or a box around the button does not hide them."
+  ]
+ },
+ {
   "version": "1.3.181",
   "notes": [
    "Privacy policy: matches what the app and server do today",
@@ -180,15 +191,6 @@ window.ROMULUS_NOTES=[
   "details": [
    "Product Hunt listing and gallery images. Demo at phone size.",
    "Lint: widgets-phone.js is a phone page script, like cal-phone.js."
-  ]
- },
- {
-  "version": "1.3.161",
-  "notes": [
-   "Home: answer a message now"
-  ],
-  "details": [
-   "Home: answer a message now, give it to the Agent, or ask which. Remembers the pick. Your pick is kept per kind of message so it is not asked again. The date and time are answered with no AI."
   ]
  }
 ];
