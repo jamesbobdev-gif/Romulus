@@ -105,7 +105,7 @@ if (typeof window !== 'undefined') {
         // it reads from (today - back) for that many days
         const back = Math.max(0, Math.round((today - from) / 86400000)), start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - back);
         const list = await window.phoneCal.calEvents(back, Math.max(1, Math.ceil((to - start) / 86400000)));
-        connected = list !== null;
+        connected = list !== null; errors = (list && list.errors) || [];
         calendars = connected ? [{ ref: 'phone', name: 'Your calendars', shown: true }] : [];
         return calDFromPhone(list).filter((e) => { const t = calDTimes(e); return t.s < to && t.e > from; });
       }

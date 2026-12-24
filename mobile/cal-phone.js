@@ -249,7 +249,7 @@
     }
     var from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - (back || 0));
     var to = new Date(from); to.setDate(to.getDate() + (days || 9));
-    var out = [];
+    var out = [], errors = [];
     for (var n = 0; n < refs.length; n++) {
       var r = splitRef(refs[n]);
       var a = r && list.find(function (x) { return x.id === r.acct; });
@@ -264,9 +264,11 @@
           if (isNaN(s)) return;
           out.push({ start: s.toISOString(), end: en && !isNaN(en) ? en.toISOString() : null, title: title.slice(0, 150), where: String(e.where || '').slice(0, 100) || undefined });
         });
-      } catch (e) { /* one calendar out of reach: the others still answer */ }
+      } catch (e) { errors.push((a.email || a.name || a.provider) + ': ' + String(e.message || e).slice(0, 120)); } // the others still answer
     }
-    return out.sort(function (x, y) { return x.start < y.start ? -1 : x.start > y.start ? 1 : 0; });
+    out.sort(function (x, y) { return x.start < y.start ? -1 : x.start > y.start ? 1 : 0; });
+    out.errors = errors; // which calendars could not be read
+    return out;
   }
 
   // a sign-in that finished after Android had closed the app (the plugin tells the page once it's back)

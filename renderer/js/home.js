@@ -405,7 +405,7 @@ async function homeCalAnswer(said,lastE){
     try{ evs=await Promise.race([window.calData.load(span.from,span.to),new Promise(function(r){ setTimeout(function(){ r(null); },6000); })]); }catch(e){ evs=null; }
   }
   if(!evs||window.calData.connected()===false)return null; // no calendar: the quick answer says so, as before
-  try{ return calAnswer(said,evs,state.tasks,new Date(),function(f,t){ return f>=span.from&&t<=span.to; }); }catch(e){ return null; }
+  try{ const a=calAnswer(said,evs,state.tasks,new Date(),function(f,t){ return f>=span.from&&t<=span.to; }); return a&&a+calAMissing(window.calData.errors()); }catch(e){ return null; }
 }
 async function homeCalSend(said,got){
   const inp=$('homeInput'); inp.value=''; homeWelcomed(); buzz('send');
