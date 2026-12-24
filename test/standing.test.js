@@ -10,6 +10,10 @@ test('clean keeps a plain step and refuses a final one', () => {
     'book it', 'cancel the subscription', 'type my PIN', '', null, { text: '   ' }]) {
     assert.strictEqual(st.clean(bad), null, JSON.stringify(bad));
   }
+  for (const bad of ['submitting job applications on indeed.com', 'purchases under $20', 'deleting old emails', 'sent messages', 'checking out the cart', 'replies to the landlord', 'cancelling a plan'])
+    assert.strictEqual(st.clean(bad), null, bad);
+  for (const ok of ['open the postcode page', 'read the tips', 'compare bookmarks'])
+    assert.strictEqual(st.clean(ok), ok, ok);
   assert.strictEqual(st.clean({ text: 'x'.repeat(300) }).length, 160);
 });
 
