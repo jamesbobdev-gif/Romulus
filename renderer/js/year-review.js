@@ -43,18 +43,19 @@ function reviewLogEntry(t){
   if(runs.length)e.runs=runs;
   return e;
 }
-// the log after clearing these tasks: theirs added, anything from before last year dropped
+// the log after clearing these tasks: theirs added, anything older than the year before last dropped (in January
+// and February the review is of last year, and compares it with the year before)
 function reviewLogAdd(log,tasks,now){
-  const keepFrom=new Date(now||Date.now()).getFullYear()-1;
+  const keepFrom=new Date(now||Date.now()).getFullYear()-2;
   const have={}; (log||[]).forEach(function(e){ have[e.id]=1; });
   return (log||[]).concat((tasks||[]).filter(function(t){ return t&&t.done&&!have[t.id]; }).map(reviewLogEntry))
     .filter(function(e){ return new Date(e.at).getFullYear()>=keepFrom; });
 }
-/* the logs of two devices as one: each cleared task once, oldest first, nothing from before last year. Where
+/* the logs of two devices as one: each cleared task once, oldest first, nothing older than the year before last. Where
    both have the same task, the copy with more Agent answers is kept (the row's, when they are level, so every
    device settles on the same one). → {log, changedLocal, changedRemote} */
 function reviewLogMerge(local,remote,now){
-  const keepFrom=new Date(now||Date.now()).getFullYear()-1, by={};
+  const keepFrom=new Date(now||Date.now()).getFullYear()-2, by={};
   const when=function(e){ return new Date(e.at).getTime(); };
   const clean=function(e){
     if(!e||typeof e!=='object'||e.id==null||String(e.id).length>80)return null;

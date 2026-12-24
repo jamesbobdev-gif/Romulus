@@ -177,7 +177,7 @@ function dpMerge(v,r,now){
     out.due=at>now?dpKey(now):dpAdd(dpKey(now),1);
   }
   if(r.dueTime)out.dueTime=r.dueTime;
-  if(r.dueEnd)out.dueEnd=r.dueEnd; else if(r.dueEndTime&&!out.dueEnd)out.dueEnd=r.dueTime&&r.dueEndTime<r.dueTime?dpAdd(out.due,1):out.due;
+  if(r.dueEnd)out.dueEnd=r.dueEnd; else if(r.dueEndTime&&(!out.dueEnd||out.dueEnd===out.due))out.dueEnd=r.dueTime&&r.dueEndTime<r.dueTime?dpAdd(out.due,1):out.due;
   if(r.dueEndTime)out.dueEndTime=r.dueEndTime;
   return out;
 }

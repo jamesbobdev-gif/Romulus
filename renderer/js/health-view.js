@@ -56,25 +56,29 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
     const a=typeof syncState!=='undefined'&&syncState.cfg&&syncState.cfg.agent;
     return typeof validProfile==='function'&&validProfile(a)?{url:a.url,key:a.key,syncKey:a.syncKey+':macros',v2:a.v2}:null;
   };
-  const keepLocal=function(){ try{ if(plan)localStorage.setItem(MACRO_KEY,JSON.stringify(plan)); else localStorage.removeItem(MACRO_KEY); }catch(e){} };
+  const CLEARED_KEY='health.macros.cleared'; // when Stop was pressed, here or on another device (0: there is a plan, or never was one)
+  let clearedAt=0; try{ clearedAt=plan?0:Number(localStorage.getItem(CLEARED_KEY))||0; }catch(e){ /* no storage here: as if never stopped */ }
+  const keepLocal=function(){ try{ if(plan){ clearedAt=0; localStorage.setItem(MACRO_KEY,JSON.stringify(plan)); }else localStorage.removeItem(MACRO_KEY); localStorage.setItem(CLEARED_KEY,String(clearedAt)); }catch(e){ /* kept until the app closes */ } };
   // the plan Stop dropped, kept on this device so Undo can bring it back
   const STOPPED_KEY='health.macros.stopped';
   const stoppedGet=function(){ try{ return macroPlanClean(JSON.parse(localStorage.getItem(STOPPED_KEY)||'null')); }catch(e){ return null; } };
   const stoppedKeep=function(p){ try{ if(p)localStorage.setItem(STOPPED_KEY,JSON.stringify(p)); else localStorage.removeItem(STOPPED_KEY); }catch(e){} };
+  // what the synced row holds, taken here where it is newer: the plan (or its stop), his weight, his answer about AIs
+  const takeRow=function(r){
+    let raw=null; try{ raw=JSON.parse(r.doc&&r.doc.text||'null'); }catch(e){ /* not a row this can read: what is here stands */ }
+    const now=macroPlanNewer({plan:plan,clearedAt:clearedAt},{plan:macroPlanClean(raw),clearedAt:r.doc&&r.doc.clearedAt||0});
+    if(now.plan!==plan||now.clearedAt!==clearedAt){ plan=now.plan; clearedAt=now.clearedAt; keepLocal(); }
+    const mine=healthWeight(), w=weightNewer(mine,raw&&raw.weight);
+    if(w&&(!mine||w.at>mine.at))healthWeightKeep(w);
+    return {raw:raw,w:w,ai:healthAiTake(raw&&raw.ai)};
+  };
   // the synced copy: another device's newer plan wins over this device's
   const pullPlan=async function(){
     const p=macrosProfile(); if(!p)return true;
     try{
       const r=await syncPullRow(p); planSync.loadedAt=r.updatedAt; planSync.pulled=true;
-      let raw=null; try{ raw=JSON.parse(r.doc&&r.doc.text||'null'); }catch(e){}
-      const remote=macroPlanClean(raw);
-      const ra=remote?remote.at:(r.doc?r.doc.clearedAt||0:0);
-      if(ra>(plan?plan.at:0)&&!planEdit){ plan=remote; keepLocal(); }
-      // his weight: the newer of this device's and the synced one; push back when this device's is newer
-      const mine=healthWeight(), w=weightNewer(mine,raw&&raw.weight);
-      if(w&&(!mine||w.at>mine.at))healthWeightKeep(w);
-      // and his answer about AIs (health-consent.js), the same way: the newer one holds
-      const ai=healthAiTake(raw&&raw.ai), rai=healthAiClean(raw&&raw.ai);
+      const got=takeRow(r), raw=got.raw, w=got.w, ai=got.ai, rai=healthAiClean(raw&&raw.ai);
+      // his weight or his answer about AIs (health-consent.js) is newer here than in the row: push it back
       if((w&&!(raw&&weightClean(raw.weight)&&weightClean(raw.weight).at>=w.at))||(ai&&!(rai&&rai.at>=ai.at)))setTimeout(function(){ pushPlan(); },0);
       planSync.msg='';
       return true;
@@ -87,12 +91,11 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
       for(let i=0;i<3;i++){
         if(!planSync.pulled||i){
           const r=await syncPullRow(p); planSync.loadedAt=r.updatedAt; planSync.pulled=true;
-          // his answer about AIs, changed on another device meanwhile: the newer one goes back up, never this older one
-          try{ healthAiTake(JSON.parse(r.doc&&r.doc.text||'null')?.ai); }catch(e){ /* not a row this can read: his answer here stands */ }
+          takeRow(r); // changed on another device meanwhile: the newer of each goes back up, never this older one
         }
         const text=macroRowText(plan,healthWeight(),healthAiNow());
-        const doc=plan?{v:1,text:text}:{v:1,text:text,clearedAt:Date.now()};
-        if(await syncPushCas(p,doc,planSync.loadedAt)){ planSync.msg='saved'; break; } // false: changed elsewhere meanwhile, and his Save wins
+        const doc=clearedAt?{v:1,text:text,clearedAt:clearedAt}:{v:1,text:text};
+        if(await syncPushCas(p,doc,planSync.loadedAt)){ planSync.msg='saved'; break; } // false: changed elsewhere meanwhile, read again
         // no row, and the server won't make one: it doesn't know ':macros' yet (supabase/migrations/20261117_sync_macros_key.sql)
         if(!planSync.loadedAt&&!(await syncPullRow(p)).updatedAt){ planSync.msg='saved here only: the sync server needs one update before the Agent’s computer can see it (paste supabase/migrations/20261117_sync_macros_key.sql into its SQL Editor and press Run)'; break; }
         if(i===2)planSync.msg='couldn’t save: it kept changing elsewhere';
@@ -314,7 +317,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.getEleme
       await pushPlan(); if(typeof buzz==='function')buzz('send'); draw(); offerAi();
     });
     stop.addEventListener('click',async function(){
-      stoppedKeep(plan); plan=null; planEdit=false; keepLocal();
+      stoppedKeep(plan); plan=null; clearedAt=Date.now(); planEdit=false; keepLocal();
       stop.disabled=true; await pushPlan(); draw();
     });
     return card;

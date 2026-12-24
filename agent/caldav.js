@@ -10,6 +10,7 @@
    calendars live on pNN-caldav.icloud.com). */
 const crypto = require('crypto');
 const { hostOf } = require('./util');
+const { inSpan } = require('./ics');
 
 const KNOWN = {
   icloud: 'https://caldav.icloud.com/',
@@ -132,7 +133,7 @@ async function events(acct, calUrl, from, to, parseIcs) {
     const data = first(x.props, 'calendar-data');
     if (data) out.push(...parseIcs(unXml(data)));
   }
-  return out.filter((e) => { const s = e.allDay ? new Date(e.start + 'T12:00:00') : e.start; return s >= from && s < to; });
+  return out.filter((e) => inSpan(e, from, to));
 }
 
 // a task as an .ics file; timed events go over in UTC so time-zone names never matter
@@ -145,7 +146,9 @@ function eventIcs(uid, ev, now) {
     ev.allDay ? 'DTEND;VALUE=DATE:' + dateOnly(ev.endDate) : 'DTEND:' + stamp(new Date(ev.end)),
     'SUMMARY:' + icsText(ev.summary)];
   if (ev.description) lines.push('DESCRIPTION:' + icsText(ev.description));
-  lines.push('CATEGORIES:Tasks', 'X-TASKS-APP:1', 'END:VEVENT', 'END:VCALENDAR');
+  if (ev.where) lines.push('LOCATION:' + icsText(ev.where));
+  if (!ev.plain) lines.push('CATEGORIES:Tasks', 'X-TASKS-APP:1'); // plain: an event he made in the Calendar tab, not a task's
+  lines.push('END:VEVENT', 'END:VCALENDAR');
   return lines.map(fold).join('\r\n') + '\r\n';
 }
 const fileUrl = (calUrl, uid) => new URL(encodeURIComponent(uid) + '.ics', calUrl.endsWith('/') ? calUrl : calUrl + '/').href;

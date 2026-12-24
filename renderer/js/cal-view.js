@@ -386,6 +386,7 @@ function cvEvDown(e) {
     if (!moved && Math.abs(m.clientY - y0) < 5 && Math.abs(m.clientX - x0) < 5) return;
     if (!moved) { moved = true; b.classList.add('dragging'); cvClosePop(); }
     dMin = Math.round((m.clientY - y0) / CV_HOUR * 60 / CV_SNAP) * CV_SNAP;
+    if (!resize) dMin = Math.max(dMin, -(x.s.getHours() * 60 + x.s.getMinutes())); // held at midnight, as the block is drawn
     if (resize) { b.style.height = Math.max(CV_HOUR / 4 - 2, h0 + dMin / 60 * CV_HOUR) + 'px'; return; }
     const c = cvColAt(m.clientX, m.clientY); if (c && c !== col) { col = c; c.appendChild(b); }
     b.style.top = Math.max(0, top0 + dMin / 60 * CV_HOUR) + 'px';
@@ -501,7 +502,7 @@ function cvCompose(o, node) {
   card.appendChild(row);
   const where = el('input', 'cv-in'); where.placeholder = 'Where, or a call link'; where.value = e ? e.where || '' : ''; card.appendChild(where);
   const details = el('textarea', 'cv-in'); details.placeholder = 'Details'; details.rows = 2; details.value = e ? String(e.notes || '').replace(/<[^>]+>/g, ' ') : '';
-  if (e && /<[a-z][\s\S]*>/i.test(e.notes || '')) details.dataset.html = '1'; // formatted notes are left as they are unless he types here
+  const wasDetails = details.value; // left as they are on his calendar unless he types here
   card.appendChild(details);
   let calSel = null;
   if (!e && writable.length) {
@@ -547,7 +548,7 @@ function cvCompose(o, node) {
     try {
       if (e) {
         const ch = { title: r.title, where: where.value.trim(), when };
-        if (!(details.dataset.html && details.value === details.defaultValue)) ch.details = details.value;
+        if (details.value !== wasDetails) ch.details = details.value; // his calendar may have sent only its first words, or its formatting is lost here
         res = await window.desktop.calEditEvent(e.ref, e.id, ch);
       } else {
         if (calSel) try { localStorage.setItem('tasks.calAddTo', calSel.value); } catch (z) {}

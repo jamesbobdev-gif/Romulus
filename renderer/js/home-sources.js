@@ -36,6 +36,11 @@ function homeSrcTopicsFor(question, earlier) {
   return own.length ? own : homeSrcTopics(earlier || []);
 }
 function homeSrcMode(v) { return HOME_SRC_MODES.indexOf(v) >= 0 ? v : 'split'; }
+// the more private of two settings: a question a phone hands to a computer keeps to both (home.js homeServe)
+function homeSrcStricter(a, b) {
+  const order = ['local', 'split', 'cloud'];
+  return b ? order[Math.min(order.indexOf(homeSrcMode(a)), order.indexOf(homeSrcMode(b)))] : homeSrcMode(a);
+}
 // must this question stay on his own model? priv: it has one of his private words in it
 // healthOk: he said an AI may have his health numbers (health-consent.js); without it they stay home in 'cloud' too
 function homeSrcLocal(topics, mode, priv, healthOk) {
@@ -222,7 +227,7 @@ function homeSrcSift(section, keep) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { topics: homeSrcTopics, topicsFor: homeSrcTopicsFor, mode: homeSrcMode, local: homeSrcLocal, notes: homeSrcNotes, kitchen: homeSrcKitchen, groceries: homeSrcGroceries,
+  module.exports = { topics: homeSrcTopics, topicsFor: homeSrcTopicsFor, mode: homeSrcMode, stricter: homeSrcStricter, local: homeSrcLocal, notes: homeSrcNotes, kitchen: homeSrcKitchen, groceries: homeSrcGroceries,
     health: homeSrcHealth, hours: homeSrcHours, group: homeSrcGroup, mail: homeSrcMail, clean: homeSrcClean, sift: homeSrcSift,
     HOME: HOME_SRC_HOME, MODES: HOME_SRC_MODES, MODE_KEY: HOME_SRC_MODE_KEY };
 }

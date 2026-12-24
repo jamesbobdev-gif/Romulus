@@ -17,6 +17,7 @@ const aiConnections = require('../agent/ai-connections');
 const supabase = require('../agent/supabase');
 const worker = require('../agent/worker');
 const askRelay = require('../agent/ask-relay');
+const usage = require('../agent/usage-limit');
 
 let ctx = null; // { readConfig, writeConfig, agentLog }
 function init(c) { ctx = c; }
@@ -42,6 +43,12 @@ function aiJson(messages, schema, opts = {}) {
   // his own model first, so the email stays home; opts.localOnly (Finance receipts) and "Keep email on my own computer" never go further
   return aiJsonAsk.askJson(cfg, messages, schema, { fetch, order: aiConnections.cloudOrder(), local: aiJsonAsk.localOf(cfg), relay: () => lupaRelay(cfg), claudeJson,
     onAnswer: (name) => agentLog('mail: read by ' + name) }, opts);
+}
+// is a question about his email stuck until Claude's usage comes back? Only when Claude is the one AI there is to
+// ask: not with a local model, another cloud AI, or email that never goes to a cloud AI anyway
+function heldForClaude() {
+  const cfg = readConfig();
+  return Date.now() < usage.blockedUntil() && !aiJsonAsk.localOnly(cfg) && !aiJsonAsk.localOf(cfg) && !aiConnections.cloudOrder().some((id) => id !== 'claude');
 }
 // Claude's turn at it: the claude CLI with --json-schema
 function claudeJson(messages, schema, opts = {}) {
@@ -167,4 +174,4 @@ handle('mail:call-reply', async (_e, req) => {
 // "Keep email on my own computer" is on: Home's answers about his inbox stay on his own model too (main/home-ask.js)
 const mailStaysHome = () => aiJsonAsk.localOnly(readConfig());
 
-module.exports = { init, handlers, gmail, aiJson, mailAllowed, mailStaysHome, receiptAccounts: () => calendars.receiptAccounts() };
+module.exports = { init, handlers, gmail, aiJson, heldForClaude, mailAllowed, mailStaysHome, receiptAccounts: () => calendars.receiptAccounts() };

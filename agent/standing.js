@@ -10,7 +10,7 @@
    refused here before it is ever saved. No Electron here, so it can be tested on its own. */
 
 // the same final steps the browser lock refuses without a yes (agent/browser-proxy.js FINAL), plus money words
-const FINAL = /\b(submit|send|sends|sending|reply|forward|post|publish|message|buy|buys|buying|purchase|order|orders|ordering|pay|pays|paying|payment|check ?out|checkout|confirm|book|books|booking|reserve|apply|sign ?up|register|enroll|delete|remove|unsubscribe|cancel|transfer|donate|tip|subscribe|password|pin|card number|security code)\b/i;
+const FINAL = /\b(submit(s|ted|ting)?|sen(d|ds|ding|t)|repl(y|ies|ied|ying)|forward(s|ed|ing)?|post(s|ed|ing)?|publish(es|ed|ing)?|messag(e|es|ed|ing)|buy(s|ing)?|bought|purchas(e|es|ed|ing)|order(s|ed|ing)?|pay(s|ing)?|paid|payments?|check(s|ed|ing)? ?out|checkout|confirm(s|ed|ing)?|book(s|ed|ing)?|reserv(e|es|ed|ing)|appl(y|ies|ied|ying)|sign(s|ed|ing)? ?up|register(s|ed|ing)?|enroll(s|ed|ing)?|delet(e|es|ed|ing)|remov(e|es|ed|ing)|unsubscrib(e|es|ed|ing)|cancel(s|ed|ing|led|ling)?|transfer(s|red|ring)?|donat(e|es|ed|ing)|tip|subscrib(e|es|ed|ing)|password|pin|card number|security code)\b/i;
 const MAX_LINES = 40, MAX_LEN = 160;
 
 // one line from a run's `allow` ({site, text} or a string) → "site: text", or null when it isn't allowed

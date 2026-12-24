@@ -190,16 +190,16 @@ async function lockedLoad(){
   $('lockedStatus').textContent='loading…';
   try{
     const d=await syncPull(p); const text=await lockedRead(p.baseKey,d);
-    $('lockedText').value=text; $('lockedStatus').textContent='';
+    $('lockedText').value=text; $('lockedStatus').textContent=''; lockedLoaded=true;
     if(d&&d.v!==2&&text&&lockedCryptoOk())await syncPushDoc(p,await lockedEncrypt(p.baseKey,text)); // a plain row from an older build: encrypted from now on
   }
   catch(e){ $('lockedStatus').textContent='could not load ('+e.message+')'; }
 }
 $('lockedSaveBtn').addEventListener('click',async function(){
-  const p=lockedProfile(); if(!p)return;
+  const p=lockedProfile(); if(!p)return; // and not over a failed load: that would replace the saved copy with an empty box
+  if(!lockedLoaded){ $('lockedStatus').textContent='not loaded yet: reopen Settings and try again'; return; }
   if(!lockedCryptoOk()){ $('lockedStatus').textContent='this device can’t encrypt; not saved'; return; }
-  $('lockedStatus').textContent='saving…';
-  try{ await syncPushDoc(p,await lockedEncrypt(p.baseKey,$('lockedText').value)); $('lockedStatus').textContent='saved'; }
+  try{ $('lockedStatus').textContent='saving…'; await syncPushDoc(p,await lockedEncrypt(p.baseKey,$('lockedText').value)); $('lockedStatus').textContent='saved'; }
   catch(e){ $('lockedStatus').textContent='save failed ('+e.message+')'; }
   setTimeout(function(){ $('lockedStatus').textContent=''; },2500);
 });
@@ -269,16 +269,16 @@ async function routingLoad(){
   $('routingDefault').value=d.default==='claude'||d.default==='local'?d.default:'auto'; // 'ask' is gone: every task is routed
   $('routingSites').value=(Array.isArray(d.sites)?d.sites:[]).join('\n');
   $('routingPrivate').value=typeof d.private==='string'?d.private:PRIVATE_START;
-  $('routingStatus').textContent='';
+  $('routingStatus').textContent=''; routingLoaded=true;
 }
 $('routingAddBtn').addEventListener('click',function(){ const r=routingRow({words:'',lane:'local'}); $('routingRules').appendChild(r); r.querySelector('input').focus(); });
 $('routingSaveBtn').addEventListener('click',async function(){
   const p=routingProfile(); if(!p)return;
+  if(!routingLoaded){ $('routingStatus').textContent='not loaded yet: reopen Settings and try again'; return; } // or the rules and private words would be saved empty
   const rules=[...$('routingRules').querySelectorAll('.routing-rule')].map(function(r){
     return {words:r.querySelector('input').value.split(',').map(function(x){ return x.trim(); }).filter(Boolean).join(', '),lane:r.querySelector('select').value};
   }).filter(function(r){ return r.words; });
-  $('routingStatus').textContent='saving…';
-  try{
+  try{ $('routingStatus').textContent='saving…';
     const sites=$('routingSites').value.split(/[\n,]+/).map(function(x){ return x.trim().replace(/^https?:\/\//i,'').replace(/\/.*$/,''); }).filter(Boolean);
     const priv=$('routingPrivate').value.split(/[\n,]+/).map(function(x){ return x.trim(); }).filter(Boolean).join(', ');
     await syncPushDoc(p,{v:2,default:$('routingDefault').value,private:priv,rules:rules,sites:sites});
@@ -363,7 +363,7 @@ if(window.desktop&&window.desktop.linkStatus){
   });
   $('linkTest').addEventListener('change',async function(){ try{ linkDraw(await window.desktop.linkSave({test:this.checked})); }catch(e){} });
 }
-let prefsLoadedAt; // updated_at of the version in the box: Save only replaces that version (undefined = never loaded)
+let routingLoaded=false, lockedLoaded=false, prefsLoadedAt; // the two flags: that box was filled from the saved copy. prefsLoadedAt: updated_at of the version in the box: Save only replaces that version (undefined = never loaded)
 async function prefsLoad(){
   lockedLoad();
   routingLoad();
@@ -766,7 +766,7 @@ async function syncRotateKey(opts){
     const said=(removedNames.length?devicesNames(removedNames)+(removedNames.length>1?' are':' is')+' off sync. ':'')+'New sync key saved'+(pairAgain.length?'; pair these again with Add a device: '+pairAgain.join(', '):': your other devices follow by themselves')+(left?' ('+left+' old rows could not be blanked; try again later)':'')+'.';
     devState.notice={text:said,until:Date.now()+3*60000};
     syncFillForm();
-    setSyncStatus(said);
+    setSyncStatus(said); if(gone.length&&window.aloneForget)window.aloneForget();
   }catch(e){
     setSyncStatus('rotation stopped before switching keys: '+e.message+' (this device is unchanged)',true);
   }

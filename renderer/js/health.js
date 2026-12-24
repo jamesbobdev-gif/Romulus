@@ -269,6 +269,12 @@ function weightSay(w){
   if(!w)return '';
   return (w.lb%1?w.lb.toFixed(1):String(w.lb))+' lb'+(w.from==='typed in'?', typed in':w.from?', from '+w.from:'')+(w.at?', '+new Date(w.at).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'');
 }
+/* his plan here against the synced row, as {plan, clearedAt}: the newer of the two, where a stop (clearedAt: when he
+   pressed Stop) counts as news too. A device that never had a plan has {plan:null, clearedAt:0} and takes the row's. */
+function macroPlanNewer(mine,row){
+  const at=function(x){ return x.plan?x.plan.at||0:x.clearedAt||0; };
+  return at(row)>at(mine)||(row.plan&&!mine.plan&&!mine.clearedAt)?row:mine;
+}
 // the ':macros' row's text: the plan (or nothing), his weight, and whether an AI may have them (health-consent.js)
 function macroRowText(plan,weight,ai){
   const w=weightClean(weight);
@@ -443,7 +449,7 @@ if(typeof module!=='undefined'&&module.exports){
     healthMergeDocs:healthMergeDocs,healthDue:healthDue,healthCutoff:healthCutoff,
     healthWeek:healthWeek,healthTarget:healthTarget,healthSleepWord:healthSleepWord,healthPct:healthPct,
     macroPlanClean:macroPlanClean,macroPlanUntil:macroPlanUntil,macroPlanDaysLeft:macroPlanDaysLeft,macroPlanSay:macroPlanSay,macroPlanMerge:macroPlanMerge,
-    weightClean:weightClean,weightFromStore:weightFromStore,weightNewer:weightNewer,weightSay:weightSay,macroRowText:macroRowText,
+    weightClean:weightClean,weightFromStore:weightFromStore,weightNewer:weightNewer,weightSay:weightSay,macroRowText:macroRowText,macroPlanNewer:macroPlanNewer,
     healthDayClean:healthDayClean,healthYmdAdd:healthYmdAdd,healthLatest:healthLatest,healthShownDay:healthShownDay,healthSeries:healthSeries,healthWorkouts:healthWorkouts,healthWeekSum:healthWeekSum,
     healthWeekSay:healthWeekSay,healthWeekRows:healthWeekRows,healthFoodSay:healthFoodSay,healthTraining:healthTraining,healthWorkoutSay:healthWorkoutSay};
 }

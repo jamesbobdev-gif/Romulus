@@ -416,8 +416,8 @@ function buyRefusal(msg, here) {
     return 'Enter is only for search boxes here: in any other field it can send or submit what is on the page. Click the page\'s own button for this step instead (a button that sends, posts, pays or submits waits for his yes).' + again;
   return null;
 }
-const COMMIT = /\b(subscribe|(start|begin|try|claim|get)\b[^.\n]{0,20}\bfree trial|place (a |my |your )?bid|bid now|join now|tweet|retweet|repost|withdraw|(accept|make) (the |this |an |my )?offer)\b/i;
-const COMMIT_WHOLE = /^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp|reserve|buy( it)?( now)?)$/i;
+const COMMIT = /\b(subscribe|(start|begin|try|claim|get)\b[^.\n]{0,20}\bfree trial|place (a |my |your )?bid|bid now|join now|tweet|retweet|repost|withdraw|(accept|make) (the |this |an |my )?offer|(schedule|confirm|request) (my |your |the |this |an? )?(appointment|visit))\b/i;
+const COMMIT_WHOLE = /^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp|reserve|turn in( (assignment|work))?|buy( it)?( now)?)$/i;
 const CART = /\/(cart|bag|basket)\b/i; // here Remove and Apply (a coupon) change only the cart; elsewhere Remove takes something away, and Apply sends the form it is on (on a posting it opens it)
 const APPLY_NOW = /^((easy|quick|instant|fast|express|(1|one)[- ]?(click|tap))[- ]?apply|apply (now|instantly|in (1|one) (click|tap)|with (linkedin|indeed|(my|your) profile)))\b(?! filter)/i; // these can send it in that one tap, on any page
 const lastHere = (n, here) => !CART.test(pathOf(here)) && (/^remove$/i.test(n) || APPLY_NOW.test(n) || (/^apply$/i.test(n) && (!pathOf(here) || checkoutPage(here))));

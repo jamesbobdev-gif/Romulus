@@ -11,6 +11,7 @@ const http = require('http');
 const crypto = require('crypto');
 const mailSend = require('./mail-send');
 const caldav = require('./caldav');
+const { parseIcs, inSpan } = require('./ics');
 
 let io = null; // { readConfig, writeConfig, openExternal, clients }
 function init(opts) { io = opts; migrate(); }
@@ -96,25 +97,30 @@ const google = {
     if ('title' in ch) body.summary = ch.title;
     if ('where' in ch) body.location = ch.where || '';
     if ('details' in ch) body.description = ch.details || '';
-    if (ch.when) Object.assign(body, ch.when.allDay ? { start: { date: ch.when.date }, end: { date: ch.when.endDate } }
-      : { start: { dateTime: ch.when.start, timeZone: ch.when.tz }, end: { dateTime: ch.when.end, timeZone: ch.when.tz } });
+    if (ch.when) Object.assign(body, googleWhen(ch.when, true));
     return (await this.api(token, 'PATCH', 'calendars/' + encodeURIComponent(cal) + '/events/' + encodeURIComponent(id), body)).id;
   },
   async put(token, cal, id, ev) {
     // plain: an event he made in the Calendar tab, not a task's, so it carries no mark of the app
     const body = { summary: ev.summary, description: ev.description || undefined, location: ev.where || undefined,
-      extendedProperties: ev.plain ? undefined : { private: { tasksApp: '1' } },
-      start: ev.allDay ? { date: ev.date } : { dateTime: ev.start, timeZone: ev.tz }, end: ev.allDay ? { date: ev.endDate } : { dateTime: ev.end, timeZone: ev.tz } };
+      extendedProperties: ev.plain ? undefined : { private: { tasksApp: '1' } } };
     const path = 'calendars/' + encodeURIComponent(cal) + '/events';
     if (id) {
-      try { return (await this.api(token, 'PATCH', path + '/' + encodeURIComponent(id), body)).id; } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
+      try { return (await this.api(token, 'PATCH', path + '/' + encodeURIComponent(id), Object.assign({}, body, googleWhen(ev, true)))).id; } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
     }
-    return (await this.api(token, 'POST', path, body)).id;
+    return (await this.api(token, 'POST', path, Object.assign({}, body, googleWhen(ev)))).id;
   },
   async remove(token, cal, id) {
     try { await this.api(token, 'DELETE', 'calendars/' + encodeURIComponent(cal) + '/events/' + encodeURIComponent(id)); } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
   }
 };
+
+// start and end as Google takes them. change: an event already there, where a day and a time side by side are refused,
+// so the one it no longer has is taken off (null)
+function googleWhen(w, change) {
+  const at = (date, time) => (w.allDay ? Object.assign({ date }, change ? { dateTime: null, timeZone: null } : {}) : Object.assign({ dateTime: time, timeZone: w.tz }, change ? { date: null } : {}));
+  return { start: at(w.date, w.start), end: at(w.endDate, w.end) };
+}
 
 /* An event someone else put on his calendar (an invitation; anyone can send one, so its text is
    theirs) → { from, answer: accepted | tentative | needsAction | declined }; his own events → undefined.
@@ -216,10 +222,7 @@ const ics = {
     const r = await require('./helpers').fetchPublic(acct.url, { signal: AbortSignal.timeout(20000), headers: { Accept: 'text/calendar' } });
     const text = await r.text();
     if (!r.ok || !/BEGIN:VCALENDAR/.test(text)) throw new Error(r.ok ? 'not a calendar' : 'HTTP ' + r.status);
-    return parseIcs(text).filter((e) => {
-      const s = e.allDay ? new Date(e.start + 'T12:00:00') : e.start;
-      return s >= from && s < to;
-    });
+    return parseIcs(text).filter((e) => inSpan(e, from, to));
   }
 };
 /* CalDAV (iCloud, Fastmail, Nextcloud, Yahoo…): read and write with an address and app password (agent/caldav.js).
@@ -239,39 +242,6 @@ const caldavProvider = {
   put(_token, cal, id, ev, acct) { return caldav.put(acct, cal, id, ev); },
   remove(_token, cal, id, acct) { return caldav.remove(acct, cal, id); }
 };
-
-function parseIcs(text) {
-  const lines = String(text).replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '').split(/\r?\n/);
-  const un = (s) => String(s || '').replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1').trim();
-  const out = [];
-  let ev = null;
-  for (const line of lines) {
-    if (line === 'BEGIN:VEVENT') { ev = {}; continue; }
-    if (line === 'END:VEVENT') {
-      const st = ev && when(ev.DTSTART);
-      if (ev && ev.UID && st && !(ev.STATUS && /CANCELLED/i.test(ev.STATUS.value))) {
-        out.push({ id: un(ev.UID.value) + (ev['RECURRENCE-ID'] ? '@' + ev['RECURRENCE-ID'].value : ''), title: un(ev.SUMMARY && ev.SUMMARY.value),
-          recurring: !!(ev.RRULE || ev['RECURRENCE-ID']), ours: !!ev['X-TASKS-APP'], allDay: typeof st === 'string', start: st, end: when(ev.DTEND),
-          where: un(ev.LOCATION && ev.LOCATION.value), notes: un(ev.DESCRIPTION && ev.DESCRIPTION.value).slice(0, 1000) });
-      }
-      ev = null; continue;
-    }
-    if (!ev) continue;
-    const m = line.match(/^([A-Z-]+)((?:;[^:]*)?):(.*)$/);
-    if (m && !(m[1] in ev)) ev[m[1]] = { params: m[2], value: m[3] };
-  }
-  return out;
-}
-// all-day → 'YYYY-MM-DD'; timed → Date ("…Z" is UTC; a zoned or floating time is taken as this computer's)
-function when(p) {
-  if (!p) return null;
-  const v = p.value.trim();
-  let m = v.match(/^(\d{4})(\d{2})(\d{2})$/);
-  if (m) return m[1] + '-' + m[2] + '-' + m[3];
-  m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/);
-  if (!m) return null;
-  return m[7] ? new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6])) : new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
-}
 
 const PROVIDERS = { google, microsoft, ics, caldav: caldavProvider };
 
@@ -365,7 +335,8 @@ function connect(provider, opts = {}) {
         if (!a) { a = { id: provider[0] + '-' + crypto.randomBytes(4).toString('hex'), provider }; list.push(a); }
         Object.assign(a, { email: email || a.email || null, scope: td.scope || '',
           tokens: { access_token: td.access_token, refresh_token: td.refresh_token, expiry_date: Date.now() + td.expires_in * 1000 } });
-        if (opts.clientId) { a.clientId = c.clientId; a.clientSecret = c.clientSecret; }
+        // the client these tokens came from: his own, or none kept for the app's
+        if (opts.clientId) { a.clientId = c.clientId; a.clientSecret = c.clientSecret; } else { delete a.clientId; delete a.clientSecret; }
         delete a.broken;
         // nothing goes onto or comes off it until a calendar is switched on in Settings
         cfg.calAccounts = list;
@@ -539,6 +510,8 @@ async function pull(ownEventIds) {
         if (e.ours || own.has(e.id) || !title) continue;
         if (opt.skipRepeating !== false && e.recurring) continue;
         if (words.some((w) => title.toLowerCase().includes(w))) continue;
+        // under way since an earlier day: on the calendar, but not a new to-do that starts out overdue
+        if ((a.provider === 'ics' || a.provider === 'caldav') && (e.allDay ? e.start < localDate(from) : e.start < from)) continue;
         const due = e.allDay ? e.start : localDate(e.start);
         items.push({ id: 'cal-' + crypto.createHash('sha1').update(pullKey(a) + '|' + r.cal + '|' + e.id).digest('hex').slice(0, 20), title: title.slice(0, 200),
           due, dueTime: e.allDay ? null : localTime(e.start), notes: [e.where, String(e.notes || '').slice(0, 1000)].filter(Boolean).join('\n\n') || null,

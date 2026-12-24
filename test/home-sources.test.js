@@ -152,6 +152,14 @@ test('a follow-up with no topic of its own goes on from the chat; one with a top
   assert.deepStrictEqual(src.topicsFor('what is next today', []), []);
 });
 
+test('a question handed to another device keeps to the more private of the two settings', () => {
+  assert.strictEqual(src.stricter('cloud', 'local'), 'local');
+  assert.strictEqual(src.stricter('local', 'cloud'), 'local');
+  assert.strictEqual(src.stricter('cloud', 'split'), 'split');
+  assert.strictEqual(src.stricter('cloud', undefined), 'cloud'); // from a phone on an older version
+  assert.strictEqual(src.stricter('split', 'nonsense'), 'split');
+});
+
 test('an answer his own model gave is marked, so it is not handed to another AI as chat history', () => {
   const { homeQuickTalk } = require('../renderer/js/home.js');
   const thread = [{ said: 'how did I sleep', quick: true, text: 'Seven hours.', home: 1 }, { said: 'what is in my pantry', quick: true, text: 'Rice.' }];
