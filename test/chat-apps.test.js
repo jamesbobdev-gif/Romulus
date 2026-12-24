@@ -310,11 +310,14 @@ test('a message answers the task it replies to, or the one from that app waiting
   const tasks = [agentTask(), agentTask({ id: 't2', status: 'working', history: [] }), agentTask({ id: 't3', chat: { app: 'discord' } }),
     agentTask({ id: 't4', history: [{ who: 'claude', text: 'x', at: NOW - 10 }] }), agentTask({ id: 't5', done: true }), { id: 't6', ws: 'personal', title: 'Milk' }];
   const tg = (o) => Object.assign({ app: 'telegram', text: 'Tuesday', replyTo: null }, o);
-  assert.strictEqual(page.chatAppsTarget(tasks, tg({ replyTo: 900 }), { msgs: { 900: 't2' } }).id, 't2', 'a reply to that message');
-  assert.strictEqual(page.chatAppsTarget(tasks, tg({ replyTo: 901 }), { msgs: { 901: 't5' } }).id, 't4', 'that task is ticked off: the newest one waiting');
-  assert.strictEqual(page.chatAppsTarget(tasks, tg(), { msgs: {} }).id, 't4');
-  assert.strictEqual(page.chatAppsTarget(tasks, tg({ app: 'discord' }), { msgs: {} }).id, 't3');
-  assert.strictEqual(page.chatAppsTarget([tasks[1], tasks[4], tasks[5]], tg(), { msgs: {} }), null, 'nothing waiting: said the way it would be on Home');
+  const sent = Object.fromEntries(tasks.map((t) => [t.id, page.chatAppsKeyOf(t)])); // every question has reached the chat
+  assert.strictEqual(page.chatAppsTarget(tasks, tg({ replyTo: 900 }), { sent, msgs: { 900: 't2' } }).id, 't2', 'a reply to that message');
+  assert.strictEqual(page.chatAppsTarget(tasks, tg({ replyTo: 901 }), { sent, msgs: { 901: 't5' } }), null, 'that task is ticked off: not an answer to another one');
+  assert.strictEqual(page.chatAppsRepliedTo(tasks, tg({ replyTo: 901 }), { msgs: { 901: 't5' } }).id, 't5');
+  assert.strictEqual(page.chatAppsTarget(tasks, tg(), { sent: Object.assign({}, sent, { t4: 'needs-you|an older question' }), msgs: {} }).id, 't1', 'a question that has not reached the chat yet is not what he answers');
+  assert.strictEqual(page.chatAppsTarget(tasks, tg(), { sent, msgs: {} }).id, 't4');
+  assert.strictEqual(page.chatAppsTarget(tasks, tg({ app: 'discord' }), { sent, msgs: {} }).id, 't3');
+  assert.strictEqual(page.chatAppsTarget([tasks[1], tasks[4], tasks[5]], tg(), { sent, msgs: {} }), null, 'nothing waiting: said the way it would be on Home');
   assert.strictEqual(page.chatAppsTarget([agentTask({ parked: true }), agentTask({ id: 'x', chat: undefined })], tg(), null), null);
 });
 
