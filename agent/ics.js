@@ -1,6 +1,7 @@
 /* Reads an iCalendar file (.ics): a calendar link he pasted, or what a CalDAV server sends. Used by
    agent/calendars.js and agent/caldav.js; the phone has a copy in mobile/cal-phone.js. */
 'use strict';
+const { dayKey } = require('./util');
 
 function parseIcs(text) {
   const lines = String(text).replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '').split(/\r?\n/);
@@ -29,7 +30,7 @@ function lasts(st, p) {
   const m = p && p.value.trim().match(/^\+?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
   if (!m) return null;
   const days = (+m[1] || 0) * 7 + (+m[2] || 0);
-  if (typeof st === 'string') { const [y, mo, d] = st.split('-').map(Number); return new Date(Date.UTC(y, mo - 1, d + (days || 1))).toISOString().slice(0, 10); }
+  if (typeof st === 'string') { const [y, mo, d] = st.split('-').map(Number); return dayKey(new Date(y, mo - 1, d + (days || 1))); }
   return new Date(st.getTime() + ((days * 24 + (+m[3] || 0)) * 60 + (+m[4] || 0)) * 60000 + (+m[5] || 0) * 1000);
 }
 // the clock in a named time zone (Europe/London) → the moment it is, or null for a name this computer doesn't know

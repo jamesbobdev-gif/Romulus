@@ -3,13 +3,13 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
+const { dayKey } = require('../agent/util');
 const { parseIcs, inSpan } = require('../agent/ics');
 const { calDFromPhone } = require('../renderer/js/cal-data.js');
-const { dayKey } = require('../agent/util');
 
 // the phone's copy (mobile/cal-phone.js), taken out of the page script it lives in
 const src = fs.readFileSync(path.join(__dirname, '..', 'mobile', 'cal-phone.js'), 'utf8');
-const phone = new Function(src.slice(src.indexOf('  function parseIcs('), src.indexOf('  function tagFor(')) + 'return parseIcs;')();
+const phone = new Function('localDate', src.slice(src.indexOf('  function parseIcs('), src.indexOf('  function tagFor(')) + 'return parseIcs;')(dayKey);
 
 const ev = (...lines) => 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Call\r\n' + lines.join('\r\n') + '\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
 

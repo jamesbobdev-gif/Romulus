@@ -107,7 +107,7 @@
     var m = p && p.value.trim().match(/^\+?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
     if (!m) return null;
     var days = (+m[1] || 0) * 7 + (+m[2] || 0);
-    if (typeof st === 'string') { var d = st.split('-').map(Number); return new Date(Date.UTC(d[0], d[1] - 1, d[2] + (days || 1))).toISOString().slice(0, 10); }
+    if (typeof st === 'string') { var d = st.split('-').map(Number); return localDate(new Date(d[0], d[1] - 1, d[2] + (days || 1))); }
     return new Date(st.getTime() + ((days * 24 + (+m[3] || 0)) * 60 + (+m[4] || 0)) * 60000 + (+m[5] || 0) * 1000);
   }
   var zones = {};
