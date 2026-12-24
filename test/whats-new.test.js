@@ -1,7 +1,7 @@
 // Patch notes: made from the commits (scripts/release-notes.js), shown once after an update (renderer/js/whats-new.js)
 const test = require('node:test');
 const assert = require('node:assert');
-const { notesFromLog, logInVersionOrder, shortNote, youVoice } = require('../scripts/release-notes');
+const { notesFromLog, logInVersionOrder, shortNote, youVoice, keepReleased, readEntries, fileText } = require('../scripts/release-notes');
 const { whatsNewPick, whatsNewDecide } = require('../renderer/js/whats-new');
 
 test('commits between version commits become that version\'s notes; new ones go to the version being released', () => {
@@ -57,6 +57,27 @@ test('each note has its details: the whole subject and the body, without code or
   assert.deepStrictEqual(e.details, ['Home: answer now. Remembers the pick. Your pick is kept so it is not asked again. The date is answered with no AI', '']);
   // nothing more to say: no details at all
   assert.strictEqual(notesFromLog(['Home: plain\x1f', 'v1.0.1'], '1.0.2')[0].details, undefined);
+});
+
+test('a private session link or any other line about the commit never reaches the notes', () => {
+  const link = 'https://claude.ai/code/session_0abc';
+  const body = 'It now asks first.\n\nSee ' + link + ' for more.\n\nCo-Authored-By: X <x@example.com>\nClaude-Session: ' + link + '\nGenerated with [Claude Code](https://claude.com/claude-code)';
+  const e = notesFromLog(['Home: answer now; remembers\x1f' + body, 'v1.0.1'], '1.0.2')[0];
+  assert.deepStrictEqual(e.details, ['Home: answer now. Remembers. It now asks first.']);
+});
+
+test('work on the code itself is left out', () => {
+  const log = ['Take styles.css off the repo-checks baseline; settings.css in one line ending', 'Split styles.css into a stylesheet per feature',
+    'Page scripts use hostOf and escapeRe instead of 15 hand-written copies', 'Lint: one more rule', 'Checks for the written rules: a ratchet',
+    'Remove a bridge listener nothing sends to', 'Updates: macOS asks once', 'v1.0.1'];
+  assert.deepStrictEqual(notesFromLog(log, '1.0.2')[0].notes, ['Updates: macOS asks once']);
+});
+
+test('a released version keeps its notes, reworded ones too; the one being released is made new', () => {
+  const shipped = [{ version: '1.0.3', notes: ['stale'] }, { version: '1.0.2', notes: ['By hand'] }];
+  const made = [{ version: '1.0.3', notes: ['New'] }, { version: '1.0.2', notes: ['Made'] }, { version: '1.0.1', notes: ['Old'] }];
+  assert.deepStrictEqual(keepReleased(made, readEntries(fileText(shipped)), '1.0.3').map((e) => e.notes[0]), ['New', 'By hand', 'Old']);
+  assert.deepStrictEqual(readEntries('not notes'), []);
 });
 
 test('the notes talk to him, not about him', () => {
