@@ -35,6 +35,7 @@
     "agent/calendar-feeds.js",
     "agent/calendars.js",
     "agent/form-mode.js",
+    "agent/google-pages.js",
     "agent/howtos.js",
     "agent/instant-prompt.md",
     "agent/live-view.js",

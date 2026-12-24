@@ -84,9 +84,9 @@ const google = {
     }
   },
   async events(token, cal, from, to) {
-    const r = await this.api(token, 'GET', 'calendars/' + encodeURIComponent(cal) + '/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=' +
-      encodeURIComponent(from.toISOString()) + '&timeMax=' + encodeURIComponent(to.toISOString()));
-    return (r.items || []).filter((e) => e.status !== 'cancelled').map((e) => ({
+    const items = await require('./google-pages').googlePages((url) => this.api(token, 'GET', url), 'calendars/' + encodeURIComponent(cal) +
+      '/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=' + encodeURIComponent(from.toISOString()) + '&timeMax=' + encodeURIComponent(to.toISOString()));
+    return items.filter((e) => e.status !== 'cancelled').map((e) => ({
       id: e.id, title: e.summary || '', recurring: !!e.recurringEventId, ours: !!(e.extendedProperties && e.extendedProperties.private && e.extendedProperties.private.tasksApp),
       allDay: !e.start.dateTime, start: e.start.dateTime ? new Date(e.start.dateTime) : e.start.date, end: e.end && (e.end.dateTime ? new Date(e.end.dateTime) : e.end.date),
       where: e.location || '', notes: e.description || '', invite: googleInvite(e), link: googleJoin(e), open: e.htmlLink || undefined }));
@@ -659,4 +659,4 @@ function sendAccounts() {
   return { accounts: all.filter(mailSend.canSend), needReconnect: all.filter((a) => !mailSend.canSend(a)) };
 }
 
-module.exports = { range, forgetRange, addViewEvent, editViewEvent, deleteViewEvent, viewEvent, init, connect, scopeFor, addLink, addCaldav, removeAccount, overview, setPrefs, pushTarget, agentTarget, putEvent, deleteEvent, pull, upcoming, gmailAccount, receiptAccounts, setReceipts, tokenFor, parseIcs, tagFor, sendAccounts, mailToolAccounts, msRefreshScope };
+module.exports = { google, range, forgetRange, addViewEvent, editViewEvent, deleteViewEvent, viewEvent, init, connect, scopeFor, addLink, addCaldav, removeAccount, overview, setPrefs, pushTarget, agentTarget, putEvent, deleteEvent, pull, upcoming, gmailAccount, receiptAccounts, setReceipts, tokenFor, parseIcs, tagFor, sendAccounts, mailToolAccounts, msRefreshScope };

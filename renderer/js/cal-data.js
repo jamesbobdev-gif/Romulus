@@ -88,7 +88,9 @@ if (typeof window !== 'undefined') {
     const canWrite = () => !!(window.desktop && window.desktop.calAddEvent);
     function covers(from, to) { return held.some((h) => Date.now() - h.at < KEEP_MS && h.from <= from && h.to >= to); }
     function eventsIn(from, to) {
-      const h = held.filter((x) => Date.now() - x.at < KEEP_MS * 3 && x.from < to && x.to > from).sort((a, b) => b.at - a.at)[0];
+      // the newest read that holds the whole stretch; one that only overlaps it would leave days out
+      const live = held.filter((x) => Date.now() - x.at < KEEP_MS * 3 && x.from < to && x.to > from).sort((a, b) => b.at - a.at);
+      const h = live.find((x) => x.from <= from && x.to >= to) || live[0];
       if (!h) return null;
       return h.events.filter((e) => { const t = calDTimes(e); return t.s < to && t.e > from; });
     }

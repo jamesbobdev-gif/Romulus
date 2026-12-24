@@ -274,6 +274,7 @@ test('iMessage: nothing he or anyone wrote goes into the query or the script', a
   assert.match(api.imSql(42), /m\.ROWID > 42 and m\.is_from_me = 0 and m\.associated_message_type = 0/);
   assert.match(api.imSql('42; drop table message'), /m\.ROWID > 0 and/);
   assert.match(api.imSql(undefined), /m\.ROWID > 0 and/);
+  assert.match(api.imSql(1), /and m\.service = 'iMessage' /, 'a forwarded text message is not read as his');
   const args = api.imSendArgs('+15551234567', 'he said "hi" & left\n`rm -rf`');
   assert.deepStrictEqual(args.slice(-2), ['+15551234567', 'he said "hi" & left\n`rm -rf`']);
   assert.ok(!args.slice(0, -2).join(' ').includes('hi'), 'the script itself is the same for every message');
