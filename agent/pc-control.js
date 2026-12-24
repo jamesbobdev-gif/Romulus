@@ -119,7 +119,8 @@ function cardAcross(texts) {
   }
   return false;
 }
-const num = (v) => Number.isFinite(Number(v)) ? Math.round(Number(v)) : NaN;
+// a number, or a number in quotes; null, '' and true are a missing place, not 0 or 1
+const num = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim())) && Number.isFinite(Number(v)) ? Math.round(Number(v)) : NaN;
 const inShot = (x, y, w, h) => x >= 0 && y >= 0 && x < w && y < h;
 
 /* the AI's reply → {action} ready to carry out (x/y still in the picture's pixels), or {bad: why} for the next turn */

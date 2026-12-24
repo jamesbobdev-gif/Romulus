@@ -73,3 +73,9 @@ test('next: says why when nothing can read a picture', async () => {
   const r = await next(cfg({ groqKey: 'q' }), { goal: 'x', steps: [], image: IMG, ...SIZE, lane: 'cloud' }, { fetch: async () => { throw new Error('no'); }, order: ['groq'], local: null });
   assert.match(r.why, /screenshot/);
 });
+
+test('parseAction: a click, scroll or drag with no place is not used, never taken as the top left corner', () => {
+  for (const t of ['{"do":"click","x":null,"y":null}', '{"do":"click","x":"","y":5}', '{"do":"scroll","x":true,"y":true}', '{"do":"drag","x":1,"y":1,"x2":null,"y2":null}'])
+    assert.ok(parseAction(t, SIZE).bad, t);
+  assert.deepStrictEqual(parseAction('{"do":"click","x":"12","y":0}', SIZE).action, { do: 'click', x: 12, y: 0, button: 'left', double: false, why: '' });
+});
