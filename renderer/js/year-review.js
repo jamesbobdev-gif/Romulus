@@ -178,6 +178,7 @@ function moneyYear(accounts,kinds,year,now){
   const pick=function(l){ return l.slice(skip); };
   let oldest=Infinity;
   (accounts||[]).forEach(function(a){ (a.transactions||[]).forEach(function(t){ if(t&&t.posted&&!t.pending&&t.posted*1000<oldest)oldest=t.posted*1000; }); });
+  if(oldest!==Infinity&&oldest>yearEnd)return null; // Finance was connected after the year was over: it has nothing on it
   const from=Math.max(new Date(year,0,1).getTime(),oldest===Infinity?end:oldest);
   const firstMonth=new Date(from).getFullYear()>year?12:new Date(from).getMonth();
   const inc=pick(s.incomeTotal), out=pick(s.expenseTotal);
