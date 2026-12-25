@@ -252,7 +252,7 @@ if(finApi&&finApi.onFinanceLocked)finApi.onFinanceLocked(function(){ if(yr.open&
 function yrDrawMoney(host,accounts,kinds,cur){
   host.textContent='';
   const m=moneyYear(accounts,kinds||{},yr.year,Date.now());
-  if(!m)return;
+  if(!m){ host.appendChild(yrCard('Money',null,'Finance has nothing from '+yr.year+': its first transactions are from after that year.')); return; }
   const money=function(v){ return finCompact(v,cur); };
   const kept=m.net;
   const c=yrCard('Money',finMoney(Math.round(kept),cur).replace(/\.00$/,''),kept>=0?'kept: what came in minus what went out'+(m.savingsRate!=null?', '+Math.round(m.savingsRate*100)+'% of your income.':'.'):'more went out than came in.');

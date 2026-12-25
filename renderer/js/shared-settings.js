@@ -29,15 +29,15 @@ const SHARED_SFX=':settings';
 
 /* stamps: {key: {at, seen}}: when this device last saw the key change, and the text it held then (null = not set).
    values: {key: text or null} as saved now. appSet: keys whose value the app itself wrote and he never changed (a
-   new install's starting tabs). → the stamps, with every change since the last look marked now */
+   new install's starting tabs, also after the app switched Group on among them). → the stamps, with every change since the last look marked now */
 function sharedNote(stamps,values,keys,now,appSet){
   const out=Object.assign({},stamps);
   keys.forEach(function(k){
-    const cur=values[k]==null?null:String(values[k]), s=out[k];
+    const cur=values[k]==null?null:String(values[k]), s=out[k], app=(appSet||[]).indexOf(k)!==-1;
     // the first look: what was already here is old, and nothing is nothing. What the app wrote by itself is nothing
     // too, or a new phone's starting tabs would beat a computer where he never touched the tab picker
-    if(!s)out[k]={at:cur==null||(appSet||[]).indexOf(k)!==-1?0:1,seen:cur};
-    else if(s.seen!==cur)out[k]={at:now,seen:cur};
+    if(!s)out[k]={at:cur==null||app?0:1,seen:cur};
+    else if(s.seen!==cur)out[k]={at:app&&!s.at?0:now,seen:cur};
   });
   return out;
 }

@@ -57,8 +57,14 @@ function applyTabsOrder(){
 function tabsOffLoad(){ try{ const l=JSON.parse(localStorage.getItem(TABS_OFF_KEY)||'[]'); return Array.isArray(l)?l:[]; }catch(e){ return []; } }
 function tabsStartOff(){ return TAB_PICK.map(function(p){ return p[1]; }).filter(function(t){ return TABS_START_ON.indexOf(t)===-1; }); }
 // the switches are still the ones the app wrote on a new install and he has touched none: not a choice of his, so
-// shared-settings.js doesn't send it to his other devices as one
-function tabsOffIsDefault(){ try{ return localStorage.getItem(TABS_TOUCHED_KEY)===null&&localStorage.getItem(TABS_OFF_KEY)===JSON.stringify(tabsStartOff()); }catch(e){ return false; } }
+// shared-settings.js doesn't send it to his other devices as one. Group switched on by the app (tabSwitchOn, when he
+// joins or starts a group here) doesn't make the rest of the list his either
+function tabsOffIsDefault(){
+  try{
+    const now=localStorage.getItem(TABS_OFF_KEY), start=tabsStartOff();
+    return localStorage.getItem(TABS_TOUCHED_KEY)===null&&(now===JSON.stringify(start)||now===JSON.stringify(start.filter(function(t){ return t!=='family'; })));
+  }catch(e){ return false; }
+}
 // first launch on this device (nothing saved here yet): switch off every pickable tab but the starting ones
 function tabsOffDefault(){
   try{

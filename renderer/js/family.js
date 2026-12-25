@@ -265,7 +265,7 @@ async function famLoadKey(){
     try{ row=(await syncRpc(p,'sync_family_key_get2',{p_sync_key:rk}))[0]||{}; }
     catch(e){ if(!/HTTP 404/.test(e.message))throw e; row={sealed:await syncRpc(p,'sync_family_key_get',{p_sync_key:rk}),old:true}; }
     fam.acct=await hostedAccountId(rk);
-  }catch(e){ return; } // offline, or the migrations aren't on the server yet
+  }catch(e){ return /HTTP 404/.test(e.message)?'old':undefined; } // the migrations aren't on the server yet ('old'), or offline
   fam.me=await famMemberId(p.syncKey);
   if(!row.sealed){ if(famOn())famForget(); await famRoster(p); return 'none'; } // the server answered: this account has no group key
   let env; try{ env=await syncOpen(p.syncKey,JSON.parse(row.sealed)); }catch(e){ return; } // sealed under a sync key this device no longer has
@@ -360,7 +360,7 @@ function famForget(){
 async function famEnsureKey(p){
   const got=fam.key?'':await famLoadKey();
   if(fam.key)return fam.key; // a new key only when the server said there is none: after a check that failed it would replace the one he has
-  if(got!=='none')throw new Error('this account’s group could not be checked just now, try again');
+  if(got!=='none')throw new Error(got==='old'?'HTTP 404':'this account’s group could not be checked just now, try again');
   const key='tk_'+syncB64Url(crypto.getRandomValues(new Uint8Array(32)));
   await famKeep(p,key);
   const now=Date.now(); fam.doc=famMerge(fam.doc,{lists:[{id:uid(),name:'Groceries',created:now,updatedAt:now}]});
