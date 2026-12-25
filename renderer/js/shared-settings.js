@@ -28,12 +28,15 @@ const SHARED_TAB_KEYS=['tabsOff','tabsTouched','tabsOrder']; // left out on a de
 const SHARED_SFX=':settings';
 
 /* stamps: {key: {at, seen}}: when this device last saw the key change, and the text it held then (null = not set).
-   values: {key: text or null} as saved now. → the stamps, with every change since the last look marked now */
-function sharedNote(stamps,values,keys,now){
+   values: {key: text or null} as saved now. appSet: keys whose value the app itself wrote and he never changed (a
+   new install's starting tabs). → the stamps, with every change since the last look marked now */
+function sharedNote(stamps,values,keys,now,appSet){
   const out=Object.assign({},stamps);
   keys.forEach(function(k){
     const cur=values[k]==null?null:String(values[k]), s=out[k];
-    if(!s)out[k]={at:cur==null?0:1,seen:cur}; // the first look: what was already here is old, and nothing is nothing
+    // the first look: what was already here is old, and nothing is nothing. What the app wrote by itself is nothing
+    // too, or a new phone's starting tabs would beat a computer where he never touched the tab picker
+    if(!s)out[k]={at:cur==null||(appSet||[]).indexOf(k)!==-1?0:1,seen:cur};
     else if(s.seen!==cur)out[k]={at:now,seen:cur};
   });
   return out;
@@ -166,7 +169,8 @@ if(typeof module!=='undefined'&&module.exports){
         const draftKeys=sharedDraftKeys(drafts,old.stamps,old.doc);
         draftKeys.forEach(function(k){ const v=drafts[k.slice(SHARED_DRAFT.length)]; values[k]=v?String(v):null; });
         const all=keys.concat(draftKeys);
-        const r=sharedMerge(sharedNote(old.stamps,values,all,Date.now()),old.doc,all);
+        const appSet=typeof tabsOffIsDefault==='function'&&tabsOffIsDefault()?['tabsOff']:[];
+        const r=sharedMerge(sharedNote(old.stamps,values,all,Date.now(),appSet),old.doc,all);
         if(old.changed)r.changedRemote=true;
         // the Home conversation rides along under its own name, joined message by message (home-sync.js, home.js)
         const homeUp=typeof homeThreadSync==='function'?homeThreadSync(r.doc):null;

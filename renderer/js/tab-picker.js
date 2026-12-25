@@ -55,13 +55,16 @@ function applyTabsOrder(){
 }
 
 function tabsOffLoad(){ try{ const l=JSON.parse(localStorage.getItem(TABS_OFF_KEY)||'[]'); return Array.isArray(l)?l:[]; }catch(e){ return []; } }
+function tabsStartOff(){ return TAB_PICK.map(function(p){ return p[1]; }).filter(function(t){ return TABS_START_ON.indexOf(t)===-1; }); }
+// the switches are still the ones the app wrote on a new install and he has touched none: not a choice of his, so
+// shared-settings.js doesn't send it to his other devices as one
+function tabsOffIsDefault(){ try{ return localStorage.getItem(TABS_TOUCHED_KEY)===null&&localStorage.getItem(TABS_OFF_KEY)===JSON.stringify(tabsStartOff()); }catch(e){ return false; } }
 // first launch on this device (nothing saved here yet): switch off every pickable tab but the starting ones
 function tabsOffDefault(){
   try{
     if(localStorage.getItem(TABS_OFF_KEY)!==null||localStorage.getItem('tasks.welcomed.v1'))return; // welcome.js WELCOME_KEY: this device has been through the welcome card
     if(localStorage.getItem('tasks.settingsAdvanced.v1')||localStorage.getItem('tasks.themeMode.v1'))return; // an older install that never saw the card
-    const off=TAB_PICK.map(function(p){ return p[1]; }).filter(function(t){ return TABS_START_ON.indexOf(t)===-1; });
-    tabsOffStore(off); tabsDefaulted=true;
+    tabsOffStore(tabsStartOff()); tabsDefaulted=true;
   }catch(e){}
 }
 function tabsTouchedLoad(){ try{ const l=JSON.parse(localStorage.getItem(TABS_TOUCHED_KEY)||'[]'); return Array.isArray(l)?l:[]; }catch(e){ return []; } }

@@ -571,7 +571,7 @@ if(window.desktop&&window.desktop.syncQr){
     try{ text=String((await cap.nativePromise('FinanceVault','scan',{})).text||'').trim(); }
     catch(e){ if(!/cancel/i.test(String(e&&(e.code||e.message))))setSyncStatus('the scanner didn’t start',true); return; }
     if(text.indexOf(SYNC_CODE_PREFIX)!==0){ setSyncStatus('that isn’t a sync code: use Show code for phone on the computer',true); return; }
-    if(fillFromSyncCode(text)){ setSyncStatus('paired: saving…'); $('syncSaveBtn').click(); }
+    if(pairAdoptOk(text)&&fillFromSyncCode(text)){ setSyncStatus('paired: saving…'); $('syncSaveBtn').click(); }
   });
 })();
 SYNC_CODE_FIELDS.slice(0,3).forEach(function(x){

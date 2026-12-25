@@ -149,7 +149,7 @@ async function askNow(q) {
       claudeCli: overlayAsk.claudeCliRunner({ spawn, exe: claudeExe(cfg), env: claudeEnv(cfg), dir: path.join(ctx.userData(), 'screen-helper'), model: (cfg.ai || {}).claudeModel }),
     });
     ctx.agentLog('screen helper: ' + (r.text ? 'answered by ' + r.via + (image ? ' (with the screen)' : '') : r.why));
-    return r;
+    return Object.assign({}, r, { sawShot: !!image }); // the picture may have been left out just above
   } finally { asking = false; }
 }
 
@@ -258,7 +258,7 @@ async function runDo(goal) {
   catch (e) { emit('bad', e.message); return; }
   ctx.agentLog('do it: started (' + lane + ')');
   const steps = [];
-  let stick = null, misses = 0, ended = false, yesNext = false; // yesNext: he just said yes to one final step
+  let stick = null, misses = 0, ended = false, yesNext = false; // yesNext: he just said yes to one final step (which kind, pc-control.js finalKind)
   const typed = []; // what the last few "type" steps typed, to catch a card number sent in pieces (pc-control.js cardAcross)
   try {
     await stepAside();
@@ -289,10 +289,10 @@ async function runDo(goal) {
       // a step that sends, buys or deletes waits for his yes here, in code (pc-control.js finalStep). After a yes
       // the AI takes the step again from a fresh screenshot: answering moved the focus, so the old one is stale.
       const final = pcControl.finalStep(a);
-      if (final && !yesNext) {
+      if (final && yesNext !== pcControl.finalKind(a)) { // no yes yet, or a yes to another kind of final step
         const ans = await waitAnswer(final);
         if (ans == null || doing.stop) break;
-        yesNext = isYes(ans);
+        yesNext = isYes(ans) && pcControl.finalKind(a);
         steps.push('Before a final step he was asked: ' + final + ' He answered: ' + (ans.trim() || '(nothing)') + (yesNext ? ' Do that one step now.' : ' So leave that step out.'));
         ctx.agentLog('do it: final step ' + (yesNext ? 'allowed' : 'held back'));
         await stepAside();

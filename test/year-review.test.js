@@ -198,3 +198,8 @@ test('in January the log still holds the year the review compares with', () => {
   assert.strictEqual(m.log.length, 2);
   assert.strictEqual(tasksYear([], m.log, 2026).lastYear, 1);
 });
+
+test('money: a year that ended before the first bank transaction has no money card', () => {
+  const accounts = [{ name: 'Checking', balance: 2500, transactions: [{ posted: new Date(2027, 0, 4).getTime() / 1000, amount: -20, description: 'Corner shop' }] }];
+  assert.strictEqual(moneyYear(accounts, {}, 2026, new Date(2027, 0, 20).getTime()), null);
+});
