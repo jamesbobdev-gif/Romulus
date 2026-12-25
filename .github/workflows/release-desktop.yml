@@ -1,0 +1,188 @@
+# One system's desktop installers, for release.yml (which calls this three times): built in one job, published
+# in another.
+#
+# The build runs every npm package the app and its tools are made of. The token that can change the releases
+# page is only ever given to the publish job, on a machine of its own, where none of them run.
+name: Release, one desktop system
+
+on:
+  workflow_call:
+    inputs:
+      os: { type: string, required: true }
+      name: { type: string, required: true }
+      target: { type: string, required: true }
+    secrets:
+      RELEASES_TOKEN: { required: false }
+      OAUTH_CLIENTS_JSON: { required: false }
+      MAC_CSC_LINK: { required: false }
+      MAC_CSC_KEY_PASSWORD: { required: false }
+      APPLE_ID: { required: false }
+      APPLE_APP_SPECIFIC_PASSWORD: { required: false }
+      APPLE_TEAM_ID: { required: false }
+      AZURE_TENANT_ID: { required: false }
+      AZURE_CLIENT_ID: { required: false }
+      AZURE_CLIENT_SECRET: { required: false }
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ inputs.os }}
+    env:
+      # the app's own Google / Microsoft sign-in clients, when the repository has them as a secret
+      # (job-level so the step's `if` below can see it: a step's own env isn't set when its `if` is evaluated)
+      OAUTH_CLIENTS_JSON: ${{ secrets.OAUTH_CLIENTS_JSON }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      # no package's own install script runs here: nothing in this build needs one
+      - run: npm ci --ignore-scripts
+      # Known vulnerabilities: a high or critical advisory anywhere, in what ships or in the build tools that make it,
+      # stops the release, unless that exact advisory is in scripts/audit-allow.json with a reason and an end date
+      # (scripts/audit-gate.js). A moderate one in what ships is a warning.
+      - name: npm audit
+        shell: bash
+        run: |
+          node scripts/audit-gate.js
+          npm audit --audit-level=moderate --omit=dev || echo "::warning::npm audit found moderate advisories in what ships"
+      - run: npm test
+      - name: OAuth clients
+        if: ${{ env.OAUTH_CLIENTS_JSON != '' }}
+        shell: bash
+        run: printf '%s' "$OAUTH_CLIENTS_JSON" > oauth-clients.json
+      # where pairing codes meet and new installs sync (renderer/js/pair-server.js, hosted-sync.js): the repository
+      # variables PAIR_URL and PAIR_KEY, and PAY_URL and PAY_YEAR_URL (the Stripe Payment Links for the Group plan, monthly and yearly; optional), PAY_PERSONAL_URL and PAY_PERSONAL_YEAR_URL (the Personal plan, whose links carry the metadata plan=personal; optional: without them only Group is offered, at $5), and PAY_TRIAL_DAYS (the free trial set on those links, so the app offers it; optional).
+      # PAIR_KEY is a publishable key. Without them the build pairs through each device's own sync project.
+      - name: Pairing server
+        if: ${{ vars.PAIR_URL != '' && vars.PAIR_KEY != '' }}
+        env:
+          PAIR_URL: ${{ vars.PAIR_URL }}
+          PAIR_KEY: ${{ vars.PAIR_KEY }}
+          PAY_URL: ${{ vars.PAY_URL }}
+          PAY_YEAR_URL: ${{ vars.PAY_YEAR_URL }}
+          PAY_TRIAL_DAYS: ${{ vars.PAY_TRIAL_DAYS }}
+          PAY_PERSONAL_URL: ${{ vars.PAY_PERSONAL_URL }}
+          PAY_PERSONAL_YEAR_URL: ${{ vars.PAY_PERSONAL_YEAR_URL }}
+        shell: bash
+        run: |
+          node -e "require('fs').writeFileSync('renderer/js/pair-server.js', 'window.ROMULUS_PAIR=' + JSON.stringify(Object.assign({ url: process.env.PAIR_URL, key: process.env.PAIR_KEY }, process.env.PAY_URL ? { pay: process.env.PAY_URL } : {}, process.env.PAY_YEAR_URL ? { payYear: process.env.PAY_YEAR_URL } : {}, process.env.PAY_PERSONAL_URL ? { payPersonal: process.env.PAY_PERSONAL_URL } : {}, process.env.PAY_PERSONAL_YEAR_URL ? { payPersonalYear: process.env.PAY_PERSONAL_YEAR_URL } : {}, Number(process.env.PAY_TRIAL_DAYS) > 0 ? { trialDays: Number(process.env.PAY_TRIAL_DAYS) } : {})) + ';\n')"
+      # Signing, each part only once its secrets exist; until then that installer is built unsigned as before.
+      # Mac (Apple Developer Program): MAC_CSC_LINK (the Developer ID Application certificate as a base64
+      # .p12), MAC_CSC_KEY_PASSWORD, and for notarization APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID.
+      # Windows (Azure Trusted Signing): secrets AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET and
+      # repository variables AZURE_SIGNING_ENDPOINT, AZURE_SIGNING_ACCOUNT, AZURE_CERT_PROFILE and
+      # AZURE_PUBLISHER_NAME (the certificate's name, the part after CN= in its subject; installed copies
+      # only take an update signed by that name).
+      - name: Build
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          CSC_LINK: ${{ inputs.name == 'mac' && secrets.MAC_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ inputs.name == 'mac' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ inputs.name == 'mac' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ inputs.name == 'mac' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ inputs.name == 'mac' && secrets.APPLE_TEAM_ID || '' }}
+          AZURE_TENANT_ID: ${{ inputs.name == 'windows' && secrets.AZURE_TENANT_ID || '' }}
+          AZURE_CLIENT_ID: ${{ inputs.name == 'windows' && secrets.AZURE_CLIENT_ID || '' }}
+          AZURE_CLIENT_SECRET: ${{ inputs.name == 'windows' && secrets.AZURE_CLIENT_SECRET || '' }}
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_CERT_PROFILE: ${{ vars.AZURE_CERT_PROFILE }}
+          AZURE_PUBLISHER_NAME: ${{ vars.AZURE_PUBLISHER_NAME }}
+        shell: bash
+        run: |
+          extra=()
+          if [ "${{ inputs.name }}" = windows ] && [ -n "$AZURE_SIGNING_ENDPOINT" ] && [ -n "$AZURE_CLIENT_SECRET" ]; then
+            if [ -z "$AZURE_PUBLISHER_NAME" ]; then
+              # electron-builder refuses the signing options without it (v1.3.33's Windows build stopped here)
+              echo "::warning::AZURE_PUBLISHER_NAME is not set, so the Windows installer is built unsigned"
+            else
+              echo "signing the Windows installer with Azure Trusted Signing"
+              extra=(-c.win.azureSignOptions.endpoint="$AZURE_SIGNING_ENDPOINT"
+                     -c.win.azureSignOptions.codeSigningAccountName="$AZURE_SIGNING_ACCOUNT"
+                     -c.win.azureSignOptions.certificateProfileName="$AZURE_CERT_PROFILE"
+                     -c.win.azureSignOptions.publisherName="$AZURE_PUBLISHER_NAME")
+            fi
+          fi
+          # No Apple certificate yet: sign the Mac app ad-hoc. With no signature at all an Apple silicon Mac
+          # calls the downloaded app "damaged" and offers no way to open it; ad-hoc gets the usual
+          # "Open Anyway" prompt instead. Hardened runtime is off for this, or the app can't load Electron's own frameworks.
+          if [ "${{ inputs.name }}" = mac ] && [ -z "$CSC_LINK" ]; then
+            echo "no MAC_CSC_LINK secret: the Mac build is signed ad-hoc (not by Apple)"
+            extra=(-c.mac.identity=- -c.mac.hardenedRuntime=false)
+          fi
+          # a signing variable that is set but empty is read as a path (CSC_LINK '' → "<repo> not a file"), so drop those
+          for v in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do [ -n "${!v}" ] || unset "$v"; done
+          npx electron-builder ${{ inputs.target }} --publish never "${extra[@]}"
+      # Once Azure signing is set up, check that the installer really came out signed. If it didn't, this job fails
+      # (GitHub emails on a failed run) and nothing from it is published.
+      - name: Check the Windows signature
+        if: ${{ inputs.name == 'windows' && vars.AZURE_SIGNING_ENDPOINT != '' && vars.AZURE_PUBLISHER_NAME != '' }}
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem dist -Filter *.exe
+          if (-not $files) { Write-Output "::error::no installer in dist/ to check"; exit 1 }
+          $bad = 0
+          foreach ($f in $files) {
+            $sig = Get-AuthenticodeSignature $f.FullName
+            if ($sig.Status -eq 'Valid') {
+              Write-Output "signed: $($f.Name) by $($sig.SignerCertificate.Subject)"
+            } else {
+              Write-Output "::error::$($f.Name) is not properly signed ($($sig.Status)): $($sig.StatusMessage)"
+              $bad++
+            }
+          }
+          if ($bad) { exit 1 }
+      # The Microsoft Store package (.appx), once the app is reserved in Partner Center: its Product identity
+      # page gives the three repository variables below. The Store signs the package itself, so it isn't
+      # published to the releases page (unsigned, it won't install from there); download it from this run's
+      # artifacts and upload it in Partner Center.
+      - name: Microsoft Store package
+        if: ${{ inputs.name == 'windows' && vars.MS_STORE_PUBLISHER != '' }}
+        env:
+          IDENTITY: ${{ vars.MS_STORE_IDENTITY_NAME }}
+          PUBLISHER: ${{ vars.MS_STORE_PUBLISHER }}
+          PUBLISHER_NAME: ${{ vars.MS_STORE_PUBLISHER_NAME }}
+        shell: bash
+        run: npx electron-builder --win appx --publish never -c.appx.identityName="$IDENTITY" -c.appx.publisher="$PUBLISHER" -c.appx.publisherDisplayName="$PUBLISHER_NAME"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ inputs.name == 'windows' && vars.MS_STORE_PUBLISHER != '' }}
+        with:
+          name: microsoft-store-appx
+          path: dist/*.appx
+      # what the publish job below puts on the release (scripts/publish-release.js says which of these)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: installers-${{ inputs.os }}
+          path: |
+            dist/*.exe
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.dmg
+            dist/*.zip
+            dist/latest*.yml
+            dist/*.blockmap
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # the "release" environment is where RELEASES_TOKEN belongs (README, Releases)
+    environment: release
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: installers-${{ inputs.os }}
+          path: built
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: node scripts/publish-release.js ${{ inputs.name }} built
