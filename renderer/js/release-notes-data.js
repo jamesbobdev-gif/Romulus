@@ -1,6 +1,25 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; it keeps what released versions say. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.186",
+  "notes": [
+   "A new device no longer switches your tabs off",
+   "Screen helper: a yes to a click never covers a command",
+   "Pairing: scanning a sync code asks first",
+   "Group: Invite is safe when you're offline",
+   "Screen time: Delete everything means everything",
+   "Year in review: no Money card for years without data"
+  ],
+  "details": [
+   "A new device no longer switches your tabs off. A new phone's or computer's starting tabs could count as your choice and switch off School, Calendar, Kitchen and others on your other devices. Now only tabs you switch yourself carry over.",
+   "Screen helper: a yes to a click never covers a command. A yes to clicking Send no longer lets it run a command next: that gets its own question. It also says it saw your screen only when the picture was really sent.",
+   "Pairing: scanning a sync code asks first. Scanning a whole sync code now shows which sync project your lists would move to and waits for your OK, as typing a pairing code already does.",
+   "Group: Invite is safe when you're offline. If your group can't be checked, Invite asks you to try again. Before, it could start a new, empty group.",
+   "Screen time: Delete everything means everything. The last few minutes, still waiting on the computer, are deleted too. Before, they came back.",
+   "Year in review: no Money card for years without data. A year that ended before your first bank transactions no longer shows a Money or Net worth card with the dates backwards."
+  ]
+ },
+ {
   "version": "1.3.185",
   "notes": [
    "The Agent can open your folder again",
@@ -190,17 +209,6 @@ window.ROMULUS_NOTES=[
   ],
   "details": [
    "Screen time: a tab for what you were doing on each device, and the year review ends with it. A computer notes the program and window in front and files it under a kind and a short name; the window's title is never kept. A window with no rule is asked of your own model only, with a screenshot only if you switch that on. Password managers, banks, sign-in pages and private windows count as \"Private\" and nothing else. An Android phone reads its own app-usage list. With several devices on, each quarter hour counts once."
-  ]
- },
- {
-  "version": "1.3.165",
-  "notes": [
-   "Health tab: ask about your health",
-   "Settings: Tabs & look is one simple list"
-  ],
-  "details": [
-   "Health tab: ask about your health, the week in words, where the numbers come from. The Today page opens on an Ask box with suggested questions; a question goes to Home's quick answer, which reads the health numbers on your own model unless you chose otherwise. Below the numbers: the last 7 days in plain sentences, and a Connected card with the health store, when it last read, and the apps behind the numbers. Home takes more health words (sleeping, working out, protein, resting). An empty Goals card no longer shows.",
-   "Settings: Tabs & look is one simple list. Each tab is one row with its switch and up/down arrows, in tab-bar order, in place of the grouped switches and the separate Order row. One line says what to do. The Theme buttons use plain words, not small capitals, and \"Custom CSS (advanced)\" reads \"Make your own colors (advanced)\"."
   ]
  }
 ];
