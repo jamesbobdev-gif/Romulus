@@ -60,7 +60,7 @@ create table if not exists public.sync_new_accounts (
 );
 alter table public.sync_new_accounts enable row level security;
 
--- photo uploads per network and hour (the agent-attachments policy below)
+-- photo uploads per network and hour: no longer used (upload_limits below)
 create table if not exists public.sync_upload_tries (
   ip_hash text not null,
   hour    timestamptz not null,
@@ -533,32 +533,78 @@ grant execute on function public.sync_usage(text) to anon, authenticated, servic
 -- Photos attached to Agent tasks (renderer/js/agent-chat.js) and the mini PC's "I'm stuck" screenshots
 -- (agent/qwen-browser.js) go in a public bucket, small images only. Uploads land in a folder named by a hash
 -- of the agent key (tk_agent_att_<40 hex>), never the key itself: the addresses end up in task history.
--- The anon key alone can't use the bucket as free hosting: the name must be shaped like the app's, a folder
--- holds at most 300 files, and one network uploads at most 60 an hour.
+-- The anon key alone can't use the bucket as free hosting: the name must be shaped like the app's, and there has to be
+-- room (upload_limits below).
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
   values ('agent-attachments', 'agent-attachments', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
   on conflict (id) do nothing;
--- Only a well-formed name in a 40-hex hashed folder, at most 300 pictures per folder, 60 uploads an hour per network.
--- (supabase/migrations/20261120_attachment_upload_guard.sql)
-create or replace function public.attachment_upload_allowed(p_name text)
+-- Room for uploads in this bucket and the next (supabase/migrations/20261229_storage_upload_room.sql). The storage server
+-- asks a policy whether an upload may go ahead and then writes the file's row itself, so a policy can only look, not
+-- keep a count: these checks read storage.objects and nothing else. The numbers are in the table, to change any time.
+create table if not exists public.upload_limits (
+  bucket          text primary key,
+  folder_files    int    not null, -- files in one folder
+  folder_bytes    bigint not null, -- and their size together
+  folder_hour     int    not null, -- files one folder takes in an hour
+  bucket_files    int    not null, -- everyone's together: files, size, files an hour
+  bucket_bytes    bigint not null,
+  bucket_hour     int    not null,
+  new_folders_day int    not null  -- folders that got their first file in the last day
+);
+alter table public.upload_limits enable row level security;
+revoke all on table public.upload_limits from anon, authenticated;
+insert into public.upload_limits (bucket, folder_files, folder_bytes, folder_hour, bucket_files, bucket_bytes, bucket_hour, new_folders_day)
+  values ('agent-attachments', 300, 100 * 1024 * 1024, 60, 20000, 1024 * 1024 * 1024, 300, 200),
+         ('agent-files', 300, 100 * 1024 * 1024, 120, 20000, 1024 * 1024 * 1024, 400, 200)
+  on conflict (bucket) do nothing;
+
+-- is there room for one more file under this name? The file's own size isn't known here, so a limit on size is passed
+-- by one file at most. A folder whose oldest file is under a day old gets half of what everyone shares, so a rush of
+-- new folders can't use up the room of people who were already here.
+create or replace function public.upload_room(p_bucket text, p_name text)
 returns boolean
-language plpgsql security definer
+language plpgsql stable security definer
 set search_path = public
 as $$
-declare folder text; cnt int;
+declare
+  l public.upload_limits;
+  folder text := split_part(p_name, '/', 1);
+  files int; bytes bigint; hour int; first timestamptz;
+  share numeric := 1;
+begin
+  select * into l from public.upload_limits where bucket = p_bucket;
+  if not found or coalesce(folder, '') = '' then return false; end if;
+  -- the folder's own files, by the index on (bucket_id, name): from 'folder/' up to 'folder0', the character after '/'
+  select count(*), coalesce(sum(case when o.metadata->>'size' ~ '^\d{1,15}$' then (o.metadata->>'size')::bigint end), 0), count(*) filter (where o.created_at > now() - interval '1 hour'), min(o.created_at)
+    into files, bytes, hour, first
+    from storage.objects o
+    where o.bucket_id = p_bucket and o.name collate "C" >= folder || '/' and o.name collate "C" < folder || '0';
+  if files >= l.folder_files or bytes >= l.folder_bytes or hour >= l.folder_hour then return false; end if;
+  if first is null or first > now() - interval '1 day' then share := 0.5; end if;
+  -- everyone's together; bucket_files keeps this a short read
+  select count(*), coalesce(sum(case when o.metadata->>'size' ~ '^\d{1,15}$' then (o.metadata->>'size')::bigint end), 0), count(*) filter (where o.created_at > now() - interval '1 hour')
+    into files, bytes, hour
+    from storage.objects o where o.bucket_id = p_bucket;
+  if files >= l.bucket_files * share or bytes >= l.bucket_bytes * share or hour >= l.bucket_hour * share then return false; end if;
+  if first is null then
+    select count(*) into files from (
+      select 1 from storage.objects o where o.bucket_id = p_bucket
+        group by split_part(o.name, '/', 1) having min(o.created_at) > now() - interval '1 day') x;
+    if files >= l.new_folders_day then return false; end if;
+  end if;
+  return true;
+end $$;
+revoke all on function public.upload_room(text, text) from public, anon, authenticated;
+
+-- a well-formed name in a 40-hex hashed folder, and room for it
+create or replace function public.attachment_upload_allowed(p_name text)
+returns boolean
+language plpgsql stable security definer
+set search_path = public
+as $$
 begin
   if p_name is null or p_name !~ '^tk_agent_att_[0-9a-f]{40}/[A-Za-z0-9_-]{1,64}\.(jpg|jpeg|png|webp)$' then return false; end if;
-  folder := split_part(p_name, '/', 1);
-  begin
-    select count(*) into cnt from storage.objects where bucket_id = 'agent-attachments' and name like folder || '/%';
-    if cnt >= 300 then return false; end if;
-  exception when others then null; end; -- cannot read the bucket's table here: the per-network cap still holds
-  delete from public.sync_upload_tries where hour < now() - interval '1 day';
-  insert into public.sync_upload_tries as u (ip_hash, hour, n)
-    values (coalesce(public.sync_caller_ip_hash(), 'none'), date_trunc('hour', now()), 1)
-    on conflict (ip_hash, hour) do update set n = u.n + 1
-    returning u.n into cnt;
-  return cnt <= 60;
+  return public.upload_room('agent-attachments', p_name);
 end $$;
 revoke all on function public.attachment_upload_allowed(text) from public;
 grant execute on function public.attachment_upload_allowed(text) to anon, authenticated, service_role;
@@ -600,29 +646,16 @@ end $$;
 revoke all on function public.agent_folder_proved(text) from public;
 grant execute on function public.agent_folder_proved(text) to anon, authenticated, service_role;
 
--- A plain file name (no page that a browser would render from this address), at most 300 files and 100 MB in a
--- folder, at most 60 uploads per network-hour (the counter is shared with agent-attachments).
+-- A plain file name (no page that a browser would render from this address), and room for it.
 create or replace function public.agent_file_upload_allowed(p_name text)
 returns boolean
-language plpgsql security definer
+language plpgsql stable security definer
 set search_path = public
 as $$
-declare folder text; cnt int; bytes bigint;
 begin
   if p_name is null or p_name !~ '^tk_agent_att_[0-9a-f]{40}/[A-Za-z0-9][A-Za-z0-9 ._()-]{0,119}$' then return false; end if;
   if p_name ~* '\.(html?|xhtml|svg|xml|js|mjs)$' then return false; end if;
-  folder := split_part(p_name, '/', 1);
-  begin
-    select count(*), coalesce(sum((metadata->>'size')::bigint), 0) into cnt, bytes
-      from storage.objects where bucket_id = 'agent-files' and name like folder || '/%';
-    if cnt >= 300 or bytes >= 100 * 1024 * 1024 then return false; end if;
-  exception when others then null; end;
-  delete from public.sync_upload_tries where hour < now() - interval '1 day';
-  insert into public.sync_upload_tries as u (ip_hash, hour, n)
-    values (coalesce(public.sync_caller_ip_hash(), 'none'), date_trunc('hour', now()), 1)
-    on conflict (ip_hash, hour) do update set n = u.n + 1
-    returning u.n into cnt;
-  return cnt <= 60;
+  return public.upload_room('agent-files', p_name);
 end $$;
 revoke all on function public.agent_file_upload_allowed(text) from public;
 grant execute on function public.agent_file_upload_allowed(text) to anon, authenticated, service_role;
