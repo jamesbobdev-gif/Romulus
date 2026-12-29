@@ -7,6 +7,13 @@
 const PRESSED = new Set(['button', 'link', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'tab', 'option', 'checkbox', 'radio', 'switch', 'treeitem']);
 const FILLED = new Set(['textbox', 'searchbox', 'spinbutton', 'combobox', 'listbox', 'slider']);
 const NEAR = 8, FAR = 40; // lines read inside a nameless box, and inside one the page marks as clickable
+/* After these the page may be another one, and every page counts its refs from the start: e5 can be something else. Typing without
+   Enter and filling a form are not here: Playwright (0.0.83) lists no new refs for those two, and an old ref names nothing on a new page. */
+const MOVES = new Set(['browser_navigate', 'browser_navigate_back', 'browser_click', 'browser_select_option', 'browser_hover', 'browser_drag',
+  'browser_handle_dialog', 'browser_file_upload', 'browser_wait_for']);
+const moves = (name, a) => MOVES.has(name) || (name === 'browser_tabs' && a.action !== 'list') || (name === 'browser_type' && !!(a.submit || a.slowly))
+  || (name === 'browser_press_key' && ([...String(a.key || '')].length !== 1 || /\s/.test(a.key)));
+const bare = (url) => String(url).replace(/#.*$/, '');
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 function unquote(s) {
@@ -49,9 +56,12 @@ function wordsOf(nodes, i) {
    ones that matter most become its name, so an icon in front of "Place order" can't hide it. */
 function createPageRefs(risk) {
   const labels = {}; // ref → role and name
+  const urls = {}; // ref → where it leads, for a link and what is inside it
+  let seenAt = ''; // the address of the page the names are from
   const asked = new Map(); // answers on their way: request id → what was asked, and on which page
   let page = 0;
-  const forget = () => { page++; for (const k of Object.keys(labels)) delete labels[k]; };
+  const empty = () => { for (const o of [labels, urls]) for (const k of Object.keys(o)) delete o[k]; };
+  const forget = () => { page++; seenAt = ''; empty(); };
   const riskOf = (label) => { const at = label.indexOf(' '); return at < 0 ? 0 : risk(label.slice(at + 1), label.slice(0, at)); };
 
   // part: only some of the page (a search in it, one branch), where a name may be cut off
@@ -67,20 +77,22 @@ function createPageRefs(risk) {
       const own = PRESSED.has(n.role) || FILLED.has(n.role);
       // a picture or a word inside a button presses the button
       if (!own) for (const a of above) if (a.presses && riskOf(a.label) > riskOf(label)) label = a.label;
+      const inside = nodes[i + 1] && nodes[i + 1].indent > n.indent ? nodes[i + 1] : null;
+      const to = inside && inside.role === '/url' ? inside.value : own ? '' : (above.filter((x) => x.to).pop() || {}).to || '';
+      if (n.ref && to) urls[n.ref] = to; else if (n.ref && !part) delete urls[n.ref];
       if (n.ref) {
         const cutOff = part && !best && n.role !== 'text' && !FILLED.has(n.role);
         const kept = part && has(labels, n.ref) && riskOf(labels[n.ref]) > riskOf(label);
         if (!kept && !(cutOff && !has(labels, n.ref))) labels[n.ref] = label;
       }
-      above.push({ indent: n.indent, label, presses: PRESSED.has(n.role) || n.pointer });
+      above.push({ indent: n.indent, label, to, presses: PRESSED.has(n.role) || n.pointer });
     });
   }
 
   // a call on its way to Playwright
   function sent(msg) {
     const name = msg && msg.params && msg.params.name, a = (msg && msg.params && msg.params.arguments) || {};
-    // every tab counts its refs from the start, so another tab's e3 is another thing
-    if ((name === 'browser_tabs' && a.action !== 'list') || name === 'browser_navigate' || name === 'browser_navigate_back') forget();
+    if (moves(name, a)) forget();
     if ((name === 'browser_snapshot' || name === 'browser_find') && msg.id != null) asked.set(msg.id, { name, a, page });
   }
   // its answer. Only a snapshot and a search in it are read: a console message or a dialog can hold any text a page likes
@@ -94,16 +106,16 @@ function createPageRefs(risk) {
       if (/\n|\[ref=/.test(String(a.text || '') + String(a.regex || ''))) return; // the answer repeats what was searched for
       return learn(text.replace(/^[\s\S]*?:\n\n/, ''), true);
     }
-    const at = text.search(/^### Snapshot$/m);
+    const at = text.search(/^### Snapshot$/m), from = (/^- Page URL: (\S+)/m.exec(at >= 0 ? text.slice(0, at) : '') || [])[1] || '';
     if (at >= 0) text = text.slice(at);
     const part = !!a.target || a.depth != null;
-    if (!part && /\[ref=/.test(text)) for (const k of Object.keys(labels)) delete labels[k];
+    if (!part && /\[ref=/.test(text)) { empty(); seenAt = from; } else if (!seenAt) seenAt = from;
     learn(text, part);
   }
 
   const given = (v) => v != null && String(v) !== '';
-  // → a reason to refuse this call, or null: every element it names has to be one the launcher has seen
-  function refusal(msg) {
+  // → a reason to refuse this call, or null: every element it names has to be one the launcher has seen, on the page the tab is on now (here)
+  function refusal(msg, here) {
     if (!msg || !msg.params) return null;
     const name = String(msg.params.name), a = msg.params.arguments || {};
     const named = [[a.target, a.ref], [a.startTarget, a.startRef], [a.endTarget, a.endRef]];
@@ -111,12 +123,13 @@ function createPageRefs(risk) {
     for (const [target, ref] of named) {
       if (given(target) && given(ref) && target !== ref) return 'Two different elements are named here (' + String(target).slice(0, 40) + ' and ' + String(ref).slice(0, 40) + '). Pass one: the ref from the snapshot, as target.';
       const t = given(target) ? target : ref;
+      if (given(t) && here && seenAt && bare(here) !== bare(seenAt)) return 'The page changed since the last snapshot (it is now ' + String(here).slice(0, 80) + '). Take a browser_snapshot and use a ref from it.';
       if (given(t) && !(typeof t === 'string' && has(labels, t)))
         return '"' + String(t).slice(0, 60) + '" is not a ref from the last snapshot of this page. Take a browser_snapshot (without a filename) and pass the ref it lists, like e12, as target. CSS selectors are not taken here, so that what is pressed can be checked first.';
     }
     return null;
   }
-  return { labels, learn: (text) => learn(text), sent, answered, refusal, forget };
+  return { labels, urls, learn: (text) => learn(text), sent, answered, refusal, forget };
 }
 
 module.exports = { createPageRefs, readLine };

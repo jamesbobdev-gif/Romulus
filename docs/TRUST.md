@@ -120,6 +120,8 @@ The rule: the Agent never buys, sends, submits, books or deletes without a yes f
 | Click an order, pay, book or reserve button | Refused by the button's name, in English, German, Spanish and French | `BUY` in `agent/browser-proxy.js` |
 | Submit a form or application | Refused by the button's name | `SUBMIT` |
 | Send, delete, post, publish, transfer, donate, sign up, cancel or pause a subscription | Refused by the button's name | `CLOUD_FINAL`, and the wider `FINAL` list for the local model |
+| Let an app or a device into an account, or change its sign-in, keys or billing | Every button on such a page waits, except the ones that only leave or look around; the page is known by its address | `agent/page-rules.js` |
+| Open an address that acts by itself (a one-click unsubscribe, delete, cancel or confirm link) | Refused, typed or behind a link | `actsByItself` in `agent/page-rules.js` |
 | Press Enter (or Space) to do any of the above | Refused on checkout, payment, application, contact, compose, booking and similar pages, in message and comment boxes, and on any page whose address cannot be read. For the local model, Enter is refused everywhere | `pressesEnter`, `CHECKOUT`, `SENDS_ON_ENTER` |
 | Use Amazon's one-tap "Buy Now" | Refused even after a yes, because it skips the review page you agreed to | `buyRefusal` |
 | Type a card number, PIN, password or code | Refused always, yes or no | `SECRET` |
@@ -139,7 +141,7 @@ The rule: the Agent never buys, sends, submits, books or deletes without a yes f
 
 **Where the cover is thinner.** These are real, and worth knowing:
 
-- **The checks read names.** A final button with a vague name ("Continue", "Next", an icon with no label) on a page whose address says nothing can get through. The prompts tell every AI to stop before final steps anyway, so this takes both a badly labelled button and an AI that did not follow its instructions, but it is a gap.
+- **The checks read names.** A final button with a vague name ("Continue", "Next") on a page whose address says nothing can get through; an icon with no label waits at a checkout. The prompts tell every AI to stop before final steps anyway, so this takes both a badly labelled button and an AI that did not follow its instructions, but it is a gap.
 - **Other languages.** Button names are covered in four languages. A store in another language relies on the page address check and the prompt.
 - **Not everything is "final".** Adding to a cart, saving a draft, labelling or archiving mail, and filling a form up to the last button happen without asking. Those can be undone, which is why they are allowed, but they are changes.
 - **"Do it" goes by the AI's own description** of a step, as described in section 3.

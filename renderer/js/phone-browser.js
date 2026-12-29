@@ -24,19 +24,28 @@ const PB_NEEDS=/\b(order|reorder|buy|purchase|book (a|an|me|my|us|the|it|that)|r
    when the two drift apart, also when one side gets a pattern the other doesn't have. */
 const PB_BUY=/\b(place (your |my )?(order|booking|reservation)|order now|reserve now|confirm (your |my |the )?(order|purchase|booking|reservation|payment)|complete (my |your |the )?(reservation|checkout)|submit order|complete (purchase|order|booking)|buy now|buy tickets?|pay now|purchase|book (now|flight|trip|it)|confirm (and |& )?(pay|purchase|booking)|(zahlungspflichtig |jetzt )?bestellen|jetzt kaufen|jetzt bezahlen|realizar (el )?pedido|comprar ahora|pagar ahora|confirmar (el )?pedido|commander|acheter maintenant|payer maintenant|valider (la |ma )?commande)\b/i;
 const PB_SUBMIT=/\b(submit|(send|finish|complete) (my |your |the |this )?application)\b/i;
-const PB_FINAL=/\b(send|delete|pay|book|sign ?up|register|enroll|create (my |an |your )?account|(post|add|leave) (a |my |your )?(comment|reply|review)|post|publish|transfer|donate|unsubscribe|yes,? cancel|confirm (the |my )?cancel+ation|finish cancel+ing|cancel\b[^.\n]{0,28}\b(order|subscription|membership|account|booking|reservation|plan|flight|trip|service)|(end|stop|terminate|close|discontinue|turn off|pause)\b[^.\n]{0,24}\b(membership|subscription|plan|account|service|auto-?renew(al)?|billing)|senden|absenden|löschen|bezahlen|buchen|veröffentlichen|überweisen|enviar|eliminar|borrar|pagar|reservar|publicar|transferir|envoyer|supprimer|payer|réserver|publier|virer)\b/i;
+const PB_FINAL=/\b(send|delete|pay|book|sign ?up|register|enroll|create (my |an |your )?account|(post|add|leave) (a |my |your )?(comment|reply|review)|post|publish|transfer|donate|unsubscribe|yes,? cancel|confirm (the |my )?cancel+ation|finish cancel+ing|cancel\b[^.\n]{0,28}\b(order|subscription|membership|account|booking|reservation|plan|flight|trip|service)|(end|stop|terminate|close|discontinue|turn off|pause)\b[^.\n]{0,24}\b(membership|subscription|plan|account|service|auto-?renew(al)?|billing)|authori[sz]e|grant (access|permissions?)|allow (access|app|once)|approve (the |this |an? )?(request|access|app|sign-?in|log-?in|device|payment)|add (a |an |new |this )*(ssh|gpg|deploy|api|access|security|recovery|public)[ -]?(key|token|phone|e-?mail)|(re)?generate (a |an |new |my )*((personal|access|api|app|client|secret|deploy|classic) )*(token|key|secret|password)|create (a |an |new |my )*((personal|access|api|app|client|secret|deploy|classic) )*(token|key|secret)|merge (pull request|branch|request|accounts?)|(squash|rebase) and merge|(upgrade|downgrade) (my |your |the |this |to )*(plan|membership|subscription|account)|change (my |your |the |this )*(plan|membership|subscription)|upgrade (now|to (pro|premium|plus|business|max))|(change|reset|update) (my |your |the )?(password|passcode|e-?mail|phone)|wire (the |this )?(funds|money|transfer|payment)|senden|absenden|löschen|bezahlen|buchen|veröffentlichen|überweisen|enviar|eliminar|borrar|pagar|reservar|publicar|transferir|envoyer|supprimer|payer|réserver|publier|virer)\b/i;
 const PB_SECRET=/\b(pin|card ?number|cvv|cvc|security code|expir(y|ation)|pass(word|code|phrase)|one.?time (code|password|passcode)|verification code|authenticat(or|ion) code|2fa|mfa|otp)\b/i;
 const PB_SIGN_OUT=/\b(sign|log) ?(out|off)\b|logout|signout|logoff/i;
 const PB_CHECKOUT=/check-?out|\/buy\b|payment|\/pay\b|place-?order|\/orders?\b|purchase|\/apply\b|application|\/submit\b|\/(cart|bag|basket)\b|\/contact|\/compose\b|reserv|\/booking|\/donate|\/transfer/i;
 const PB_SENDS_ON_ENTER=/\b(message|comment|reply|chat|post|review|feedback|tweet|write (a|your|something)|what'?s on your mind|say something)\b/i;
 // buttons that commit them to something (a subscription, a bid, a public post): by their words, or a short button by its whole name
 const PB_COMMIT=/\b(subscribe|(start|begin|try|claim|get)\b[^.\n]{0,20}\bfree trial|place (a |my |your )?bid|bid now|join now|tweet|retweet|repost|withdraw|(accept|make) (the |this |an |my )?offer|(schedule|confirm|request) (my |your |the |this |an? )?(appointment|visit))\b/i;
-const PB_COMMIT_WHOLE=/^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp|reserve|turn in( (assignment|work))?|buy( it)?( now)?)$/i;
+const PB_COMMIT_WHOLE=/^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp|reserve|turn in( (assignment|work))?|buy( it)?( now)?|allow|approve|grant|finish|upgrade|downgrade|install( (app|now))?|merge|yes|i accept|save changes|follow|add key)$/i;
 const PB_CART=/\/(cart|bag|basket)\b/i; // a cart page: Remove and Apply (a coupon) change only the cart there
 // can send an application in that one tap, on any page; by how the button's name starts, so a listing that mentions it still opens
 const PB_APPLY_NOW=/^((easy|quick|instant|fast|express|(1|one)[- ]?(click|tap))[- ]?apply|apply (now|instantly|in (1|one) (click|tap)|with (linkedin|indeed|(my|your) profile)))\b(?! filter)/i;
 // the only fields Enter is pressed in without a yes: anywhere else it can send what is on the page
 const PB_SEARCHES=/\b(search(box)?|find|look ?up|filter|keywords?|zip|postal|postcode|location|city|where|quantity|qty)\b/i;
+// pages that wait whatever the button is called: letting an app in, their keys and sign-in, their settings (agent/page-rules.js says what each is)
+const PB_GRANT_PAGE=/\/((\w+[-_])?(oauth\d*|authori[sz](e|ation))|((app|user|oauth|scope|grant)[-_])?consent)([-_.]\w+)?(?=\/|$)|\/(device|devicelogin|deviceauth|activate|pair)\/?$|\/app\/grant(?=\/|$)/i;
+const PB_GRANT_QUERY=/[?&]client_id=.*[?&](redirect_uri|response_type|scope)=|[?&](redirect_uri|response_type|scope)=.*[?&]client_id=/i;
+const PB_SECURITY_PAGE=/\/((\w+[-_])?settings|accounts?|my-?account|profile|preferences|users?|me|admin|console)\/([^/]+\/){0,3}(security|passwords?|passkeys?|([a-z0-9]+[-_]){0,4}(keys?|tokens?)|ssh|gpg|billing|applications|installations|connections|connected-?(apps|accounts)|third-?party|sessions|devices|two-?factor|2fa|mfa|recovery|emails?|phone|credentials|secrets?|webhooks|access|delete|close|deactivate)([-_.][a-z0-9]+)*(?=\/|$)|\/((change|reset|update|forgot|new)[-_]?password|password[-_]?(reset|change|edit)|(api|ssh|deploy)[-_]?keys?|(personal[-_])?(access|api|app)[-_]?tokens?|two[-_]?factor([-_][a-z0-9]+)*|2fa|mfa|passkeys?|app[-_]?passwords?)(?=\/|$)|\/(billing|password|keys|tokens)\/?$/i;
+const PB_SETTINGS_PAGE=/\/(\w+[-_])?settings(?=\/|$)/i;
+const PB_SAVES=/^(apply|save|update|ok(ay)?|done|enable|disable|turn (on|off))\b/i;
+const PB_HARMLESS=/^((go )?back|cancel|close( (dialog|menu|banner|window|pop-?up))?|edit|change|show|view|help|learn more|not now|no|no,? thanks|deny|decline|dismiss|skip|menu|more|search|(next|previous) page|previous|load more|(show|see|view) (more|less|all|details)|expand|collapse|continue reading|read more|filters?|sort( by)?|got it|copy|add to (my )?(cart|bag|basket|list)|use another account|cookie (settings|preferences)|manage cookies|(accept|allow|reject|decline)( all)?( \w+)? cookies|(accept|reject) all)$/i;
+const PB_GO_LINK=/^(allow|accept|i? ?agree|approve|continue|confirm|connect|yes|ok(ay)?|finish|done|enable|disable|turn (on|off)|revoke|remove|disconnect|grant|trust|verify|save|apply)\b/i;
+const PB_GRANT_HOSTS=['accounts.google.com', 'login.microsoftonline.com', 'login.live.com', 'login.yahoo.com', 'account.proton.me', 'myaccount.google.com', 'account.microsoft.com', 'account.live.com', 'account.apple.com', 'appleid.apple.com'];
 const PB_MAIL=['mail.google.com', 'outlook.office.com', 'outlook.office365.com', 'outlook.live.com', 'outlook.cloud.microsoft', 'mail.yahoo.com', 'mail.proton.me', 'www.icloud.com'];
 const PB_PRIVATE=PB_MAIL.concat(['calendar.google.com', 'contacts.google.com', 'drive.google.com', 'docs.google.com', 'sheets.google.com', 'slides.google.com', 'keep.google.com', 'photos.google.com', 'pay.google.com', 'passwords.google.com', 'myaccount.google.com', 'myactivity.google.com', 'takeout.google.com', 'onedrive.live.com', 'teams.microsoft.com', 'sharepoint.com', 'office.com', 'microsoft365.com']);
 
@@ -103,6 +112,19 @@ function pbLastHere(n,here){
   return !PB_CART.test(path)&&(/^remove$/i.test(n)||PB_APPLY_NOW.test(n)||(/^apply$/i.test(n)&&pbCheckout(here)));
 }
 function pbCommits(c){ return PB_COMMIT.test(String(c&&c.label||''))||pbNames(c).some(function(n){ return PB_COMMIT_WHOLE.test(n)||pbLastHere(n,String(c&&c.here||'')); }); }
+/* A press that waits because of the page it is on: 'nameless' (at a checkout), 'page', or ''. c.kind: the element's tag.
+   The same rule as agent/page-rules.js pressWaits */
+function pbHeldPage(c){
+  const here=String(c&&c.here||''), kind=String(c&&c.kind||''), names=pbNames(c).filter(function(n){ return /[\p{L}\p{N}+×−–-]/u.test(n); });
+  if(kind==='select'||kind==='textarea')return '';
+  let at=''; try{ const u=new URL(here); at=u.pathname+(/^#!?\//.test(u.hash)?u.hash.replace(/^#!?/,''):''); }catch(e){ /* no address */ }
+  try{ at=decodeURIComponent(at); }catch(e){ /* a stray %: as it stands */ }
+  at=at.replace(/\/{2,}/g,'/');
+  if(!names.length&&kind!=='input'&&kind!=='a'&&pbCheckout(here)&&!PB_CART.test(at))return 'nameless';
+  const free=function(n){ return kind==='a'?!PB_GO_LINK.test(n):PB_HARMLESS.test(n); };
+  if(at&&(pbHostIn(here,PB_GRANT_HOSTS)||PB_GRANT_PAGE.test(at)||PB_SECURITY_PAGE.test(at)||PB_GRANT_QUERY.test(here))&&!(names.length&&names.every(free)))return 'page';
+  return PB_SETTINGS_PAGE.test(at)&&names.some(function(n){ return PB_SAVES.test(n); })?'page':'';
+}
 /* → why this step isn't taken (words for the AI), or ''.
    c: {here: the page's address, label: the element's words, names: the same one by one, search: the page marks it a
        search box, secret: a password or card field,
@@ -125,6 +147,8 @@ function pbRefusal(name,a,c){
     return 'Not without a yes: "'+label.slice(0,80)+'" can\'t be taken back (sending, deleting, paying, booking, posting, cancelling). Say in your note exactly what it would do and ask them to reply yes.'+again;
   if(name==='browser_click'&&pbCommits(c))
     return 'Not without a yes: "'+label.slice(0,80)+'" commits them to something (a subscription, a bid, a post, an order, an application, something removed). Say in your note exactly what it would do and ask them to reply yes.'+again;
+  const held=name==='browser_click'?pbHeldPage(c):'';
+  if(held)return 'Not without a yes: '+(held==='nameless'?'this button has no name on the page, and this is a checkout or a form\'s last page, so it may be the final step. Use a button the page names':'"'+label.slice(0,80)+'" is on a page that lets an app in, or changes their account, its security or its billing. Say in your note exactly what it would do')+', or ask them to reply yes.'+again;
   if(name==='browser_type'&&a.submit&&(pbCheckout(here)||PB_BUY.test(label)||PB_SUBMIT.test(label)||PB_SENDS_ON_ENTER.test(label)))
     return 'Not without a yes: pressing Enter here can place the order or send what you typed. Type without submit, use the page\'s own buttons for the earlier steps, and ask them to reply yes before the last one.'+again;
   if(name==='browser_type'&&a.submit&&!c.search&&!PB_SEARCHES.test(pbNames(c).join(' ')))
@@ -134,7 +158,7 @@ function pbRefusal(name,a,c){
 // a step that went through and uses up their yes: the order button, Submit, Send, Enter on a checkout page
 function pbSpends(name,a,c){
   const label=String(c&&c.label||'');
-  if(name==='browser_click')return PB_BUY.test(label)||PB_SUBMIT.test(label)||PB_FINAL.test(label)||pbCommits(c);
+  if(name==='browser_click')return PB_BUY.test(label)||PB_SUBMIT.test(label)||PB_FINAL.test(label)||pbCommits(c)||!!pbHeldPage(c);
   return name==='browser_type'&&!!(a&&a.submit)&&pbCheckout(c&&c.here);
 }
 
@@ -351,7 +375,7 @@ async function pbStep(b,name,a,st,o){
     if(!at)return 'That element is gone: the page changed. Look again (browser_look) and use a ref from the new page.';
     st.here=at.url;
     const covered=!!o.yes&&!st.spent&&!!o.host&&pbHostIn(at.url,[o.host]);
-    const c={here:at.url,label:at.label,names:at.names,search:!!at.search,secret:at.secret,yes:!!o.yes,approved:covered,spent:!!st.spent};
+    const c={here:at.url,label:at.label,names:at.names,search:!!at.search,secret:at.secret,kind:at.kind,yes:!!o.yes,approved:covered,spent:!!st.spent};
     const no=pbRefusal(name,a,c);
     if(no&&no.indexOf(PB_ENTER_NO)===0)return no; // nothing to ask them: the AI uses the page's button instead
     if(no){ say('Stopped before "'+String(at.label).slice(0,40)+'": it needs your yes'); return no; }
@@ -400,7 +424,7 @@ function pbWants(t){
   return PB_NEEDS.test(String(t.title||'')+'\n'+String(t.notes||'')+'\n'+String(t.reply||''));
 }
 
-if(typeof module!=='undefined'&&module.exports)module.exports={PB_TOOLS,PB_MAX_STEPS,PB_PART,PB_BUY,PB_SUBMIT,PB_FINAL,PB_SECRET,PB_SIGN_OUT,PB_CHECKOUT,PB_SENDS_ON_ENTER,PB_COMMIT,PB_COMMIT_WHOLE,PB_SEARCHES,PB_MAIL,PB_PRIVATE,
+if(typeof module!=='undefined'&&module.exports)module.exports={PB_TOOLS,PB_MAX_STEPS,PB_PART,PB_BUY,PB_SUBMIT,PB_FINAL,PB_SECRET,PB_SIGN_OUT,PB_CHECKOUT,PB_SENDS_ON_ENTER,PB_COMMIT,PB_COMMIT_WHOLE,PB_SEARCHES,PB_MAIL,PB_PRIVATE,PB_GRANT_HOSTS,
   PB_ACT_LINK,pbActLink,pbHost,pbHostIn,pbPrivateHost,pbFixUrl,pbUrlRefusal,pbIsYes,pbApproval,pbRefusal,pbSpends,pbRefIndex,pbCall,pbView,pbStep,pbRun,pbWants,
   pbPageOutline,pbPageLabel,pbPageClick,pbPageType,pbPageSelect};
 

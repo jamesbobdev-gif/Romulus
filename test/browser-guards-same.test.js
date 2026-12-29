@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 for (const k of ['LOCK', 'MAIL', 'APPROVED', 'APPROVED_HOSTS', 'SPENT']) delete process.env['TASKS_BROWSER_' + k];
 const proxy = require('../agent/browser-proxy.js');
+const pageRules = require('../agent/page-rules.js');
 const phone = require('../renderer/js/phone-browser.js');
 let server;
 test.before(async () => { server = await import('../supabase/functions/cloud-agent/server-browser.mjs'); });
@@ -20,7 +21,7 @@ function patterns(src, prefix) {
   for (const m of src.matchAll(/^(?:export )?const ([A-Z][A-Z0-9_]*) ?= ?(\/.+\/[a-z]*|new RegExp\(.+\));/gm)) if (m[1].startsWith(prefix)) out[m[1].slice(prefix.length)] = m[2];
   return out;
 }
-const COMPUTER = patterns(read('agent', 'browser-proxy.js'), '');
+const COMPUTER = patterns(read('agent', 'browser-proxy.js') + '\n' + read('agent', 'page-rules.js'), '');
 const PHONE = patterns(read('renderer', 'js', 'phone-browser.js'), 'PB_');
 const SERVER = patterns(read('supabase', 'functions', 'cloud-agent', 'server-browser.mjs'), 'SB_');
 
@@ -29,6 +30,7 @@ const COMPUTER_ONLY = {
   SECRET_ENV: 'what a program it starts may see', WEB_URL: 'the others test it inside their address check',
   FINAL: 'the local model\'s lock, which only a computer has', CLOUD_FINAL: 'called FINAL in the copies',
   PRIVATE_FINAL: 'his mail and files, which the others never open',
+  ACT_WORD: 'an address that acts by being opened: the others hold ACT_LINK', ACT_PHRASE: 'the same', ACT_KEY: 'the same', ACT_FLAG: 'the same', ACT_TOKEN: 'the same', DO_KEY: 'the same', ABOUT: 'the same',
   CARD_NUMBER: 'his Link card', NOT_CARD_NUMBER: 'his Link card', EXPIRY: 'his Link card', CVC: 'his Link card', NOT_CVC: 'his Link card',
 };
 const PHONE_ONLY = {
@@ -36,7 +38,7 @@ const PHONE_ONLY = {
   OTHER: 'reading a yes', YES_CANCEL: 'reading a yes',
 };
 const SERVER_ONLY = { SIGN_IN_PAGE: 'ending the run at a sign-in', PASSWORD_FIELD: 'ending the run at a sign-in' };
-const COPIES_ONLY = ['FINAL', 'ACT_LINK']; // FINAL is the computer's CLOUD_FINAL; ACT_LINK: the computer has no such rule
+const COPIES_ONLY = ['FINAL', 'ACT_LINK']; // FINAL is the computer's CLOUD_FINAL; ACT_LINK: the computer's rule is actsByItself in agent/page-rules.js
 
 test('every guard pattern is in all three files, or is written down as belonging to one', () => {
   assert.ok(Object.keys(COMPUTER).length > 15 && Object.keys(PHONE).length > 10 && Object.keys(SERVER).length > 10, 'the patterns were found');
@@ -88,6 +90,26 @@ test('Buy and Reserve always wait; Remove and Apply wait where they are the last
   proxy.learnRefs('- button "Apply" [ref=e1]');
   assert.ok(proxy.buyRefusal({ id: 1, params: { name: 'browser_click', arguments: { ref: 'e1' } } }, null));
   assert.ok(phone.pbRefusal('browser_click', {}, { here: '', label: 'Apply', names: ['Apply'] }));
+});
+
+test('a page that lets an app in or changes the account gets the same answer from all three', () => {
+  assert.deepStrictEqual(phone.PB_GRANT_HOSTS, pageRules.GRANT_HOSTS); assert.deepStrictEqual(server.SB_GRANT_HOSTS, pageRules.GRANT_HOSTS);
+  const at = (name, page) => ask('browser_click', {}, 'button', name, page);
+  for (const page of ['https://accounts.google.com/signin/oauth/consent', 'https://login.example.com/oauth2/v2.0/authorize?client_id=1', 'https://github.com/settings/keys', 'https://example.com/account/security', 'https://example.com/app#/settings/api-keys']) {
+    for (const name of ['Continue', 'Next', 'OK', 'Add']) assert.deepStrictEqual(at(name, page), all(true), name + ' on ' + page);
+    for (const name of ['Cancel', 'Back', 'Learn more', 'Search', 'Accept all cookies']) assert.deepStrictEqual(at(name, page), all(false), name + ' on ' + page);
+  }
+  assert.deepStrictEqual(at('Apply', 'https://example.com/account/settings'), all(true));
+  assert.deepStrictEqual(at('Upload photo', 'https://example.com/account/settings'), all(false));
+  assert.deepStrictEqual(at('', 'https://shop.example.com/checkout'), all(true));
+  for (const page of ['/item/12', '/cart', '/checkout/cart']) assert.deepStrictEqual(at('', 'https://shop.example.com' + page), all(false), 'no name on ' + page);
+  // a yes there covers one press on the phone too
+  assert.strictEqual(phone.pbSpends('browser_click', {}, { here: 'https://github.com/settings/keys', label: 'Continue', names: ['Continue'] }), true);
+  // links on those pages still open other pages
+  for (const [name, waits] of [['Your profile', false], ['Continue', true]]) {
+    const c = { here: 'https://github.com/settings/keys', label: name, names: [name], kind: 'a' };
+    assert.strictEqual(!!phone.pbRefusal('browser_click', {}, c), waits); assert.strictEqual(!!server.sbRefusal('browser_click', {}, c), waits);
+  }
 });
 
 test('Apply now, Easy Apply and the other one-tap applies wait on every page', () => {

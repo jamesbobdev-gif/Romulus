@@ -11,6 +11,7 @@ const { spawn } = require('child_process');
 const http = require('http');
 const { hostOf } = require('./util'); // both copied next to this file (agent/agent-browser.js LAUNCHER_FILES)
 const { createPageRefs } = require('./page-refs');
+const pageRules = require('./page-rules'), { CART, pathOf, checkoutPage } = pageRules;
 
 const [cli, chrome, profile, port, flagsJson] = process.argv.slice(2);
 const endpoint = 'http://127.0.0.1:' + port;
@@ -355,7 +356,7 @@ const BUY = /\b(place (your |my )?(order|booking|reservation)|order now|reserve 
 const SECRET = /\b(pin|card ?number|cvv|cvc|security code|expir(y|ation)|pass(word|code|phrase)|one.?time (code|password|passcode)|verification code|authenticat(or|ion) code|2fa|mfa|otp)\b/i;
 // other steps that can't be taken back, on every lane (the lock's FINAL list covers the mini PC lane; Claude's
 // and the other cloud runs have no lock file): sending, deleting, paying, booking, posting, moving money
-const CLOUD_FINAL = /\b(send|delete|pay|book|sign ?up|register|enroll|create (my |an |your )?account|(post|add|leave) (a |my |your )?(comment|reply|review)|post|publish|transfer|donate|unsubscribe|yes,? cancel|confirm (the |my )?cancel+ation|finish cancel+ing|cancel\b[^.\n]{0,28}\b(order|subscription|membership|account|booking|reservation|plan|flight|trip|service)|(end|stop|terminate|close|discontinue|turn off|pause)\b[^.\n]{0,24}\b(membership|subscription|plan|account|service|auto-?renew(al)?|billing)|senden|absenden|löschen|bezahlen|buchen|veröffentlichen|überweisen|enviar|eliminar|borrar|pagar|reservar|publicar|transferir|envoyer|supprimer|payer|réserver|publier|virer)\b/i;
+const CLOUD_FINAL = /\b(send|delete|pay|book|sign ?up|register|enroll|create (my |an |your )?account|(post|add|leave) (a |my |your )?(comment|reply|review)|post|publish|transfer|donate|unsubscribe|yes,? cancel|confirm (the |my )?cancel+ation|finish cancel+ing|cancel\b[^.\n]{0,28}\b(order|subscription|membership|account|booking|reservation|plan|flight|trip|service)|(end|stop|terminate|close|discontinue|turn off|pause)\b[^.\n]{0,24}\b(membership|subscription|plan|account|service|auto-?renew(al)?|billing)|authori[sz]e|grant (access|permissions?)|allow (access|app|once)|approve (the |this |an? )?(request|access|app|sign-?in|log-?in|device|payment)|add (a |an |new |this )*(ssh|gpg|deploy|api|access|security|recovery|public)[ -]?(key|token|phone|e-?mail)|(re)?generate (a |an |new |my )*((personal|access|api|app|client|secret|deploy|classic) )*(token|key|secret|password)|create (a |an |new |my )*((personal|access|api|app|client|secret|deploy|classic) )*(token|key|secret)|merge (pull request|branch|request|accounts?)|(squash|rebase) and merge|(upgrade|downgrade) (my |your |the |this |to )*(plan|membership|subscription|account)|change (my |your |the |this )*(plan|membership|subscription)|upgrade (now|to (pro|premium|plus|business|max))|(change|reset|update) (my |your |the )?(password|passcode|e-?mail|phone)|wire (the |this )?(funds|money|transfer|payment)|senden|absenden|löschen|bezahlen|buchen|veröffentlichen|überweisen|enviar|eliminar|borrar|pagar|reservar|publicar|transferir|envoyer|supprimer|payer|réserver|publier|virer)\b/i;
 /* His yes is spent by the first final click (or Enter on the checkout) that goes through: a second order, a
    second application or a "send" after it waits for a fresh yes, whatever a page says next. */
 /* Spent for the whole run, not just this browser: TASKS_BROWSER_SPENT names a file the runner empties when a run
@@ -389,7 +390,7 @@ function buyRefusal(msg, here) {
   // his yes was about particular sites (TASKS_BROWSER_APPROVED_HOSTS): the order button is unlocked there only. No
   // sites known = the yes unlocks nothing: a page could otherwise send the run anywhere and spend the yes there.
   const spent = isSpent();
-  const approved = !spent && ((MAIL_APPROVED && APPROVED_HOSTS.length > 0 && hostAllowed(String(here || ''), APPROVED_HOSTS)) || (lockState() || {}).approved === true);
+  const approvedAt = (url) => !spent && ((MAIL_APPROVED && APPROVED_HOSTS.length > 0 && hostAllowed(String(url || ''), APPROVED_HOSTS)) || (lockState() || {}).approved === true), approved = approvedAt(here);
   const again = spent ? ' His earlier yes was used by the step already taken; this one needs a fresh yes.'
     : MAIL_APPROVED && !APPROVED_HOSTS.length ? ' His yes named no site: stop on the page where the final step is, say its address in your note, and ask again.'
     : MAIL_APPROVED && here && !hostAllowed(String(here), APPROVED_HOSTS) ? ' His yes was about ' + APPROVED_HOSTS.slice(0, 3).join(', ') + ', not this site.' : '';
@@ -403,6 +404,8 @@ function buyRefusal(msg, here) {
   // others that commit him (a subscription, a bid, a post): by their words, or a short button's whole name as the page gives it
   if (name === 'browser_click' && !approved && commitsHere(labelOf(a.target || a.ref, a.element), a.target || a.ref, here))
     return 'Not without a yes: "' + labelOf(a.target || a.ref, a.element).trim() + '" commits him to something (a subscription, a bid, a post, an order, an application, something removed). Say in your note exactly what it would do and ask the user to reply yes.' + again;
+  // whatever it is called: a page that lets an app in or changes his account, a nameless button at a checkout, an address that acts when opened
+  const waits = pageWaits(name, a, here); if (waits && !(waits.to ? approvedAt(waits.to) : approved)) return pageRules.sayWaits(waits, here) + again;
   // Enter on a checkout or application page submits it as surely as the button does ("press Enter to continue" is what a page
   // would say to get round the button check). Searching a store is fine: Enter waits once the address says checkout, payment, order or
   // application (or can't be read), the field is the order button, or its words go to someone (a message, a comment, a chat, a review).
@@ -417,11 +420,10 @@ function buyRefusal(msg, here) {
   return null;
 }
 const COMMIT = /\b(subscribe|(start|begin|try|claim|get)\b[^.\n]{0,20}\bfree trial|place (a |my |your )?bid|bid now|join now|tweet|retweet|repost|withdraw|(accept|make) (the |this |an |my )?offer|(schedule|confirm|request) (my |your |the |this |an? )?(appointment|visit))\b/i;
-const COMMIT_WHOLE = /^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp|reserve|turn in( (assignment|work))?|buy( it)?( now)?)$/i;
-const CART = /\/(cart|bag|basket)\b/i; // here Remove and Apply (a coupon) change only the cart; elsewhere Remove takes something away, and Apply sends the form it is on (on a posting it opens it)
+const COMMIT_WHOLE = /^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp|reserve|turn in( (assignment|work))?|buy( it)?( now)?|allow|approve|grant|finish|upgrade|downgrade|install( (app|now))?|merge|yes|i accept|save changes|follow|add key)$/i;
 const APPLY_NOW = /^((easy|quick|instant|fast|express|(1|one)[- ]?(click|tap))[- ]?apply|apply (now|instantly|in (1|one) (click|tap)|with (linkedin|indeed|(my|your) profile)))\b(?! filter)/i; // these can send it in that one tap, on any page
 const lastHere = (n, here) => !CART.test(pathOf(here)) && (/^remove$/i.test(n) || APPLY_NOW.test(n) || (/^apply$/i.test(n) && (!pathOf(here) || checkoutPage(here))));
-const pathOf = (url) => { try { return new URL(String(url || '')).pathname; } catch (e) { return ''; } };
+const pageWaits = (name, a, here) => pageRules.callWaits(name, a, { labels: refLabels, urls: pageRefs.urls, here });
 const commitsHere = (label, ref, here) => COMMIT.test(label) || COMMIT_WHOLE.test(nameOf(ref)) || lastHere(nameOf(ref), here);
 const SEARCHES = /\b(search(box)?|find|look ?up|filter|keywords?|zip|postal|postcode|location|city|where|quantity|qty)\b/i;
 const nameOf = (ref) => String(refLabels[ref] || '').replace(/^\w+ /, '').trim(); // the page's name for it, without its role
@@ -445,12 +447,13 @@ function noteAction(msg, here) {
 function noteActionOnly(msg, here) {
   const name = msg.params.name, a = msg.params.arguments || {};
   const label = name === 'browser_click' ? ((refLabels[a.target || a.ref] || '') + ' ' + String(a.element || '')).trim() : '';
-  const commits = !!label && commitsHere(label, a.target || a.ref, here);
+  const waits = pageWaits(name, a, here), commits = !!label && (commitsHere(label, a.target || a.ref, here) || !!waits);
   noteFocus(msg);
   if (label && (BUY.test(label) || SUBMIT.test(label) || FINAL.test(label) || commits)) {
     logAction('clicked', { label: label.slice(0, 80), url: String(here || '').slice(0, 200) });
     if (BUY.test(label) || SUBMIT.test(label) || CLOUD_FINAL.test(label) || commits) markSpent(); // his yes bought this one step
-  } else if (pressesEnter(name, a) && (here == null || checkoutPage(here))) { logAction('pressed Enter', { url: String(here || '').slice(0, 200) }); markSpent(); }
+  } else if (waits) { logAction('opened or changed', { label: waits.what.slice(0, 80), url: String(here || waits.to || '').slice(0, 200) }); markSpent(); }
+  else if (pressesEnter(name, a) && (here == null || checkoutPage(here))) { logAction('pressed Enter', { url: String(here || '').slice(0, 200) }); markSpent(); }
   else if (name === 'browser_file_upload' && a.paths != null) logAction('uploaded', { files: (Array.isArray(a.paths) ? a.paths : [a.paths]).map(fileName), url: String(here || '').slice(0, 200) });
 }
 /* Live steps (TASKS_BROWSER_STEPS), for the AIs whose own output the app can't follow as it runs (Gemini,
@@ -474,11 +477,8 @@ function noteStep(msg, refused) {
   const line = stepLine(msg, refused);
   if (line) try { require('fs').appendFileSync(STEPS_FILE, JSON.stringify(line) + '\n'); } catch (e) {}
 }
-// the last step of buying or applying, by the page's address (its path; the host is anyone's)
-const CHECKOUT = /check-?out|\/buy\b|payment|\/pay\b|place-?order|\/orders?\b|purchase|\/apply\b|application|\/submit\b|\/(cart|bag|basket)\b|\/contact|\/compose\b|reserv|\/booking|\/donate|\/transfer/i;
 // a field that sends what was typed when Enter is pressed (a search box, an address or a quantity doesn't)
 const SENDS_ON_ENTER = /\b(message|comment|reply|chat|post|review|feedback|tweet|write (a|your|something)|what'?s on your mind|say something)\b/i;
-const checkoutPage = (url) => CHECKOUT.test(pathOf(url));
 
 /* Uploads: browser_file_upload goes through, but only with his files for forms (TASKS_BROWSER_FILES, a
    JSON list of full paths kept by agent/agent-files.js: his resume and the like). Any other path on
@@ -712,14 +712,14 @@ function main() {
             process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: r.text }], isError: !!r.isError } }) + '\n');
             return;
           }
-          const refused = msg && (toolRefusal(msg) || schemeRefusal(msg) || hostRefusal(msg) || privateRefusal(msg, here) || pageRefs.refusal(msg) || lockedOut(msg) || mailRefusal(msg, here) || buyRefusal(msg, here) || fileRefusal(msg) || screenshotRefusal(msg) || await shopTabs(msg));
+          const refused = msg && (toolRefusal(msg) || schemeRefusal(msg) || hostRefusal(msg) || privateRefusal(msg, here) || pageRefs.refusal(msg, here) || lockedOut(msg) || mailRefusal(msg, here) || buyRefusal(msg, here) || fileRefusal(msg) || screenshotRefusal(msg) || await shopTabs(msg));
           if (msg) noteStep(msg, refused);
           if (refused) { // answer it ourselves; Playwright never sees the call
             process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: refused }], isError: true } }) + '\n');
             return;
           }
+          if (msg) noteAction(msg, here); // before the names are forgotten: it goes by them
           pageRefs.sent(msg);
-          if (msg && noteAction(msg, here) && here) { child.stdin.write(line); return; }
           if (SHOP && msg && msg.params && msg.params.name === 'browser_tabs') { child.stdin.write(JSON.stringify(msg) + '\n'); return; } // its own tab's number
         }
         child.stdin.write(line);

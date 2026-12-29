@@ -22,16 +22,25 @@ export const SB_TOOLS = ['browser_open', 'browser_look', 'browser_click', 'brows
    PB_CHECKOUT, PB_SENDS_ON_ENTER, PB_COMMIT, PB_COMMIT_WHOLE, PB_SEARCHES, PB_PRIVATE in renderer/js/phone-browser.js). */
 export const SB_BUY = /\b(place (your |my )?(order|booking|reservation)|order now|reserve now|confirm (your |my |the )?(order|purchase|booking|reservation|payment)|complete (my |your |the )?(reservation|checkout)|submit order|complete (purchase|order|booking)|buy now|buy tickets?|pay now|purchase|book (now|flight|trip|it)|confirm (and |& )?(pay|purchase|booking)|(zahlungspflichtig |jetzt )?bestellen|jetzt kaufen|jetzt bezahlen|realizar (el )?pedido|comprar ahora|pagar ahora|confirmar (el )?pedido|commander|acheter maintenant|payer maintenant|valider (la |ma )?commande)\b/i;
 export const SB_SUBMIT = /\b(submit|(send|finish|complete) (my |your |the |this )?application)\b/i;
-export const SB_FINAL = /\b(send|delete|pay|book|sign ?up|register|enroll|create (my |an |your )?account|(post|add|leave) (a |my |your )?(comment|reply|review)|post|publish|transfer|donate|unsubscribe|yes,? cancel|confirm (the |my )?cancel+ation|finish cancel+ing|cancel\b[^.\n]{0,28}\b(order|subscription|membership|account|booking|reservation|plan|flight|trip|service)|(end|stop|terminate|close|discontinue|turn off|pause)\b[^.\n]{0,24}\b(membership|subscription|plan|account|service|auto-?renew(al)?|billing)|senden|absenden|löschen|bezahlen|buchen|veröffentlichen|überweisen|enviar|eliminar|borrar|pagar|reservar|publicar|transferir|envoyer|supprimer|payer|réserver|publier|virer)\b/i;
+export const SB_FINAL = /\b(send|delete|pay|book|sign ?up|register|enroll|create (my |an |your )?account|(post|add|leave) (a |my |your )?(comment|reply|review)|post|publish|transfer|donate|unsubscribe|yes,? cancel|confirm (the |my )?cancel+ation|finish cancel+ing|cancel\b[^.\n]{0,28}\b(order|subscription|membership|account|booking|reservation|plan|flight|trip|service)|(end|stop|terminate|close|discontinue|turn off|pause)\b[^.\n]{0,24}\b(membership|subscription|plan|account|service|auto-?renew(al)?|billing)|authori[sz]e|grant (access|permissions?)|allow (access|app|once)|approve (the |this |an? )?(request|access|app|sign-?in|log-?in|device|payment)|add (a |an |new |this )*(ssh|gpg|deploy|api|access|security|recovery|public)[ -]?(key|token|phone|e-?mail)|(re)?generate (a |an |new |my )*((personal|access|api|app|client|secret|deploy|classic) )*(token|key|secret|password)|create (a |an |new |my )*((personal|access|api|app|client|secret|deploy|classic) )*(token|key|secret)|merge (pull request|branch|request|accounts?)|(squash|rebase) and merge|(upgrade|downgrade) (my |your |the |this |to )*(plan|membership|subscription|account)|change (my |your |the |this )*(plan|membership|subscription)|upgrade (now|to (pro|premium|plus|business|max))|(change|reset|update) (my |your |the )?(password|passcode|e-?mail|phone)|wire (the |this )?(funds|money|transfer|payment)|senden|absenden|löschen|bezahlen|buchen|veröffentlichen|überweisen|enviar|eliminar|borrar|pagar|reservar|publicar|transferir|envoyer|supprimer|payer|réserver|publier|virer)\b/i;
 export const SB_SECRET = /\b(pin|card ?number|cvv|cvc|security code|expir(y|ation)|pass(word|code|phrase)|one.?time (code|password|passcode)|verification code|authenticat(or|ion) code|2fa|mfa|otp)\b/i;
 export const SB_SIGN_OUT = /\b(sign|log) ?(out|off)\b|logout|signout|logoff/i;
 export const SB_CHECKOUT = /check-?out|\/buy\b|payment|\/pay\b|place-?order|\/orders?\b|purchase|\/apply\b|application|\/submit\b|\/(cart|bag|basket)\b|\/contact|\/compose\b|reserv|\/booking|\/donate|\/transfer/i;
 export const SB_SENDS_ON_ENTER = /\b(message|comment|reply|chat|post|review|feedback|tweet|write (a|your|something)|what'?s on your mind|say something)\b/i;
 export const SB_COMMIT = /\b(subscribe|(start|begin|try|claim|get)\b[^.\n]{0,20}\bfree trial|place (a |my |your )?bid|bid now|join now|tweet|retweet|repost|withdraw|(accept|make) (the |this |an |my )?offer|(schedule|confirm|request) (my |your |the |this |an? )?(appointment|visit))\b/i;
-export const SB_COMMIT_WHOLE = /^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp|reserve|turn in( (assignment|work))?|buy( it)?( now)?)$/i;
+export const SB_COMMIT_WHOLE = /^(confirm|order|share|join|reply|accept|agree|i agree|bid|vote|rsvp|reserve|turn in( (assignment|work))?|buy( it)?( now)?|allow|approve|grant|finish|upgrade|downgrade|install( (app|now))?|merge|yes|i accept|save changes|follow|add key)$/i;
 export const SB_CART = /\/(cart|bag|basket)\b/i; // a cart page: Remove and Apply (a coupon) change only the cart there
 export const SB_APPLY_NOW = /^((easy|quick|instant|fast|express|(1|one)[- ]?(click|tap))[- ]?apply|apply (now|instantly|in (1|one) (click|tap)|with (linkedin|indeed|(my|your) profile)))\b(?! filter)/i; // can send an application in that one tap, on any page
 export const SB_SEARCHES = /\b(search(box)?|find|look ?up|filter|keywords?|zip|postal|postcode|location|city|where|quantity|qty)\b/i;
+// pages where no button is pressed, whatever it is called: letting an app in, their keys and sign-in, their settings (PB_ on the phone)
+const SB_GRANT_PAGE = /\/((\w+[-_])?(oauth\d*|authori[sz](e|ation))|((app|user|oauth|scope|grant)[-_])?consent)([-_.]\w+)?(?=\/|$)|\/(device|devicelogin|deviceauth|activate|pair)\/?$|\/app\/grant(?=\/|$)/i;
+const SB_GRANT_QUERY = /[?&]client_id=.*[?&](redirect_uri|response_type|scope)=|[?&](redirect_uri|response_type|scope)=.*[?&]client_id=/i;
+const SB_SECURITY_PAGE = /\/((\w+[-_])?settings|accounts?|my-?account|profile|preferences|users?|me|admin|console)\/([^/]+\/){0,3}(security|passwords?|passkeys?|([a-z0-9]+[-_]){0,4}(keys?|tokens?)|ssh|gpg|billing|applications|installations|connections|connected-?(apps|accounts)|third-?party|sessions|devices|two-?factor|2fa|mfa|recovery|emails?|phone|credentials|secrets?|webhooks|access|delete|close|deactivate)([-_.][a-z0-9]+)*(?=\/|$)|\/((change|reset|update|forgot|new)[-_]?password|password[-_]?(reset|change|edit)|(api|ssh|deploy)[-_]?keys?|(personal[-_])?(access|api|app)[-_]?tokens?|two[-_]?factor([-_][a-z0-9]+)*|2fa|mfa|passkeys?|app[-_]?passwords?)(?=\/|$)|\/(billing|password|keys|tokens)\/?$/i;
+const SB_SETTINGS_PAGE = /\/(\w+[-_])?settings(?=\/|$)/i;
+const SB_SAVES = /^(apply|save|update|ok(ay)?|done|enable|disable|turn (on|off))\b/i;
+const SB_HARMLESS = /^((go )?back|cancel|close( (dialog|menu|banner|window|pop-?up))?|edit|change|show|view|help|learn more|not now|no|no,? thanks|deny|decline|dismiss|skip|menu|more|search|(next|previous) page|previous|load more|(show|see|view) (more|less|all|details)|expand|collapse|continue reading|read more|filters?|sort( by)?|got it|copy|add to (my )?(cart|bag|basket|list)|use another account|cookie (settings|preferences)|manage cookies|(accept|allow|reject|decline)( all)?( \w+)? cookies|(accept|reject) all)$/i;
+const SB_GO_LINK = /^(allow|accept|i? ?agree|approve|continue|confirm|connect|yes|ok(ay)?|finish|done|enable|disable|turn (on|off)|revoke|remove|disconnect|grant|trust|verify|save|apply)\b/i;
+export const SB_GRANT_HOSTS = ['accounts.google.com', 'login.microsoftonline.com', 'login.live.com', 'login.yahoo.com', 'account.proton.me', 'myaccount.google.com', 'account.microsoft.com', 'account.live.com', 'account.apple.com', 'appleid.apple.com'];
 export const SB_PRIVATE = ['mail.google.com', 'outlook.office.com', 'outlook.office365.com', 'outlook.live.com', 'outlook.cloud.microsoft', 'mail.yahoo.com', 'mail.proton.me', 'www.icloud.com',
   'calendar.google.com', 'contacts.google.com', 'drive.google.com', 'docs.google.com', 'sheets.google.com', 'slides.google.com', 'keep.google.com', 'photos.google.com', 'pay.google.com', 'passwords.google.com', 'myaccount.google.com', 'myactivity.google.com', 'takeout.google.com', 'onedrive.live.com', 'teams.microsoft.com', 'sharepoint.com', 'office.com', 'microsoft365.com'];
 
@@ -76,6 +85,18 @@ function sbLastHere(n, here) {
   let path = ''; try { path = new URL(here).pathname; } catch (e) { /* no address: counts as the last step */ }
   return !SB_CART.test(path) && (/^remove$/i.test(n) || SB_APPLY_NOW.test(n) || (/^apply$/i.test(n) && sbCheckout(here)));
 }
+// pbHeldPage on the phone: 'nameless' (at a checkout), 'page', or ''
+function sbHeldPage(c) {
+  const here = String(c.here || ''), kind = String(c.kind || ''), names = sbNames(c).filter(function (n) { return /[\p{L}\p{N}+×−–-]/u.test(n); });
+  if (kind === 'select' || kind === 'textarea') return '';
+  let at = ''; try { const u = new URL(here); at = u.pathname + (/^#!?\//.test(u.hash) ? u.hash.replace(/^#!?/, '') : ''); } catch (e) { /* no address */ }
+  try { at = decodeURIComponent(at); } catch (e) { /* a stray %: as it stands */ }
+  at = at.replace(/\/{2,}/g, '/');
+  if (!names.length && kind !== 'input' && kind !== 'a' && sbCheckout(here) && !SB_CART.test(at)) return 'nameless';
+  const free = function (n) { return kind === 'a' ? !SB_GO_LINK.test(n) : SB_HARMLESS.test(n); };
+  if (at && (sbHostIn(here, SB_GRANT_HOSTS) || SB_GRANT_PAGE.test(at) || SB_SECURITY_PAGE.test(at) || SB_GRANT_QUERY.test(here)) && !(names.length && names.every(free))) return 'page';
+  return SB_SETTINGS_PAGE.test(at) && names.some(function (n) { return SB_SAVES.test(n); }) ? 'page' : '';
+}
 /* → why this step isn't taken (words for the AI), or ''.
    c: {here: the page's address, label: the element's words, names: the same one by one, search: the page marks it a
        search box, secret: a password or card field} */
@@ -89,6 +110,8 @@ export function sbRefusal(name, a, c) {
     return 'Refused: ' + said + ' buys, sends, submits, books, posts, signs up, cancels or deletes.' + SB_WAITS;
   if (name === 'browser_click' && (SB_COMMIT.test(label) || sbNames(c).some(function (n) { return SB_COMMIT_WHOLE.test(n) || sbLastHere(n, here); })))
     return 'Refused: ' + said + ' commits them to something (a subscription, a bid, a post, an order, an application, something removed).' + SB_WAITS;
+  if (name === 'browser_click' && sbHeldPage(c))
+    return 'Refused: ' + said + ' has no name on a checkout, or is on a page that lets an app in or changes an account.' + SB_WAITS;
   if (name === 'browser_type' && a.submit && (sbCheckout(here) || SB_BUY.test(label) || SB_SUBMIT.test(label) || SB_SENDS_ON_ENTER.test(label)))
     return 'Refused: pressing Enter here can place an order or send what you typed.' + SB_WAITS;
   if (name === 'browser_type' && a.submit && !c.search && !SB_SEARCHES.test(sbNames(c).join(' ')))
@@ -366,7 +389,7 @@ export async function sbStep(b, name, a, st) {
     const at = await b.run(pbCall(pbPageLabel, { i: i }));
     if (!at) return 'That element is gone: the page changed. Look again (browser_look) and use a ref from the new page.';
     st.here = at.url;
-    const no = sbRefusal(name, a, { here: at.url, label: at.label, names: at.names, search: !!at.search, secret: at.secret });
+    const no = sbRefusal(name, a, { here: at.url, label: at.label, names: at.names, search: !!at.search, secret: at.secret, kind: at.kind });
     if (no) { st.refused = (st.refused || 0) + 1; if (/sign-in/.test(no)) st.secret = sbHost(at.url) || 'a site'; return no; }
     if (name === 'browser_type') { const out = sbCarries(a.text, st.priv, SB_TYPE_MAX); if (out) { st.refused = (st.refused || 0) + 1; return out; } }
     let r;

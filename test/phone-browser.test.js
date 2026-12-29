@@ -7,7 +7,7 @@ const proxy = require('../agent/browser-proxy.js');
 const helpers = require('../agent/helpers.js');
 const cloud = require('../renderer/js/cloud-agent.js');
 
-const proxySrc = fs.readFileSync(path.join(__dirname, '..', 'agent', 'browser-proxy.js'), 'utf8');
+const proxySrc = ['browser-proxy.js', 'page-rules.js'].map((f) => fs.readFileSync(path.join(__dirname, '..', 'agent', f), 'utf8')).join('\n');
 const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', 'cloud-agent', 'index.ts'), 'utf8');
 
 test('the guards use the same words as the computer\'s browser', () => {
