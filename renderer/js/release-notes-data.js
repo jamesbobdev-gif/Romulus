@@ -1,6 +1,17 @@
 /* Patch notes for "What's new" (whats-new.js). Made by scripts/release-notes.js from the commits; it keeps what released versions say. */
 window.ROMULUS_NOTES=[
  {
+  "version": "1.3.187",
+  "notes": [
+   "Agent photos and files: a stranger can't fill the shared storage",
+   "Agent browser: more steps wait for a yes, by page and address as well as by name"
+  ],
+  "details": [
+   "Agent photos and files: a stranger can't fill the shared storage. There is now a limit on what one device can store and on what everyone can store together. Normal use stays far below it.",
+   ""
+  ]
+ },
+ {
   "version": "1.3.186",
   "notes": [
    "A new device no longer switches your tabs off",
@@ -200,15 +211,6 @@ window.ROMULUS_NOTES=[
   ],
   "details": [
    "Pairing: a typed or scanned code no longer fails with \"didn't hold a sync project address\". The address check read the sync code's \"url\", but the code keeps it under \"u\", so every pairing code was refused after the server had handed it over."
-  ]
- },
- {
-  "version": "1.3.167",
-  "notes": [
-   "Screen time: a tab for what you were"
-  ],
-  "details": [
-   "Screen time: a tab for what you were doing on each device, and the year review ends with it. A computer notes the program and window in front and files it under a kind and a short name; the window's title is never kept. A window with no rule is asked of your own model only, with a screenshot only if you switch that on. Password managers, banks, sign-in pages and private windows count as \"Private\" and nothing else. An Android phone reads its own app-usage list. With several devices on, each quarter hour counts once."
   ]
  }
 ];
