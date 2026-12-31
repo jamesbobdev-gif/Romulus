@@ -211,3 +211,14 @@ test('a short name or other capitals lead to the same closed file, and a move ca
     if (fs.existsSync(path.join(root, 'REMOVED BY ROMULUS'))) assert.throws(() => call(root, 'write_file', { path: 'REMOVED BY ROMULUS/new.txt', text: 'x' }), /removed files are kept/);
   } finally { done(); }
 });
+
+test('a refusal from the computer itself comes back in plain words, without where his folder is', () => {
+  const { base, root, done } = setUp();
+  try {
+    for (const [name, a] of [['write_file', { path: 'notes.txt/b.txt', text: 'y' }], ['make_folder', { path: 'notes.txt/sub' }], ['move_file', { from: 'essays/draft.md', to: 'notes.txt/c.md' }]]) {
+      let said = ''; try { call(root, name, a); } catch (e) { said = e.message; }
+      assert.match(said, /^Part of that path is a file, not a folder\.$/, name);
+      assert.ok(!said.includes(base), name);
+    }
+  } finally { done(); }
+});

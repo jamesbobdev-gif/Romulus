@@ -19,6 +19,6 @@
     "@capacitor/local-notifications": "^8.3.1"
   },
   "overrides": {
-    "tar": "8.0.5"
+    "tar": "8.2.3"
   }
 }

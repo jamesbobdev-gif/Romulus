@@ -148,8 +148,12 @@ function fakeApp(calls) {
       if (m.method === 'initialize') { res.writeHead(200, { 'Content-Type': 'application/json', 'Mcp-Session-Id': 's1' }); return res.end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: '2025-06-18', capabilities: {} } })); }
       assert.strictEqual(req.headers['mcp-session-id'], 's1');
       if (m.method === 'tools/list') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { tools } })); }
-      calls.push(m.params.name);
+      if (!(m.params.arguments && m.params.arguments.q === 'in pieces')) calls.push(m.params.name);
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      if (m.params.arguments && m.params.arguments.q === 'in pieces') { // a line end cut in two, on a stream the server keeps open
+        res.write('event: message\r\ndata: ' + JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: 'did it in pieces' }] } }) + '\r\n\r');
+        return setTimeout(() => res.write('\n'), 50);
+      }
       res.write('event: message\ndata: {"jsonrpc":"2.0","method":"notifications/progress","params":{}}\n\n');
       res.end('event: message\r\ndata: ' + JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: 'did ' + m.params.name }] } }) + '\r\n\r\n');
     });
@@ -168,6 +172,8 @@ test('a run reads freely; changes follow his switch; deleting waits for his yes'
     assert.match(tools[1].description, /^Notion: Find pages$/);
     assert.match(tools[3].description, /Waits for his yes/);
     assert.strictEqual((await mcp.call('notion__search', { q: 'x' })).content[0].text, 'did search');
+    const pieces = await Promise.race([mcp.call('notion__search', { q: 'in pieces' }), new Promise((r) => setTimeout(() => r(null), 3000))]);
+    assert.strictEqual(pieces && pieces.content[0].text, 'did it in pieces');
     await assert.rejects(mcp.call('notion__create_page', {}), /waits for his yes/);
     await assert.rejects(mcp.call('notion__delete_page', {}), /waits for his yes/);
     await assert.rejects(mcp.call('notion__nope', {}), /no tool called/);

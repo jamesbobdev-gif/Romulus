@@ -75,6 +75,10 @@ test('an address that acts by being opened waits, typed or behind a link', () =>
     assert.match(String(proxy.buyRefusal(call('browser_tabs', { action: 'new', url }), null)), YES, 'tab: ' + url);
     assert.match(String(press(['- link "Read more" [ref=e1]:', '  - /url: ' + url], 'https://blog.example.com/a')), YES, 'link: ' + url);
   }
+  // the cart's own addresses are free; an address that only ends in a cart, or names one after its #, is not
+  for (const url of ['https://news.example.com/account/delete#/cart', 'https://news.example.com/unsubscribe?u=1#/bag', 'https://news.example.com/prefs?unsubscribe=1#/cart/remove',
+    'https://news.example.com/unsubscribe.php/cart', 'https://unsubscribe.example.com/u/1#/basket']) assert.match(String(open(url)), YES, url);
+  for (const url of ['https://shop.example.com/#/cart/remove/3', 'https://shop.example.com/cart/items/4/delete', 'https://shop.example.com/bag?remove=7']) assert.strictEqual(open(url), null, url);
   // also for a picture in the link, and an address without its site
   assert.match(String(press(['- link "Read more" [ref=e9]:', '  - /url: /account/delete?confirm=1', '  - img "x" [ref=e1]'], 'https://example.com/')), YES);
 });

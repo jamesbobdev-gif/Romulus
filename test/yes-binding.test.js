@@ -63,3 +63,18 @@ test('a page loaded for its preview picture gets no permission, no download and 
     assert.strictEqual(stopped('will-redirect', u), true, u);
   assert.strictEqual(stopped('will-frame-navigate', 'tel:911'), true);
 });
+
+test('a yes covers the script the ask showed him, not one left waiting from an earlier ask', () => {
+  const fs = require('fs'), os = require('os'), path = require('path'), code = require('../agent/folder-code');
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'romulus-yes-')), root = path.join(base, 'folder'), pendingFile = path.join(base, 'pending.json');
+  fs.mkdirSync(root);
+  try {
+    code.propose({ language: 'javascript', code: 'console.log(1);', taskId: 't1' }, { pendingFile, root, tasks: ['t1'], langs: { javascript: [process.execPath] } });
+    const rec = code.waitingFor(pendingFile, 't1', 0), shown = { who: 'claude', text: code.askNote('I would tidy the folder.', rec), at: 1 };
+    assert.strictEqual(ab.approvedScriptFor({ id: 't1', history: [shown, { who: 'you', text: 'yes', at: 2 }] }, pendingFile), rec.hash);
+    // he turned the script down, and the next ask was about something else: his yes to that one is not a yes to the script
+    const t = { id: 't1', history: [shown, { who: 'you', text: 'no, just remove old.txt', at: 2 }, { who: 'claude', text: 'Ready to remove old.txt from your folder. Reply yes.', at: 3 }, { who: 'you', text: 'yes', at: 4 }] };
+    assert.strictEqual(ab.saidYes(t), true);
+    assert.strictEqual(ab.approvedScriptFor(t, pendingFile), '');
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});

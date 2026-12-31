@@ -240,7 +240,13 @@ const TOOLS = [
 function call(root, name, args) {
   const fn = Object.prototype.hasOwnProperty.call(impl, name) ? impl[name] : null;
   if (!fn) throw new Error('unknown tool ' + name);
-  return fn(root, args && typeof args === 'object' ? args : {});
+  try { return fn(root, args && typeof args === 'object' ? args : {}); }
+  catch (e) {
+    // the computer's own refusal names the whole path, with where his folder is: the AI gets plain words, as everywhere else
+    if (!e || typeof e.code !== 'string' || !e.syscall) throw e;
+    throw new Error(e.code === 'EEXIST' || e.code === 'ENOTDIR' ? 'Part of that path is a file, not a folder.' : e.code === 'EACCES' || e.code === 'EPERM' ? 'This computer doesn\'t allow that there.'
+      : e.code === 'EBUSY' ? 'That is open in another program.' : e.code === 'ENOSPC' ? 'The disk is full.' : 'The computer refused that (' + e.code + ').');
+  }
 }
 
 /* May this folder be the Agent's? → '' or why not, in words for Settings. Not a whole drive or his whole home

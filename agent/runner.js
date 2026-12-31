@@ -18,7 +18,7 @@ const courseSites = require('./course-sites');
 const { cloudOrder, cloudReady, runOrder, homeCloud, claudeLast, couldntDo, saidNotedButDidnt, PINNED_CLOUDS, acctCfg, nameOf } = require('./ai-connections');
 const accounts = require('./ai-accounts');
 const { hostOf } = require('./util');
-const { isStore, BROWSER_DENIED, findNode, prepareAgentBrowser, mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, saidYes, approvedHostsFor, approvedAddressesFor, approvedAppsFor, STORE_HOSTS, stepsFile, spentFile, closeStoreTabs, SHOPS, SHOPS_DENIED, shopAgents, formFiles } = require('./agent-browser');
+const { isStore, BROWSER_DENIED, findNode, prepareAgentBrowser, mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, saidYes, approvedHostsFor, approvedAddressesFor, approvedAppsFor, approvedScriptFor, STORE_HOSTS, stepsFile, spentFile, closeStoreTabs, SHOPS, SHOPS_DENIED, shopAgents, formFiles } = require('./agent-browser');
 const { trimRunLog, offline, falseOrderClaim, ORDER_NOT_PLACED, looksLikeInstructions } = require('./helpers');
 const agentFiles = require('./agent-files');
 const fileSeal = require('./file-seal');
@@ -124,7 +124,7 @@ async function prepareAppTools(ids, final, taskIds, yesTask) {
   agentLog(list.length ? 'app tools: ' + list.map((a) => a.name).join(', ') + (final ? ', changes unlocked by his yes' : '')
     : 'apps: none of the apps this task names could be reached (the Apps page): the run will say so');
   fs.writeFileSync(appsFile, JSON.stringify(list), { mode: 0o600 });
-  const node = findNode(), env = { APPS_FILE: appsFile, APPS_FINAL: final ? '1' : '0', APPS_FINAL_APPS: JSON.stringify(final && yesTask ? approvedAppsFor(yesTask, list) : []), APPS_CODE_FILE: codeFile(), APPS_TASKS: JSON.stringify(taskIds || []), APPS_RUN_AT: String(Date.now()) };
+  const node = findNode(), env = { APPS_FILE: appsFile, APPS_FINAL: final ? '1' : '0', APPS_FINAL_APPS: JSON.stringify(final && yesTask ? approvedAppsFor(yesTask, list) : []), APPS_CODE_FILE: codeFile(), APPS_CODE_ASKED: final && yesTask ? approvedScriptFor(yesTask, codeFile()) : '', APPS_TASKS: JSON.stringify(taskIds || []), APPS_RUN_AT: String(Date.now()) };
   if (!node) env.ELECTRON_RUN_AS_NODE = '1';
   fs.writeFileSync(cfgFile, JSON.stringify({ mcpServers: { apps: { command: node || process.execPath, args: [script], env } } }));
   return cfgFile;
