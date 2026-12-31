@@ -99,7 +99,7 @@ async function post(app, st, msg, ms) {
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
-        buf += dec.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+        buf = (buf + dec.decode(value, { stream: true })).replace(/\r\n/g, '\n'); // on all of it: a line end can arrive in two pieces
         let i;
         while ((i = buf.indexOf('\n\n')) >= 0) {
           const m = eventMessage(buf.slice(0, i)); buf = buf.slice(i + 2);
