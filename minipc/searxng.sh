@@ -44,6 +44,6 @@ if command -v tailscale >/dev/null && tailscale serve status 2>/dev/null | grep 
 
 log "4/4 Testing"
 for i in $(seq 1 30); do curl -fs "http://127.0.0.1:8888/search?q=test&format=json" >/dev/null && break; sleep 2; done
-curl -fs "http://127.0.0.1:8888/search?q=3d+print+headphone+hook&format=json" | head -c 300; echo
+curl -fs "http://127.0.0.1:8888/search?q=3d+print+headphone+hook&format=json" | head -c 300 || true; echo   # head stops reading early: not a failure
 echo
 echo "ALL DONE. SearXNG: http://127.0.0.1:8888, this machine only (localModel.search in the app's config.json here)"
