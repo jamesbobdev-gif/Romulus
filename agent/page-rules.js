@@ -53,8 +53,12 @@ function actsByItself(url, base) {
   let u = null; try { u = new URL(String(url || ''), base || undefined); } catch (e) { return false; /* no address to open */ }
   if (!/^https?:$/.test(u.protocol)) return false;
   const at = placeOf(u.href).replace(/([a-z])([A-Z])/g, '$1-$2');
-  if (CART.test(at)) return false; // taking something out of the cart changes only the cart
-  if (/^(unsubscribe|unsub|opt-?out)\./i.test(u.hostname) || ACT_WORD.test(at) || (!ABOUT.test(at) && ACT_PHRASE.test(at))) return true;
+  // taking something out of the cart changes only the cart: a word that comes after the cart's own part of the address
+  // ("/cart/remove/3"), or any address the site itself keeps under its cart. Not one that only ends in "#/cart".
+  const acts = (re) => { const i = at.search(re), cart = at.search(CART); return i >= 0 && !(cart >= 0 && cart < i); };
+  if (acts(ACT_WORD) || (!ABOUT.test(at) && acts(ACT_PHRASE))) return true;
+  if (CART.test(decoded(u.pathname))) return false;
+  if (/^(unsubscribe|unsub|opt-?out)\./i.test(u.hostname)) return true;
   for (const [k, v] of u.searchParams)
     if (ACT_KEY.test(k) || ACT_TOKEN.test(k) || (ACT_FLAG.test(k) && /^(1|true|yes|y|on|ok|now|)$/i.test(v)) || (DO_KEY.test(k) && new RegExp('(^|[^a-z])' + VERB, 'i').test(v))) return true;
   return false;
