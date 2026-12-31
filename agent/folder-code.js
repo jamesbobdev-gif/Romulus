@@ -112,7 +112,8 @@ function cleanEnv() {
   return env;
 }
 function killTree(p) {
-  try { if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true }); else p.kill('SIGKILL'); } catch (e) {}
+  // with whatever it started: taskkill /T on Windows, its own process group elsewhere (run starts it as the group's leader)
+  try { if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true }); else process.kill(-p.pid, 'SIGKILL'); } catch (e) {}
   try { p.kill(); } catch (e) {}
 }
 /* Run a script he said yes to, once: it leaves the waiting list first, so a second call needs a new yes.
@@ -132,7 +133,7 @@ function run(rec, o) {
       resolve({ exitCode, timedOut: timedOut || undefined, output: (text + (extra ? '\n' + extra : '')).trim() || '(it printed nothing)' });
     };
     const timer = setTimeout(() => { timedOut = true; if (p) killTree(p); finish(null, 'Stopped: it ran longer than ' + Math.round((o.runMs || RUN_MS) / 1000) + ' seconds.'); }, o.runMs || RUN_MS);
-    try { p = spawn(cmd[0], cmd.slice(1).concat(script), { cwd: o.root, windowsHide: true, env: cleanEnv(), stdio: ['ignore', 'pipe', 'pipe'] }); }
+    try { p = spawn(cmd[0], cmd.slice(1).concat(script), { cwd: o.root, windowsHide: true, env: cleanEnv(), stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' }); }
     catch (e) { return finish(null, 'It could not start: ' + e.message); }
     const take = (d) => { if (out.length <= OUT_MAX) out += d; };
     p.stdout.on('data', take); p.stderr.on('data', take);

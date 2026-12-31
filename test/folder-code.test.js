@@ -104,6 +104,12 @@ test('a script that fails or runs too long comes back as that', async () => {
     const slow = await go('setInterval(() => {}, 1000);');
     assert.strictEqual(slow.timedOut, true);
     assert.match(slow.output, /ran longer than/);
+    // what the script started is stopped with it: nothing goes on changing his folder after he is told it stopped
+    const kid = 'setTimeout(() => require("fs").writeFileSync("late.txt", "x"), 2500);';
+    const left = await go('require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(kid) + '], { stdio: "inherit" }); setInterval(() => {}, 1000);');
+    assert.strictEqual(left.timedOut, true);
+    await new Promise((r) => setTimeout(r, 2000));
+    assert.ok(!fs.existsSync(path.join(root, 'late.txt')));
   } finally { done(); }
 });
 
