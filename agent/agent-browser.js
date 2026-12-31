@@ -187,6 +187,8 @@ function approvedAppsFor(t, list) {
   const named = (w) => { w = String(w || '').toLowerCase().trim(); return w.length > 1 && new RegExp('(^|[^a-z0-9])' + escapeRe(w) + '([^a-z0-9]|$)').test(text); };
   return (Array.isArray(list) ? list : []).filter((a) => a && (named(a.name) || named(a.id) || (a.dir && /\b(folder|files?|script)\b/.test(text)))).map((a) => a.id);
 }
+// the script for his folder that the ask he said yes to showed him (apps-mcp.js APPS_CODE_ASKED): '' when it showed none
+const approvedScriptFor = (t, pendingFile) => require('./folder-code').askedFor(pendingFile, t.id, (answerTo(t).ask || {}).text);
 const { hostOf, escapeRe } = require('./util');
 /* The sites his yes was about: where the run stopped to ask (t.page), the cart's or options' links, and links in
    his own replies. Not the links in the AI's ask: a page can put its own address into that note, and his yes would
@@ -251,4 +253,4 @@ async function closeWindowedAgentBrowser() {
 }
 
 module.exports = { init, handlers, AGENT_BROWSER_PORT, BROWSER_DENIED, SHOPS, SHOPS_DENIED, shopAgents, agentBrowserDir, formFilesDir, formFiles, findChrome, findNode, prepareAgentBrowser,
-  mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, hookArg, saidYes, approvedHostsFor, approvedAddressesFor, approvedAppsFor, copyLauncher, LAUNCHER_FILES, isStore, STORE_HOSTS, actionsLogFile, stepsFile, spentFile, readActions, openAgentBrowser, agentBrowserUp, ensureAgentBrowser, closeStoreTabs, STORE_PAGE, chromeArgs, closeWindowedAgentBrowser };
+  mailSeenFile, mailSeen, browserCfgFor, webGuardHooks, hookArg, saidYes, approvedHostsFor, approvedAddressesFor, approvedAppsFor, approvedScriptFor, copyLauncher, LAUNCHER_FILES, isStore, STORE_HOSTS, actionsLogFile, stepsFile, spentFile, readActions, openAgentBrowser, agentBrowserUp, ensureAgentBrowser, closeStoreTabs, STORE_PAGE, chromeArgs, closeWindowedAgentBrowser };

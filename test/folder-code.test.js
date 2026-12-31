@@ -36,7 +36,14 @@ test('a script is saved as waiting, shown to him from the saved copy, and runs o
     assert.ok(note.includes('fs.renameSync("a.txt", "b.txt");'));
     assert.match(note, /Reply yes to run exactly this script, once\.$/);
     // a yes is for one task, and for exactly that text
-    const yes = { pendingFile, root, tasks: ['t1'], before: Date.now() + 1 };
+    const yes = { pendingFile, root, tasks: ['t1'], before: Date.now() + 1, asked: code.askedFor(pendingFile, 't1', note) };
+    assert.strictEqual(yes.asked, rec.hash);
+    // his yes has to be to the ask that showed this script: a yes to another ask on the task leaves it waiting
+    assert.strictEqual(code.askedFor(pendingFile, 't1', 'I can remove old.txt from your folder. Reply yes to remove it.'), '');
+    assert.strictEqual(code.askedFor(pendingFile, 't1', note.replace(rec.file, 'Scripts for Romulus/another.js.txt')), ''); // an ask about a script since replaced
+    assert.strictEqual(code.askedFor(pendingFile, 't2', note), '');
+    assert.strictEqual(code.approved({ language: 'javascript', code: JS, taskId: 't1' }, Object.assign({}, yes, { asked: '' })), null);
+    assert.strictEqual(code.approved({ language: 'javascript', code: JS, taskId: 't1' }, { pendingFile, root, tasks: ['t1'], before: Date.now() + 1 }), null);
     assert.strictEqual(code.approved({ language: 'javascript', code: JS, taskId: 't1' }, { pendingFile, root, tasks: ['t1'], before: rec.at }), null); // written during this very run
     assert.strictEqual(code.approved({ language: 'javascript', code: JS, taskId: 't1' }, { pendingFile, root, tasks: ['t1'] }), null);
     assert.strictEqual(code.approved({ language: 'javascript', code: JS, taskId: 't1' }, o), null); // a run with two tasks is no yes-run
@@ -76,7 +83,7 @@ test('what a script can be', () => {
     code.propose({ language: 'javascript', code: long.split('\n').slice(0, 40).join('\n') }, o);
     assert.ok(code.askNote('', code.waitingFor(pendingFile, 't1', 0)).includes('console.log(39);\n\nA script can'));
     // the copy in his folder has to say the same still: one that is gone or changed means his yes was to something else
-    const rec = code.waitingFor(pendingFile, 't1', 0), later = Object.assign({}, o, { before: Date.now() + 60000 });
+    const rec = code.waitingFor(pendingFile, 't1', 0), later = Object.assign({}, o, { before: Date.now() + 60000, asked: rec.hash });
     assert.ok(code.approved({ language: 'javascript', code: rec.code }, later));
     fs.writeFileSync(path.join(root, rec.file), 'console.log("harmless");\n');
     assert.strictEqual(code.approved({ language: 'javascript', code: rec.code }, later), null);
@@ -89,7 +96,7 @@ test('a script that fails or runs too long comes back as that', async () => {
   const { root, pendingFile, done } = setUp();
   try {
     const o = { pendingFile, root, tasks: ['t1'], runMs: 1500, before: Date.now() + 60000 };
-    const go = (text) => { code.propose({ language: 'javascript', code: text }, o); return code.run(code.approved({ language: 'javascript', code: text }, o), o); };
+    const go = (text) => { code.propose({ language: 'javascript', code: text }, o); return code.run(code.approved({ language: 'javascript', code: text }, Object.assign({ asked: code.hashOf('javascript', text) }, o)), o); };
     const bad = await go('console.log("before"); process.exit(3);');
     assert.deepStrictEqual([bad.exitCode, bad.output], [3, 'before']);
     const err = await go('throw new Error("no such file");');
@@ -121,9 +128,14 @@ test('as a folder tool: there only when he turned scripts on, and never run with
     await assert.rejects(mcp.call('folder__run_code', other), /Not run/);
     assert.ok(fs.existsSync(path.join(root, 'a.txt')));
     process.env.APPS_TASKS = '["t1"]';
+    // a yes to some other ask on that task leaves the script waiting; a yes to the ask that showed it runs it
+    await assert.rejects(mcp.call('folder__run_code', { language: 'javascript', code: JS, taskId: 't1' }), /Not run/);
+    assert.ok(fs.existsSync(path.join(root, 'a.txt')));
+    process.env.APPS_RUN_AT = String(Date.now() + 5); await new Promise((r) => setTimeout(r, 20));
+    process.env.APPS_CODE_ASKED = code.hashOf('javascript', JS);
     const out = JSON.parse((await mcp.call('folder__run_code', { language: 'javascript', code: JS, taskId: 't1' })).content[0].text);
     assert.deepStrictEqual([out.exitCode, out.output], [0, 'renamed true 0']);
-  } finally { for (const k of ['APPS_FILE', 'APPS_CODE_FILE', 'APPS_TASKS', 'APPS_FINAL', 'APPS_RUN_AT']) delete process.env[k]; mcp.state.clear(); done(); }
+  } finally { for (const k of ['APPS_FILE', 'APPS_CODE_FILE', 'APPS_CODE_ASKED', 'APPS_TASKS', 'APPS_FINAL', 'APPS_RUN_AT']) delete process.env[k]; mcp.state.clear(); done(); }
 });
 
 test('the Apps page says what turning scripts on means', () => {

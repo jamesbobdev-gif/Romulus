@@ -80,13 +80,22 @@ function propose(a, o) {
     'needs-you and say in your note, in a sentence or two of plain words, what the script will do and to which files. The app shows him ' +
     'the script itself and asks for his yes. After his yes, call run_code with exactly this code (same language, same text): only that runs.';
 }
-/* in a run his yes started: the waiting script for that task, if this is exactly it and it was waiting before
-   the run began (o.before): his yes was to a script he had been shown, never to one written since */
+/* The waiting script the ask he answered was about (agent/agent-browser.js approvedScriptFor): the note the app
+   wrote for it (askNote) names its copy in his folder. → its hash, or '' when that ask was about something else */
+function askedFor(pendingFile, task, askText, now) {
+  const s = String(askText || '');
+  if (!/script is waiting for your yes/.test(s)) return '';
+  const rec = readPending(pendingFile, now).find((r) => r.task === String(task) && (!r.file || s.includes(r.file)));
+  return rec ? rec.hash : '';
+}
+/* in a run his yes started: the waiting script for that task, if this is exactly it, it was waiting before the run
+   began (o.before) and it is the one the ask he said yes to showed him (o.asked): never one written since, and
+   never one left waiting from an earlier ask when his yes was to something else */
 function approved(a, o) {
   let p; try { p = parse(a, o); } catch (e) { return null; }
   if (!Array.isArray(o.tasks) || o.tasks.length !== 1) return null; // a yes is for one task
   if (!(o.before > 0)) return null;
-  const rec = readPending(o.pendingFile, o.now).find((r) => r.task === p.task && r.at < o.before && r.language === p.language && r.hash === hashOf(p.language, p.code)) || null;
+  const rec = readPending(o.pendingFile, o.now).find((r) => r.task === p.task && r.at < o.before && r.hash === o.asked && r.language === p.language && r.hash === hashOf(p.language, p.code)) || null;
   // the copy in his folder is what he was sent to read: if it is gone or says something else now, his yes was not
   // to this script (the folder tools can't touch that folder, but a script or another program could have)
   if (rec && rec.file && o.root) {
@@ -155,4 +164,4 @@ function askNote(note, rec) {
     '\n\nA script can change or remove many files at once, and it is not held to the folder. Reply yes to run exactly this script, once.').trim();
 }
 
-module.exports = { DIR, CODE_MAX, NAMES, runners, tidy, hashOf, readPending, propose, approved, run, tool, waitingFor, askNote };
+module.exports = { DIR, CODE_MAX, NAMES, runners, tidy, hashOf, readPending, propose, askedFor, approved, run, tool, waitingFor, askNote };

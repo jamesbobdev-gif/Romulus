@@ -204,11 +204,12 @@ function showResult(app, r) {
 /* A script for his folder (agent/folder-code.js): it never runs in the run that wrote it. In a run his yes
    started, the script waiting for that task runs once if this is exactly it; anything else is saved as waiting
    and refused. APPS_CODE_FILE: the waiting scripts; APPS_TASKS: the run's task ids; APPS_RUN_AT: when the run
-   began, so a script written during it can't be the one his yes was for (all from the runner) */
+   began, so a script written during it can't be the one his yes was for; APPS_CODE_ASKED: the waiting script the ask
+   he said yes to showed him, if it showed one (all from the runner) */
 async function runCode(app, args) {
   const fc = require('./folder-code');
   let tasks = []; try { tasks = JSON.parse(process.env.APPS_TASKS || '[]'); } catch (e) {}
-  const o = { pendingFile: process.env.APPS_CODE_FILE, root: app.dir, tasks, before: Number(process.env.APPS_RUN_AT) || 0 };
+  const o = { pendingFile: process.env.APPS_CODE_FILE, root: app.dir, tasks, before: Number(process.env.APPS_RUN_AT) || 0, asked: process.env.APPS_CODE_ASKED || '' };
   if (!app.code || !o.pendingFile) throw new Error('Running scripts is off for his folder: he can turn it on in the Apps page.');
   const rec = finalOk(app) ? fc.approved(args, o) : null;
   if (!rec) throw new Error(fc.propose(args, o));
