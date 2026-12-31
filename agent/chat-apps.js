@@ -290,12 +290,13 @@ function imAddress(s) {
   const d = s.replace(/\D/g, '');
   return /^[+\d\s().-]+$/.test(s) && d.length >= 8 && d.length <= 15 ? '+' + d : '';
 }
-// the same person? numbers match on their last ten digits (a database may hold one with or without the country code)
+// the same person? One number may be the end of the other (a database may hold one with or without the country
+// code, or with the 0 a country puts in front), from eight digits up: two whole numbers of different countries never match
 function imSame(a, b) {
   a = String(a || '').trim().toLowerCase(); b = String(b || '').trim().toLowerCase();
   if (a.indexOf('@') >= 0 || b.indexOf('@') >= 0) return a === b;
-  const x = a.replace(/\D/g, ''), y = b.replace(/\D/g, '');
-  return x.length >= 8 && y.length >= 8 && x.slice(-10) === y.slice(-10);
+  const x = a.replace(/\D/g, '').replace(/^0+/, ''), y = b.replace(/\D/g, '').replace(/^0+/, '');
+  return x.length >= 8 && y.length >= 8 && (x.length > y.length ? x.endsWith(y) : y.endsWith(x));
 }
 /* Newer versions of macOS leave message.text empty and keep the words in attributedBody, an archived
    NSAttributedString. Its first NSString is the text: after the class name come a few marker bytes ending in

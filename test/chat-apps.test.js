@@ -236,6 +236,9 @@ test('iMessage: the address is a number with its country code or an email, and n
   assert.ok(api.imSame('+15551234567', '5551234567') && api.imSame('+15551234567', '+1 555 123 4567'));
   assert.ok(!api.imSame('+15551234567', '+15551234568') && !api.imSame('sam@example.com', 'pat@example.com') && !api.imSame('sam@example.com', '+15551234567'));
   assert.ok(api.imSame('Sam@Example.com', 'sam@example.com'));
+  // the same last ten digits under another country's code is someone else; a number typed the way it is dialled at home is still him
+  assert.ok(!api.imSame('+17555123456', '+447555123456') && !api.imSame('+4925551234567', '+15551234567'));
+  assert.ok(api.imSame('07555 123456', '+447555123456') && api.imSame('+8613812345678', '138 1234 5678') && !api.imSame('+15551234567', '1234567'));
 });
 
 test('iMessage: the words are found in attributedBody when the text column is empty', () => {
